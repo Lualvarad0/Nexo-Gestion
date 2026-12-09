@@ -1,0 +1,55 @@
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import type { AuthResponse, InvitationPreview } from '../../interfaces/auth';
+import { Api } from '../core';
+
+@Injectable({ providedIn: 'root' })
+export class AuthApi {
+  private readonly api = inject(Api);
+
+  previewInvitation(token: string) {
+    return this.api.get<InvitationPreview>(`/auth/invitations/${encodeURIComponent(token)}`);
+  }
+
+  login(email: string, password: string, totpCode?: string) {
+    return this.call('/api/v1/auth/login', { email, password, totpCode: totpCode || null });
+  }
+
+  acceptInvitation(token: string, fullName: string, password: string) {
+    return this.call('/api/v1/auth/invitations/accept', { token, fullName, password });
+  }
+
+  switchCompany(companyId: string, token: string | null) {
+    return this.call('/api/v1/auth/switch-company', { companyId }, token);
+  }
+
+  startSupport(
+    companyId: string,
+    reason: string,
+    durationMinutes: number,
+    ticket: string | null,
+    token: string | null,
+  ) {
+    return this.call(
+      `/api/v1/platform/companies/${companyId}/support-access`,
+      { reason, durationMinutes, ticket },
+      token,
+    );
+  }
+
+  endSupport(token: string | null) {
+    return this.call('/api/v1/auth/support/end', {}, token);
+  }
+
+  refresh() {
+    return this.call('/api/v1/auth/refresh', {});
+  }
+
+  logout(token: string | null) {
+    return this.call('/api/v1/auth/logout', {}, token);
+  }
+
+  private call(path: string, body: unknown, token: string | null = null): Promise<AuthResponse> {
+    return firstValueFrom(this.api.postSession<AuthResponse>(path, body, token));
+  }
+}

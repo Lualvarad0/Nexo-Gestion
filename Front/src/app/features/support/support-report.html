@@ -1,0 +1,55 @@
+﻿<nx-modal title="Nuevo reporte" [wide]="true" (closed)="closed.emit()">
+  <form id="support-report-form" (ngSubmit)="submit()" novalidate>
+    <fieldset class="report-types">
+      <legend>Tipo de reporte</legend>
+      @for (type of types; track type.value) {
+        <label class="type-option" [class.selected]="form.tipo === type.value">
+          <input name="type" type="radio" [(ngModel)]="form.tipo" [value]="type.value" />
+          <svg [lucideIcon]="type.icon" aria-hidden="true"></svg>{{ type.label }}
+        </label>
+      }
+    </fieldset>
+    <div class="form-grid">
+      <div class="field">
+        <label for="report-module">Módulo</label>
+        <select class="input" id="report-module" name="module" [(ngModel)]="form.modulo">
+          @for (module of modules; track module[0]) { <option [value]="module[0]">{{ module[1] }}</option> }
+        </select>
+      </div>
+      <div class="field">
+        <label for="report-priority">Prioridad</label>
+        <select class="input" id="report-priority" name="priority" [(ngModel)]="form.prioridad">
+          <option>Baja</option><option>Media</option><option value="Alta">Alta: no puedo trabajar</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label for="report-subject">Asunto</label>
+        <input class="input" id="report-subject" name="subject" [(ngModel)]="form.asunto" required minlength="4" maxlength="180"
+          [attr.aria-invalid]="submitted() && form.asunto.trim().length < 4" aria-describedby="report-subject-error" />
+        @if (submitted() && form.asunto.trim().length < 4) {
+          <span class="field-error" id="report-subject-error">Escribe al menos 4 caracteres.</span>
+        }
+      </div>
+      <div class="field full">
+        <label for="report-content">¿Qué pasó?</label>
+        <textarea class="input" id="report-content" name="content" rows="4" [(ngModel)]="form.contenido"
+          placeholder="Qué estabas haciendo, qué esperabas y qué pasó" required minlength="15" maxlength="8000"
+          [attr.aria-invalid]="submitted() && form.contenido.trim().length < 15" aria-describedby="report-content-error"
+          (paste)="paste($event)" (dragover)="$event.preventDefault()" (drop)="drop($event)"></textarea>
+        @if (submitted() && form.contenido.trim().length < 15) {
+          <span class="field-error" id="report-content-error">Describe el problema con al menos 15 caracteres.</span>
+        }
+      </div>
+      <div class="field full">
+        <nx-support-upload [files]="files" />
+      </div>
+      <label class="full technical-checkbox"><input type="checkbox" name="technical" [(ngModel)]="form.technical" /> Adjuntar información técnica</label>
+    </div>
+    @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+  </form>
+  <ng-container footer>
+    <button type="button" class="btn btn-secondary" (click)="closed.emit()">Cancelar</button>
+    <button type="submit" form="support-report-form" class="btn btn-primary" [disabled]="busy()">Enviar reporte</button>
+  </ng-container>
+</nx-modal>
+

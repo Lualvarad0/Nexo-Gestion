@@ -1,0 +1,619 @@
+<nx-page-header
+  [title]="technical() ? 'Configuración de servicio técnico' : 'Configuración'"
+  [subtitle]="company()?.name ?? ''"
+  [icon]="icons.wrench"
+>
+  @if (technical()) {
+    <span class="technical-locked" data-tone="violet"><svg [lucideIcon]="icons.lock" aria-hidden="true"></svg>Solo administradores</span>
+  }
+</nx-page-header>
+
+@if (settings.isLoading() && !company()) {
+  <nx-loading />
+} @else if (settings.error()) {
+  <nx-load-error message="No pudimos cargar la configuración.">
+    <button type="button" class="btn btn-sm btn-secondary" (click)="settings.reload()">
+      Reintentar
+    </button>
+  </nx-load-error>
+} @else if (company()) {
+  @if (technical()) {
+    <div class="technical-tabs" role="tablist" aria-label="Configuración de servicio técnico">
+      @for (tab of technicalTabs; track tab.id) {
+        <button type="button" role="tab" [id]="'technical-tab-' + tab.id" aria-controls="technical-panel"
+          [attr.aria-selected]="activeTab() === tab.id" [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+          (click)="selectTechnicalTab(tab.id)" (keydown)="tabKey($event, tab.id)">
+          <svg [lucideIcon]="tab.icon" aria-hidden="true"></svg>{{ tab.label }}
+        </button>
+      }
+    </div>
+  } @else {
+  <nav class="tabs" aria-label="Secciones de configuración">
+      <button
+        type="button"
+        [class.on]="section() === 'sources'"
+        [attr.aria-current]="section() === 'sources' ? 'page' : null"
+        (click)="section.set('sources')"
+      >
+        <svg [lucideIcon]="icons.file" aria-hidden="true"></svg> Fuentes de información
+      </button>
+    <button
+      type="button"
+      [class.on]="section() === 'ticket'"
+      [attr.aria-current]="section() === 'ticket' ? 'page' : null"
+      (click)="section.set('ticket')"
+    >
+      <svg [lucideIcon]="icons.receipt" aria-hidden="true"></svg> Comprobante
+    </button>
+    @if (canManageService()) {
+      <button
+        type="button"
+        [class.on]="section() === 'reminders'"
+        [attr.aria-current]="section() === 'reminders' ? 'page' : null"
+        (click)="section.set('reminders')"
+      >
+        <svg [lucideIcon]="icons.bell" aria-hidden="true"></svg> Recordatorios
+      </button>
+      <button
+        type="button"
+        [class.on]="section() === 'payments'"
+        [attr.aria-current]="section() === 'payments' ? 'page' : null"
+        (click)="section.set('payments')"
+      >
+        <svg [lucideIcon]="icons.dollar" aria-hidden="true"></svg> Pagos
+      </button>
+    }
+    @if (auth.can('Inventory', 'Edit')) {
+      <button
+        type="button"
+        [class.on]="section() === 'inventory'"
+        [attr.aria-current]="section() === 'inventory' ? 'page' : null"
+        (click)="section.set('inventory')"
+      >
+        <svg [lucideIcon]="icons.box" aria-hidden="true"></svg> Inventario
+      </button>
+    }
+  </nav>
+  }
+  <div [attr.id]="technical() ? 'technical-panel' : null" [attr.role]="technical() ? 'tabpanel' : null"
+    [attr.aria-labelledby]="technical() ? 'technical-tab-' + activeTab() : null">
+  @if (section() === 'orders') {
+    @if (canManageService()) {
+      <section class="card mb-4">
+        <header class="card-hd"><h2 class="m-0 text-base font-semibold">Enfoque del taller</h2></header>
+        <div class="card-bd">
+          <label class="field"><span>Equipos que atiende la empresa</span>
+            <select class="input" [ngModel]="preferences().workshopFocus ?? 'General'" (ngModelChange)="preferences.update(value => ({ ...value, workshopFocus: $event }))">
+              <option value="General">Taller multimarca y de varios equipos</option>
+              <option value="Mobile">Celulares y tablets</option>
+              <option value="Computing">Computadoras</option>
+            </select>
+          </label>
+          <p class="muted small">Los equipos de la especialidad aparecen primero al registrar una recepción.</p>
+          <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="saveWorkshopFocus()">Guardar enfoque</button>
+        </div>
+      </section>
+    }
+    @if (rulesDraft(); as rules) {
+      <div class="grid gap-4 lg:grid-cols-2">
+        <section class="card">
+          <div class="card-hd"><svg [lucideIcon]="icons.clipboard" aria-hidden="true"></svg><h2>Garantía y aprobación</h2></div>
+          <div class="card-bd grid gap-4">
+            <label class="field">Garantía predeterminada (días)
+              <input type="number" class="input" min="0" max="3650" [ngModel]="rules.garantiaDiasDefault" (ngModelChange)="updateRule('garantiaDiasDefault', $event)" />
+            </label>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" role="switch" [ngModel]="rules.permiteRepararSinAprobacion" (ngModelChange)="updateRule('permiteRepararSinAprobacion', $event)" />
+              Permitir reparar sin aprobación del cliente
+            </label>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-hd"><svg [lucideIcon]="icons.bell" aria-hidden="true"></svg><h2>Alertas de atraso en el tablero</h2></div>
+          <div class="card-bd grid gap-4">
+            <label class="field">Ámbar desde (días)
+              <input type="number" class="input" min="1" max="364" aria-describedby="threshold-help" [ngModel]="rules.umbralAmbarDias" (ngModelChange)="updateRule('umbralAmbarDias', $event)" />
+            </label>
+            <label class="field">Rojo desde (días)
+              <input type="number" class="input" min="2" max="365" aria-describedby="threshold-help" [ngModel]="rules.umbralRojoDias" (ngModelChange)="updateRule('umbralRojoDias', $event)" />
+            </label>
+            <small id="threshold-help">El umbral rojo debe ser mayor que el ámbar.</small>
+            @if (rulesValid()) {
+              <div class="technical-thresholds" aria-hidden="true">
+                <span [style.flex-grow]="rules.umbralAmbarDias" style="--tone-solid: var(--color-line)"></span>
+                <span [style.flex-grow]="rules.umbralRojoDias - rules.umbralAmbarDias" data-tone="amber"></span>
+                <span [style.flex-grow]="rules.umbralRojoDias / 2" data-tone="red"></span>
+              </div>
+            } @else {
+              <p role="alert" class="text-err">Revisa los umbrales y los días de garantía.</p>
+            }
+          </div>
+          <div class="card-bd border-t border-line">
+            @if (rulesError()) { <p class="text-err" role="alert">{{ rulesError() }}</p> }
+            <button type="button" class="btn btn-secondary" [disabled]="busy() || !rulesValid()" (click)="saveRules()">Guardar reglas de órdenes</button>
+          </div>
+        </section>
+      </div>
+    } @else if (orderRules.error()) {
+      <nx-load-error message="No pudimos cargar las reglas de las órdenes."><button type="button" class="btn btn-secondary" (click)="orderRules.reload()">Reintentar</button></nx-load-error>
+    } @else { <nx-loading /> }
+  }
+  @if (section() === 'inventory') {
+    <nx-inventory-settings />
+  }
+  @if (section() === 'sources' ? sources() : null; as source) {
+    <section class="card mb-4">
+      <div class="card-hd">
+        <svg [lucideIcon]="icons.file" class="size-5 text-brand" aria-hidden="true"></svg>
+        <h2 class="m-0 text-base font-semibold">Fuentes de información</h2>
+      </div>
+      <div class="card-bd grid gap-4 sm:grid-cols-2">
+        <div class="field">
+          <label for="customer-source">Datos de clientes</label>
+          <select
+            id="customer-source"
+            class="input"
+            [(ngModel)]="source.customers"
+            [disabled]="!canEdit() || busy()"
+          >
+            <option value="Manual">Registro manual en Nexo</option>
+            <option value="FileImport">Importación desde CSV</option>
+          </select>
+          @if (source.customers === 'FileImport' && canEdit()) {
+            <label for="customer-csv">Cargar CSV de clientes</label>
+            <div class="flex flex-wrap gap-2">
+              <input
+                #customerCsv
+                id="customer-csv"
+                class="input flex-1"
+                type="file"
+                accept=".csv,text/csv"
+                [disabled]="busy()"
+                (change)="feedback.set(null)"
+              />
+              <button
+                type="button"
+                class="btn btn-secondary"
+                [disabled]="busy() || !customerCsv.files?.length"
+                (click)="importFile('customers', customerCsv)"
+              >
+                Importar CSV
+              </button>
+            </div>
+            <small class="muted"
+              >Columnas obligatorias: nombre e identificación. Si la identificación ya existe, se
+              actualiza el cliente.</small
+            >
+          }
+        </div>
+        <div class="field">
+          <label for="product-source">Datos de productos</label>
+          <select
+            id="product-source"
+            class="input"
+            [(ngModel)]="source.products"
+            [disabled]="!canEdit() || busy()"
+          >
+            <option value="Manual">Registro manual en Nexo</option>
+            <option value="FileImport">Importar CSV de Excel o Google Sheets (Drive)</option>
+          </select>
+          @if (source.products === 'FileImport' && canEdit()) {
+            <label for="product-csv">Cargar CSV de productos</label>
+            <div class="flex flex-wrap gap-2">
+              <input
+                #productCsv
+                id="product-csv"
+                class="input flex-1"
+                type="file"
+                accept=".csv,text/csv"
+                [disabled]="busy()"
+                (change)="feedback.set(null)"
+              />
+              <button
+                type="button"
+                class="btn btn-secondary"
+                [disabled]="busy() || !productCsv.files?.length"
+                (click)="importFile('products', productCsv)"
+              >
+                Importar CSV
+              </button>
+            </div>
+            <small class="muted"
+              >Exporta la hoja a CSV desde Excel o Google Sheets (Drive). Incluye código, nombre, costo y precio. Si el código ya existe, se
+              actualiza el producto.</small
+            >
+          }
+        </div>
+        @if (feedback(); as feedback) {
+          <div class="col-span-full" role="status">
+            <b>{{ feedback.label }}:</b> {{ feedback.result.created }} nuevos,
+            {{ feedback.result.updated }} actualizados.
+            @if (feedback.result.errors.length) {
+              <details class="mt-2">
+                <summary>{{ feedback.result.errors.length }} filas por revisar</summary>
+                <ul>
+                  @for (error of feedback.result.errors; track error.row) {
+                    <li>Fila {{ error.row }}: {{ error.message }}</li>
+                  }
+                </ul>
+              </details>
+            }
+          </div>
+        }
+      </div>
+      @if (canEdit()) {
+        <div class="flex justify-end border-t border-line px-5 py-3">
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="saveSources()">
+            Guardar fuentes
+          </button>
+        </div>
+      }
+    </section>
+  }
+
+  @if (section() === 'ticket' ? ticket() : null; as draft) {
+    <section class="grid gap-4 lg:grid-cols-2">
+      <div class="card">
+        <div class="card-hd">
+          <svg [lucideIcon]="icons.receipt" class="size-5 text-brand" aria-hidden="true"></svg>
+          <h2 class="m-0 text-base font-semibold">Plantilla del comprobante de ingreso</h2>
+        </div>
+        <div class="card-bd grid gap-4">
+          <div class="field">
+            <label for="ticket-title">Título</label
+            ><input
+              id="ticket-title"
+              class="input"
+              maxlength="120"
+              [ngModel]="draft.title"
+              (ngModelChange)="updateTicket('title', $event)"
+              [disabled]="!canEdit() || busy()"
+            />
+          </div>
+          <div class="field">
+            <label for="ticket-notes">Condiciones y notas para el cliente</label
+            ><textarea
+              id="ticket-notes"
+              class="input"
+              maxlength="2000"
+              [ngModel]="draft.importantNotes"
+              (ngModelChange)="updateTicket('importantNotes', $event)"
+              [disabled]="!canEdit() || busy()"
+            ></textarea>
+          </div>
+          <div class="field">
+            <label for="ticket-footer">Pie del comprobante</label
+            ><textarea
+              id="ticket-footer"
+              class="input"
+              maxlength="500"
+              [ngModel]="draft.footer ?? ''"
+              (ngModelChange)="updateTicket('footer', $event)"
+              [disabled]="!canEdit() || busy()"
+            ></textarea>
+          </div>
+          <div class="field">
+            <label for="ticket-copies">Copias</label>
+            <select
+              id="ticket-copies"
+              class="input"
+              [ngModel]="draft.copies"
+              (ngModelChange)="updateTicket('copies', $event)"
+              [disabled]="!canEdit() || busy()"
+            >
+              <option [ngValue]="1">Una hoja completa</option>
+              <option [ngValue]="2">Hoja dividida: cliente y empresa</option>
+            </select>
+          </div>
+          @if (technical()) {
+
+
+            <fieldset class="form-section">
+              <legend>Imagen para el comprobante</legend>
+              <div class="field">
+                <label for="ticket-image">Logo del comprobante</label>
+                <input
+                  #logoFile
+                  id="ticket-image"
+                  class="input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  (change)="chooseLogo(logoFile)"
+                  [disabled]="busy()"
+                />
+                <small class="muted"
+                  >PNG, JPG o WebP, hasta 300 KB. Sin imagen propia se usa el logo de la
+                  empresa.</small
+                >
+              </div>
+              @if (preferences().ticketLogo) {
+                <button
+                  type="button"
+                  class="btn btn-secondary mt-3"
+                  (click)="setLogo(null)"
+                  [disabled]="busy()"
+                >
+                  Usar logo de la empresa
+                </button>
+              }
+            </fieldset>
+          }
+          <fieldset class="grid gap-2">
+            <legend class="field-label mb-2">Incluir en la impresión</legend>
+            <label class="flex items-center gap-2"
+              ><input
+                type="checkbox"
+                [ngModel]="draft.showLogo"
+                (ngModelChange)="updateTicket('showLogo', $event)"
+                [disabled]="!canEdit() || busy()"
+              />
+              Logo de la empresa</label
+            >
+            <label class="flex items-center gap-2"
+              ><input
+                type="checkbox"
+                [ngModel]="draft.showSignatures"
+                (ngModelChange)="updateTicket('showSignatures', $event)"
+                [disabled]="!canEdit() || busy()"
+              />
+              Espacios para firmas</label
+            >
+            <label class="flex items-center gap-2"
+              ><input
+                type="checkbox"
+                [ngModel]="draft.showPrices"
+                (ngModelChange)="updateTicket('showPrices', $event)"
+                [disabled]="!canEdit() || busy()"
+              />
+              Valores y anticipo</label
+            >
+          </fieldset>
+        </div>
+        @if (canEdit()) {
+          <div class="flex justify-end border-t border-line px-5 py-3">
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="busy() || !draft.title.trim()"
+              (click)="saveTicket()"
+            >
+              {{ technical() ? 'Guardar configuración técnica' : 'Guardar plantilla' }}
+            </button>
+          </div>
+        }
+      </div>
+      <div class="card min-w-0">
+        <div class="card-hd">
+          <h2 class="m-0 text-base font-semibold">Vista previa con datos de ejemplo</h2>
+        </div>
+        <div class="card-bd">
+          @if (preview(); as profile) {
+            @if (technical()) {
+              <div class="field mb-3">
+                <label for="preview-device">Equipo de ejemplo</label>
+                <select
+                  id="preview-device"
+                  class="input"
+                  [ngModel]="previewDevice()"
+                  (ngModelChange)="previewDevice.set($event)"
+                >
+                  @for (device of deviceTypes; track device) {
+                    <option [value]="device">{{ device }}</option>
+                  }
+                </select>
+              </div>
+            }
+            <nx-service-ticket [profile]="profile" [sampleDeviceType]="previewDevice()" />
+          }
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (section() === 'reminders' && canManageService()) {
+    <section class="grid gap-4 lg:grid-cols-2">
+      <div class="card">
+        <div class="card-hd">
+          <h2 class="m-0 text-base font-semibold">Recordatorio para retirar equipos</h2>
+        </div>
+        <div class="card-bd grid gap-4">
+          <div class="flex flex-wrap gap-2" aria-label="Plantillas de recordatorio">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              (click)="chooseReminder('friendly')"
+              [disabled]="busy()"
+            >
+              Usar plantilla cordial
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              (click)="chooseReminder('brief')"
+              [disabled]="busy()"
+            >
+              Usar plantilla breve
+            </button>
+          </div>
+          <div class="field">
+            <label for="reminder-subject">Asunto</label
+            ><input
+              id="reminder-subject"
+              class="input"
+              maxlength="140"
+              [ngModel]="reminder().subject"
+              (ngModelChange)="updateReminder('subject', $event)"
+              [disabled]="busy()"
+            />
+          </div>
+          <div class="field">
+            <label for="reminder-body">Mensaje</label
+            ><textarea
+              id="reminder-body"
+              class="input"
+              maxlength="1500"
+              rows="5"
+              [ngModel]="reminder().body"
+              (ngModelChange)="updateReminder('body', $event)"
+              [disabled]="busy()"
+            ></textarea>
+          </div>
+          <p class="small muted m-0">
+            Datos que se completan al enviar:
+            @for (token of tokens; track token) {
+              <code class="mr-2">{{ token }}</code>
+            }
+          </p>
+        </div>
+        <div class="flex justify-end border-t border-line px-5 py-3">
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="busy() || !reminder().subject.trim() || !reminder().body.trim()"
+            (click)="saveReminder()"
+          >
+            Guardar recordatorio
+          </button>
+        </div>
+      </div>
+      <div class="card min-w-0">
+        <div class="card-hd">
+          <h2 class="m-0 text-base font-semibold">Vista previa del correo</h2>
+        </div>
+        <div class="card-bd">
+          @if (company(); as profile) {
+            <nx-pickup-reminder-preview [profile]="profile" [subject]="renderExample(reminder().subject)" [body]="renderExample(reminder().body)" />
+          }
+          <p class="small muted mb-0">Desde una orden lista para retiro puedes copiar el mensaje con los datos reales para enviarlo por WhatsApp.</p>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (section() === 'payments' && canManageService()) {
+    <div class="grid items-start gap-4 lg:grid-cols-2">
+    <section class="card">
+      <div class="card-hd"><h2 class="m-0 text-base font-semibold">Tarifas de revisión</h2></div>
+      <div class="card-bd">
+            <fieldset class="form-section">
+              <legend>Tarifa general y por tipo de equipo</legend>
+              <div class="field">
+                <label for="general-fee">Tarifa general (USD)</label>
+                <input
+                  id="general-fee"
+                  class="input"
+                  type="number"
+                  min="0"
+                  max="999999.99"
+                  step="0.01"
+                  [ngModel]="preferences().generalReviewFee"
+                  (ngModelChange)="setGeneralFee($event)"
+                  [disabled]="busy() || !canManageService()"
+                />
+                <small class="muted"
+                  >Se usa si el tipo de equipo no tiene tarifa propia. Déjala vacía para que quede
+                  por confirmar.</small
+                >
+              </div>
+              <datalist id="technical-device-types">
+                @for (device of deviceTypes; track device) {
+                  <option [value]="device">{{ device }}</option>
+                }
+              </datalist>
+              @for (fee of preferences().deviceFees; track $index; let row = $index) {
+                <div
+                  class="mt-3 grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(90px,130px)_auto]"
+                >
+                  <div class="field">
+                    <label [for]="'fee-device-' + row">Tipo de equipo</label>
+                    <input
+                      [id]="'fee-device-' + row"
+                      class="input"
+                      list="technical-device-types"
+                      maxlength="60"
+                      [ngModel]="fee.deviceType"
+                      (ngModelChange)="updateFee(row, { deviceType: $event })"
+                      [disabled]="busy() || !canManageService()"
+                    />
+                  </div>
+                  <div class="field">
+                    <label [for]="'fee-value-' + row">Tarifa (USD)</label>
+                    <input
+                      [id]="'fee-value-' + row"
+                      class="input"
+                      type="number"
+                      min="0"
+                      max="999999.99"
+                      step="0.01"
+                      [ngModel]="fee.amount"
+                      (ngModelChange)="updateFee(row, { amount: $event })"
+                      [disabled]="busy() || !canManageService()"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    aria-label="Quitar tarifa"
+                    (click)="removeFee(row)"
+                    [disabled]="busy() || !canManageService()"
+                  >
+                    <svg [lucideIcon]="icons.trash" aria-hidden="true"></svg>
+                  </button>
+                </div>
+              }
+              <button
+                type="button"
+                class="btn btn-secondary mt-3"
+                (click)="addFee()"
+                [disabled]="busy() || preferences().deviceFees.length >= 50"
+              >
+                <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg> Agregar tarifa por equipo
+              </button>
+              @if (!feesValid()) {
+                <p class="text-err">
+                  Completa los importes y registra cada tipo de equipo una sola vez.
+                </p>
+              }
+            </fieldset>
+      </div>
+      <div class="flex justify-end border-t border-line px-5 py-3">
+        <button type="button" class="btn btn-primary" [disabled]="busy() || !feesValid()" (click)="saveFees()">Guardar tarifas</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-hd">
+        <h2 class="m-0 text-base font-semibold">Formas de pago en recepción de equipos</h2>
+      </div>
+      <div class="card-bd">
+        <p class="muted mt-0">
+          Elige las formas de pago que el equipo puede registrar al recibir un anticipo o el pago
+          completo.
+        </p>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          @for (method of paymentOptions; track method) {
+            <label class="check mb-0"
+              ><input
+                type="checkbox"
+                [ngModel]="paymentMethods().includes(method)"
+                (ngModelChange)="togglePayment(method, $event)"
+                [disabled]="busy()"
+              /><b>{{ method }}</b></label
+            >
+          }
+        </div>
+      </div>
+      <div class="flex justify-end border-t border-line px-5 py-3">
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="busy() || !paymentMethods().length"
+          (click)="savePayments()"
+        >
+          Guardar formas de pago
+        </button>
+      </div>
+    </section>
+    </div>
+  }
+  </div>
+}

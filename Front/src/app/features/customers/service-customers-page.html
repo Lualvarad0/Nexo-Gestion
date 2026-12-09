@@ -1,0 +1,262 @@
+﻿<div class="directory" [inert]="!!customerId()">
+  <header class="directory-heading">
+    <div class="directory-title">
+      <span class="directory-title-icon"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg></span>
+      <div>
+        <h1>Clientes</h1>
+        <p>Directorio e historial de servicio técnico</p>
+      </div>
+    </div>
+    <div class="directory-actions">
+      @if (canCreate()) {
+        <button type="button" class="btn btn-secondary icon-action" aria-label="Importar" title="Importar" (click)="importing.set(true)">
+          <svg [lucideIcon]="icons.upload" aria-hidden="true"></svg><span>Importar</span>
+        </button>
+      }
+      <button type="button" class="btn btn-secondary icon-action" aria-label="Exportar" title="Exportar" [disabled]="exporting()" (click)="export()">
+        <svg [lucideIcon]="icons.download" aria-hidden="true"></svg><span>Exportar</span>
+      </button>
+      @if (canCreate()) {
+        <button type="button" class="btn directory-soft new-customer" (click)="startCreate()">
+          <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nuevo cliente
+        </button>
+      }
+    </div>
+  </header>
+
+  <section class="directory-metrics" aria-label="Indicadores de clientes">
+    @for (metric of metrics; track metric.key) {
+      <button type="button" class="directory-metric" [attr.data-tone]="metric.tone"
+        [attr.aria-pressed]="request().filtro === metric.filter" (click)="filter(metric.filter)">
+        <span class="metric-icon"><svg [lucideIcon]="metric.icon" aria-hidden="true"></svg></span>
+        <span class="metric-label">
+          <strong>{{ summary.hasValue() ? summary.value()[metric.key] : '—' }}</strong>
+          {{ metric.label }}
+        </span>
+      </button>
+    }
+  </section>
+
+  <section class="card directory-card" aria-label="Directorio de clientes">
+    <div class="directory-toolbar">
+      <label class="directory-search">
+        <span class="sr-only">Buscar clientes</span>
+        <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+        <input #searchField class="input" type="search" maxlength="160" placeholder="Nombre, cédula, RUC o teléfono"
+          aria-keyshortcuts="/" [value]="search()" (input)="inputSearch($any($event.target).value)" />
+      </label>
+      <div class="directory-segment" role="group" aria-label="Tipo de cliente">
+        @for (type of types; track type.id) {
+          <button type="button" [attr.aria-pressed]="request().tipo === type.id"
+            (click)="navigate({ tipo: type.id, pagina: 1 })">{{ type.label }}</button>
+        }
+      </div>
+      <label class="directory-sort">
+        <span class="sr-only">Orden de clientes</span>
+        <select class="input" [ngModel]="request().orden" (ngModelChange)="navigate({ orden: $event, pagina: 1 })">
+          @for (order of sorts; track order.id) { <option [value]="order.id">{{ order.label }}</option> }
+        </select>
+      </label>
+      @if (customers.hasValue()) {
+        @let total = customers.value().total;
+        <span class="directory-count" aria-live="polite">{{ total }} {{ total === 1 ? 'cliente' : 'clientes' }}</span>
+      }
+    </div>
+
+    @if (customers.error()) {
+      <nx-empty [icon]="icons.error" title="No pudimos cargar el directorio">
+        <button type="button" class="btn btn-secondary" (click)="reload()">Reintentar</button>
+      </nx-empty>
+    } @else if (!customers.hasValue()) {
+      <div class="directory-skeletons" role="status" aria-label="Cargando clientes">
+        @for (row of skeleton; track row) {
+          <div class="directory-skeleton"><span></span><i></i><i></i><i></i></div>
+        }
+      </div>
+    } @else {
+      @let result = customers.value();
+      @if (result.items.length) {
+        <div class="directory-desktop">
+          <table class="directory-table">
+            <colgroup><col class="col-client" /><col class="col-id" /><col class="col-contact" />
+              <col class="col-workshop compact-hidden" /><col class="col-service" /><col class="col-since compact-hidden" /><col class="col-actions" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="request().orden === 'az' ? 'ascending' : request().orden === 'za' ? 'descending' : null">
+                  <button type="button" class="sort-name" (click)="navigate({ orden: request().orden === 'az' ? 'za' : 'az', pagina: 1 })">
+                    Cliente <svg [lucideIcon]="icons.sort" aria-hidden="true"></svg>
+                  </button>
+                </th>
+                <th scope="col">Identificación</th><th scope="col">Contacto</th>
+                <th scope="col" class="compact-hidden">En taller</th><th scope="col">Último servicio</th>
+                <th scope="col" class="compact-hidden">Cliente desde</th><th scope="col" class="right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (customer of result.items; track customer.id) {
+                <tr #customerRow tabindex="0" [attr.aria-label]="'Abrir ficha de ' + customer.nombre" (click)="rowClick(customer, $event)"
+                  (keydown.enter)="rowKey(customer, $event)">
+                  <td>
+                    <div class="customer-person">
+                      <span class="customer-avatar" [attr.data-tone]="avatarTone(customer.id)" aria-hidden="true">{{ initials(customer.nombre) }}</span>
+                      <span class="min-w-0">
+                        <strong class="block truncate" [title]="customer.nombre">{{ customer.nombre }}</strong>
+                        <span class="subtext">{{ customer.tipo === 'Legal' ? 'Empresa' : 'Persona' }}</span>
+                      </span>
+                    </div>
+                  </td>
+                  <td><span class="mono block truncate">{{ customer.identificacion }}</span>
+                    <span class="directory-pill" [attr.data-tone]="customer.tipoIdentificacion === 'RUC' ? 'violet' : null">{{ customer.tipoIdentificacion }}</span>
+                  </td>
+                  <td>
+                    @if (customer.telefono || customer.correo) {
+                      @if (customer.telefono) { <span class="block truncate" [title]="customer.telefono">{{ customer.telefono }}</span> }
+                      @if (customer.correo) { <span class="subtext truncate" [title]="customer.correo">{{ customer.correo }}</span> }
+                    } @else {
+                      <span class="muted small">Sin contacto</span>
+                      @if (canEdit()) {
+                        <span aria-hidden="true"> · </span><button class="text-action small" type="button" (click)="show(customer, $event, 'telefono')">Agregar</button>
+                      }
+                    }
+                  </td>
+                  <td class="compact-hidden">
+                    @if (customer.equiposEnTaller) {
+                      <span class="directory-pill" data-tone="amber"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg>
+                        {{ customer.equiposEnTaller }} {{ customer.equiposEnTaller === 1 ? 'equipo' : 'equipos' }}
+                      </span>
+                    } @else { <span class="muted">—</span> }
+                  </td>
+                  <td>
+                    @if (customer.ultimoServicio; as service) {
+                      <span class="directory-pill" [attr.data-tone]="tones[service.estado]">{{ statuses[service.estado].label }}</span>
+                      <span class="subtext">{{ relativeDate(service.fecha) }}</span>
+                    } @else { <span class="muted small">Sin servicios</span> }
+                  </td>
+                  <td class="compact-hidden small">{{ customer.creadoEn | date:'dd/MM/yyyy':'-0500' }}</td>
+                  <td>
+                    <div class="row-actions">
+                      @if (whatsapp(customer.telefono); as link) {
+                        <a class="icon-btn row-icon" [href]="link" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
+                          <svg [lucideIcon]="icons.whatsapp" aria-hidden="true"></svg>
+                        </a>
+                      }
+                      @if (canCreate()) {
+                        <a class="icon-btn row-icon" routerLink="/app/servicio/recepcion" [queryParams]="{ cliente: customer.id }"
+                          aria-label="Nueva orden" title="Nueva orden"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg></a>
+                      }
+                      <button class="icon-btn row-icon" type="button" [cdkMenuTriggerFor]="actions" aria-label="Más acciones" title="Más acciones">
+                        <svg [lucideIcon]="icons.more" aria-hidden="true"></svg>
+                      </button>
+                      <ng-template #actions>
+                        <div cdkMenu class="menu-panel">
+                          @if (canEdit()) {
+                            <button type="button" cdkMenuItem (cdkMenuItemTriggered)="show(customer, customerRow, 'all')"><svg [lucideIcon]="icons.edit" aria-hidden="true"></svg>Editar</button>
+                          }
+                          <button type="button" cdkMenuItem (cdkMenuItemTriggered)="show(customer, customerRow, null, true)"><svg [lucideIcon]="icons.clipboard" aria-hidden="true"></svg>Ver órdenes</button>
+                          <button type="button" cdkMenuItem (cdkMenuItemTriggered)="copyIdentification(customer.identificacion)">
+                            <svg [lucideIcon]="icons.file" aria-hidden="true"></svg>Copiar identificación
+                          </button>
+                          @if (canEdit()) {
+                            <button type="button" cdkMenuItem (cdkMenuItemTriggered)="requestDeactivate(customer)" class="text-err">
+                              <svg [lucideIcon]="icons.ban" aria-hidden="true"></svg>Desactivar
+                            </button>
+                          }
+                        </div>
+                      </ng-template>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="directory-mobile">
+          @for (customer of result.items; track customer.id) {
+            <button type="button" class="mobile-customer" (click)="show(customer, $event)">
+              <span class="customer-avatar" [attr.data-tone]="avatarTone(customer.id)" aria-hidden="true">{{ initials(customer.nombre) }}</span>
+              <span class="mobile-customer-info">
+                <strong class="truncate">{{ customer.nombre }}</strong>
+                <span class="subtext"><span class="mono">{{ customer.identificacion }}</span> · {{ customer.tipo === 'Legal' ? 'Empresa' : 'Persona' }}</span>
+                <span class="subtext">{{ customer.telefono || (customer.correo ? 'Sin teléfono' : 'Sin contacto') }}</span>
+                <span class="mobile-pills">
+                  @if (customer.equiposEnTaller) { <span class="directory-pill" data-tone="amber">{{ customer.equiposEnTaller }} en taller</span> }
+                  @if (customer.ultimoServicio; as service) {
+                    <span class="directory-pill" [attr.data-tone]="tones[service.estado]">{{ statuses[service.estado].label }}</span>
+                  }
+                </span>
+              </span>
+              <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>
+            </button>
+          }
+        </div>
+      } @else {
+        <nx-empty [icon]="icons.users" title="No hay clientes que coincidan">
+          @if (canCreate() && request().q.trim(); as term) {
+            <button type="button" class="btn directory-soft empty-action" (click)="startCreate(term)">Crear «{{ term }}»</button>
+          }
+        </nx-empty>
+      }
+
+      @if (result.total) {
+        <footer class="directory-footer">
+          <span class="small muted">{{ (result.pagina - 1) * result.tamano + 1 }}–{{ (result.pagina - 1) * result.tamano + result.items.length }} de {{ result.total }}</span>
+          <label class="page-size">
+            <span>Filas por página</span>
+            <select class="input" [ngModel]="result.tamano" (ngModelChange)="changeSize($event)">
+              @for (size of sizes; track size) { <option [ngValue]="size">{{ size }}</option> }
+            </select>
+          </label>
+          <nav class="pagination" aria-label="Páginas del directorio">
+            <button type="button" class="icon-btn" aria-label="Página anterior" [disabled]="result.pagina <= 1"
+              (click)="navigate({ pagina: result.pagina - 1 })"><svg [lucideIcon]="icons.chevronLeft" aria-hidden="true"></svg></button>
+            @for (page of pages(); track page) {
+              @if (page === 'start' || page === 'end') { <span aria-hidden="true">…</span> }
+              @else {
+                <button type="button" [attr.aria-label]="'Página ' + page" [attr.aria-current]="result.pagina === page ? 'page' : null"
+                  (click)="navigate({ pagina: page })">{{ page }}</button>
+              }
+            }
+            <button type="button" class="icon-btn" aria-label="Página siguiente" [disabled]="result.pagina * result.tamano >= result.total"
+              (click)="navigate({ pagina: result.pagina + 1 })"><svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg></button>
+          </nav>
+        </footer>
+      }
+    }
+  </section>
+</div>
+
+@if (customerId(); as id) {
+  <nx-customer-drawer [id]="id" [canEdit]="canEdit()" [canCreateOrder]="canCreate()" [edit]="editTarget()" [showOrders]="showOrders()"
+    (closed)="closeDrawer()" (changed)="reload()" />
+}
+@if (importing()) { <nx-directory-import (closed)="importing.set(false)" (imported)="reload()" /> }
+@if (createDraft(); as draft) {
+  <nx-modal title="Nuevo cliente" (closed)="busy() || createDraft.set(null)">
+    <form id="directory-create" class="form-grid" (ngSubmit)="create()">
+      <label class="field full">Nombre o razón social<input class="input" name="nombre" [(ngModel)]="draft.nombre" required maxlength="160" cdkFocusInitial /></label>
+      <label class="field">Identificación<input class="input mono" name="identificacion" [(ngModel)]="draft.identificacion" required inputmode="numeric" pattern="[0-9]{10}([0-9]{3})?" maxlength="13" /></label>
+      <label class="field">Tipo<select class="input" name="tipo" [(ngModel)]="draft.tipo"><option value="Natural">Persona</option><option value="Legal">Empresa</option></select></label>
+      <label class="field">Teléfono<input class="input" type="tel" name="telefono" [(ngModel)]="draft.telefono" maxlength="40" /></label>
+      <label class="field">Correo<input class="input" type="email" name="correo" [(ngModel)]="draft.correo" maxlength="256" /></label>
+      <label class="field full">Dirección<input class="input" name="direccion" [(ngModel)]="draft.direccion" maxlength="250" /></label>
+      @if (actionError()) { <p class="field-error full" role="alert">{{ actionError() }}</p> }
+    </form>
+    <ng-container footer>
+      <button type="button" class="btn btn-secondary" (click)="createDraft.set(null)" [disabled]="busy()">Cancelar</button>
+      <button type="submit" class="btn directory-soft" form="directory-create" [disabled]="busy()">Guardar cliente</button>
+    </ng-container>
+  </nx-modal>
+}
+@if (deactivateTarget(); as customer) {
+  <nx-modal title="Desactivar cliente" (closed)="busy() || deactivateTarget.set(null)">
+    <p><strong>{{ customer.nombre }}</strong> dejará de aparecer en el directorio activo. El historial de sus órdenes se conserva.</p>
+    @if (actionError()) { <p class="field-error" role="alert">{{ actionError() }}</p> }
+    <ng-container footer>
+      <button type="button" class="btn btn-secondary" (click)="deactivateTarget.set(null)" [disabled]="busy()">Cancelar</button>
+      <button type="button" class="btn btn-secondary text-err" (click)="deactivate()" [disabled]="busy()">Desactivar</button>
+    </ng-container>
+  </nx-modal>
+}
+

@@ -1,0 +1,124 @@
+import type { CompanyRole } from '../auth';
+
+export type CompanyStatus = 'Pending' | 'Active' | 'Suspended' | 'Archived';
+export type BusinessActivity = 'MobileRepair' | 'ComputerRepair' | 'ElectronicsRetail' | 'FieldServices' | 'Other';
+export const BUSINESS_ACTIVITIES: Record<BusinessActivity, string> = {
+  MobileRepair: 'Reparación de celulares',
+  ComputerRepair: 'Soporte informático',
+  ElectronicsRetail: 'Venta de electrónica',
+  FieldServices: 'Servicios en sitio',
+  Other: 'Otra actividad',
+};
+
+export type CompanyPlan = 'Basic' | 'Professional' | 'Enterprise';
+
+export type InventoryMode = 'OwnLocations' | 'ThirdPartyWarehouse' | 'Mixed';
+
+export type OwnerInvitationState = 'NotSent' | 'Pending' | 'Accepted' | 'Expired' | 'Revoked';
+
+export type AuditCategory =
+  'Administrative' | 'SupportAccess' | 'Suspension' | 'Reactivation' | 'DataChange' | 'Security';
+
+export interface CompanyItem {
+  id: string;
+  name: string;
+  legalName: string;
+  slug: string;
+  country: string;
+  plan: CompanyPlan;
+  status: CompanyStatus;
+  statusReason: string | null;
+  ownerName: string;
+  ownerEmail: string;
+  createdAt: string;
+  users: number;
+  userLimit: number | null;
+  pendingInvitations: number;
+  activity?: BusinessActivity | null;
+  planAssignedAt?: string | null;
+  invitation: OwnerInvitationState;
+  invitationSentAt: string | null;
+  invitationExpiresAt: string | null;
+  inventoryMode: InventoryMode;
+}
+
+export interface CompanyInviter {
+  inviterId: string | null;
+  inviterName: string;
+  peopleCount: number;
+  invitations: {
+    id: string;
+    fullName: string;
+    email: string;
+    kind: 'Owner' | 'Member';
+    role: string;
+    sentAt: string;
+    acceptedAt: string | null;
+    status: Exclude<OwnerInvitationState, 'NotSent'>;
+  }[];
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  userName: string;
+  action: string;
+  description: string;
+  category: AuditCategory;
+  companyId: string | null;
+  companySlug: string | null;
+  companyName?: string | null;
+}
+
+export interface PlatformDashboard {
+  active: number;
+  pending: number;
+  suspended: number;
+  users: number;
+  createdPerMonth: { year: number; month: number; count: number }[];
+  recentActions: AuditEntry[];
+  expiredInvitations: CompanyItem[];
+}
+export interface EmailCheck {
+  email: string;
+  valid: boolean;
+  status: 'Valid' | 'Malformed' | 'DomainNotFound' | 'NoMailServer' | 'Unverifiable';
+  message: string | null;
+}
+
+export interface CreateCompany {
+  activity?: BusinessActivity | null;
+  name: string;
+  legalName: string;
+  contactName: string;
+  contactEmail: string;
+  country: string;
+  inventoryMode: InventoryMode;
+  operatorName: string | null;
+  operatorTaxId: string | null;
+  operatorContact: string | null;
+  slug: string;
+  plan: CompanyPlan;
+}
+
+export interface SlugAvailability {
+  slug: string;
+  available: boolean;
+  suggestion: string;
+}
+
+export interface UpdateCompany {
+  activity?: BusinessActivity | null;
+  name: string;
+  legalName: string;
+  contactEmail: string;
+  country: string;
+  plan: CompanyPlan;
+}
+
+export interface SendOwnerInvitation {
+  fullName: string;
+  email: string;
+  role: CompanyRole;
+  message: string | null;
+}

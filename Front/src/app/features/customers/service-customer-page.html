@@ -1,0 +1,71 @@
+<a class="btn btn-sm btn-ghost mb-2 self-start" routerLink="/app/clientes-servicio"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Clientes</a>
+@if (history.isLoading() && !history.hasValue()) {
+  <nx-loading />
+} @else if (history.error()) {
+  <nx-load-error message="No pudimos cargar el historial del cliente."><button type="button" class="btn btn-sm btn-secondary" (click)="history.reload()">Reintentar</button></nx-load-error>
+} @else if (history.value(); as record) {
+  <section class="card mb-4 flex flex-wrap items-center gap-4 p-5">
+    <div class="grid size-16 shrink-0 place-items-center rounded-2xl bg-brand/10 text-2xl font-bold text-brand" aria-hidden="true">{{ record.customer.name.slice(0, 2).toUpperCase() }}</div>
+    <div class="min-w-0 flex-1">
+      <p class="small muted m-0">Ficha de cliente</p>
+      <h1 class="m-0 text-2xl font-bold break-words">{{ record.customer.name }}</h1>
+      <p class="mono small muted m-0">{{ record.customer.idNumber }}</p>
+    </div>
+    <dl class="m-0 flex flex-wrap gap-x-5 gap-y-2 max-sm:w-full">
+      <div><dt class="small muted">Cliente desde</dt><dd class="m-0 font-semibold">{{ record.customer.createdAt | date: 'dd/MM/yyyy' }}</dd></div>
+      <div><dt class="small muted">Primer ingreso</dt><dd class="m-0 font-semibold">{{ (record.orders.at(-1)?.receivedAt | date: 'dd/MM/yyyy') || 'Sin ingresos' }}</dd></div>
+      <div><dt class="small muted">Órdenes</dt><dd class="m-0 font-semibold">{{ record.orders.length }}</dd></div>
+    </dl>
+  </section>
+  <div class="mb-4 grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+    <section class="card">
+      <div class="card-hd"><h3>Contacto</h3></div>
+      <div class="card-bd grid gap-3">
+        <div class="flex items-start gap-2"><svg [lucideIcon]="icons.phone" class="size-4 shrink-0 text-brand" aria-hidden="true"></svg>
+          <div><div class="small muted">Teléfono</div>
+            @if (record.customer.phone; as phone) { <a [href]="'tel:' + phone">{{ phone }}</a> } @else { <span>Sin teléfono</span> }
+          </div>
+        </div>
+        <div class="flex items-start gap-2"><svg [lucideIcon]="icons.mail" class="size-4 shrink-0 text-brand" aria-hidden="true"></svg>
+          <div class="min-w-0 break-words"><div class="small muted">Correo</div>
+            @if (record.customer.email; as email) { <a [href]="'mailto:' + email">{{ email }}</a> } @else { <span>Sin correo</span> }
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-hd"><h3>Ubicación</h3></div>
+      <div class="card-bd flex flex-col items-start gap-3">
+        <div class="flex items-start gap-2"><svg [lucideIcon]="icons.pin" class="size-4 shrink-0 text-brand" aria-hidden="true"></svg>
+          <span>{{ location()?.address || 'Sin dirección ni ciudad registrada' }}</span>
+        </div>
+        @if (location(); as place) {
+          <a class="btn btn-sm btn-secondary" [href]="place.url" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>
+        }
+      </div>
+    </section>
+  </div>
+  <section class="card">
+    <div class="card-hd"><h3>Historial de servicio técnico</h3><span class="end small muted">Más recientes primero</span></div>
+    @if (record.orders.length) {
+      <div class="table-wrap border-0">
+        <table class="data stack">
+          <thead><tr><th>Orden</th><th>Ingreso</th><th>Equipo</th><th>Problema</th><th>Estado</th></tr></thead>
+          <tbody>
+            @for (order of record.orders; track order.id) {
+              <tr>
+                <td data-label="Orden" class="mono"><a [routerLink]="['/app/servicio/ordenes', order.id]">{{ order.code }}</a></td>
+                <td data-label="Ingreso">{{ order.receivedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td data-label="Equipo">{{ order.device }}</td>
+                <td data-label="Problema">{{ order.issue }}</td>
+                <td data-label="Estado"><nx-status [look]="statuses[order.status]" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <nx-empty [icon]="icons.wrench" title="Sin equipos ingresados" />
+    }
+  </section>
+}

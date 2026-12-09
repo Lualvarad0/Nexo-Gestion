@@ -1,0 +1,52 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
+using Nexo.Application.Common;
+using Nexo.Infrastructure.Identity;
+
+namespace Nexo.Api.Identity;
+
+internal sealed record ProfileChannel(bool InApp, bool Email, bool WhatsApp);
+internal sealed record ProfileNotificationOptions(Dictionary<string, ProfileChannel> Channels, bool Quiet, string Start, string End);
+
+internal static class ProfileNotificationEndpoints
+{
+    private static readonly string[] Events =
+        ["visit", "order", "quote", "support", "tool", "kit", "summary"];
+
+    public static void MapProfileNotifications(this RouteGroupBuilder group)
+    {
+        group.MapGet("/notificaciones", async (UserManager<AppUser> users, ICurrentUser current) =>
+        {
+            var user = await Find(users, current);
+            if (user is null) return Results.Unauthorized();
+            var options = user.ProfileNotifications is { } stored
+                ? JsonSerializer.Deserialize<ProfileNotificationOptions>(stored)
+                : null;
+            return Results.Ok(options ?? Defaults(user.EmailNotifications));
+        });
+        group.MapPut("/notificaciones", async (ProfileNotificationOptions options, UserManager<AppUser> users, ICurrentUser current) =>
+        {
+            var user = await Find(users, current);
+            if (user is null) return Results.Unauthorized();
+            if (options.Channels is null || options.Channels.Count != Events.Length ||
+                Events.Any(key => !options.Channels.TryGetValue(key, out var channel) || channel is null) ||
+                !TimeOnly.TryParseExact(options.Start, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) ||
+                !TimeOnly.TryParseExact(options.End, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) ||
+                options.Quiet && start == end)
+                return Results.Problem(statusCode: 400, detail: "Revisa los canales y las horas del modo No molestar.");
+            user.ProfileNotifications = JsonSerializer.Serialize(options);
+            var saved = await users.UpdateAsync(user);
+            return saved.Succeeded ? Results.Ok(options) :
+                Results.Problem(statusCode: 409, detail: "Tu perfil cambió. Vuelve a cargarlo antes de guardar.");
+        });
+    }
+
+    private static ProfileNotificationOptions Defaults(bool email) => new(
+        Events.ToDictionary(key => key, key => new ProfileChannel(key != "summary",
+            email && key is "visit" or "order" or "support" or "summary", false)),
+        false, "20:00", "07:00");
+
+    private static Task<AppUser?> Find(UserManager<AppUser> users, ICurrentUser current) =>
+        current.UserId is { } id ? users.FindByIdAsync(id.ToString()) : Task.FromResult<AppUser?>(null);
+}

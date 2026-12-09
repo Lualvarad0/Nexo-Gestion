@@ -1,0 +1,150 @@
+:host {
+  display: block;
+}
+.mat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.mat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mat-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.mat-head p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--color-ink-2);
+}
+.mat-type {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 240px;
+}
+.mat-search {
+  position: relative;
+}
+.mat-results {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 32px rgb(16 24 40 / 12%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow: auto;
+}
+.mat-results li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+.mat-results li:hover {
+  background: var(--color-muted);
+}
+.mat-results .grow {
+  flex: 1;
+  min-width: 180px;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.step-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.step-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.step-input {
+  width: 76px;
+  text-align: center;
+}
+.mat-sum {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--color-muted);
+}
+.mat-sum div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+}
+.mat-sum dt {
+  color: var(--color-ink-2);
+}
+.mat-sum dd {
+  margin: 0;
+  font-weight: 600;
+}
+.mat-sum .total {
+  border-top: 1px solid var(--color-line);
+  padding-top: 6px;
+  font-size: 15px;
+}
+.mat-sum .total dt {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.mat-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mat-empty {
+  padding: 8px 0;
+}
+
+@media (max-width: 767px) {
+  .mat {
+    padding: 12px;
+  }
+  .mat-type {
+    min-width: 100%;
+  }
+  .step-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .step-input {
+    font-size: 16px;
+    height: 44px;
+  }
+  .mat-actions .btn {
+    flex: 1;
+  }
+}
+@media (max-width: 767px) {
+  .mat input,
+  .mat select {
+    font-size: 16px;
+  }
+}

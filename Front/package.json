@@ -1,0 +1,49 @@
+{
+  "name": "nexo-web",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "lint": "ng lint",
+    "e2e": "playwright test"
+  },
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@angular/cdk": "22.3.0",
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@angular/router": "22.3.2",
+    "@angular/service-worker": "22.3.2",
+    "@lucide/angular": "1.85.0",
+    "@microsoft/signalr": "^10.0.11",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.0",
+    "@angular/cli": "22.3.0",
+    "@angular/compiler-cli": "22.3.2",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/postcss": "4.3.5",
+    "angular-eslint": "22.8.0",
+    "eslint": "10.16.0",
+    "jsdom": "31.0.1",
+    "postcss": "8.5.34",
+    "prettier": "3.10.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": "26.14.0"
+  }
+}

@@ -1,0 +1,51 @@
+.company-wizard { width: min(100%, 960px); margin-inline: auto; }
+.wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 0;
+  margin: 0 0 16px;
+  list-style: none;
+}
+.wizard-steps li {
+  display: grid;
+  position: relative;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  text-align: center;
+  color: var(--color-ink-2);
+  font-size: 12px;
+}
+.wizard-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: calc(50% + 22px);
+  width: calc(100% - 44px);
+  border-top: 1px solid var(--color-line);
+}
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-surface);
+  font-weight: 600;
+}
+.step-number svg { width: 16px; height: 16px; }
+.wizard-steps .complete .step-number { background: var(--color-ok-50); color: var(--color-ok); }
+.wizard-steps [aria-current] { color: var(--color-brand); font-weight: 700; }
+.wizard-steps [aria-current] .step-number { color: white; background: var(--color-brand); border-color: var(--color-brand); }
+.wizard-body { padding: clamp(16px, 3vw, 28px); }
+.wizard-heading { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--color-line); }
+.wizard-heading span { color: var(--color-brand); font-size: 12px; font-weight: 600; }
+.wizard-heading h2 { margin: 4px 0; font-size: 20px; }
+.wizard-heading p { margin: 0; color: var(--color-ink-2); }
+.wizard-footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid var(--color-line); }
+@media (max-width: 767px) {
+  .step-label { display: none; }
+  .wizard-footer { padding-inline: 16px; }
+  .wizard-footer .btn { min-height: 44px; flex: 1 1 auto; }
+}

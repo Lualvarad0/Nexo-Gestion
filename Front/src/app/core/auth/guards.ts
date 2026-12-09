@@ -1,0 +1,183 @@
+﻿import { inject } from '@angular/core';
+import { CanActivateFn, PRIMARY_OUTLET, RedirectCommand, Router, UrlTree } from '@angular/router';
+import type { Module, PermissionAction } from '../../interfaces/auth';
+import { AuthStore } from './auth-store';
+import { readProfileWork } from './work-preferences';
+import { Toaster } from '../../shared/ui';
+
+const returnNavigation = Symbol('returnNavigation');
+
+function initialPath(auth: AuthStore, chooseWorkspace = false): string {
+  if (auth.isPlatformAdmin()) return '/plataforma/panel';
+  if (auth.session()?.countOnly) return '/conteo-asignado';
+  if (
+    !auth.workspace() ||
+    (chooseWorkspace && (auth.session()?.workspaces.length ?? 0) > 1 && !auth.support())
+  )
+    return '/espacios';
+  const home = readProfileWork(auth.user()?.id)?.home;
+  if (home === 'servicio-tecnico' && auth.can('Service')) return '/app/servicio-tecnico';
+  if (home === 'visitas' && (auth.can('Visits') || auth.can('Service'))) return '/app/visitas';
+  return auth.can('Home') ? '/app/inicio' : '/app/sin-acceso';
+}
+
+export function postLoginDestination(router: Router, auth: AuthStore, value: string | undefined) {
+  if (auth.session()?.countOnly) return { url: '/conteo-asignado', options: { replaceUrl: true } };
+  const target = safeReturnUrl(router, value);
+  return target
+    ? { url: target, options: { replaceUrl: true, info: returnNavigation } }
+    : { url: initialPath(auth, true), options: { replaceUrl: true } };
+}
+
+function safeReturnUrl(router: Router, value: string | undefined): UrlTree | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\p{Cc}\s\\]/u.test(value))
+    return null;
+  const tree = router.parseUrl(value);
+  const primary = tree.root.children[PRIMARY_OUTLET];
+  if (!primary || Object.keys(tree.root.children).length !== 1 || primary.hasChildren())
+    return null;
+  const segments = primary.segments;
+  if (
+    segments.some(
+      ({ path, parameters }) =>
+        !path ||
+        path === '.' ||
+        path === '..' ||
+        /[/\\?#%;\p{Cc}\s]/u.test(path) ||
+        Object.keys(parameters).length > 0,
+    )
+  )
+    return null;
+  const area = segments[0]?.path;
+  return area === 'app' || area === 'plataforma' ||
+    (area === 'admin' && segments[1]?.path === 'soporte' && segments.length <= 3) ||
+    (area === 'espacios' && segments.length === 1)
+    ? tree
+    : null;
+}
+
+function returnFallback(router: Router, auth: AuthStore): RedirectCommand | null {
+  return router.currentNavigation()?.extras.info === returnNavigation
+    ? new RedirectCommand(router.parseUrl(initialPath(auth, true)), {
+        replaceUrl: true,
+        info: null,
+      })
+    : null;
+}
+
+export const upcomingReturnGuard: CanActivateFn = async (route) => {
+  const router = inject(Router);
+  const auth = inject(AuthStore);
+  if (router.currentNavigation()?.extras.info !== returnNavigation) return true;
+  const { COMPANY_NAV } = await import('../navigation');
+  const module = COMPANY_NAV.find(
+    (item) => item.path === route.paramMap.get('module') && item.upcoming,
+  );
+  if (module?.modules.some((permission) => auth.can(permission))) return true;
+  return returnFallback(router, auth) ?? false;
+};
+
+export const notFoundReturnGuard: CanActivateFn = () =>
+  returnFallback(inject(Router), inject(AuthStore)) ?? true;
+
+async function ensureSession(auth: AuthStore): Promise<boolean> {
+  if (auth.status() === 'unknown' || auth.tokenExpired()) await auth.refresh();
+  return auth.status() === 'authenticated';
+}
+
+export const authGuard: CanActivateFn = async (_, state) => {
+  const auth = inject(AuthStore);
+  const router = inject(Router);
+  if (await ensureSession(auth)) {
+    if (auth.session()?.countOnly && state.url.split(/[?#]/)[0] !== '/conteo-asignado') return router.parseUrl('/conteo-asignado');
+    return true;
+  }
+  const volver = router.currentNavigation()?.trigger === 'popstate' ? undefined : state.url;
+  const motivo = auth.consumeSessionEnd();
+  return new RedirectCommand(
+    router.createUrlTree(['/ingresar'], { queryParams: { volver, motivo } }),
+    { replaceUrl: true },
+  );
+};
+
+export const anonymousGuard: CanActivateFn = async (route) => {
+  const auth = inject(AuthStore);
+  const router = inject(Router);
+  if (!(await ensureSession(auth))) {
+    const motivo = auth.consumeSessionEnd();
+    return motivo
+      ? new RedirectCommand(
+          router.createUrlTree(['/ingresar'], { queryParams: { ...route.queryParams, motivo } }),
+          { replaceUrl: true },
+        )
+      : true;
+  }
+  return new RedirectCommand(router.parseUrl(initialPath(auth)), { replaceUrl: true });
+};
+
+/** Área de empresa: requiere un espacio activo. El superadministrador va a su panel. */
+export const workspaceGuard: CanActivateFn = async () => {
+  const auth = inject(AuthStore);
+  const router = inject(Router);
+  // Los guardas de una ruta corren en paralelo: espera a que la sesión se haya recuperado.
+  if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  if (auth.workspace()) return true;
+  return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
+};
+
+export function canManageTechnicalSettings(auth: AuthStore): boolean {
+  const role = auth.workspace()?.role;
+  return !auth.support() && (role === 'CompanyAdmin' || role === 'CompanyOwner');
+}
+
+export const serviceCustomersGuard: CanActivateFn = () => {
+  const auth = inject(AuthStore);
+  if (auth.workspace()?.role === 'Technician' && auth.can('Service')) return true;
+  const router = inject(Router);
+  return returnFallback(router, auth) ?? new RedirectCommand(router.parseUrl('/app/sin-acceso'), { skipLocationChange: true });
+};
+
+export const technicalSettingsGuard: CanActivateFn = () => {
+  const auth = inject(AuthStore);
+  if (canManageTechnicalSettings(auth)) return true;
+  const router = inject(Router);
+  inject(Toaster).show('No tienes permiso para ver la configuración', 'err');
+  return new RedirectCommand(router.parseUrl(auth.can('Home') ? '/app/inicio' : '/app/sin-acceso'), { replaceUrl: true });
+};
+
+export const platformGuard: CanActivateFn = async () => {
+  const auth = inject(AuthStore);
+  const router = inject(Router);
+  if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  if (auth.isPlatformAdmin()) return true;
+  return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
+};
+
+/**
+ * Sin permiso «Ver» del módulo se muestra «No tienes acceso» en la misma dirección (sin cambiar la URL).
+ * La API vuelve a validar cada llamada.
+ */
+export function permissionGuard(...modules: Module[]): CanActivateFn {
+  return () => {
+    const auth = inject(AuthStore);
+    if (modules.some((m) => auth.can(m, 'View'))) return true;
+    const router = inject(Router);
+    return (
+      returnFallback(router, auth) ??
+      new RedirectCommand(router.parseUrl('/app/sin-acceso'), { skipLocationChange: true })
+    );
+  };
+}
+
+/** Exige una acción concreta (por ejemplo, «Crear» para registrar una venta). */
+export function actionGuard(module: Module, action: PermissionAction): CanActivateFn {
+  return () => {
+    const auth = inject(AuthStore);
+    if (auth.can(module, action)) return true;
+    const router = inject(Router);
+    return (
+      returnFallback(router, auth) ??
+      new RedirectCommand(router.parseUrl('/app/sin-acceso'), { skipLocationChange: true })
+    );
+  };
+}

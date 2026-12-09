@@ -1,0 +1,180 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using FluentValidation;
+using Hangfire;
+using Microsoft.AspNetCore.HttpOverrides;
+using Nexo.Api.Common;
+using Nexo.Api.Identity;
+using Nexo.Api.Modules;
+using Nexo.Application.Common;
+using Nexo.Infrastructure;
+using Nexo.Infrastructure.Persistence;
+using Nexo.Infrastructure.Services;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Scalar.AspNetCore;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddScoped<Nexo.Application.Search.GlobalSearch>();
+builder.Services.AddScoped<Nexo.Application.Support.TicketService>();
+builder.Services.AddScoped<Nexo.Application.Support.IAgentesSoporte, SupportAgents>();
+builder.Services.AddScoped<SupportEvents>();
+builder.Services.AddSignalR();
+builder.Services.AddHttpClient<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.WhatsAppProfilePhoneSender>(http =>
+    http.Timeout = TimeSpan.FromSeconds(12));
+builder.Services.AddScoped<Nexo.Application.Service.EquipmentIntakeService>();
+builder.Services.AddScoped<Nexo.Application.Visits.FieldVisits>();
+builder.Services.AddScoped<Nexo.Application.Service.ServiceBoard>();
+builder.Services.AddScoped<Nexo.Application.Service.IntakeReceipts>();
+builder.Services.AddScoped<Nexo.Application.Service.IIntakeTransaction, IntakeTransaction>();
+builder.Services.AddSingleton<Nexo.Application.Service.IIntakeCryptography, IntakeCryptography>();
+builder.Services.AddSingleton<Nexo.Application.Service.IIntakeImages, IntakeImages>();
+builder.Services.AddSingleton<Nexo.Application.Service.IIntakeSharing, IntakeSharing>();
+builder.Services.AddSingleton<Nexo.Application.Service.IIntakeReceiptRenderer, IntakePdf>();
+builder.Services.AddScoped<Nexo.Application.Customers.CustomerDirectory>();
+builder.Services.AddScoped<Nexo.Application.Customers.DirectoryImport>();
+
+builder.Host.UseSerilog((context, services, logger) => logger
+    .ReadFrom.Configuration(context.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext()
+    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture));
+
+ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("es");
+
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    o.SerializerOptions.Converters.Add(new Nexo.Api.Common.TrimmedDecimalConverter());
+});
+
+builder.Services.AddExceptionHandler<ConflictExceptionHandler>();
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = context =>
+{
+    var status = context.ProblemDetails.Status ?? context.HttpContext.Response.StatusCode;
+    if (context.ProblemDetails.Extensions.ContainsKey("code")) return;
+    context.ProblemDetails.Title = SpanishProblemTitles.For(status);
+    context.ProblemDetails.Detail ??= SpanishProblemTitles.Detail(status);
+    if (status >= 500) context.ProblemDetails.Detail = SpanishProblemTitles.Detail(500);
+});
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy(AuthEndpoints.LoginRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10),
+            Window = TimeSpan.FromMinutes(1),
+        }));
+});
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(allowedOrigins)
+    .WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Authorization", "Content-Type", "X-Client-Type").AllowCredentials()));
+
+builder.Services.AddHealthChecks().AddDbContextCheck<NexoDbContext>("database");
+builder.Services.AddOpenApi();
+
+var otlp = builder.Configuration["OpenTelemetry:Endpoint"];
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService("nexo-gestion-api"))
+    .WithTracing(t =>
+    {
+        t.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation();
+        if (!string.IsNullOrWhiteSpace(otlp)) t.AddOtlpExporter(e => e.Endpoint = new Uri(otlp));
+    })
+    .WithMetrics(m =>
+    {
+        m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation();
+        if (!string.IsNullOrWhiteSpace(otlp)) m.AddOtlpExporter(e => e.Endpoint = new Uri(otlp));
+    });
+
+var app = builder.Build();
+
+// Detrás de nginx: respeta X-Forwarded-For/Proto para la IP real (límite de intentos) y el esquema HTTPS.
+// La API no publica puertos: solo la alcanza el proxy de la misma red, por eso se confía en él.
+var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+forwarded.KnownIPNetworks.Clear();
+forwarded.KnownProxies.Clear();
+app.UseForwardedHeaders(forwarded);
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing") && app.Configuration.GetValue("Https:Redirect", true))
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.XFrameOptions = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    headers["Cross-Origin-Opener-Policy"] = "same-origin";
+    if (!context.Request.Path.StartsWithSegments("/scalar"))
+        headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+    await next();
+});
+
+app.UseSerilogRequestLogging();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference(o => o.WithTitle("Nexo Gestión API"));
+}
+
+app.MapHealthChecks("/health");
+
+var api = app.MapGroup("/api/v1");
+api.MapAuth();
+api.MapProfile();
+app.MapGroup("/api/perfil").WithTags("Mi perfil").RequireAuthorization().MapProfileExtras();
+api.MapPlatform();
+api.MapCatalog();
+api.MapService();
+api.MapTools();
+api.MapInventory();
+api.MapCustomers();
+api.MapPurchasing();
+api.MapCustomerOrders();
+api.MapSales();
+api.MapVisits();
+api.MapCalendar();
+api.MapTeam();
+api.MapSettings();
+app.MapGlobalSearch();
+app.MapTicketSupport();
+app.MapCustomerDirectory();
+app.MapEquipmentIntake();
+app.MapFieldVisits();
+app.MapInventario();
+app.MapServiceBoard();
+
+await DatabaseInitializer.InitializeAsync(app.Services);
+
+if (app.Configuration.GetValue("Hangfire:Enabled", true))
+{
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Application.Support.CloseResolvedTicketsJob>(
+        Nexo.Application.Support.CloseResolvedTicketsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ExpireInvitationsJob>(
+        ExpireInvitationsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+}
+
+app.Run();
+
+public partial class Program;

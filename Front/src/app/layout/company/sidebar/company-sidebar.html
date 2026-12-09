@@ -1,0 +1,180 @@
+﻿@let ws = auth.workspace();
+@let user = auth.user();
+<aside class="side" [class.rail]="collapsed()" aria-label="Menú principal">
+  @if (!mobile()) {
+    <button type="button" class="rail-handle" [attr.aria-expanded]="!collapsed()"
+      [attr.aria-label]="collapsed() ? 'Expandir menú' : 'Contraer menú'"
+      aria-keyshortcuts="Control+B Meta+B" (click)="toggleRequested.emit()">
+      <svg [lucideIcon]="collapsed() ? icons.chevronRight : icons.chevronLeft" aria-hidden="true"></svg>
+    </button>
+  }
+  <div class="side-brand">
+    @if (ws) {
+    <button
+      type="button"
+      class="ws-btn"
+      [cdkMenuTriggerFor]="companyMenu"
+      [disabled]="!!auth.support()"
+      aria-label="Cambiar de empresa"
+    >
+        <nx-company-logo [initials]="ws.logoInitials" [background]="ws.logoBackground" />
+        @if (!collapsed()) {
+          <span class="identity">
+            <span class="truncate font-semibold">{{ ws.name }}</span>
+            <span class="secondary truncate">{{ ws.roleName }}</span>
+          </span>
+          <svg [lucideIcon]="icons.chevronDown" class="size-4 text-nav-text" aria-hidden="true"></svg>
+        }
+    </button>
+    }
+    @if (mobile()) {
+      <button type="button" class="side-button" cdkFocusInitial aria-label="Cerrar menú" (click)="closeRequested.emit()">
+        <svg [lucideIcon]="icons.close" aria-hidden="true"></svg>
+      </button>
+    }
+  </div>
+  <nav class="nav" aria-label="Navegación principal">
+    @for (group of groups(); track group.label) {
+      <div class="nav-group">
+        @if (!collapsed()) {
+          <p class="group-label">{{ group.label }}</p>
+        }
+        @for (item of group.items; track item.route) {
+          @let countValue = count(item.route);
+          <a
+            [routerLink]="['/app', item.route]"
+            routerLinkActive="on"
+            ariaCurrentWhenActive="page"
+            [attr.aria-label]="collapsed() ? item.label + (countValue ? ' (' + countValue + ')' : '') : null"
+            (click)="onLinkClick($event)"
+          >
+            <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>
+            @if (collapsed()) {
+              <span class="rail-tooltip" aria-hidden="true">{{ item.label }}</span>
+            } @else {
+              <span class="truncate">{{ item.label }}</span>
+            }
+            @if (countValue) { <span class="nav-count">{{ countValue }}</span> }
+          </a>
+        }
+      </div>
+    }
+  </nav>
+  <div class="side-flex">
+    @if (collapsed()) {
+      <a class="day-rail side-button" routerLink="/app/inicio" aria-label="Mi día">
+        <svg [lucideIcon]="sun" aria-hidden="true"></svg>
+        @if (data.pickups(); as pickups) { <span class="nav-count">{{ pickups }}</span> }
+        <span class="rail-tooltip" aria-hidden="true">Mi día</span>
+      </a>
+    } @else {
+      <section class="day-card" aria-label="Mi día">
+        <p class="day-title"><svg [lucideIcon]="sun" aria-hidden="true"></svg>Mi día</p>
+        <p class="secondary truncate">{{ data.dateLabel() }}</p>
+        <p class="day-next">
+          {{ data.todaysVisits().length === 0 ? 'Sin visitas hoy' : data.todaysVisits().length === 1 ? '1 visita' : data.todaysVisits().length + ' visitas' }}
+        </p>
+        @if (data.nextVisit(); as visit) {
+          <p class="truncate" [title]="visit.cliente">{{ visit.hora.slice(0, 5) }} · {{ visit.cliente }}</p>
+          <p class="secondary truncate" [title]="visit.descripcion">{{ visit.descripcion }}</p>
+        }
+        <div class="day-counters">
+          @if (data.ready() !== undefined) { <span><strong>{{ data.ready() }}</strong> Listos para entregar</span> }
+          @if (data.pickups() !== undefined) { <span><strong>{{ data.pickups() }}</strong> Por retirar</span> }
+        </div>
+      </section>
+      @if (showRecents() && data.recent().length) {
+        <section class="recent" nxCompleteRows aria-label="Recientes">
+          <p class="group-label">Recientes</p>
+          @for (item of data.recent(); track item.route) {
+            <a data-fit-row [routerLink]="item.route" [title]="item.label" (click)="onLinkClick($event)">
+              <svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>
+              <span class="truncate">{{ item.label }}</span>
+            </a>
+          }
+        </section>
+      }
+    }
+  </div>
+  @if (support.available()) {
+    <section class="support-links" aria-label="Soporte">
+      @if (!collapsed()) { <p class="group-label">Soporte</p> }
+      <a class="side-button" routerLink="/app/soporte" [queryParams]="{ ayuda: true }" aria-label="Centro de ayuda" (click)="onLinkClick($event)">
+        <svg [lucideIcon]="icons.help" aria-hidden="true"></svg>
+        @if (collapsed()) { <span class="rail-tooltip" aria-hidden="true">Centro de ayuda</span> }
+        @else { <span class="truncate">Centro de ayuda</span> }
+      </a>
+      <a class="side-button report-link" routerLink="/app/soporte" [queryParams]="{ nuevo: true, origen: origin() }"
+        aria-label="Reportar un problema" (click)="onLinkClick($event)">
+        <svg [lucideIcon]="icons.error" aria-hidden="true"></svg>
+        @if (collapsed()) { <span class="rail-tooltip" aria-hidden="true">Reportar un problema</span> }
+        @else { <span class="truncate">Reportar un problema</span> }
+      </a>
+      <a class="side-button" routerLink="/app/soporte" routerLinkActive="on" ariaCurrentWhenActive="page"
+        [attr.aria-label]="support.unread() ? 'Mis tickets (' + support.unread() + ' pendientes)' : 'Mis tickets'"
+        (click)="onLinkClick($event)">
+        <svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>
+        @if (collapsed()) { <span class="rail-tooltip" aria-hidden="true">Mis tickets</span> }
+        @else { <span class="truncate">Mis tickets</span> }
+        @if (support.unread(); as unread) { <span class="nav-count support-count">{{ unread }}</span> }
+      </a>
+    </section>
+  }
+  <div class="side-foot">
+    @if (user) {
+      <button #accountTrigger type="button" class="user-card account-trigger" aria-label="Menú de cuenta"
+        [cdkMenuTriggerFor]="accountMenu" [cdkMenuPosition]="accountPosition()">
+        <span class="user-avatar" aria-hidden="true">@if (user.photo; as photo) { <img [src]="photo" alt="" /> } @else { {{ user.initials }} }</span>
+        @if (!collapsed()) {
+          <span class="identity">
+            <span class="truncate font-semibold">{{ user.fullName }}</span>
+            <span class="secondary truncate">{{ ws?.roleName }} · {{ ws?.name }}</span>
+          </span>
+          <svg class="account-chevron" [lucideIcon]="icons.chevronDown" aria-hidden="true"></svg>
+        }
+      </button>
+      <ng-template #accountMenu>
+        <div class="menu-panel account-menu" cdkMenu aria-label="Cuenta"
+          [style.width.px]="collapsed() ? 260 : accountTrigger.offsetWidth">
+          <div class="account-summary">
+            <span class="account-avatar" aria-hidden="true">@if (user.photo; as photo) { <img [src]="photo" alt="" /> } @else { {{ user.initials }} }</span>
+            <div><strong>{{ user.fullName }}</strong><small>{{ user.email }}</small>
+              <small class="account-role" [attr.data-tone]="companyAdmin() ? 'violet' : 'blue'">{{ ws?.roleName }} · {{ ws?.name }}</small>
+            </div>
+          </div>
+          <a cdkMenuItem routerLink="/app/perfil" routerLinkActive="account-current" ariaCurrentWhenActive="page" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>Mi perfil</a>
+          <a cdkMenuItem routerLink="/app/perfil/preferencias" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg>Preferencias</a>
+          <a *nxSiRol="administratorRoles" cdkMenuItem routerLink="/app/configuracion" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg>Datos y módulos de la empresa</a>
+          <a *nxSiRol="administratorRoles" cdkMenuItem routerLink="/app/configuracion/servicio-tecnico" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg>Configuración de la empresa</a>
+          <button cdkMenuItem type="button" aria-keyshortcuts="?" (cdkMenuItemTriggered)="shortcuts()"><svg [lucideIcon]="icons.help" aria-hidden="true"></svg>Atajos de teclado <kbd>?</kbd></button>
+          <hr />
+          <button cdkMenuItem type="button" class="account-logout" (cdkMenuItemTriggered)="logout()"><svg [lucideIcon]="icons.logout" aria-hidden="true"></svg>Cerrar sesión</button>
+        </div>
+      </ng-template>
+    }
+  </div>
+</aside>
+
+<ng-template #companyMenu>
+  <div class="menu-panel" cdkMenu>
+    <p class="small muted m-0 px-2 py-1">Tus espacios de trabajo</p>
+    @for (w of auth.session()?.workspaces; track w.id) {
+      <button
+        cdkMenuItem
+        [disabled]="w.status !== 'Active' || switching()"
+        (cdkMenuItemTriggered)="switchTo(w.id)"
+      >
+        <nx-company-logo [initials]="w.logoInitials" [background]="w.logoBackground" size="sm" />
+        <span class="min-w-0 flex-1"
+          ><b class="block truncate">{{ w.name }}</b
+          ><span class="small muted">{{
+            w.status === 'Active' ? w.roleName : 'Espacio suspendido'
+          }}</span></span
+        >
+        @if (w.id === ws?.id) {
+          <svg [lucideIcon]="icons.check" class="text-brand" aria-hidden="true"></svg>
+        }
+      </button>
+    }
+  </div>
+</ng-template>

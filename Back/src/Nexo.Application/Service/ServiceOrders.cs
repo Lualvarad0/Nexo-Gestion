@@ -1,0 +1,507 @@
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Nexo.Application.Common;
+using Nexo.Domain.Common;
+using Nexo.Domain.Customers;
+using Nexo.Domain.Identity;
+using Nexo.Domain.Service;
+
+namespace Nexo.Application.Service;
+
+public sealed record ServiceOrderListItem(
+    Guid Id, string Code, string DeviceType, string Brand, string Model, string SerialNumber, Guid CustomerId, string CustomerName,
+    Guid TechnicianId, string TechnicianName, ServiceOrderStatus Status, DateTimeOffset ReceivedAt, DateTimeOffset? DeliveredAt);
+
+public sealed record ServiceSummary(
+    int InProcess, int ReadyForDelivery, int DeliveredThisMonth, int MyOpen, int MyReady,
+    IReadOnlyDictionary<ServiceOrderStatus, int> ByStatus, IReadOnlyList<ServiceOrderListItem> MyOrders);
+
+public sealed record PersonRef(Guid Id, string Name);
+
+public sealed record NoteDto(string Text, DateTimeOffset At, string By);
+
+public sealed record StatusChangeDto(ServiceOrderStatus Status, DateTimeOffset At, string By);
+
+public sealed record PartDto(Guid ProductId, string Code, string Name, int Quantity);
+
+public sealed record AttachmentDto(Guid Id, string FileName, DateTimeOffset At, string By);
+
+public sealed record RequirementDto(string Key, string Title, string Description, bool Done);
+
+public sealed record CustomerDto(Guid Id, string Name, string IdNumber, string? Phone, string? Email, string? City);
+
+public sealed record ServiceOrderDetail(
+    Guid Id, string Code, ServiceOrderStatus Status, ServiceOrderStatus? NextStatus, CustomerDto Customer,
+    string DeviceType, string Brand, string Model, string SerialNumber, string Accessories, string Condition, string ReportedIssue,
+    DateTimeOffset ReceivedAt, PersonRef ReceivedBy, PersonRef Technician, string Diagnosis, string WorkPerformed, decimal ServiceCost,
+    DateTimeOffset? ReadyAt, DateTimeOffset? DeliveredAt, PersonRef? DeliveredBy, string? ReceiverName, string? ReceiverIdNumber,
+    DeliveryPayment? Payment, string? DeliveryNote, IReadOnlyList<NoteDto> Notes, IReadOnlyList<StatusChangeDto> StatusChanges,
+    IReadOnlyList<PartDto> Parts, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<RequirementDto> Requirements,
+    decimal? EstimatedCost, decimal AdvancePaid, string? AdvanceMethod, string? Observations, decimal ServiceValue, decimal Balance, decimal? ReviewFee);
+
+public sealed record ListServiceOrdersQuery(string? Search, ServiceOrderStatus? Status, Guid? TechnicianId, bool Mine, string? Serial);
+
+public sealed record GetServiceSummaryQuery;
+
+public sealed record GetServiceOrderQuery(Guid Id);
+
+public sealed record NewCustomerInput(string Name, string IdNumber, PersonType PersonType, string? Phone, string? Email, string? City);
+
+public sealed record ReceiveEquipmentCommand(
+    Guid? CustomerId, NewCustomerInput? NewCustomer, string DeviceType, string Brand, string Model, string SerialNumber,
+    string? Accessories, string? Condition, string ReportedIssue, Guid TechnicianId, Guid? BranchId,
+    decimal? EstimatedCost = null, decimal? AdvancePaid = null, string? AdvanceMethod = null, string? Observations = null);
+
+public sealed record UpdateServiceWorkCommand(string Diagnosis, string WorkPerformed, decimal ServiceCost)
+{
+    public Guid OrderId { get; init; }
+}
+
+public sealed record AdvanceServiceOrderCommand(ServiceOrderStatus Status)
+{
+    public Guid OrderId { get; init; }
+}
+
+public sealed record AddServiceNoteCommand(string Text)
+{
+    public Guid OrderId { get; init; }
+}
+
+public sealed record SendServicePickupReminderCommand(Guid OrderId);
+
+internal sealed class SendServicePickupReminderHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IEmailSender email, TimeProvider clock)
+    : IHandler<SendServicePickupReminderCommand, Done>
+{
+    public async Task<Result<Done>> Handle(SendServicePickupReminderCommand request, CancellationToken ct)
+    {
+        if (tenant.CompanyId is not { } companyId || user.UserId is not { } actor) return Guard.NoCompany;
+        var order = await db.ServiceOrders.SingleOrDefaultAsync(o => o.Id == request.OrderId, ct);
+        if (order is null) return Error.NotFound("service.not_found", "No encontramos la orden.");
+        if (order.Status != ServiceOrderStatus.ReadyForDelivery)
+            return Error.Conflict("service.not_ready", "El equipo debe estar listo y pendiente de retiro.");
+        var customer = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).SingleOrDefaultAsync(c => c.Id == order.CustomerId, ct);
+        if (customer is null || string.IsNullOrWhiteSpace(customer.Email))
+            return Error.Validation("service.customer_email", "El cliente no tiene un correo registrado.");
+        var company = await db.Companies.SingleAsync(c => c.Id == companyId, ct);
+        var template = company.ReadTechnicalPreferences().EffectiveReminder();
+        var values = new Dictionary<string, string>
+        {
+            ["cliente"] = customer.Name, ["equipo"] = string.Join(" ", new[] { order.DeviceType, order.Brand, order.Model }.Where(v => !string.IsNullOrWhiteSpace(v))),
+            ["orden"] = order.Code, ["empresa"] = company.Name,
+        };
+        string Render(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"[{](cliente|equipo|orden|empresa)[}]", m => values[m.Groups[1].Value]);
+        var subject = Render(template.Subject).Replace("\r", " ").Replace("\n", " ");
+        try
+        {
+            await email.SendAsync(new EmailMessage(customer.Email, subject, subject, [.. Render(template.Body).Split('\n')])
+            {
+                Brand = new EmailBrand(company.Name, company.LogoInitials, company.LogoBackground)
+                {
+                    Logo = company.LogoImage,
+                    LogoContentType = company.LogoContentType,
+                },
+                Preheader = $"{order.Code} · Equipo listo para retiro",
+                Footnote = string.Join(" · ", new[] { company.Address, company.City, company.Phone }
+                    .Where(value => !string.IsNullOrWhiteSpace(value))),
+                PropagateFailure = true,
+            }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Error.Conflict("service.reminder_failed", "No pudimos enviar el recordatorio por correo.");
+        }
+        var note = order.AddNote("Recordatorio de retiro enviado por correo.", actor, clock.GetUtcNow());
+        return await ServiceShared.SaveAsync(db, note, ct);
+    }
+}
+
+public sealed record AddServicePartCommand(Guid ProductId, int Quantity)
+{
+    public Guid OrderId { get; init; }
+}
+
+public sealed record AddServiceAttachmentCommand(string FileName)
+{
+    public Guid OrderId { get; init; }
+}
+
+public sealed record SetServiceCheckCommand(bool Done)
+{
+    public Guid OrderId { get; init; }
+    public string Key { get; init; } = "";
+}
+
+public sealed record DeliverServiceOrderCommand(
+    IReadOnlyList<string> CheckedKeys, string ReceiverName, string ReceiverIdNumber, DeliveryPayment Payment, string? Note)
+{
+    public Guid OrderId { get; init; }
+}
+
+public sealed record ServiceFormOptionsQuery;
+
+public sealed record ServiceFormOptions(
+    IReadOnlyList<PersonRef> Technicians, IReadOnlyList<CustomerDto> Customers, IReadOnlyList<PartOption> Parts,
+    IReadOnlyList<RequirementDto> DeliveryRequirements);
+
+public sealed record PartOption(Guid Id, string Code, string Name, string Category);
+
+internal static class ServiceShared
+{
+    public static Error NotFound => Error.NotFound("service.not_found", "No encontramos la orden de servicio.");
+
+    public static async Task<Result<ServiceOrder>> LoadAsync(IAppDbContext db, Guid id, CancellationToken ct)
+    {
+        var order = await db.ServiceOrders
+            .Include(o => o.Notes).Include(o => o.StatusChanges).Include(o => o.Parts)
+            .Include(o => o.Attachments).Include(o => o.Checks)
+            .FirstOrDefaultAsync(o => o.Id == id, ct);
+        return order is null ? NotFound : order;
+    }
+
+    public static async Task<Dictionary<Guid, string>> NamesAsync(IUserDirectory users, IEnumerable<Guid> ids, CancellationToken ct) =>
+        (await users.GetAsync(ids.Distinct(), ct)).ToDictionary(kv => kv.Key, kv => kv.Value.FullName);
+
+    public static string Name(this Dictionary<Guid, string> names, Guid id) => names.TryGetValue(id, out var n) ? n : "Usuario";
+
+    public static async Task<IReadOnlyList<ServiceOrderListItem>> ToListItemsAsync(IAppDbContext db, IUserDirectory users,
+        IReadOnlyList<ServiceOrder> orders, CancellationToken ct)
+    {
+        var customerIds = orders.Select(o => o.CustomerId).Distinct().ToList();
+        var customers = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).Where(c => customerIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+        var names = await NamesAsync(users, orders.Select(o => o.TechnicianUserId), ct);
+        return [.. orders.Select(o => new ServiceOrderListItem(o.Id, o.Code, o.DeviceType, o.Brand, o.Model, o.SerialNumber, o.CustomerId,
+            customers.GetValueOrDefault(o.CustomerId, "Cliente"), o.TechnicianUserId, names.Name(o.TechnicianUserId), o.Status,
+            o.ReceivedAt, o.DeliveredAt))];
+    }
+
+    public static CustomerDto ToDto(this Customer c) => new(c.Id, c.Name, c.IdNumber, c.Phone, c.Email, c.City);
+
+    public static async Task<Result<Done>> SaveAsync(IAppDbContext db, Result result, CancellationToken ct)
+    {
+        if (result.IsFailure) return result.Error!;
+        await db.SaveChangesAsync(ct);
+        return new Done();
+    }
+}
+
+internal sealed class ListServiceOrdersHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory users)
+    : IHandler<ListServiceOrdersQuery, IReadOnlyList<ServiceOrderListItem>>
+{
+    public async Task<Result<IReadOnlyList<ServiceOrderListItem>>> Handle(ListServiceOrdersQuery q, CancellationToken ct)
+    {
+        if (tenant.CompanyId is null) return Guard.NoCompany;
+        var query = db.ServiceOrders.AsNoTracking();
+        if (q.Status is { } status) query = query.Where(o => o.Status == status);
+        if (q.TechnicianId is { } tech) query = query.Where(o => o.TechnicianUserId == tech);
+        if (q.Mine && user.UserId is { } me) query = query.Where(o => o.TechnicianUserId == me);
+        if (!string.IsNullOrWhiteSpace(q.Serial))
+        {
+            var serial = q.Serial.Trim().ToLower();
+            query = query.Where(o => o.SerialNumber.ToLower().Contains(serial));
+        }
+        if (!string.IsNullOrWhiteSpace(q.Search))
+        {
+            var term = q.Search.Trim().ToLower();
+            var customerIds = db.Customers.Where(c => c.Name.ToLower().Contains(term)).Select(c => c.Id);
+            var number = term.StartsWith("st-", StringComparison.Ordinal) ? term[3..] : term;
+            query = query.Where(o => o.SerialNumber.ToLower().Contains(term) || o.Brand.ToLower().Contains(term) ||
+                                     o.Model.ToLower().Contains(term) || o.Number.ToString().Contains(number) ||
+                                     customerIds.Contains(o.CustomerId));
+        }
+
+        var orders = await query.OrderByDescending(o => o.ReceivedAt).Take(500).ToListAsync(ct);
+        return Result.Success(await ServiceShared.ToListItemsAsync(db, users, orders, ct));
+    }
+}
+
+internal sealed class GetServiceSummaryHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory users,
+    TimeProvider clock) : IHandler<GetServiceSummaryQuery, ServiceSummary>
+{
+    public async Task<Result<ServiceSummary>> Handle(GetServiceSummaryQuery q, CancellationToken ct)
+    {
+        if (tenant.CompanyId is null) return Guard.NoCompany;
+        var byStatus = await db.ServiceOrders.GroupBy(o => o.Status).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        foreach (var s in Enum.GetValues<ServiceOrderStatus>()) byStatus.TryAdd(s, 0);
+
+        var now = clock.GetUtcNow();
+        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var deliveredThisMonth = await db.ServiceOrders.CountAsync(o => o.DeliveredAt >= monthStart, ct);
+        var me = user.UserId ?? Guid.Empty;
+        var mine = await db.ServiceOrders.AsNoTracking()
+            .Where(o => o.TechnicianUserId == me && o.Status != ServiceOrderStatus.Delivered)
+            .OrderBy(o => o.ReceivedAt).ToListAsync(ct);
+
+        return new ServiceSummary(
+            byStatus.Where(kv => kv.Key != ServiceOrderStatus.Delivered).Sum(kv => kv.Value),
+            byStatus[ServiceOrderStatus.ReadyForDelivery], deliveredThisMonth,
+            mine.Count, mine.Count(o => o.Status == ServiceOrderStatus.ReadyForDelivery),
+            byStatus, await ServiceShared.ToListItemsAsync(db, users, mine, ct));
+    }
+}
+
+internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext tenant, IUserDirectory users)
+    : IHandler<GetServiceOrderQuery, ServiceOrderDetail>
+{
+    public async Task<Result<ServiceOrderDetail>> Handle(GetServiceOrderQuery q, CancellationToken ct)
+    {
+        if (tenant.CompanyId is null) return Guard.NoCompany;
+        var loaded = await ServiceShared.LoadAsync(db, q.Id, ct);
+        if (loaded.IsFailure) return loaded.Error!;
+        var o = loaded.Value;
+
+        var customer = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).FirstAsync(c => c.Id == o.CustomerId, ct);
+        var productIds = o.Parts.Select(p => p.ProductId).ToList();
+        var products = await db.Products.IgnoreQueryFilters(["SoftDelete"]).Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => (p.Code, p.Name), ct);
+        var requirements = await db.DeliveryRequirements.OrderBy(r => r.SortOrder).ToListAsync(ct);
+
+        var people = new[] { o.ReceivedByUserId, o.TechnicianUserId }
+            .Concat(o.Notes.Select(n => n.ByUserId)).Concat(o.StatusChanges.Select(s => s.ByUserId))
+            .Concat(o.Attachments.Select(a => a.ByUserId));
+        if (o.DeliveredByUserId is { } deliveredBy) people = people.Append(deliveredBy);
+        var names = await ServiceShared.NamesAsync(users, people, ct);
+        PersonRef Ref(Guid id) => new(id, names.Name(id));
+
+        return new ServiceOrderDetail(
+            o.Id, o.Code, o.Status, o.NextStatus, customer.ToDto(), o.DeviceType, o.Brand, o.Model, o.SerialNumber, o.Accessories,
+            o.Condition, o.ReportedIssue, o.ReceivedAt, Ref(o.ReceivedByUserId), Ref(o.TechnicianUserId), o.Diagnosis, o.WorkPerformed,
+            o.ServiceCost, o.ReadyAt, o.DeliveredAt, o.DeliveredByUserId is { } d ? Ref(d) : null, o.ReceiverName, o.ReceiverIdNumber,
+            o.Payment, o.DeliveryNote,
+            [.. o.Notes.OrderBy(n => n.At).Select(n => new NoteDto(n.Text, n.At, names.Name(n.ByUserId)))],
+            [.. o.StatusChanges.OrderBy(s => s.At).Select(s => new StatusChangeDto(s.Status, s.At, names.Name(s.ByUserId)))],
+            [.. o.Parts.Select(p => products.TryGetValue(p.ProductId, out var pr)
+                ? new PartDto(p.ProductId, pr.Code, pr.Name, p.Quantity)
+                : new PartDto(p.ProductId, "", "Repuesto", p.Quantity))],
+            [.. o.Attachments.OrderBy(a => a.At).Select(a => new AttachmentDto(a.Id, a.FileName, a.At, names.Name(a.ByUserId)))],
+            [.. requirements.Select(r => new RequirementDto(r.Key, r.Title, r.Description, o.Checks.Any(c => c.Key == r.Key)))],
+            o.EstimatedCost, o.AdvancePaid, o.AdvanceMethod, o.Observations, o.ServiceValue, o.Balance, o.ReviewFee);
+    }
+}
+
+internal sealed class ServiceFormOptionsHandler(IAppDbContext db, ITenantContext tenant, IUserDirectory users)
+    : IHandler<ServiceFormOptionsQuery, ServiceFormOptions>
+{
+    private static readonly CompanyRole[] TechnicianRoles = [CompanyRole.Technician, CompanyRole.Supervisor];
+    private static readonly string[] PartCategories = ["Repuestos", "Refrigerantes"];
+
+    public async Task<Result<ServiceFormOptions>> Handle(ServiceFormOptionsQuery q, CancellationToken ct)
+    {
+        if (tenant.CompanyId is null) return Guard.NoCompany;
+        var techIds = await db.Memberships
+            .Where(m => TechnicianRoles.Contains(m.Role) && m.Status == MembershipStatus.Active)
+            .Select(m => m.UserId).ToListAsync(ct);
+        var techs = (await users.GetAsync(techIds, ct)).Values.OrderBy(u => u.FullName).Select(u => new PersonRef(u.Id, u.FullName));
+        var customers = await db.Customers.Where(c => c.Segment != CustomerSegment.Inactive).OrderBy(c => c.Name).ToListAsync(ct);
+        var parts = await db.Products.Where(p => PartCategories.Contains(p.Category)).OrderBy(p => p.Name)
+            .Select(p => new PartOption(p.Id, p.Code, p.Name, p.Category)).ToListAsync(ct);
+        var requirements = await db.DeliveryRequirements.OrderBy(r => r.SortOrder)
+            .Select(r => new RequirementDto(r.Key, r.Title, r.Description, false)).ToListAsync(ct);
+        return new ServiceFormOptions([.. techs], [.. customers.Select(c => c.ToDto())], parts, requirements);
+    }
+}
+
+internal sealed class ReceiveEquipmentValidator : AbstractValidator<ReceiveEquipmentCommand>
+{
+    public ReceiveEquipmentValidator()
+    {
+        RuleFor(x => x).Must(x => x.CustomerId is not null || x.NewCustomer is not null)
+            .WithName("customerId").WithMessage("Selecciona el cliente.");
+        RuleFor(x => x.DeviceType).NotEmpty().WithMessage("Selecciona el tipo de equipo.").MaximumLength(60);
+        RuleFor(x => x.Brand).MaximumLength(60);
+        RuleFor(x => x.Model).MaximumLength(80);
+        RuleFor(x => x.SerialNumber).MaximumLength(60);
+        RuleFor(x => x.ReportedIssue).NotEmpty().WithMessage("Describe el problema reportado por el cliente.").MaximumLength(1000);
+        RuleFor(x => x.TechnicianId).NotEmpty().WithMessage("Selecciona el técnico asignado.");
+        When(x => x.NewCustomer is not null, () =>
+        {
+            RuleFor(x => x.NewCustomer!.Name).NotEmpty().WithMessage("Escribe el nombre del cliente.");
+            RuleFor(x => x.NewCustomer!.IdNumber).NotEmpty().WithMessage("Escribe la cédula o RUC del cliente.")
+                .Matches("^[0-9]{10}([0-9]{3})?$").WithMessage("La cédula tiene 10 dígitos y el RUC 13.");
+            RuleFor(x => x.NewCustomer!.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.NewCustomer!.Email))
+                .WithMessage("El correo no es válido.");
+        });
+    }
+}
+
+internal sealed class ReceiveEquipmentHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, TimeProvider clock, IIntakeTransaction transactions)
+    : IHandler<ReceiveEquipmentCommand, ServiceOrderListItem>
+{
+    public Task<Result<ServiceOrderListItem>> Handle(ReceiveEquipmentCommand c, CancellationToken ct) =>
+        tenant.CompanyId is { } company && user.UserId is { } actor
+            ? transactions.RunAsync(company, token => Receive(c, company, actor, token), ct)
+            : Task.FromResult<Result<ServiceOrderListItem>>(Guard.NoCompany);
+
+    private async Task<Result<ServiceOrderListItem>> Receive(ReceiveEquipmentCommand c, Guid companyId, Guid me, CancellationToken ct)
+    {
+
+        var isTechnician = await db.Memberships.AnyAsync(m => m.UserId == c.TechnicianId && m.Status == MembershipStatus.Active, ct);
+        if (!isTechnician) return Error.Validation("service.technician_invalid", "El técnico seleccionado no pertenece a la empresa.");
+
+        Customer customer;
+        if (c.CustomerId is { } customerId)
+        {
+            var existing = await db.Customers.FirstOrDefaultAsync(x => x.Id == customerId && x.Segment != CustomerSegment.Inactive, ct);
+            if (existing is null) return Error.NotFound("customer.not_found", "No encontramos el cliente.");
+            customer = existing;
+        }
+        else
+        {
+            var n = c.NewCustomer!;
+            if (await db.Customers.AnyAsync(x => x.IdNumber == n.IdNumber.Trim(), ct))
+                return Error.Conflict("customer.id_taken", "Ya existe un cliente con esa cédula o RUC.");
+            customer = Customer.Create(n.Name, n.IdNumber, n.PersonType, n.City, null, n.Phone, n.Email, null);
+            db.Customers.Add(customer);
+        }
+
+        var number = await EquipmentIntakeService.NextNumber(db, ct);
+        var order = ServiceOrder.Receive(companyId, number, customer.Id, c.BranchId, c.DeviceType, c.Brand, c.Model, c.SerialNumber,
+            c.Accessories ?? "", c.Condition ?? "", c.ReportedIssue, me, c.TechnicianId, clock.GetUtcNow());
+        var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == companyId, ct);
+        var preferences = company.ReadTechnicalPreferences();
+        if (c.AdvancePaid > 0 && preferences.PaymentMethods is { } methods && !methods.Contains(c.AdvanceMethod?.Trim() ?? "Efectivo"))
+            return Error.Validation("service.payment_method", "Elige una forma de pago habilitada por tu empresa.");
+        var terms = order.SetReceptionTerms(c.EstimatedCost, c.AdvancePaid ?? 0, c.AdvanceMethod, c.Observations);
+        if (terms.IsFailure) return terms.Error!;
+        order.SetReviewFee(preferences.FeeFor(c.DeviceType));
+        db.ServiceOrders.Add(order);
+        await db.SaveChangesAsync(ct);
+
+        return new ServiceOrderListItem(order.Id, order.Code, order.DeviceType, order.Brand, order.Model, order.SerialNumber, customer.Id,
+            customer.Name, order.TechnicianUserId, "", order.Status, order.ReceivedAt, null);
+    }
+}
+
+internal sealed class UpdateServiceWorkValidator : AbstractValidator<UpdateServiceWorkCommand>
+{
+    public UpdateServiceWorkValidator()
+    {
+        RuleFor(x => x.Diagnosis).MaximumLength(2000);
+        RuleFor(x => x.WorkPerformed).MaximumLength(2000);
+        RuleFor(x => x.ServiceCost).GreaterThanOrEqualTo(0).WithMessage("El valor del servicio no puede ser negativo.");
+    }
+}
+
+internal sealed class UpdateServiceWorkHandler(IAppDbContext db) : IHandler<UpdateServiceWorkCommand, Done>
+{
+    public async Task<Result<Done>> Handle(UpdateServiceWorkCommand c, CancellationToken ct)
+    {
+        var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
+        if (order.IsFailure) return order.Error!;
+        return await ServiceShared.SaveAsync(db, order.Value.UpdateWork(c.Diagnosis, c.WorkPerformed, c.ServiceCost), ct);
+    }
+}
+
+internal sealed class AdvanceServiceOrderHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock)
+    : IHandler<AdvanceServiceOrderCommand, Done>
+{
+    public async Task<Result<Done>> Handle(AdvanceServiceOrderCommand c, CancellationToken ct)
+    {
+        var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
+        if (order.IsFailure) return order.Error!;
+        return await ServiceShared.SaveAsync(db, order.Value.Advance(c.Status, user.UserId!.Value, clock.GetUtcNow()), ct);
+    }
+}
+
+internal sealed class AddServiceNoteValidator : AbstractValidator<AddServiceNoteCommand>
+{
+    public AddServiceNoteValidator() =>
+        RuleFor(x => x.Text).NotEmpty().WithMessage("Escribe la observación.").MaximumLength(2000);
+}
+
+internal sealed class AddServiceNoteHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock) : IHandler<AddServiceNoteCommand, Done>
+{
+    public async Task<Result<Done>> Handle(AddServiceNoteCommand c, CancellationToken ct)
+    {
+        var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
+        if (order.IsFailure) return order.Error!;
+        return await ServiceShared.SaveAsync(db, order.Value.AddNote(c.Text, user.UserId!.Value, clock.GetUtcNow()), ct);
+    }
+}
+
+/// <summary>Registra un repuesto en la orden y lo descuenta del inventario (salida «Repuesto para servicio técnico»).</summary>
+internal sealed class AddServicePartHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock, Inventory.StockLedger ledger)
+    : IHandler<AddServicePartCommand, Done>
+{
+    public async Task<Result<Done>> Handle(AddServicePartCommand c, CancellationToken ct)
+    {
+        var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
+        if (order.IsFailure) return order.Error!;
+        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == c.ProductId, ct);
+        if (product is null) return ProductNotFound;
+
+        var added = order.Value.AddPart(c.ProductId, c.Quantity, user.UserId!.Value, clock.GetUtcNow());
+        if (added.IsFailure) return added.Error!;
+        var location = await ledger.FindLocationWithStockAsync(product.Id, c.Quantity, order.Value.BranchId, ct);
+        if (location is null) return Error.Conflict("stock.insufficient", $"Sin stock suficiente de {product.Name}.");
+        var removed = await ledger.RemoveAsync(product, location, c.Quantity, Domain.Inventory.MovementType.ServiceUse,
+            "Repuesto para servicio técnico", $"Orden {order.Value.Code}", [], ct);
+        if (removed.IsFailure) return removed.Error!;
+        await db.SaveChangesAsync(ct);
+        return new Done();
+    }
+
+    private static Error ProductNotFound => Error.NotFound("product.not_found", "No encontramos el repuesto.");
+}
+
+internal sealed class AddServiceAttachmentValidator : AbstractValidator<AddServiceAttachmentCommand>
+{
+    public AddServiceAttachmentValidator() =>
+        RuleFor(x => x.FileName).NotEmpty().WithMessage("Selecciona un archivo.").MaximumLength(200);
+}
+
+internal sealed class AddServiceAttachmentHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock)
+    : IHandler<AddServiceAttachmentCommand, Done>
+{
+    public async Task<Result<Done>> Handle(AddServiceAttachmentCommand c, CancellationToken ct)
+    {
+        var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
+        if (order.IsFailure) return order.Error!;
+        // La carga real a Google Drive llega con su integración; por ahora se registra el nombre del archivo.
+        return await ServiceShared.SaveAsync(db, order.Value.AddAttachment(c.FileName, null, user.UserId!.Value, clock.GetUtcNow()), ct);
+    }
+}
+
+internal sealed class SetServiceCheckHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock) : IHandler<SetServiceCheckCommand, Done>
+{
+    public async Task<Result<Done>> Handle(SetServiceCheckCommand c, CancellationToken ct)
+    {
+        var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
+        if (order.IsFailure) return order.Error!;
+        if (!await db.DeliveryRequirements.AnyAsync(r => r.Key == c.Key, ct))
+            return Error.NotFound("service.requirement_not_found", "Ese requisito de entrega no existe.");
+        return await ServiceShared.SaveAsync(db, order.Value.SetCheck(c.Key, c.Done, user.UserId!.Value, clock.GetUtcNow()), ct);
+    }
+}
+
+internal sealed class DeliverServiceOrderValidator : AbstractValidator<DeliverServiceOrderCommand>
+{
+    public DeliverServiceOrderValidator()
+    {
+        RuleFor(x => x.ReceiverName).NotEmpty().WithMessage("Ingresa el nombre de quien retira.").MaximumLength(120);
+        RuleFor(x => x.ReceiverIdNumber).NotEmpty().WithMessage("Ingresa la cédula de quien retira.")
+            .Matches("^[0-9]{10}$").WithMessage("La cédula debe tener 10 dígitos.");
+        RuleFor(x => x.Note).MaximumLength(500);
+    }
+}
+
+internal sealed class DeliverServiceOrderHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock)
+    : IHandler<DeliverServiceOrderCommand, Done>
+{
+    public async Task<Result<Done>> Handle(DeliverServiceOrderCommand c, CancellationToken ct)
+    {
+        var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
+        if (order.IsFailure) return order.Error!;
+        var requirements = await db.DeliveryRequirements.ToListAsync(ct);
+        var validKeys = c.CheckedKeys.Where(k => requirements.Any(r => r.Key == k)).ToList();
+        var now = clock.GetUtcNow();
+        var delivery = order.Value.Deliver(requirements, validKeys, c.ReceiverName, c.ReceiverIdNumber,
+            c.Payment, c.Note, user.UserId!.Value, now);
+        if (delivery.IsFailure) return delivery.Error!;
+        var secrets = await db.ServiceEquipmentSecrets.Where(secret => secret.OrderId == c.OrderId && secret.ErasedAt == null).ToListAsync(ct);
+        foreach (var secret in secrets) secret.Erase(now);
+        await db.SaveChangesAsync(ct);
+        return new Done();
+    }
+}

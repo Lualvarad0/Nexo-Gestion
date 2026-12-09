@@ -1,0 +1,223 @@
+@let counts = view.hasValue() ? view.value().conteo : null;
+<section class="card" aria-labelledby="tools-title">
+  <h2 id="tools-title" class="sr-only">Herramientas</h2>
+  <div class="toolbar">
+    <div class="search-input">
+      <svg [lucideIcon]="i.search" aria-hidden="true"></svg>
+      <input class="input" type="search" aria-label="Buscar herramienta" placeholder="Buscar por nombre, código o responsable"
+        [ngModel]="q()" (ngModelChange)="q.set($event)" />
+    </div>
+    <div class="segmented" role="group" aria-label="Estado de la herramienta">
+      <button type="button" [attr.aria-pressed]="status() === ''" (click)="status.set('')">Todas<span class="n">{{ counts?.todas }}</span></button>
+      <button type="button" [attr.aria-pressed]="status() === 'disponibles'" (click)="status.set('disponibles')">Disponibles<span class="n">{{ counts?.disponibles }}</span></button>
+      <button type="button" [attr.aria-pressed]="status() === 'prestadas'" (click)="status.set('prestadas')">Prestadas<span class="n">{{ counts?.prestadas }}</span></button>
+      <button type="button" [attr.aria-pressed]="status() === 'mantenimiento'" (click)="status.set('mantenimiento')">En mantenimiento<span class="n">{{ counts?.enMantenimiento }}</span></button>
+      <button type="button" class="danger" [attr.aria-pressed]="status() === 'vencidas'" (click)="status.set('vencidas')">Vencidas<span class="n">{{ counts?.vencidas }}</span></button>
+    </div>
+    @if (canManage()) {
+      <button type="button" class="btn btn-sm btn-soft" (click)="edit(null)"><svg [lucideIcon]="i.plus" aria-hidden="true"></svg> Agregar herramienta</button>
+    }
+  </div>
+
+  @if (view.isLoading() && !view.hasValue()) {
+    <div class="empty-row"><nx-loading /></div>
+  } @else if (view.error()) {
+    <div class="empty-row">
+      <nx-load-error message="No pudimos cargar las herramientas.">
+        <button type="button" class="btn btn-sm btn-secondary" (click)="view.reload()">Reintentar</button>
+      </nx-load-error>
+    </div>
+  } @else if (!rows().length) {
+    <div class="empty-row"><nx-empty [icon]="i.hammer" title="No hay herramientas con estos filtros" /></div>
+  } @else {
+    <div class="scroll-x">
+      <table class="inv-table">
+        <thead>
+          <tr>
+            <th>Herramienta</th>
+            <th>Estado</th>
+            <th>Quién la tiene</th>
+            <th class="hide-md">Préstamo</th>
+            <th class="hide-lg">Próximo mantenimiento</th>
+            <th><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of rows(); track t.id) {
+            @let st = look(t.estado, t.vencida);
+            @let loan = loanText(t);
+            <tr>
+              <td>
+                <div class="ident">
+                  <span class="tile sm" data-tone="amber"><svg [lucideIcon]="i.wrench" aria-hidden="true"></svg></span>
+                  <span><b>{{ t.nombre }}</b><span class="meta"><span class="mono">{{ t.codigo }}</span> · {{ t.categoria }}</span></span>
+                </div>
+              </td>
+              <td><span class="tag" [attr.data-tone]="st.tone">{{ st.text }}</span></td>
+              <td>
+                @if (t.responsable) {
+                  <div class="who"><span class="avatar" aria-hidden="true">{{ initials(t.responsable) }}</span>
+                    <span><b>{{ t.responsable }}</b><span class="muted-sm">{{ t.ubicacion }}</span></span></div>
+                } @else {
+                  <span class="muted-sm">{{ t.ubicacion || 'Bodega' }}</span>
+                }
+              </td>
+              <td class="hide-md">
+                @if (loan) { <span [class.err-txt]="loan.late">{{ loan.text }}</span> } @else { <span class="muted-sm">—</span> }
+              </td>
+              <td class="hide-lg">{{ day(t.proximoMantenimiento) }}</td>
+              <td>
+                <div class="row-acts">
+                  @if (t.estado === 'Available' && mayLend()) {
+                    <button type="button" class="btn btn-sm btn-secondary" (click)="lend(t)">Prestar</button>
+                  } @else if ((t.estado === 'Assigned' || t.estado === 'InField' || t.estado === 'Overdue') && mayReturn(t)) {
+                    <button type="button" class="btn btn-sm btn-secondary" (click)="open({ kind: 'return', tool: t, condition: 'Bueno', notes: '' })">Recibir devolución</button>
+                  } @else if (t.estado === 'Maintenance' && canManage()) {
+                    <button type="button" class="btn btn-sm btn-secondary" (click)="open({ kind: 'maintenance-in', tool: t, next: '' })">Recibir de mantenimiento</button>
+                  }
+                  <button type="button" class="icon-btn" [attr.aria-label]="'Más acciones de ' + t.nombre" aria-haspopup="menu"
+                    [attr.aria-expanded]="menu() === t.id" (click)="toggleMenu(t.id, $event)">
+                    <svg [lucideIcon]="i.more" aria-hidden="true"></svg></button>
+                  @if (menu() === t.id) {
+                    <div class="menu" role="menu">
+                      <button type="button" role="menuitem" (click)="open({ kind: 'history', tool: t })"><svg [lucideIcon]="i.history" aria-hidden="true"></svg> Historial</button>
+                      @if (canManage()) {
+                        <button type="button" role="menuitem" (click)="edit(t)"><svg [lucideIcon]="i.edit" aria-hidden="true"></svg> Editar</button>
+                        @if (t.estado === 'Available') {
+                          <button type="button" role="menuitem" (click)="open({ kind: 'maintenance-out', tool: t, notes: '' })"><svg [lucideIcon]="i.wrench" aria-hidden="true"></svg> Enviar a mantenimiento</button>
+                        }
+                        @if (t.estado !== 'Retired') {
+                          <button type="button" role="menuitem" class="danger" (click)="open({ kind: 'retire', tool: t, reason: '' })"><svg [lucideIcon]="i.ban" aria-hidden="true"></svg> Dar de baja</button>
+                        }
+                      }
+                    </div>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (dialog(); as d) {
+  @switch (d.kind) {
+    @case ('lend') {
+      <nx-modal title="Prestar herramienta" [subtitle]="d.tool.nombre" (closed)="close()">
+        <div class="form-grid">
+          <div class="field full"><label for="ln-who">Técnico</label>
+            <select id="ln-who" class="input" [ngModel]="d.userId" (ngModelChange)="patch({ userId: $event })" [disabled]="!canManage()">
+              <option value="">Elige…</option>
+              @for (p of view.hasValue() ? view.value().personas : []; track p.id) { <option [value]="p.id">{{ p.nombre }}</option> }
+            </select></div>
+          <div class="field"><label for="ln-dest">Destino</label>
+            <select id="ln-dest" class="input" [ngModel]="d.destination" (ngModelChange)="patch({ destination: $event })">
+              @for (x of destinations; track x[0]) { <option [value]="x[0]">{{ x[1] }}</option> }
+            </select></div>
+          <div class="field"><label for="ln-due">Devolver el</label>
+            <input id="ln-due" class="input" type="date" [min]="today" [ngModel]="d.due" (ngModelChange)="patch({ due: $event })" /></div>
+        </div>
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+        <ng-container footer>
+          <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit()">Prestar</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('return') {
+      <nx-modal title="Recibir devolución" [subtitle]="d.tool.nombre" (closed)="close()">
+        <div class="form-grid">
+          <div class="field full"><label for="rt-cond">Estado en que vuelve</label>
+            <select id="rt-cond" class="input" [ngModel]="d.condition" (ngModelChange)="patch({ condition: $event })">
+              @for (c of conditions; track c) { <option [value]="c">{{ c }}</option> }
+            </select></div>
+          <div class="field full"><label for="rt-notes">Observaciones</label>
+            <textarea id="rt-notes" class="input" rows="3" [ngModel]="d.notes" (ngModelChange)="patch({ notes: $event })"></textarea></div>
+        </div>
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+        <ng-container footer>
+          <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit()">Recibir</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('maintenance-out') {
+      <nx-modal title="Enviar a mantenimiento" [subtitle]="d.tool.nombre" (closed)="close()">
+        <div class="field"><label for="mo-notes">Qué se le hará</label>
+          <textarea id="mo-notes" class="input" rows="3" [ngModel]="d.notes" (ngModelChange)="patch({ notes: $event })"></textarea></div>
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+        <ng-container footer>
+          <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit()">Enviar</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('maintenance-in') {
+      <nx-modal title="Recibir de mantenimiento" [subtitle]="d.tool.nombre" (closed)="close()">
+        <div class="field"><label for="mi-next">Próximo mantenimiento</label>
+          <input id="mi-next" class="input" type="date" [min]="today" [ngModel]="d.next" (ngModelChange)="patch({ next: $event })" /></div>
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+        <ng-container footer>
+          <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit()">Recibir</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('retire') {
+      <nx-modal title="Dar de baja" [subtitle]="d.tool.nombre" (closed)="close()">
+        <div class="field"><label for="rr-why">Motivo (obligatorio)</label>
+          <textarea id="rr-why" class="input" rows="3" [ngModel]="d.reason" (ngModelChange)="patch({ reason: $event })"
+            placeholder="Se dañó sin reparación, se perdió, se reemplazó…"></textarea></div>
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+        <ng-container footer>
+          <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
+          <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="submit()">Dar de baja</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('edit') {
+      <nx-modal [title]="d.tool ? 'Editar herramienta' : 'Agregar herramienta'" (closed)="close()">
+        <div class="form-grid">
+          <div class="field"><label for="ed-code">Código</label>
+            <input id="ed-code" class="input" placeholder="HT-007" [ngModel]="d.code" (ngModelChange)="patch({ code: $event })" /></div>
+          <div class="field"><label for="ed-cat">Categoría</label>
+            <input id="ed-cat" class="input" [ngModel]="d.category" (ngModelChange)="patch({ category: $event })" /></div>
+          <div class="field full"><label for="ed-name">Nombre</label>
+            <input id="ed-name" class="input" [ngModel]="d.name" (ngModelChange)="patch({ name: $event })" /></div>
+          <div class="field"><label for="ed-loc">Ubicación</label>
+            <input id="ed-loc" class="input" [ngModel]="d.location" (ngModelChange)="patch({ location: $event })" /></div>
+          <div class="field"><label for="ed-next">Próximo mantenimiento</label>
+            <input id="ed-next" class="input" type="date" [ngModel]="d.next" (ngModelChange)="patch({ next: $event })" /></div>
+        </div>
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+        <ng-container footer>
+          <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit()">Guardar</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('history') {
+      <nx-modal title="Historial" [subtitle]="d.tool.nombre + ' · ' + d.tool.codigo" (closed)="close()">
+        @if (historyValue(); as h) {
+          @if (h.prestamos.length) {
+            <h3 class="mb-2 text-sm font-semibold">Préstamos</h3>
+            <ul class="mb-4 text-sm">
+              @for (p of h.prestamos; track p.id) {
+                <li class="mb-1">{{ p.usuario }} · {{ day(p.desde) }} → {{ p.devueltaEl ? day(p.devueltaEl) + ' (' + p.estadoAlDevolver + ')' : 'sin devolver' }}</li>
+              }
+            </ul>
+          }
+          <h3 class="mb-2 text-sm font-semibold">Eventos</h3>
+          <ul class="text-sm">
+            @for (e of h.eventos; track $index) { <li class="mb-1"><b>{{ day(e.fecha) }}</b> · {{ e.descripcion }}</li> }
+          </ul>
+        } @else {
+          <nx-loading />
+        }
+        <ng-container footer><button type="button" class="btn btn-secondary" (click)="close()">Cerrar</button></ng-container>
+      </nx-modal>
+    }
+  }
+}

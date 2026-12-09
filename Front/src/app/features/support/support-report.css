@@ -1,0 +1,22 @@
+﻿.report-types {
+  display: flex;
+  gap: calc(var(--spacing) * 2);
+  flex-wrap: wrap;
+  margin-bottom: calc(var(--spacing) * 4);
+}
+.report-types legend { margin-bottom: calc(var(--spacing) * 2); font-weight: 600; }
+.type-option {
+  display: flex;
+  gap: var(--spacing);
+  align-items: center;
+  min-height: 44px;
+  padding: calc(var(--spacing) * 2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.type-option.selected { border-color: var(--color-brand); background: var(--color-brand-50); }
+.type-option svg { width: 18px; height: 18px; }
+.technical-checkbox { display: flex; align-items: center; gap: var(--spacing); min-height: 44px; }
+@media (width < 768px) { .input { font-size: 1rem; } }
+

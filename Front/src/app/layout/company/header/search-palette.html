@@ -1,0 +1,65 @@
+﻿<ng-template #panel>
+  <div class="command-palette">
+    <div class="command-input">
+      <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+      <input type="search" maxlength="120" role="combobox" aria-expanded="true" aria-autocomplete="list"
+        aria-controls="command-results" [attr.aria-activedescendant]="activeId()"
+        aria-label="Buscar clientes, órdenes, equipos o series" placeholder="Buscar en Nexo…"
+        [value]="query()" (input)="search($any($event.target).value)" (keydown)="handleKey($event)" />
+      <kbd>Esc</kbd>
+      <button type="button" class="command-cancel" (click)="close()">Cancelar</button>
+    </div>
+    @if (term()) {
+      <div class="command-filters" role="group" aria-label="Tipo de resultado">
+        @for (filter of filters(); track filter.value) {
+          <button type="button" [attr.aria-pressed]="type() === filter.value" (click)="type.set(filter.value)">
+            {{ filter.label }} @if (result()?.totals?.[filter.value]; as total) { {{ total }} }
+          </button>
+        }
+      </div>
+    }
+    <div class="command-results">
+      <p class="command-message" role="status">
+        @if (results.isLoading()) { Buscando… }
+        @else if (results.error()) { No se pudo completar la búsqueda. }
+        @else if (result() && !count()) { No encontramos «{{ term() }}». }
+        @else if (result()) { <span class="sr-only">{{ count() }} resultados.</span> }
+      </p>
+      <div id="command-results" role="listbox" aria-label="Resultados y acciones">
+        @for (group of groups(); track group.value) {
+          <div role="group" [attr.aria-label]="group.label">
+            <h3 role="presentation">{{ group.label }}</h3>
+            @for (entry of group.items; track entry.index) {
+              <button type="button" role="option" tabindex="-1" class="command-row" [id]="'command-row-' + entry.index"
+                [attr.aria-selected]="entry.index === active()" (mouseenter)="active.set(entry.index)" (click)="choose(entry.row)">
+                <svg [lucideIcon]="group.value === 'recientes' ? icons.history : group.value === 'acciones' ? icons.plus : icons.search" aria-hidden="true"></svg>
+                <span class="command-label">
+                  <span class="block truncate">
+                    @for (part of highlight(entry.row.title); track $index) {
+                      @if (part.match) { <strong>{{ part.text }}</strong> } @else { {{ part.text }} }
+                    }
+                  </span>
+                  @if (entry.row.detail) {
+                    <small class="block truncate">
+                      @for (part of highlight(entry.row.detail); track $index) {
+                        @if (part.match) { <strong>{{ part.text }}</strong> } @else { {{ part.text }} }
+                      }
+                    </small>
+                  }
+                </span>
+                @if (entry.row.exact) { <span class="command-badge" data-tone="green">{{ entry.row.exact }}</span> }
+                @if (entry.row.status; as status) {
+                  <span class="command-badge" [attr.data-tone]="tones[status]">{{ statuses[status].label }}</span>
+                }
+                @if (entry.index === active()) { <span class="command-enter" aria-hidden="true">abrir ↵</span> }
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    <footer class="command-footer"><span>↑↓ navegar · Enter abrir · Tab filtrar · Esc cerrar</span>
+      @if (term()) { <span>{{ count() }} {{ count() === 1 ? 'resultado' : 'resultados' }}</span> }
+    </footer>
+  </div>
+</ng-template>

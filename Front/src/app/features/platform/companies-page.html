@@ -1,0 +1,244 @@
+@if (!companyScope()) {
+<nx-page-header title="Empresas" subtitle="Directorio de espacios de trabajo" [icon]="icons.building">
+  <a class="btn btn-primary" routerLink="/plataforma/crear"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Crear espacio para empresa</a>
+</nx-page-header>
+}
+
+@if (companies.error()) {
+  <nx-load-error message="No pudimos cargar las empresas."><button class="btn btn-sm btn-secondary" (click)="companies.reload()">Reintentar</button></nx-load-error>
+} @else {
+  <section class="pt-card" aria-label="Empresas">
+    @if (!companyScope()) {
+    <div class="pt-tools">
+      <label class="pt-search">
+        <span class="sr-only">Buscar empresas</span>
+        <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+        <input class="input" type="search" placeholder="Buscar por nombre, identificador o correo" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      </label>
+      <div class="chips" role="group" aria-label="Estado">
+        @for (c of statusChips; track c.value) {
+          <button class="chip" [class.on]="status() === c.value" [attr.aria-pressed]="status() === c.value" (click)="status.set(c.value)">{{ c.label }}</button>
+        }
+      </div>
+      <label class="sr-only" for="from">Fecha de creación</label>
+      <select id="from" class="input" [ngModel]="from()" (ngModelChange)="from.set($event)">
+        @for (o of dateOptions; track o.value) {
+          <option [value]="o.value">{{ o.label }}</option>
+        }
+      </select>
+      <label class="sr-only" for="company-sort">Orden de empresas</label>
+      <label class="sr-only" for="business-activity">Actividad comercial</label>
+      <select id="business-activity" class="input" [ngModel]="activity()" (ngModelChange)="activity.set($event)">
+        <option value="">Todas las actividades</option>
+        <option value="Unspecified">Sin clasificar</option>
+        @for (option of activities; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+      </select>
+      <select id="company-sort" class="input" [ngModel]="sort()" (ngModelChange)="sort.set($event)">
+        <option value="name">Nombre A–Z</option>
+        <option value="recent">Más recientes</option>
+      </select>
+      <span class="pt-count">{{ total() }} {{ total() === 1 ? 'registro' : 'registros' }}</span>
+    </div>
+    }
+
+    @if (companies.isLoading() && !companies.hasValue()) {
+      <nx-loading />
+    } @else if (total()) {
+      <div class="company-grid">
+        @for (c of visible(); track c.id) {
+          <article class="company-card">
+            <header class="company-heading">
+              <span class="pt-ico company-icon"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span>
+              <div><h2>{{ c.name }}</h2><span class="sub">{{ c.legalName }} · {{ c.country }}</span></div>
+              <button class="btn btn-sm btn-ghost company-menu" [cdkMenuTriggerFor]="more" [cdkMenuTriggerData]="{ $implicit: c }" [attr.aria-label]="'Más acciones de ' + c.name">
+                <svg [lucideIcon]="icons.more" aria-hidden="true"></svg>
+              </button>
+            </header>
+            <div class="company-meta">
+              <nx-status [look]="statusLook[c.status]" />
+              <span class="mono">{{ c.slug }}</span>
+              <span>{{ c.activity ? activityLabels[c.activity] : 'Sin clasificar' }}</span>
+            </div>
+            <dl class="company-details">
+              <div><dt>Responsable</dt><dd>{{ c.ownerName }}<span class="sub">{{ c.ownerEmail }}</span></dd></div>
+              <div><dt>Invitación</dt><dd>{{ invitationLook[c.invitation].label }}</dd></div>
+              <div><dt>Usuarios</dt><dd>{{ c.users }}</dd></div>
+              <div><dt>Creado el</dt><dd>{{ c.createdAt | date: 'dd/MM/yyyy' }}</dd></div>
+            </dl>
+            <footer class="company-actions">
+              @if (!companyScope()) {
+                <a class="btn btn-sm btn-primary" [routerLink]="['/plataforma/empresas', c.id]">Administrar empresa</a>
+                <a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', c.id, 'equipo']">Equipo y permisos</a>
+              } @else if (c.status === 'Archived') {
+                <button class="btn btn-secondary" (click)="open('restore', c)">Restaurar empresa</button>
+              } @else {
+                <button class="btn btn-secondary" (click)="open('support', c)" [disabled]="c.status !== 'Active'">Acceso de soporte</button>
+                @switch (c.status) {
+                  @case ('Suspended') { <button class="btn btn-secondary" (click)="open('reactivate', c)">Reactivar</button> }
+                  @case ('Pending') { <button class="btn btn-secondary" (click)="activate(c)" [disabled]="busy()">Activar</button> }
+                  @case ('Active') { <button class="btn btn-secondary" (click)="open('suspend', c)">Suspender</button> }
+                }
+                <button class="btn btn-danger" (click)="open('archive', c)">Archivar empresa</button>
+              }
+              <button class="btn btn-sm btn-ghost" (click)="open('edit', c)">Editar</button>
+            </footer>
+          </article>
+        }
+      </div>
+      @if (total() > pageSize) {
+        <nx-pager [total]="total()" [size]="pageSize" [(page)]="page" />
+      }
+    } @else {
+      <nx-empty [icon]="icons.search" title="No hay empresas con estos filtros" text="Prueba con otro estado o borra la búsqueda.">
+        <button class="btn btn-secondary" (click)="clearFilters()">Borrar filtros</button>
+      </nx-empty>
+    }
+  </section>
+}
+<p class="pt-note">
+  <svg [lucideIcon]="icons.lock" aria-hidden="true"></svg>
+  El superadministrador gestiona cuentas y espacios. No tiene acceso predeterminado a ventas, inventario ni clientes de las empresas.
+</p>
+
+<ng-template #more let-c>
+  <div class="menu-panel" cdkMenu>
+    <a cdkMenuItem [routerLink]="['/plataforma/empresas', c.id, 'equipo']"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg>Equipo y permisos</a>
+    <button cdkMenuItem (cdkMenuItemTriggered)="manageInvitation(c)"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>Reenviar invitación de propietario</button>
+    <button cdkMenuItem [disabled]="c.status !== 'Active'" (cdkMenuItemTriggered)="open('support', c)"><svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>Solicitar acceso de soporte</button>
+    @switch (c.status) {
+      @case ('Archived') {
+        <button cdkMenuItem (cdkMenuItemTriggered)="open('restore', c)">Restaurar empresa</button>
+      }
+      @case ('Suspended') {
+        <button cdkMenuItem (cdkMenuItemTriggered)="open('reactivate', c)">Volver a activar</button>
+      }
+      @case ('Pending') {
+        <button cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="activate(c)">Activar</button>
+      }
+      @default {
+        <button cdkMenuItem class="text-err!" (cdkMenuItemTriggered)="open('suspend', c)">Suspender</button>
+      }
+    }
+    @if (c.status !== 'Archived') { <button cdkMenuItem (cdkMenuItemTriggered)="open('archive', c)">Archivar empresa</button> }
+    <button cdkMenuItem (cdkMenuItemTriggered)="viewHistory(c)"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg>Ver historial del espacio</button>
+  </div>
+</ng-template>
+
+@if (dialog(); as d) {
+  @switch (d.kind) {
+    @case ('edit') {
+      <nx-modal title="Editar datos básicos" [subtitle]="d.company.slug" (closed)="dialog.set(null)">
+        @if (formError(); as e) {
+          <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ e }}</div></div>
+        }
+        <div class="form-grid">
+          <div class="field"><label for="e1">Nombre comercial</label><input id="e1" class="input" [(ngModel)]="form.name" /></div>
+          <div class="field"><label for="e2">Razón social</label><input id="e2" class="input" [(ngModel)]="form.legalName" /></div>
+          <div class="field"><label for="e3">Correo de contacto</label><input id="e3" class="input" type="email" [(ngModel)]="form.contactEmail" /></div>
+          <div class="field"><label for="company-activity-edit">Actividad comercial</label>
+            <select id="company-activity-edit" class="input" [(ngModel)]="form.activity">
+              <option [ngValue]="null">Sin clasificar</option>
+              @for (option of activities; track option[0]) { <option [ngValue]="option[0]">{{ option[1] }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label for="e4">País</label>
+            <select id="e4" class="input" [(ngModel)]="form.country">
+              @for (country of countries; track country) {
+                <option [value]="country">{{ country }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="e5">Plan</label>
+            <select id="e5" class="input" [(ngModel)]="form.plan">
+              @for (p of plans; track p) {
+                <option [value]="p">{{ planLabel[p] }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <ng-container footer>
+          <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>
+          <button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Guardar cambios</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('suspend') {
+      <nx-modal [title]="'Suspender ' + d.company.name" subtitle="Los usuarios no podrán ingresar hasta que vuelvas a activar el espacio. Los datos se conservan." (closed)="dialog.set(null)">
+        <div class="alert alert-warn"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg><div>Se notificará por correo a {{ d.company.ownerEmail }}.</div></div>
+        <div class="field">
+          <label for="sr">Motivo de la suspensión <span class="req">*</span></label>
+          <textarea id="sr" class="input" placeholder="Ej.: falta de pago de noviembre" [(ngModel)]="form.reason" [attr.aria-invalid]="!!formError()" aria-describedby="sr-err"></textarea>
+          @if (formError(); as e) {
+            <span id="sr-err" class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e }}</span>
+          }
+        </div>
+        <ng-container footer>
+          <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>
+          <button class="btn btn-danger" [disabled]="busy()" (click)="confirm()">Suspender espacio</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('reactivate') {
+      <nx-modal [title]="'Volver a activar ' + d.company.name" (closed)="dialog.set(null)">
+        <p class="mt-0">Los {{ d.company.users }} usuarios podrán ingresar nuevamente con sus permisos anteriores.</p>
+        <div class="field"><label for="rr">Nota (opcional)</label><input id="rr" class="input" placeholder="Ej.: pago regularizado" [(ngModel)]="form.note" /></div>
+        @if (formError(); as e) {
+          <span class="field-error mt-2"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e }}</span>
+        }
+        <ng-container footer>
+          <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>
+          <button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Volver a activar</button>
+        </ng-container>
+      </nx-modal>
+    }
+    @case ('support') {
+      <nx-modal title="Acceso de soporte auditado" [subtitle]="d.company.name + ' · ' + d.company.slug" (closed)="dialog.set(null)">
+        <div class="alert alert-info">
+          <svg [lucideIcon]="icons.lock" aria-hidden="true"></svg>
+          <div>El acceso a la información de la empresa es excepcional y de solo lectura. Quedará registrado en el historial de la plataforma y se notificará al propietario ({{ d.company.ownerName }}).</div>
+        </div>
+        <div class="form-grid">
+          <div class="field full">
+            <label for="sp1">Motivo <span class="req">*</span></label>
+            <textarea id="sp1" class="input" placeholder="Ej.: ticket #4900 – no se descuenta stock al facturar" [(ngModel)]="form.reason" [attr.aria-invalid]="!!formError()"></textarea>
+            @if (formError(); as e) {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e }}</span>
+            }
+          </div>
+          <div class="field">
+            <label for="sp2">Duración</label>
+            <select id="sp2" class="input" [(ngModel)]="form.duration">
+              <option [ngValue]="30">30 minutos</option>
+              <option [ngValue]="60">1 hora</option>
+              <option [ngValue]="120">2 horas</option>
+            </select>
+          </div>
+          <div class="field"><label for="sp3">Ticket de soporte</label><input id="sp3" class="input" placeholder="#0000" [(ngModel)]="form.ticket" /></div>
+        </div>
+        <ng-container footer>
+          <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>
+          <button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Iniciar acceso auditado</button>
+        </ng-container>
+      </nx-modal>
+    }
+  }
+  @if (d.kind === 'archive' || d.kind === 'restore') {
+    <nx-modal [title]="d.kind === 'archive' ? 'Archivar ' + d.company.name : 'Restaurar ' + d.company.name" (closed)="dialog.set(null)">
+      @if (d.kind === 'archive') {
+        <p>Se cerrarán las sesiones y se revocarán las invitaciones pendientes. Los datos y el historial quedan disponibles para una futura restauración.</p>
+        <label class="field"><span>Escribe {{ d.company.slug }} para confirmar</span><input class="input" [(ngModel)]="form.confirmation" /></label>
+      } @else { <p>La empresa se restaurará como suspendida. Podrás reactivar su acceso desde esta ficha.</p> }
+      <label class="field mt-3"><span>Motivo</span><textarea class="input" maxlength="300" [(ngModel)]="form.reason"></textarea></label>
+      @if (formError(); as e) { <p role="alert" class="text-err">{{ e }}</p> }
+      <ng-container footer>
+        <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>
+        <button class="btn" [class.btn-danger]="d.kind === 'archive'" [class.btn-primary]="d.kind === 'restore'"
+          [disabled]="busy() || form.reason.trim().length < 8 || (d.kind === 'archive' && form.confirmation.trim() !== d.company.slug)" (click)="confirm()">
+          {{ d.kind === 'archive' ? 'Archivar empresa' : 'Restaurar empresa' }}
+        </button>
+      </ng-container>
+    </nx-modal>
+  }
+}

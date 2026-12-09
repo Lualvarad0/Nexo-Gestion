@@ -1,0 +1,11 @@
+﻿<nav class="mob-nav" aria-label="Accesos rápidos">
+  @for (item of nav; track item.path) {
+    <a [routerLink]="['/plataforma', item.path]" routerLinkActive="on" [ariaCurrentWhenActive]="true"
+      ><svg [lucideIcon]="item.icon" aria-hidden="true"></svg>{{ item.label.split(' ')[0] }}</a
+    >
+  }
+  <a routerLink="/admin/soporte" routerLinkActive="on" ariaCurrentWhenActive="page">
+    <svg [lucideIcon]="help" aria-hidden="true"></svg>Soporte
+  </a>
+  <nx-platform-account [mobile]="true" />
+</nav>

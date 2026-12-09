@@ -1,0 +1,139 @@
+@if (data.isLoading() && !view()) {
+  <nx-loading text="Cargando materiales…" />
+} @else if (data.error() && !view()) {
+  <nx-load-error message="No pudimos cargar los materiales.">
+    <button type="button" class="btn btn-sm btn-secondary" (click)="data.reload()">Reintentar</button>
+  </nx-load-error>
+} @else if (view(); as v) {
+  <section class="mat" [class.card]="!embedded()" aria-labelledby="mat-title">
+    <header class="mat-head">
+      <div>
+        <h3 id="mat-title">Materiales usados</h3>
+        <p><b class="mono">{{ v.codigo }}</b> · {{ v.equipo }} · {{ v.cliente }}</p>
+      </div>
+      <div class="mat-type">
+        <label for="mat-type" class="muted-sm">Tipo de servicio</label>
+        <select id="mat-type" class="input" [disabled]="readonly() || busy()" [ngModel]="serviceType()" (ngModelChange)="setType($event)">
+          <option [ngValue]="null">Sin receta</option>
+          @for (t of v.tiposServicio; track t) { <option [ngValue]="t">{{ t }}</option> }
+          @if (serviceType() && !v.tiposServicio.includes(serviceType()!)) { <option [ngValue]="serviceType()">{{ serviceType() }}</option> }
+        </select>
+      </div>
+    </header>
+
+    @if (v.confirmado) {
+      <div class="strip" data-tone="green" role="status"><svg [lucideIcon]="i.ok" aria-hidden="true"></svg>
+        <p>Materiales confirmados: ya se descontaron del stock. Para corregir, bodega registra un ajuste.</p></div>
+    } @else if (v.receta) {
+      <div class="strip" data-tone="green" role="status"><svg [lucideIcon]="i.spark" aria-hidden="true"></svg>
+        <p>Consumo sugerido de «{{ v.receta }}». Se cargó solo. Ajusta las cantidades si usaste más o menos.</p></div>
+    }
+    @if (v.esperandoRepuesto) {
+      <div class="strip" data-tone="amber" role="status"><p>Esta orden está <b>esperando repuesto</b>.</p></div>
+    }
+
+    @if (!readonly()) {
+      <div class="mat-search">
+        <div class="search-input">
+          <svg [lucideIcon]="i.search" aria-hidden="true"></svg>
+          <input class="input" type="search" placeholder="Agregar repuesto o insumo…" aria-label="Agregar repuesto o insumo"
+            [ngModel]="query()" (ngModelChange)="query.set($event)" autocomplete="off" />
+        </div>
+        @if (found().length) {
+          <ul class="mat-results" role="listbox" aria-label="Resultados">
+            @for (r of found(); track r.id) {
+              <li role="option" aria-selected="false">
+                <span class="tile sm" [attr.data-tone]="kindTone[r.tipo]"><svg [lucideIcon]="itemIcon(r.icono, r.tipo)" aria-hidden="true"></svg></span>
+                <span class="grow">
+                  <b>{{ r.nombre }}</b>
+                  <span class="muted-sm">{{ kindLabel[r.tipo] }} · {{ r.seCobra ? money(r.precio) : 'No se cobra' }} ·
+                    @if (r.disponible > 0) { {{ withUnit(r.disponible, r.unidad) }} en {{ v.ubicacionPorDefecto.nombre }} }
+                    @else { <span class="err-txt">Sin stock</span> }
+                  </span>
+                </span>
+                @if (r.disponible <= 0 && r.tipo === 'SparePart' && kind() === 'orden') {
+                  <button type="button" class="btn btn-sm btn-secondary" [disabled]="busy()" (click)="waitFor(r)">Marcar como esperando repuesto</button>
+                }
+                <button type="button" class="btn btn-sm btn-soft" (click)="add(r)">Agregar</button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
+    @if (lines().length) {
+      <div class="scroll-x">
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th>Artículo</th>
+              <th>Cantidad</th>
+              @if (v.verCostos) { <th class="num hide-md">Costo</th> }
+              <th class="num">Al cliente</th>
+              @if (!readonly()) { <th><span class="sr-only">Quitar</span></th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of lines(); track l.articuloId; let idx = $index) {
+              <tr>
+                <td>
+                  <div class="ident" style="min-width: 180px">
+                    <span class="tile sm" [attr.data-tone]="kindTone[l.tipo]"><svg [lucideIcon]="itemIcon(l.icono, l.tipo)" aria-hidden="true"></svg></span>
+                    <span>
+                      <b>{{ l.nombre }}</b>
+                      <span class="meta">{{ kindLabel[l.tipo] }}@if (l.sugerido) { · <span class="tag" data-tone="green">sugerido</span> }</span>
+                      <span class="muted-sm" [class.err-txt]="!v.confirmado && l.cantidad > l.disponible">
+                        {{ withUnit(l.disponible, l.unidad) }} disponibles en {{ l.ubicacion }}</span>
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  @if (readonly()) {
+                    {{ withUnit(l.cantidad, l.unidad) }}
+                  } @else {
+                    <div class="stepper">
+                      <button type="button" class="step-btn" aria-label="Menos" (click)="bump(idx, -1)"><svg [lucideIcon]="i.minus" aria-hidden="true"></svg></button>
+                      <input class="input step-input" type="number" min="0" [step]="step(l)" inputmode="decimal"
+                        [attr.aria-label]="'Cantidad de ' + l.nombre" [ngModel]="l.cantidad" (ngModelChange)="change(idx, $event)" />
+                      <button type="button" class="step-btn" aria-label="Más" (click)="bump(idx, 1)"><svg [lucideIcon]="i.plus" aria-hidden="true"></svg></button>
+                    </div>
+                    <span class="muted-sm">{{ unitName(l.unidad, l.cantidad !== 1 && l.cantidad >= 1) }}</span>
+                  }
+                </td>
+                @if (v.verCostos) { <td class="num hide-md">{{ money((l.costoUnitario ?? 0) * l.cantidad) }}</td> }
+                <td class="num">@if (l.seCobra) { {{ money(l.precioUnitario * l.cantidad) }} } @else { <span class="muted-sm">No se cobra</span> }</td>
+                @if (!readonly()) {
+                  <td><button type="button" class="icon-btn" [attr.aria-label]="'Quitar ' + l.nombre" (click)="remove(idx)">
+                    <svg [lucideIcon]="i.x" aria-hidden="true"></svg></button></td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="muted-sm mat-empty">Aún no hay materiales. Busca un repuesto o insumo, o elige el tipo de servicio para cargar su receta.</p>
+    }
+
+    @let s = summary();
+    <dl class="mat-sum">
+      <div><dt>Repuestos y materiales cobrados</dt><dd>{{ money(s.charged) }}</dd></div>
+      <div><dt>Mano de obra</dt><dd>{{ money(s.labor) }}</dd></div>
+      <div class="total"><dt>Total al cliente</dt><dd>{{ money(s.total) }}</dd></div>
+      @if (v.verCostos) {
+        <div><dt>Costo de materiales para el taller</dt><dd>{{ money(s.cost) }}</dd></div>
+        <div><dt>Margen estimado</dt><dd [class.err-txt]="s.margin < 0">{{ money(s.margin) }}</dd></div>
+      }
+    </dl>
+
+    @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+    @if (!readonly()) {
+      <div class="mat-actions">
+        @if (dirty()) { <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="save()">Guardar borrador</button> }
+        <button type="button" class="btn btn-primary" [disabled]="busy() || !lines().length" (click)="confirm()">
+          {{ busy() ? 'Confirmando…' : 'Confirmar materiales' }}</button>
+      </div>
+    }
+  </section>
+}

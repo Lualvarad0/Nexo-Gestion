@@ -1,0 +1,437 @@
+<nx-page-header title="Herramientas y equipos" [icon]="icons.hammer" />
+
+@if (auth.can('Service')) {
+  <nav class="tabs inventory-tabs" aria-label="Inventario técnico">
+    <button
+      type="button"
+      [class.on]="view() === 'tools'"
+      [attr.aria-current]="view() === 'tools' ? 'page' : null"
+      (click)="view.set('tools')"
+    >
+      <svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg> Herramientas
+    </button>
+    <button
+      type="button"
+      [class.on]="view() === 'stock'"
+      [attr.aria-current]="view() === 'stock' ? 'page' : null"
+      (click)="view.set('stock')"
+    >
+      <svg [lucideIcon]="icons.package" aria-hidden="true"></svg> Equipo y repuestos para
+      reparaciones
+    </button>
+  </nav>
+}
+
+@if (view() === 'tools') {
+  <section class="inventory-panel card" aria-labelledby="tools-title">
+    <header class="panel-heading">
+      <div class="heading-copy">
+        <span class="section-icon"
+          ><svg [lucideIcon]="icons.clipboard" aria-hidden="true"></svg
+        ></span>
+        <div>
+          <h2 id="tools-title">Inventario de herramientas</h2>
+          @if (tools.hasValue()) {
+            <p class="muted" aria-live="polite">
+              {{ rows().length }} {{ rows().length === 1 ? 'herramienta' : 'herramientas' }}
+            </p>
+          }
+        </div>
+      </div>
+      @if (auth.can('Tools', 'Create')) {
+        <button type="button" class="btn btn-primary panel-action" (click)="openEditor()">
+          <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg> Agregar herramienta
+        </button>
+      }
+    </header>
+
+    <div class="tools-filters">
+      <fieldset class="status-field">
+        <legend class="field-label">Estado</legend>
+        <div class="status-options">
+          <button
+            type="button"
+            class="filter-option"
+            [attr.aria-pressed]="status() === ''"
+            (click)="status.set('')"
+          >
+            <svg [lucideIcon]="icons.list" aria-hidden="true"></svg> Todas
+          </button>
+          @for (s of statuses; track s) {
+            <button
+              type="button"
+              class="filter-option"
+              [attr.aria-pressed]="status() === s"
+              (click)="status.set(s)"
+            >
+              <svg [lucideIcon]="look[s].icon" aria-hidden="true"></svg> {{ filterLabels[s] }}
+            </button>
+          }
+        </div>
+      </fieldset>
+      <div class="filter-controls">
+        <div class="field">
+          <label for="tt">Tipo de herramienta</label>
+          <select id="tt" class="input" [ngModel]="type()" (ngModelChange)="type.set($event)">
+            <option value="">Todos los tipos</option>
+            @for (t of types(); track t) {
+              <option [value]="t">{{ t }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <span class="field-label">Responsable</span>
+          <button
+            type="button"
+            class="filter-option assigned-toggle"
+            [attr.aria-pressed]="mine()"
+            (click)="mine.set(!mine())"
+          >
+            <svg [lucideIcon]="icons.user" aria-hidden="true"></svg> Solo las mías
+          </button>
+        </div>
+      </div>
+    </div>
+
+    @if (tools.isLoading() && !tools.hasValue()) {
+      <div class="panel-state"><nx-loading /></div>
+    } @else if (tools.error()) {
+      <div class="panel-state">
+        <nx-load-error message="No pudimos cargar las herramientas.">
+          <button type="button" class="btn btn-sm btn-secondary" (click)="tools.reload()">
+            Reintentar
+          </button>
+        </nx-load-error>
+      </div>
+    } @else if (rows().length) {
+      <div class="table-wrap panel-table">
+        <table class="data stack" aria-labelledby="tools-title">
+          <thead>
+            <tr>
+              <th>Herramienta</th>
+              <th>Estado</th>
+              <th>Ubicación</th>
+              <th>Responsable</th>
+              <th>Asignación</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of rows(); track t.id) {
+              <tr>
+                <td data-label="Herramienta">
+                  <div class="row-identity">
+                    <span class="row-icon"
+                      ><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg
+                    ></span>
+                    <div>
+                      <b>{{ t.name }}</b
+                      ><span class="row-meta"
+                        ><span class="mono">{{ t.code }}</span> · {{ t.type }}</span
+                      >
+                    </div>
+                  </div>
+                </td>
+                <td data-label="Estado"><nx-status [look]="look[t.status]" /></td>
+                <td data-label="Ubicación">{{ t.location }}</td>
+                <td data-label="Responsable">{{ t.responsibleName ?? '—' }}</td>
+                <td data-label="Asignación">
+                  <div class="row-dates">
+                    @if (t.assignedFrom) {
+                      <span>Desde {{ t.assignedFrom | date: 'dd/MM/yyyy' : 'UTC' }}</span>
+                    }
+                    @if (t.dueOn) {
+                      <span [class.text-err]="t.status === 'Overdue'"
+                        >Devolver {{ t.dueOn | date: 'dd/MM/yyyy' : 'UTC' }}</span
+                      >
+                    }
+                    @if (!t.assignedFrom && !t.dueOn) {
+                      <span>—</span>
+                    }
+                  </div>
+                </td>
+                <td data-label="Acciones">
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="row-action"
+                      aria-label="Historial"
+                      title="Historial"
+                      (click)="selected.set(t)"
+                    >
+                      <svg [lucideIcon]="icons.history" aria-hidden="true"></svg>
+                    </button>
+                    @if (auth.can('Tools', 'Edit')) {
+                      <button
+                        type="button"
+                        class="row-action"
+                        aria-label="Editar"
+                        title="Editar"
+                        (click)="openEditor(t)"
+                      >
+                        <svg [lucideIcon]="icons.edit" aria-hidden="true"></svg>
+                      </button>
+                    }
+                    @if (auth.can('Tools', 'Delete')) {
+                      <button
+                        type="button"
+                        class="row-action danger-action"
+                        aria-label="Eliminar"
+                        title="Eliminar"
+                        (click)="confirmDelete(t)"
+                      >
+                        <svg [lucideIcon]="icons.trash" aria-hidden="true"></svg>
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="panel-state">
+        <nx-empty [icon]="icons.hammer" title="Sin herramientas con estos filtros" />
+      </div>
+    }
+  </section>
+} @else {
+  <section class="inventory-panel card" aria-labelledby="repair-stock-title">
+    <header class="panel-heading">
+      <div class="heading-copy">
+        <span class="section-icon"
+          ><svg [lucideIcon]="icons.package" aria-hidden="true"></svg
+        ></span>
+        <div>
+          <h2 id="repair-stock-title">Existencias para reparaciones</h2>
+          @if (repairStock.hasValue()) {
+            <p class="muted" aria-live="polite">
+              {{ repairRows().length }} {{ repairRows().length === 1 ? 'producto' : 'productos' }}
+            </p>
+          }
+        </div>
+      </div>
+      <div class="field repair-search panel-action">
+        <label for="repair-search">Buscar en existencias</label>
+        <div class="search-input">
+          <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+          <input
+            id="repair-search"
+            class="input"
+            type="search"
+            [ngModel]="search()"
+            (ngModelChange)="search.set($event)"
+            placeholder="Código, nombre o categoría"
+          />
+        </div>
+      </div>
+    </header>
+    @if (repairStock.isLoading() && !repairStock.hasValue()) {
+      <div class="panel-state"><nx-loading /></div>
+    } @else if (repairStock.error()) {
+      <div class="panel-state">
+        <nx-load-error message="No pudimos consultar las existencias.">
+          <button type="button" class="btn btn-sm btn-secondary" (click)="repairStock.reload()">
+            Reintentar
+          </button>
+        </nx-load-error>
+      </div>
+    } @else if (repairRows().length) {
+      <div class="table-wrap panel-table">
+        <table class="data stack" aria-labelledby="repair-stock-title">
+          <thead>
+            <tr>
+              <th>Equipo o repuesto</th>
+              <th>Categoría</th>
+              <th class="stock-heading">Unidades disponibles</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of repairRows(); track item.id) {
+              <tr>
+                <td data-label="Equipo o repuesto">
+                  <div class="row-identity">
+                    <span class="row-icon"
+                      ><svg [lucideIcon]="icons.box" aria-hidden="true"></svg
+                    ></span>
+                    <div>
+                      <b>{{ item.name }}</b
+                      ><span class="row-meta mono">{{ item.code }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td data-label="Categoría">{{ item.category }}</td>
+                <td data-label="Unidades disponibles" class="stock-cell">
+                  <span class="badge tone-ok stock-badge">{{ item.available }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="panel-state">
+        <nx-empty [icon]="icons.box" title="Sin existencias para esta consulta" />
+      </div>
+    }
+  </section>
+}
+
+@if (selected(); as t) {
+  <nx-modal [title]="t.name" [subtitle]="t.code + ' · ' + t.type" (closed)="selected.set(null)">
+    <ul class="timeline">
+      @for (h of t.history; track $index) {
+        <li>
+          <div>{{ h.description }}</div>
+          <div class="when">{{ h.on | date: 'dd/MM/yyyy' : 'UTC' }}</div>
+        </li>
+      } @empty {
+        <li><div class="muted">Sin movimientos registrados.</div></li>
+      }
+    </ul>
+    <ng-container footer
+      ><button class="btn btn-primary" (click)="selected.set(null)">Cerrar</button></ng-container
+    >
+  </nx-modal>
+}
+@if (editor(); as dialog) {
+  <nx-modal
+    [title]="dialog.tool ? 'Editar herramienta' : 'Agregar herramienta'"
+    (closed)="closeDialog()"
+  >
+    <form
+      id="tool-form"
+      #toolForm="ngForm"
+      (ngSubmit)="save(dialog)"
+      class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+    >
+      @if (error(); as message) {
+        <div class="alert alert-err col-span-full" role="alert">{{ message }}</div>
+      }
+      <div class="field">
+        <label for="tool-code">Código</label
+        ><input
+          id="tool-code"
+          name="code"
+          class="input"
+          required
+          maxlength="40"
+          [(ngModel)]="dialog.form.code"
+        />
+      </div>
+      <div class="field">
+        <label for="tool-name">Nombre</label
+        ><input
+          id="tool-name"
+          name="name"
+          class="input"
+          required
+          maxlength="160"
+          [(ngModel)]="dialog.form.name"
+        />
+      </div>
+      <div class="field">
+        <label for="tool-type">Tipo</label
+        ><input
+          id="tool-type"
+          name="type"
+          class="input"
+          required
+          maxlength="80"
+          [(ngModel)]="dialog.form.type"
+        />
+      </div>
+      <div class="field">
+        <label for="tool-location">Ubicación</label
+        ><input
+          id="tool-location"
+          name="location"
+          class="input"
+          required
+          maxlength="120"
+          [(ngModel)]="dialog.form.location"
+        />
+      </div>
+      <div class="field">
+        <label for="tool-status">Estado</label>
+        <select id="tool-status" name="status" class="input" [(ngModel)]="dialog.form.status">
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ look[s].label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="tool-person">Responsable</label>
+        <select
+          id="tool-person"
+          name="person"
+          class="input"
+          [required]="needsResponsible(dialog.form.status)"
+          [(ngModel)]="dialog.form.responsibleId"
+        >
+          <option [ngValue]="null">Sin responsable</option>
+          @for (person of peopleOptions(); track person.id) {
+            <option [ngValue]="person.id">{{ person.name }}</option>
+          }
+        </select>
+        @if (people.error()) {
+          <button type="button" class="btn btn-sm btn-ghost self-start" (click)="people.reload()">
+            Reintentar carga de responsables
+          </button>
+        }
+      </div>
+      <div class="field">
+        <label for="tool-from">Fecha de asignación</label
+        ><input
+          id="tool-from"
+          name="from"
+          type="date"
+          class="input"
+          [(ngModel)]="dialog.form.assignedFrom"
+        />
+      </div>
+      <div class="field">
+        <label for="tool-due">Fecha de devolución</label
+        ><input
+          id="tool-due"
+          name="due"
+          type="date"
+          class="input"
+          [(ngModel)]="dialog.form.dueOn"
+        />
+      </div>
+    </form>
+    <ng-container footer>
+      <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="closeDialog()">
+        Cancelar
+      </button>
+      <button
+        class="btn btn-primary"
+        type="submit"
+        form="tool-form"
+        [disabled]="busy() || toolForm.invalid"
+      >
+        Guardar herramienta
+      </button>
+    </ng-container>
+  </nx-modal>
+}
+@if (deleting(); as t) {
+  <nx-modal title="Eliminar herramienta" (closed)="closeDialog()">
+    <p>
+      ¿Eliminar <strong>{{ t.name }}</strong> del inventario de herramientas?
+    </p>
+    @if (error(); as message) {
+      <div class="alert alert-err" role="alert">{{ message }}</div>
+    }
+    <ng-container footer>
+      <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="closeDialog()">
+        Cancelar
+      </button>
+      <button class="btn btn-danger" type="button" [disabled]="busy()" (click)="delete(t)">
+        Eliminar herramienta
+      </button>
+    </ng-container>
+  </nx-modal>
+}

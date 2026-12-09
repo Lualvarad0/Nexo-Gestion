@@ -1,0 +1,34 @@
+<nav class="mob-nav" aria-label="Accesos rápidos">
+  @for (m of primaryMobile(); track m.path) {
+    <a [routerLink]="['/app', m.path]" routerLinkActive="on" [ariaCurrentWhenActive]="true"
+      ><svg [lucideIcon]="m.icon" aria-hidden="true"></svg>{{ m.label }}</a
+    >
+  }
+  @if (otherMobile().length) {
+    <button
+      #moreButton
+      type="button"
+      [class.on]="moreOpen()"
+      (click)="moreOpen() ? closeMore() : moreOpen.set(true)"
+      [attr.aria-expanded]="moreOpen()"
+    >
+      <svg [lucideIcon]="icons.more" aria-hidden="true"></svg>Más
+    </button>
+  }
+</nav>
+@if (moreOpen()) {
+  <div class="mob-sheet" role="dialog" aria-label="Más módulos">
+    <button class="sheet-backdrop" (click)="closeMore()" aria-label="Cerrar"></button>
+    <div class="sheet">
+      @for (m of otherMobile(); track m.path) {
+        <a
+          [routerLink]="['/app', m.path]"
+          routerLinkActive
+          [ariaCurrentWhenActive]="true"
+          (click)="closeMore()"
+          ><svg [lucideIcon]="m.icon" aria-hidden="true"></svg>{{ m.label }}</a
+        >
+      }
+    </div>
+  </div>
+}

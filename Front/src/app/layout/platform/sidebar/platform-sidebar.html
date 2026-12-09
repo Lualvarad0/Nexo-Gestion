@@ -1,0 +1,35 @@
+﻿<aside class="side" aria-label="Menú de plataforma">
+  <div class="side-brand">
+    <a class="ws-btn pf-logo" routerLink="/plataforma/panel" aria-label="Nexo Gestión · Panel de plataforma">
+      <nx-brand-mark [size]="34" />
+      <span class="txt min-w-0">
+        <span class="nm">Nexo <span class="pf-wordmark">Gestión</span></span>
+        <span class="sub">Administración de la plataforma</span>
+      </span>
+    </a>
+  </div>
+  <nav class="nav">
+    @for (item of nav; track item.path) {
+      <a
+        [routerLink]="['/plataforma', item.path]"
+        routerLinkActive="on"
+        [ariaCurrentWhenActive]="true"
+        [attr.title]="item.label"
+        [attr.aria-label]="item.label"
+      >
+        <svg [lucideIcon]="item.icon" aria-hidden="true"></svg
+        ><span class="lbl">{{ item.label }}</span>
+      </a>
+    }
+    <a routerLink="/admin/soporte" routerLinkActive="on" ariaCurrentWhenActive="page" title="Soporte" aria-label="Soporte">
+      <svg [lucideIcon]="icons.help" aria-hidden="true"></svg><span class="lbl">Soporte</span>
+    </a>
+  </nav>
+  <div class="side-foot">
+    <nx-platform-account />
+    <a class="powered" href="https://www.alvarado-dev.com/" target="_blank" rel="noopener noreferrer" title="Desarrollado por Cornstone Development" aria-label="Desarrollado por Cornstone Development">
+      <svg [lucideIcon]="icons.lock" class="size-4 shrink-0" aria-hidden="true"></svg>
+      <span class="lbl">Desarrollado por Cornstone Development</span>
+    </a>
+  </div>
+</aside>

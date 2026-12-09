@@ -1,0 +1,70 @@
+# Visitas en sitio
+
+## Fase 1 · Modelo
+
+- [x] Revisar Mis visitas, entidad, calendario, Mi día, orden EnSitio, configuración técnica y de pagos, WhatsApp, almacenamiento, permisos, tonos e íconos. Conservar el flujo anterior mientras se conecta el nuevo.
+- [x] Extender Visita existente con orden opcional, duración, referencia, coordenadas, contacto, descripción, saldo, fechas de salida/llegada/finalización y versión optimista. Mantener compatibilidad de estados y datos anteriores.
+- [x] Persistir informe (trabajo, lista de verificaciones, velocidad, cobro, forma de pago, firma, firmante), fotos privadas y eventos (estado anterior/nuevo, autor, fecha y motivo).
+- [ ] Configurar verificaciones por tipo. Sembrar las tres verificaciones de instalación y velocidad, y las dos verificaciones de mantenimiento. Considerar instalación, mantenimiento, retiro/entrega y revisión para cotizar.
+- [x] Transiciones: pendiente → en camino → en sitio → completada. Reprogramar en una nueva fecha con motivo y evento, o cancelar con motivo, desde los tres estados activos. Devolver 409 si la transición es inválida.
+- [ ] Vincular informe, fotos y pago con la orden cuando exista. En retiro/entrega cerrar la orden al entregar mediante las reglas existentes.
+- [x] Generar y aplicar migraciones de EF Core junto con seed o adaptación de datos de desarrollo.
+
+## Fase 2 · API
+
+- [x] Listar por rango (semana actual por defecto), resumen de siete días y próximas posteriores al día consultado (cuatro por defecto). Empresa del token. Técnico solo ve y cambia asignadas. Administrador ve todas.
+- [x] Agendar y editar pendientes. Detectar cruces del técnico antes de guardar. Validar cliente, técnico, duración, contacto, fecha/hora, tipo y saldo.
+- [x] Implementar salir y llegar, con geolocalización opcional y autorizada; 409 por versión obsoleta. Reprogramar y cancelar con motivo y permisos.
+- [x] Finalizar multipart. Validar trabajo, comprobaciones, importe hasta saldo y firma PNG o ausencia justificada. Comprimir/limpiar fotos y firma, almacenar de forma privada y servir con autorización.
+- [x] PDF autorizado con empresa, cliente, tipo, horas, trabajo, verificaciones, velocidad, fotos, cobro y firma.
+- [ ] Compartir el PDF con el cliente mediante un enlace firmado con caducidad o correo.
+- [ ] Avisos de salida, reprogramación y finalización según configuración. Reutilizar correo/WhatsApp o enlace wa.me si no hay integración. Recordatorio del día anterior opcional.
+- [ ] Pruebas de transiciones, permisos, validaciones y concurrencia.
+
+## Fase 3 · Pantalla
+
+- [ ] /app/visitas para todos los técnicos autorizados. Redirigir Mis visitas, renombrar el sidebar con pin y contador de pendientes de hoy. Encabezado verde, subtítulo, Solo mis visitas/Todo el equipo para admin y Agendar con permiso.
+- [ ] Selector de siete días con flechas, conteos, Hoy, fecha en URL y chips de visitas, completadas y próxima. Dos columnas con lateral sticky, una por debajo de 1150 px.
+- [ ] Línea de tiempo con hora/duración, tarjeta coloreada según tipo, estado, cliente, dirección, contacto, nota, saldo y próxima. Completadas compactas con firma, cobro e informe.
+- [ ] Acciones Maps/teléfono/WhatsApp, salida, llegada, finalización, reprogramación y cancelación. Actualización optimista con reversión y toast de estado/aviso.
+- [ ] Ruta del día con mapa y marcadores ordenados, ruta y geocodificación para faltantes. Próximos cuatro días de visitas, enlace a Calendario y estado vacío con Agendar/Servicio en sitio.
+
+## Fase 4 · Finalización
+
+- [ ] Modal verde con trabajo, verificaciones configuradas, velocidad, carga de fotos con cámara/vista previa/compresión, cobro y formas de pago activas.
+- [ ] Firma táctil escalada con borrado, nombre y ausencia justificada. Validación local, progreso, reintento sin pérdida, confirmación y enlace de informe/WhatsApp.
+
+## Fase 5 · Conexiones
+
+- [ ] Servicio en sitio crea orden EnSitio y visita en una transacción. Visita del menú y Agendar crean visita sin orden. Formularios con precarga de dirección editable, tipo, horario, duración, técnico, contacto, descripción, valor o saldo y aviso de cruce.
+- [ ] Calendario usa color del tipo, y al mover fecha/hora reprograma mediante la API.
+- [ ] Mi día e Inicio usan la misma agenda filtrada, próximas, listos y por retirar. Fecha corta “lun 7 dic” y “Sin visitas hoy”.
+- [ ] Guardar visitas abiertas en Recientes.
+
+## Fase 6 · Móvil y verificación
+
+- [ ] Móvil a 768 px, select/agenda, días deslizables, hora encima, tarjetas en columna, acciones grandes, mapa bajo lista y hoja inferior.
+- [ ] Accesibilidad: tablist, etiquetas de tarjeta, foco/Escape en modales, firma con alternativa y avisos anunciados. Áreas de 44 px e inputs de 16.
+- [ ] Offline: caché de visitas de hoy, cola IndexedDB para salida/llegada/finalización y sincronización con indicador. Puede quedar como seguimiento separado.
+- [ ] E2E móvil con salida/llegada/firma, reprogramación y 403 de otro técnico. Verificar visual a 1920×1000, 1366×768 y 390×844; compilar y lint.
+
+## Decisiones
+
+- El árbol contiene cambios previos sin commit del tablero de servicio. Los commits de visitas deben incluir solo cambios de esta tarea.
+
+## Notas para continuar
+
+- Front en Angular, backend en `../Back`. Verificar con `npm.cmd run lint`, `npm.cmd run build` y `dotnet build ../Back/src/Nexo.Api --nologo`. Probar migraciones en PostgreSQL con `Back/tests/Nexo.Api.IntegrationTests` antes de publicarlas.
+
+### Modelo implementado
+
+- Visit.cs y VisitField.cs amplían la entidad. Started sigue siendo el valor compatible de En sitio. Traveling representa En camino. Se reutilizan fecha y hora por separado en hora local de Ecuador, y código V-nnn.
+- Configurations.cs y la migración 20261206232340_FieldVisits registran el vínculo a orden, eventos con RLS, almacenamiento binario en PostgreSQL y RowVersion con xmin. Informe en JSON de la visita y fotos en los adjuntos existentes. Se conservan datos de desarrollo existentes con duración inicial de 60 minutos.
+- Visits.cs, visit-contracts.ts y labels.ts reconocen el nuevo estado. La API compiló y la migración se aplicó en PostgreSQL aislado durante las cinco pruebas TenantIsolationTests, todas aprobadas. El seed de verificaciones configurables se completa con la API.
+
+### API implementada
+
+- FieldVisits.cs y FieldVisitEndpoints.cs publican /api/visitas con semana, próximas, agendar/editar, salida, llegada, reprogramar, cancelar y finalizar multipart. Se comprueba empresa, asignación y RowVersion para los cambios. Los administradores de empresa pueden consultar el equipo. Solapamientos devuelven 409.
+- FieldVisitPdf.cs genera documento autorizado. La firma y las fotos usan el procesador privado de recepción de equipos. Front/nginx.conf permite el multipart en el proxy. Los archivos se respaldan con PostgreSQL.
+- CompanySettings.cs conserva listas y preferencias por empresa. El endpoint de configuración devuelve las listas existentes o los valores iniciales para instalar/mantener. Salida y reprogramación pueden devolver un wa.me si están activadas las preferencias, configurables todavía sin pantalla. Falta el aviso de finalización y la entrega pública del enlace.
+- FieldVisitsTests.cs verificó con PostgreSQL una visita creada por el dueño y operada por el técnico asignado, versiones desactualizadas, 403 al pedir otro técnico, foto de firma y PDF autorizado. La descarga compila y funciona con token del usuario.

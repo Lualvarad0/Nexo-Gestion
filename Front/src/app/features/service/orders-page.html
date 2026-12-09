@@ -1,0 +1,180 @@
+﻿<div class="service-workspace">
+  <header class="service-heading">
+    <span class="heading-icon"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg></span>
+    <div><h1>Servicio técnico</h1><p>{{ open() }} {{ open() === 1 ? 'orden abierta' : 'órdenes abiertas' }} · {{ late() }} {{ late() === 1 ? 'atrasada' : 'atrasadas' }}</p></div>
+    @if (auth.can('Service', 'Create')) {
+      <a class="btn service-register" routerLink="/app/servicio-tecnico/recepcion"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar equipo recibido</a>
+    }
+  </header>
+
+  <nav class="service-tabs" aria-label="Vistas de servicio técnico">
+    <a routerLink="/app/servicio-tecnico" aria-current="page"><svg [lucideIcon]="icons.board" aria-hidden="true"></svg>Órdenes</a>
+    <a routerLink="/app/servicio-tecnico/historial-serie"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg>Historial por serie</a>
+  </nav>
+
+  <div class="service-filters">
+    <label class="service-search"><svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+      <input class="input" type="search" aria-label="Buscar órdenes" placeholder="Orden, serie, marca, cliente o falla" [ngModel]="search()" (ngModelChange)="searchChanged($event)" />
+    </label>
+    <select class="input" aria-label="Técnico" [ngModel]="technician()" (ngModelChange)="setQuery({ tecnicoId: $event || null, mias: null, pagina: null })">
+      <option value="">Todos los técnicos</option>
+      @if (auth.user(); as me) { <option [value]="me.id">Yo · {{ me.fullName }}</option> }
+      @for (tech of board.hasValue() ? board.value().tecnicos : []; track tech.id) {
+        @if (tech.id !== auth.user()?.id) { <option [value]="tech.id">{{ tech.name }}</option> }
+      }
+    </select>
+    <select class="input" aria-label="Prioridad" [ngModel]="priority()" (ngModelChange)="setQuery({ prioridad: $event || null, pagina: null })">
+      <option value="">Toda prioridad</option><option value="urgente">Solo urgentes</option><option value="atrasada">Solo atrasadas</option>
+    </select>
+    <div class="service-segment" role="group" aria-label="Vista de órdenes">
+      <button type="button" [attr.aria-pressed]="view() === 'bandeja'" (click)="setView('bandeja')">Bandeja</button>
+      <button type="button" [attr.aria-pressed]="view() === 'lista'" (click)="setView('lista')">Lista</button>
+    </div>
+    <div class="service-legend"><span data-tone="gray">A tiempo</span><span data-tone="amber">+{{ config().umbralAmbarDias }} días</span><span data-tone="red">+{{ config().umbralRojoDias }} días</span></div>
+  </div>
+
+  @if (error() || board.error() || list.error()) {
+    <div class="service-error" role="alert">{{ error() || 'No pudimos cargar las órdenes.' }} <button class="btn btn-secondary" (click)="reload()">Recargar</button></div>
+  }
+  @if (board.isLoading() && !board.hasValue()) {
+    <p role="status">Cargando órdenes…</p>
+  } @else if (view() === 'bandeja') {
+    <div class="service-chips" role="group" aria-label="Estados de órdenes">
+      @for (col of columns(); track col.estado) {
+        <button #chip type="button" [attr.data-tone]="tones[col.estado]" [attr.aria-pressed]="active() === col.estado"
+          (click)="chooseState(col.estado, chip)">{{ info[col.estado].label }} <b>{{ col.total }}</b></button>
+      }
+    </div>
+    <div class="service-board" cdkDropListGroup>
+      @for (col of columns(); track col.estado) {
+        <section class="service-column" [class.mobile-active]="col.estado === active()" [attr.data-tone]="tones[col.estado]"
+          [attr.aria-label]="info[col.estado].label" cdkDropList [cdkDropListData]="col.estado" [cdkDropListSortingDisabled]="true"
+          [cdkDropListDisabled]="mobile() || !editable() || busy()" [cdkDropListEnterPredicate]="canEnter"
+          (cdkDropListDropped)="dropped($event, actionSheet)">
+          <header>
+            <span class="column-icon"><svg [lucideIcon]="info[col.estado].icon" aria-hidden="true"></svg></span>
+            <h2>{{ info[col.estado].label }}</h2><span class="column-count">{{ col.total }}</span>
+          </header>
+          @if (col.estado === 'Delivered') { <p class="column-note">Últimos 7 días</p> }
+          @else if (col.criticas) {
+            <p class="column-note"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>{{ col.criticas }} {{ col.criticas === 1 ? 'lleva' : 'llevan' }} {{ config().umbralRojoDias }} días o más</p>
+          }
+          <div class="service-cards">
+            @for (o of col.items; track o.id) {
+              <article class="service-card" [attr.aria-label]="ariaOrder(o)" cdkDrag [cdkDragData]="o" [cdkDragDisabled]="mobile() || !editable() || busy()">
+                <a class="card-link" [routerLink]="['/app/servicio/ordenes', o.id]" [attr.aria-label]="ariaOrder(o)"></a>
+                <div class="card-top"><code>{{ o.codigo }}</code>@if (o.urgente) { <span class="order-pill" data-tone="red">Urgente</span> }@if (o.esperandoRepuesto) { <span class="order-pill" data-tone="amber" [attr.title]="o.notaRepuesto">Esperando repuesto</span> }
+                  <span class="order-pill card-age" [attr.data-tone]="ageTone(o)"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>{{ age(o) }}</span>
+                </div>
+                <div class="card-device"><span class="device-icon"><svg [lucideIcon]="device(o.tipoEquipo)" aria-hidden="true"></svg></span>
+                  <div><strong [title]="equipment(o)">{{ equipment(o) }}</strong><small [title]="o.cliente">{{ o.cliente }}</small></div>
+                </div>
+                <p class="order-issue">{{ o.falla }}</p>
+                <footer>
+                  <span class="technician-avatar" [attr.data-tone]="avatar(o.tecnico.id)">{{ o.tecnico.iniciales || initials(o.tecnico.name) }}</span>
+                  <span class="technician-name" [title]="o.tecnico.name">{{ o.tecnico.name }}</span>
+                  @if (editable()) {
+                    <button class="move-order" type="button" [disabled]="busy()" [attr.aria-label]="'Mover ' + o.codigo + ' a otro estado'" (click)="showMoves(o, moveSheet)">
+                      <svg [lucideIcon]="icons.sort" aria-hidden="true"></svg>
+                    </button>
+                  }
+                </footer>
+              </article>
+            } @empty { <p class="empty-column">Sin órdenes</p> }
+          </div>
+          @if (col.estado === 'Delivered' && !mobile()) {
+            <button class="delivery-link" (click)="setQuery({ vista: 'lista', estado: 'Delivered', pagina: null })">Ver todas las entregas</button>
+          }
+        </section>
+      }
+    </div>
+  } @else {
+    <div class="service-list">
+      @if (statusFilter()) { <button class="filter-clear btn btn-secondary" type="button" (click)="setQuery({ estado: '', pagina: null })">{{ filterLabel() }} · Quitar filtro</button> }
+      <div class="list-scroll">
+        <table>
+          <thead><tr>
+            @for (field of fields; track field.key) {
+              <th scope="col" [attr.aria-sort]="sort() === field.key ? (field.key === 'edad' ? 'descending' : 'ascending') : sort() === '-' + field.key ? (field.key === 'edad' ? 'ascending' : 'descending') : 'none'">
+                <button type="button" (click)="setQuery({ orden: sort() === field.key ? '-' + field.key : field.key, pagina: null })">{{ field.label }} <svg [lucideIcon]="icons.sort" aria-hidden="true"></svg></button>
+              </th>
+            }
+          </tr></thead>
+          <tbody>
+            @for (o of list.hasValue() ? list.value().items : []; track o.id) {
+              <tr tabindex="0" (click)="detail(o)" (keydown.enter)="detail(o)">
+                <td><code>{{ o.codigo }}</code>@if (o.urgente) { <span class="order-pill" data-tone="red">Urgente</span> }@if (o.esperandoRepuesto) { <span class="order-pill" data-tone="amber" [attr.title]="o.notaRepuesto">Esperando repuesto</span> }</td>
+                <td><span class="table-device"><svg [lucideIcon]="device(o.tipoEquipo)" aria-hidden="true"></svg>{{ equipment(o) }}</span></td>
+                <td>{{ o.cliente }}</td><td>{{ o.falla }}</td>
+                <td><span class="order-pill" [attr.data-tone]="tones[o.estado]">{{ info[o.estado].label }}</span></td>
+                <td><span class="order-pill" [attr.data-tone]="ageTone(o)"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>{{ age(o) }}</span></td>
+                <td><span class="table-person"><span class="technician-avatar" [attr.data-tone]="avatar(o.tecnico.id)">{{ o.tecnico.iniciales || initials(o.tecnico.name) }}</span>{{ o.tecnico.name }}</span></td>
+              </tr>
+            } @empty { <tr><td colspan="7">{{ list.isLoading() ? 'Cargando órdenes…' : 'Sin órdenes' }}</td></tr> }
+          </tbody>
+        </table>
+      </div>
+      @if (list.hasValue() && list.value(); as page) {
+        <footer class="list-pagination">
+          <span>{{ page.total ? (page.pagina - 1) * page.tamano + 1 : 0 }}–{{ (page.pagina - 1) * page.tamano + page.items.length }} de {{ page.total }}</span>
+          <button class="btn btn-secondary" type="button" [disabled]="page.pagina === 1" (click)="setQuery({ pagina: page.pagina - 1 })">Anterior</button>
+          <button class="btn btn-secondary" type="button" [disabled]="page.pagina * page.tamano >= page.total" (click)="setQuery({ pagina: page.pagina + 1 })">Siguiente</button>
+        </footer>
+      }
+    </div>
+  }
+  @if (notification(); as notice) {
+    <div class="board-notification" role="status">{{ notice.text }} <button type="button" (click)="undo()" [disabled]="busy()">Deshacer</button></div>
+  }
+</div>
+
+<ng-template #moveSheet>
+  @if (selected(); as o) {
+    <div class="board-dialog service-form-card" [attr.data-tone]="tones[o.estado]">
+      <header class="service-form-header"><span class="service-form-icon"><svg [lucideIcon]="icons.board" aria-hidden="true"></svg></span><h2>Mover {{ o.codigo }} a otro estado</h2></header>
+      <div class="service-form-body">
+        @for (state of states; track state) {
+          <button class="btn btn-secondary state-option" type="button" [attr.aria-disabled]="!canMove(o, state)"
+            [title]="reason(o, state)" (click)="chooseMove(o, state, actionSheet)">
+            <span>{{ info[state].label }}</span><small>{{ reason(o, state) || (needs(o, state) ? 'Pide datos' : '') }}</small>
+          </button>
+        }
+        @if (o.estado === 'PendingApproval' && o.estadoPresupuesto === 'Enviado') {
+          <div class="dialog-buttons service-form-actions"><button class="btn btn-secondary" [disabled]="busy()" (click)="decide(o, true)">Registrar aprobación</button>
+            <button class="btn btn-secondary" [disabled]="busy()" (click)="decide(o, false)">Registrar rechazo</button></div>
+        }
+        @if (modalError()) { <p class="service-error" role="alert">{{ modalError() }}</p> }
+        <button class="btn btn-secondary" type="button" (click)="closeModal()">Cerrar</button>
+      </div>
+    </div>
+  }
+</ng-template>
+<ng-template #actionSheet>
+  @if (requirement(); as kind) {
+    <form class="board-dialog service-form-card" [attr.data-tone]="tones[destination()!]" (ngSubmit)="submit()">
+      <header class="service-form-header"><span class="service-form-icon"><svg [lucideIcon]="kind === 'presupuesto' ? icons.receipt : kind === 'informe' ? icons.clipboard : icons.truck" aria-hidden="true"></svg></span><h2>{{ actions[kind] }}</h2><code class="ml-auto">{{ selected()?.codigo }}</code></header>
+      <div class="service-form-body">
+        @if (kind === 'presupuesto') {
+          <label class="service-form-field">Monto en USD<input class="input" name="amount" [(ngModel)]="form.amount" inputmode="decimal" required pattern="\d+([.,]\d{1,2})?" #amountInput="ngModel" />@if (attempted() && amountInput.invalid) { <small class="service-error">Ingresa el monto con hasta dos decimales.</small> }</label>
+          <label class="service-form-field">Detalle del trabajo y repuestos<textarea class="input" name="details" [(ngModel)]="form.detail" minlength="4" maxlength="2000" required #detailsInput="ngModel"></textarea>@if (attempted() && detailsInput.invalid) { <small class="service-error">Escribe al menos cuatro caracteres.</small> }</label>
+        } @else if (kind === 'informe') {
+          <label class="service-form-field">Trabajo realizado<textarea class="input" name="details" [(ngModel)]="form.detail" minlength="4" maxlength="2000" required #detailsInput="ngModel"></textarea>@if (attempted() && detailsInput.invalid) { <small class="service-error">Escribe al menos cuatro caracteres.</small> }</label>
+          <label class="service-form-field">Días de garantía<input class="input" type="number" name="warranty" min="0" max="3650" [(ngModel)]="form.warranty" required #warrantyInput="ngModel" />@if (attempted() && warrantyInput.invalid) { <small class="service-error">Ingresa de 0 a 3650 días.</small> }</label>
+        } @else {
+          <label class="service-form-field">Nombre de quien retira<input class="input" name="receiver" [(ngModel)]="form.receiver" minlength="2" maxlength="120" required #receiverInput="ngModel" />@if (attempted() && receiverInput.invalid) { <small class="service-error">Ingresa el nombre de quien retira.</small> }</label>
+          <label class="service-form-field">Cédula de quien retira<input class="input" name="document" inputmode="numeric" [(ngModel)]="form.document" pattern="[0-9]{10,13}" required #documentInput="ngModel" />@if (attempted() && documentInput.invalid) { <small class="service-error">Ingresa entre 10 y 13 dígitos.</small> }</label>
+          @if ((selected()?.saldo ?? 0) > 0) {
+            <label class="service-form-field">Forma de pago · {{ selected()?.saldo | currency:'USD' }}<select class="input" name="payment" [(ngModel)]="form.payment" required #paymentInput="ngModel">
+              <option value="">Elegir forma de pago</option><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Cheque</option>
+            </select>@if (attempted() && paymentInput.invalid) { <small class="service-error">Elige la forma de pago.</small> }</label>
+          }
+        }
+        @if (modalError()) { <p class="service-error" role="alert">{{ modalError() }}</p> }
+        <div class="dialog-buttons service-form-actions">
+          <button class="btn btn-secondary" type="button" (click)="closeModal()" [disabled]="busy()">Cancelar</button>
+          <button class="btn service-form-action" type="submit" [disabled]="busy()">{{ kind === 'informe' ? 'Guardar informe' : actions[kind] }}</button>
+        </div>
+      </div>
+    </form>
+  }
+</ng-template>

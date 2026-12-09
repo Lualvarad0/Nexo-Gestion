@@ -1,0 +1,23 @@
+﻿<div class="dialog-content">
+  <header>
+    <span class="dialog-icon" [attr.data-tone]="tone.token">
+      <svg [lucideIcon]="icon" aria-hidden="true"></svg>
+    </span>
+    <div>
+      <h2 [id]="data.id + '-title'">{{ data.title }}</h2>
+      <p [id]="data.id + '-message'">{{ data.message }}</p>
+    </div>
+  </header>
+  <footer>
+    @if (!data.acknowledge) {
+      <button type="button" class="btn btn-secondary" data-dialog-initial-focus (click)="ref.close('cancel')">
+        {{ data.cancelText ?? 'Cancelar' }}
+      </button>
+    }
+    @if (data.secondaryText) {
+      <button type="button" class="btn btn-secondary" (click)="ref.close('secondary')">{{ data.secondaryText }}</button>
+    }
+    <button type="button" class="btn tone-action" [attr.data-tone]="actionTone"
+      [attr.data-dialog-initial-focus]="data.acknowledge ? '' : null" (click)="ref.close('confirm')">{{ data.confirmText }}</button>
+  </footer>
+</div>

@@ -1,0 +1,74 @@
+import { Injectable, inject } from '@angular/core';
+import { Api } from '../core';
+import type {
+  DeliverServiceOrder,
+  ReceiveEquipment,
+  SaveServiceWork,
+  ServiceFormOptions,
+  ServiceOrderDetail,
+  ServiceOrderItem,
+  ServiceOrdersQuery,
+  ServiceStatus,
+  ServiceSummary,
+} from '../../interfaces/service';
+
+@Injectable({ providedIn: 'root' })
+export class ServiceApi {
+  private readonly api = inject(Api);
+
+  summary() {
+    return this.api.get<ServiceSummary>('/service/summary');
+  }
+
+  options() {
+    return this.api.get<ServiceFormOptions>('/service/form-options');
+  }
+
+  orders(query: ServiceOrdersQuery) {
+    return this.api.get<ServiceOrderItem[]>('/service/orders', query);
+  }
+
+  order(id: string) {
+    return this.api.get<ServiceOrderDetail>(`/service/orders/${id}`);
+  }
+
+  receive(body: ReceiveEquipment) {
+    return this.api.post<ServiceOrderItem>('/service/orders', body);
+  }
+
+  saveWork(id: string, body: SaveServiceWork) {
+    return this.api.put<void>(`/service/orders/${id}/work`, body);
+  }
+
+  advance(id: string, status: ServiceStatus) {
+    return this.api.post<void>(`/service/orders/${id}/advance`, { status });
+  }
+
+  addNote(id: string, text: string) {
+    return this.api.post<void>(`/service/orders/${id}/notes`, { text });
+  }
+
+  addPart(id: string, productId: string, quantity: number) {
+    return this.api.post<void>(`/service/orders/${id}/parts`, { productId, quantity });
+  }
+
+  addAttachment(id: string, fileName: string) {
+    return this.api.post<void>(`/service/orders/${id}/attachments`, { fileName });
+  }
+
+  setCheck(id: string, key: string, done: boolean) {
+    return this.api.put<void>(`/service/orders/${id}/checks/${key}`, { done });
+  }
+
+  deliver(id: string, body: DeliverServiceOrder) {
+    return this.api.post<void>(`/service/orders/${id}/deliver`, body);
+  }
+
+  sendApprovalReminder(id: string) {
+    return this.api.post<void>(`/service/orders/${id}/approval-reminder`);
+  }
+
+  sendPickupReminder(id: string) {
+    return this.api.post<void>(`/service/orders/${id}/pickup-reminder`);
+  }
+}

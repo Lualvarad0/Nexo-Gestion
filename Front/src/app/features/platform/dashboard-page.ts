@@ -1,0 +1,162 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { LucideChartColumn, LucideDynamicIcon } from '@lucide/angular';
+import { ICONS } from '../../shared/icons';
+import { LoadError, Loading, PageHeader } from '../../shared/ui';
+import { PlatformApi } from '../../api/platform';
+
+const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+@Component({
+  selector: 'nx-platform-dashboard',
+  imports: [PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, DatePipe],
+  styleUrl: './platform.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <nx-page-header title="Panel de plataforma" subtitle="Estado de los espacios de trabajo de Nexo Gestión" [icon]="icons.grid">
+      <a class="btn btn-secondary" routerLink="/plataforma/control">Control del sistema</a>
+      <a class="btn btn-secondary" routerLink="/plataforma/historial"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg>Ver historial</a>
+      <a class="btn btn-primary" routerLink="/plataforma/crear"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Crear espacio para empresa</a>
+    </nx-page-header>
+
+    @if (data.isLoading()) {
+      <nx-loading />
+    } @else if (data.error()) {
+      <nx-load-error message="No pudimos cargar el panel.">
+        <button class="btn btn-sm btn-secondary" (click)="data.reload()">Reintentar</button>
+      </nx-load-error>
+    } @else if (data.value(); as d) {
+      @if (d.expiredInvitations.length) {
+        <div class="alert alert-err" role="alert">
+          <svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>
+          <div>
+            <b>{{ d.expiredInvitations.length === 1 ? '1 invitación de propietario vencida.' : d.expiredInvitations.length + ' invitaciones de propietario vencidas.' }}</b>
+            {{ expiredNames() }} {{ d.expiredInvitations.length === 1 ? 'aún no ha configurado su contraseña.' : 'aún no han configurado su contraseña.' }}
+          </div>
+          <a class="btn btn-sm btn-secondary" routerLink="/plataforma/invitaciones" [queryParams]="{ empresa: d.expiredInvitations[0].id }">Reenviar invitación</a>
+        </div>
+      }
+      <div class="pt-kpis">
+        <a class="pt-kpi" data-tone="green" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Active' }">
+          <span class="lbl"><span class="pt-ico ok"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg></span>Espacios activos</span>
+          <div class="val">{{ d.active }}</div>
+          <span class="hint">Ver empresas</span>
+        </a>
+        <a class="pt-kpi" data-tone="amber" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Pending' }">
+          <span class="lbl"><span class="pt-ico warn"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg></span>Pendientes de activación</span>
+          <div class="val">{{ d.pending }}</div>
+          <span class="hint">Ver empresas</span>
+        </a>
+        <a class="pt-kpi" data-tone="red" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Suspended' }">
+          <span class="lbl"><span class="pt-ico err"><svg [lucideIcon]="icons.ban" aria-hidden="true"></svg></span>Suspendidos</span>
+          <div class="val">{{ d.suspended }}</div>
+          <span class="hint">Ver empresas</span>
+        </a>
+        <div class="pt-kpi" data-tone="violet">
+          <span class="lbl"><span class="pt-ico"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg></span>Usuarios registrados</span>
+          <div class="val">{{ d.users }}</div>
+          <span class="hint">En todos los espacios</span>
+        </div>
+      </div>
+      <div class="platform-workspace-grid">
+        <section class="pt-panel">
+          <header class="card-hd"><span class="pt-ico"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span><h3>Acceso a empresas</h3></header>
+          <div class="card-bd">
+            <form class="platform-company-search" (submit)="$event.preventDefault()">
+              <label class="field"><span>Buscar empresa</span><input #companySearch class="input" type="search" placeholder="Nombre, identificador o correo" (input)="query.set(companySearch.value)" /></label>
+              <a class="btn btn-secondary" routerLink="/plataforma/empresas" [queryParams]="{ buscar: query().trim() || null }">Abrir directorio</a>
+            </form>
+            @for (company of companyMatches(); track company.id) {
+              <article class="platform-workspace">
+                <span class="pt-ico"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span>
+                <div><strong>{{ company.name }}</strong><small>{{ company.users }} {{ company.users === 1 ? 'persona activa' : 'personas activas' }} · {{ company.slug }}</small></div>
+                <a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', company.id, 'equipo']">Administrar<span class="sr-only"> {{ company.name }}</span></a>
+              </article>
+            } @empty {
+              @if (companies.isLoading()) { <p class="muted">Cargando empresas…</p> }
+              @else if (companies.error()) { <p class="text-err">No se pudo cargar el directorio.</p> }
+              @else { <p class="muted">No se encontraron empresas.</p> }
+            }
+          </div>
+        </section>
+        <section class="pt-panel">
+          <header class="card-hd"><span class="pt-ico warn"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg></span><h3>Cupos por revisar</h3></header>
+          <div class="card-bd">
+            @for (item of lowCapacity(); track item.company.id) {
+              <article class="platform-workspace">
+                <div><strong>{{ item.company.name }}</strong><small>{{ item.remaining === 0 ? 'Límite alcanzado' : item.remaining === 1 ? 'Queda 1 cupo' : 'Quedan 2 cupos' }}</small></div>
+                <a class="btn btn-sm btn-secondary" routerLink="/plataforma/invitaciones" [queryParams]="{ empresa: item.company.id }">Gestionar cupo</a>
+              </article>
+            } @empty {
+              @if (companies.hasValue()) { <p class="muted">No hay empresas activas cerca del límite.</p> }
+            }
+            <a routerLink="/plataforma/invitaciones">Ver invitaciones por empresa</a>
+            @if (unclassified()) {
+              <a class="btn btn-sm btn-secondary mt-3" routerLink="/plataforma/empresas" [queryParams]="{ giro: 'Unspecified' }">
+                Clasificar {{ unclassified() }} {{ unclassified() === 1 ? 'empresa' : 'empresas' }}
+              </a>
+            }
+          </div>
+        </section>
+      </div>
+      <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 max-lg:grid-cols-1">
+        <section class="pt-panel">
+          <div class="card-hd"><span class="pt-ico"><svg [lucideIcon]="chart" aria-hidden="true"></svg></span><h3>Espacios creados por mes</h3><span class="end small muted">Últimos 6 meses</span></div>
+          <div class="card-bd">
+            @for (m of d.createdPerMonth; track m.year * 100 + m.month) {
+              <div class="mb-2.5 grid grid-cols-[60px_minmax(0,1fr)_auto] items-center gap-2.5 text-[13px]">
+                <span>{{ monthName(m.month) }} {{ m.year % 100 }}</span>
+                <div class="bar" role="img" [attr.aria-label]="m.count + ' espacios'"><i [style.width.%]="(m.count / maxMonth()) * 100"></i></div>
+                <b class="num">{{ m.count }}</b>
+              </div>
+            }
+            <p class="small muted mb-0">
+              <a routerLink="/plataforma/control">Ver empresas por actividad y abrir controles de acceso</a>
+            </p>
+          </div>
+        </section>
+        <section class="pt-panel">
+          <div class="card-hd"><span class="pt-ico"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg></span><h3>Acciones recientes</h3><span class="end"><a class="btn btn-sm btn-ghost" routerLink="/plataforma/historial">Ver todo</a></span></div>
+          <div class="card-bd">
+            <ul class="timeline">
+              @for (a of d.recentActions; track a.id) {
+                <li>
+                  <div>{{ a.description }}</div>
+                  <div class="when">{{ a.at | date: 'dd/MM/yyyy HH:mm' }} · {{ a.userName }} · {{ a.companyName ?? a.companySlug ?? 'Plataforma' }}</div>
+                </li>
+              } @empty {
+                <li><div class="muted">Aún no hay acciones registradas.</div></li>
+              }
+            </ul>
+          </div>
+        </section>
+      </div>
+    }
+  `,
+})
+export class PlatformDashboardPage {
+  private readonly api = inject(PlatformApi);
+  protected readonly icons = ICONS;
+  protected readonly chart = LucideChartColumn.icon;
+  protected readonly data = rxResource({ stream: () => this.api.dashboard() });
+  protected readonly companies = rxResource({ stream: () => this.api.companies() });
+  protected readonly query = signal('');
+  protected readonly unclassified = computed(() => (this.companies.value() ?? []).filter(company => company.status !== 'Archived' && !company.activity).length);
+  protected readonly companyMatches = computed(() => {
+    const query = this.query().trim().toLocaleLowerCase('es');
+    return (this.companies.value() ?? []).filter(c =>
+      c.status !== 'Archived' && [c.name, c.slug, c.ownerEmail].some(value => value.toLocaleLowerCase('es').includes(query))).slice(0, 5);
+  });
+  protected readonly lowCapacity = computed(() => (this.companies.value() ?? [])
+    .filter(company => company.status === 'Active' && company.userLimit != null)
+    .map(company => ({ company, remaining: Math.max(0, (company.userLimit ?? 0) - company.users - company.pendingInvitations) }))
+    .filter(item => item.remaining <= 2).sort((a, b) => a.remaining - b.remaining).slice(0, 5));
+  protected readonly maxMonth = computed(() => Math.max(1, ...(this.data.value()?.createdPerMonth.map((m) => m.count) ?? [1])));
+  protected readonly expiredNames = computed(() => this.data.value()?.expiredInvitations.map((c) => c.name).join(', ') ?? '');
+
+  protected monthName(month: number): string {
+    return MONTHS[month - 1];
+  }
+}

@@ -1,0 +1,41 @@
+@if (auth.status() === 'authenticated') {
+  @let ws = auth.workspace();
+  <a class="skip" href="#contenido" [inert]="drawerOpen()" (click)="$event.preventDefault(); mainContent.focus()"
+    >Saltar al contenido</a
+  >
+  <div class="app company-app" [class.rail-layout]="collapsed()" [class.mobile-layout]="mobile()">
+    @if (drawerOpen()) {
+      <button type="button" class="drawer-overlay" tabindex="-1" aria-label="Cerrar navegación"
+        (click)="closeDrawer()"></button>
+    }
+    @if (!mobile() || drawerOpen()) {
+      <div class="sidebar-slot" tabindex="-1" [class.drawer]="mobile()" [cdkTrapFocus]="drawerOpen()"
+        [cdkTrapFocusAutoCapture]="drawerOpen()" [attr.role]="mobile() ? 'dialog' : null"
+        [attr.aria-modal]="mobile() ? true : null"
+        [attr.aria-label]="mobile() ? 'Menú de navegación' : null"
+        (keydown.escape)="closeDrawer()">
+        <nx-company-sidebar [modules]="modules()" [collapsed]="collapsed()" [mobile]="mobile()" [origin]="origin()"
+          (toggleRequested)="sidebar.toggle()" (closeRequested)="closeDrawer()" />
+      </div>
+    }
+    <div class="main" [inert]="drawerOpen()">
+      @if (auth.support(); as support) {
+        <div class="support-bar" role="status">
+          <svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>
+          <span class="min-w-0 flex-1">
+            <b>Acceso de soporte auditado (solo lectura)</b> en {{ ws?.name }} · Motivo:
+            {{ support.reason }} · Vence a las
+            {{ support.expiresAt | date: 'HH:mm' }}
+          </span>
+          <button class="btn btn-sm btn-secondary" (click)="endSupport()">Finalizar acceso</button>
+        </div>
+      }
+      <nx-company-header [sectionLabel]="pageLabel()" [mobile]="mobile()"
+        [drawerOpen]="drawerOpen()" (openNavigation)="drawerOpen.set(true)" />
+      <main #mainContent id="contenido" class="content company-content" tabindex="-1">
+        <nx-company-section-tabs [current]="current()" [sections]="sections()" />
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+}

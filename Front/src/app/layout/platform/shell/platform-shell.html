@@ -1,0 +1,13 @@
+@if (auth.status() === 'authenticated') {
+  <a class="skip" href="#contenido" (click)="$event.preventDefault(); mainContent.focus()"
+    >Saltar al contenido</a
+  >
+  <div class="app">
+    <nx-platform-sidebar />
+    <div class="main">
+      <nx-platform-header />
+      <main #mainContent id="contenido" class="content" tabindex="-1"><router-outlet /></main>
+    </div>
+  </div>
+  <nx-platform-mobile-nav />
+}

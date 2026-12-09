@@ -1,0 +1,67 @@
+﻿<header class="top company-top">
+  <div class="header-context">
+    @if (mobile()) {
+      <button #menuToggle type="button" class="icon-btn shrink-0" aria-label="Abrir menú"
+        [attr.aria-expanded]="drawerOpen()" (click)="openNavigation.emit()">
+        <svg [lucideIcon]="icons.menu" aria-hidden="true"></svg>
+      </button>
+    }
+    @if (mobile() && sectionLabel()) { <span class="mobile-title truncate">{{ sectionLabel() }}</span> }
+  </div>
+  <button type="button" class="search-trigger" aria-label="Abrir búsqueda global" aria-haspopup="dialog"
+    aria-keyshortcuts="Control+K Meta+K /" (click)="searchOpen.set(true)">
+    <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+    <span class="search-label truncate">Buscar clientes, órdenes, equipos o series</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+  <div class="header-actions">
+    <span class="today-label">{{ dateLabel() }}</span>
+    @if (canCreate()) {
+      <button type="button" class="btn btn-primary new-trigger" [cdkMenuTriggerFor]="newMenu" aria-label="Nuevo">
+        <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg><span>Nuevo</span>
+      </button>
+    }
+    <button class="icon-btn relative" [cdkMenuTriggerFor]="notifications" aria-label="Notificaciones">
+      <svg [lucideIcon]="icons.bell" aria-hidden="true"></svg>
+      @if (support.unread()) { <span class="absolute right-1 top-1 size-2 rounded-full bg-err" role="img" aria-label="Notificaciones sin leer"></span> }
+    </button>
+</div>
+</header>
+
+@if (searchOpen()) { <nx-search-palette (closed)="searchOpen.set(false)" /> }
+
+<ng-template #newMenu>
+  <div class="menu-panel" cdkMenu>
+    @if (auth.can('Service', 'Create')) {
+      <a cdkMenuItem routerLink="/app/servicio-tecnico/recepcion">
+        <span class="new-menu-icon" data-tone="blue"><svg [lucideIcon]="icons.inbox" aria-hidden="true"></svg></span>Equipo recibido <kbd class="ml-auto">N</kbd>
+      </a>
+      <a cdkMenuItem routerLink="/app/servicio-tecnico/en-sitio">
+        <span class="new-menu-icon" data-tone="violet"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg></span>Servicio en sitio
+      </a>
+    }
+    @if (auth.can('Customers', 'Create')) {
+      <a cdkMenuItem routerLink="/app/clientes/directorio" [queryParams]="{ nuevo: '' }">
+        <span class="new-menu-icon" data-tone="green"><svg [lucideIcon]="icons.user" aria-hidden="true"></svg></span>Nuevo cliente
+      </a>
+    }
+    @if (auth.can('Visits', 'Create')) {
+      <a cdkMenuItem routerLink="/app/visitas/agenda" [queryParams]="{ nueva: true }">
+        <span class="new-menu-icon" data-tone="teal"><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg></span>Agendar visita
+      </a>
+    }
+  </div>
+</ng-template>
+
+<ng-template #notifications>
+  <div class="menu-panel w-[320px]" cdkMenu>
+    <p class="m-0 px-2 py-1 font-semibold">Notificaciones</p>
+    @if (support.unread(); as unread) {
+      <a cdkMenuItem routerLink="/app/soporte"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>
+        {{ unread === 1 ? '1 ticket requiere tu atenci?n' : unread + ' tickets requieren tu atenci?n' }}
+      </a>
+    } @else {
+      <div class="small muted px-2 pb-2">No tienes notificaciones nuevas.</div>
+    }
+  </div>
+</ng-template>

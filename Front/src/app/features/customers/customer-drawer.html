@@ -1,0 +1,148 @@
+﻿<button type="button" class="customer-overlay" tabindex="-1" aria-label="Cerrar ficha de cliente" (click)="dismiss()"></button>
+<section class="customer-drawer" role="dialog" aria-modal="true" aria-labelledby="customer-drawer-title"
+  tabindex="-1" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="dismiss()">
+  <header class="drawer-heading">
+    <button class="icon-btn drawer-close" type="button" cdkFocusInitial aria-label="Cerrar ficha" (click)="dismiss()">
+      <svg [lucideIcon]="icons.close" aria-hidden="true"></svg>
+    </button>
+    @if (detail.hasValue()) {
+      @let customer = detail.value();
+      <div class="drawer-identity">
+        <span class="customer-avatar large" [attr.data-tone]="avatarTone(customer.id)" aria-hidden="true">{{ initials(customer.nombre) }}</span>
+        <div class="min-w-0">
+          <h2 id="customer-drawer-title">{{ customer.nombre }}</h2>
+          <p>{{ customer.tipo === 'Legal' ? 'Empresa' : 'Persona' }} · {{ customer.tipoIdentificacion }} <span class="mono">{{ customer.identificacion }}</span></p>
+        </div>
+      </div>
+      <div class="drawer-actions">
+        @if (canCreateOrder()) {
+          <a routerLink="/app/servicio/recepcion" [queryParams]="{ cliente: customer.id }" (click)="saveNotes()">
+            <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nueva orden
+          </a>
+        }
+        @if (whatsapp(customer.telefono); as link) {
+          <a [href]="link" target="_blank" rel="noopener noreferrer">
+            <svg [lucideIcon]="icons.send" aria-hidden="true"></svg>WhatsApp
+          </a>
+        } @else {
+          <span aria-disabled="true"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>WhatsApp</span>
+        }
+        @if (tel(customer.telefono); as link) {
+          <a [href]="link"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a>
+        } @else {
+          <span aria-disabled="true"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</span>
+        }
+        @if (canEdit()) {
+          <button type="button" (click)="openEditor('all')"><svg [lucideIcon]="icons.edit" aria-hidden="true"></svg>Editar</button>
+        }
+      </div>
+    } @else {
+      <h2 id="customer-drawer-title">Ficha del cliente</h2>
+    }
+  </header>
+
+  @if (detail.error()) {
+    <p class="drawer-section" role="alert">No pudimos abrir la ficha. <button class="btn btn-secondary" (click)="detail.reload()">Reintentar</button></p>
+  } @else if (detail.hasValue()) {
+    @let customer = detail.value();
+    <div class="drawer-metrics">
+      <div data-tone="amber"><strong>{{ customer.equipos.length }}</strong>En taller</div>
+      <div data-tone="blue"><strong>{{ customer.ordenes }}</strong>Órdenes</div>
+      <div data-tone="green"><strong>{{ customer.facturado | currency:'USD':'symbol':'1.2-2' }}</strong>Facturado</div>
+    </div>
+    <section class="drawer-section">
+      <h3>Contacto</h3>
+      @if (editing() && canEdit()) {
+        <form data-contact-editor (ngSubmit)="saveContact()">
+          @for (field of fields(); track field) {
+            <label class="field">
+              <span>{{ labels[field] }}</span>
+              <input class="input" [type]="field === 'correo' ? 'email' : field === 'telefono' ? 'tel' : 'text'"
+                [name]="field" [ngModel]="form()[field]" (ngModelChange)="update(field, $event)"
+                [maxlength]="field === 'telefono' ? 40 : field === 'correo' ? 256 : field === 'direccion' ? 250 : 160"
+                [required]="field === 'nombre'" />
+            </label>
+          }
+          @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+          <div class="edit-actions">
+            <button type="button" class="btn btn-secondary" (click)="editing.set(null)">Cancelar</button>
+            <button type="submit" class="btn directory-soft" [disabled]="busy()">Guardar</button>
+          </div>
+        </form>
+      } @else {
+        <dl class="drawer-contact">
+          @for (key of contactFields; track key) {
+            <dt>{{ labels[key] }}</dt>
+            <dd>
+              @if (customer[key]; as value) { {{ value }} }
+              @else if (canEdit()) { <button type="button" class="text-action" (click)="openEditor(key)">Agregar {{ labels[key].toLowerCase() }}</button> }
+              @else { — }
+            </dd>
+          }
+          <dt>Cliente desde</dt><dd>{{ customer.creadoEn | date:'dd/MM/yyyy':'-0500' }}</dd>
+        </dl>
+      }
+    </section>
+    <section class="drawer-section">
+      <h3>Equipos en taller</h3>
+      @for (order of customer.equipos; track order.id) {
+        <a class="drawer-equipment" [routerLink]="['/app/servicio/ordenes', order.id]" (click)="saveNotes()">
+          <span class="drawer-equipment-icon"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg></span>
+          <span class="min-w-0 flex-1">
+            <strong class="block">{{ order.equipo }}</strong>
+            <span class="small muted"><span class="mono">{{ order.codigo }}</span> ·
+              {{ daysSince(order.ingresadoEn) === 0 ? 'Ingresó hoy' : 'Ingresó hace ' + daysSince(order.ingresadoEn) + (daysSince(order.ingresadoEn) === 1 ? ' día' : ' días') }}
+            </span>
+          </span>
+          <span class="directory-pill" [attr.data-tone]="tones[order.estado]">{{ statuses[order.estado].label }}</span>
+        </a>
+      } @empty {
+        <p class="muted small">Sin equipos en taller.</p>
+      }
+    </section>
+    <section class="drawer-section">
+      <div class="drawer-section-heading">
+        <h3>Historial</h3>
+        @if (history.hasValue() && history.value().length >= 5) {
+          <button type="button" class="text-action" (click)="extended.set(!extended())">{{ extended() ? 'Ver recientes' : 'Ver todo' }}</button>
+        }
+      </div>
+      @if (history.hasValue()) {
+        <ol class="drawer-timeline">
+          @for (event of history.value(); track event.id) {
+            <li [attr.data-tone]="eventTone(event)">
+              @if (event.ordenId) {
+                <a [routerLink]="['/app/servicio/ordenes', event.ordenId]" (click)="saveNotes()">{{ eventTitle(event) }}</a>
+              } @else { <strong>{{ eventTitle(event) }}</strong> }
+              @if (event.equipo) { <small>{{ event.equipo }}</small> }
+              <time [attr.datetime]="event.fecha" class="small muted">{{ event.fecha | date:'dd/MM/yyyy · HH:mm':'-0500' }}</time>
+            </li>
+          }
+        </ol>
+      } @else if (history.error()) {
+        <button type="button" class="btn btn-secondary" (click)="history.reload()">Reintentar historial</button>
+      } @else { <p class="small muted" role="status">Cargando historial…</p> }
+    </section>
+    <section class="drawer-section">
+      <div class="drawer-section-heading">
+        <h3><label for="directory-note">Notas internas</label></h3>
+        <span class="small muted" aria-live="polite">
+          @switch (noteState()) {
+            @case ('pending') { Pendiente }
+            @case ('saving') { Guardando… }
+            @case ('saved') { Guardado }
+          }
+        </span>
+      </div>
+      <textarea id="directory-note" class="input" rows="3" maxlength="4000" placeholder="Añade una nota para el equipo"
+        [readonly]="!canEdit()" [value]="notes()" (input)="noteChanged($any($event.target).value)"></textarea>
+      @if (noteError()) {
+        <p role="alert" class="field-error">{{ noteError() }}</p>
+        <button type="button" class="btn btn-secondary" (click)="saveNotes()">Reintentar</button>
+      }
+    </section>
+  } @else {
+    <p class="drawer-section muted" role="status">Cargando ficha…</p>
+  }
+</section>
+

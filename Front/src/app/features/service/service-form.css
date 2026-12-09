@@ -1,0 +1,43 @@
+﻿/* Shared by reception, the order detail and its transition forms. */
+.service-form-card {
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--tone-border);
+  border-radius: .75rem;
+  background: white;
+}
+.service-form-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+  padding: .65rem 1rem;
+  border-bottom: 1px solid var(--tone-border);
+  border-radius: .7rem .7rem 0 0;
+  background: var(--tone-bg);
+  color: var(--tone-text);
+}
+.service-form-header :is(h2, h3) { margin: 0; font-size: 1rem; }
+.service-form-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .5rem;
+  background: var(--tone-solid);
+  color: white;
+}
+.service-form-icon svg { width: 1rem; height: 1rem; }
+.service-form-body { display: grid; min-width: 0; gap: 1rem; padding: 1rem; }
+.service-form-field { display: grid; min-width: 0; align-content: start; gap: .3rem; font-size: .875rem; font-weight: 600; }
+.service-form-field .input { width: 100%; min-width: 0; font-weight: 400; }
+.service-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding-top: .75rem; border-top: 1px solid var(--tone-border); }
+.service-form-action { background: var(--tone-bg); border-color: var(--tone-border); color: var(--tone-text); }
+.service-form-action:hover:not(:disabled) { border-color: var(--tone-solid); }
+@media (max-width: 767px) {
+  .service-form-header { padding: .6rem .75rem; }
+  .service-form-body { padding: .75rem; }
+  .service-form-body :is(.input, .btn) { min-height: 44px; }
+  .service-form-body .input { font-size: 16px; }
+}

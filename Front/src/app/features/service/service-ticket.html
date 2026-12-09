@@ -1,0 +1,124 @@
+<div #ticket>
+  @let p = profile();
+  @let template = p.serviceTicket;
+  @let o = data();
+  @for (copy of copies(); track copy) {
+    <article class="ticket" [class.ticket--single]="template.copies === 1">
+      <header class="ticket-head">
+        <div class="ticket-identity">
+          @if (template.showLogo) {
+            @if (p.technical?.ticketLogo ?? p.logoDataUrl; as logo) {
+              <img class="ticket-logo" [src]="logo" alt="" />
+            } @else {
+              <b class="ticket-initials" aria-hidden="true">{{ p.logoInitials }}</b>
+            }
+          }
+          <div>
+            <b>{{ p.name }}</b>
+            @if (p.legalName !== p.name) {
+              <div>{{ p.legalName }}</div>
+            }
+            @if (p.taxId) {
+              <div>RUC {{ p.taxId }}</div>
+            }
+            @if (p.address || p.city) {
+              <div>{{ p.address }}{{ p.address && p.city ? ' · ' : '' }}{{ p.city }}</div>
+            }
+            @if (p.phone || p.contactEmail) {
+              <div>
+                {{ p.phone }}{{ p.phone && p.contactEmail ? ' · ' : '' }}{{ p.contactEmail }}
+              </div>
+            }
+          </div>
+        </div>
+        <span class="ticket-copy">Copia {{ copy }}</span>
+      </header>
+      <h3>{{ template.title }}</h3>
+      <p>
+        <b>{{ o.code }}</b> · Ingreso {{ o.receivedAt | date: 'dd/MM/yyyy HH:mm' }}
+      </p>
+      <dl>
+        <div>
+          <dt>Cliente</dt>
+          <dd>{{ o.customer.name }} · {{ o.customer.idNumber }}</dd>
+        </div>
+        <div>
+          <dt>Teléfono</dt>
+          <dd>{{ o.customer.phone || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Equipo</dt>
+          <dd>{{ o.deviceType }} · {{ o.brand }} {{ o.model }}</dd>
+        </div>
+        <div>
+          <dt>Número de serie</dt>
+          <dd>{{ o.serialNumber || '—' }}</dd>
+        </div>
+        @if (o.condition) {
+          <div>
+            <dt>Condición de ingreso</dt>
+            <dd>{{ o.condition }}</dd>
+          </div>
+        }
+        @if (o.accessories) {
+          <div>
+            <dt>Accesorios recibidos</dt>
+            <dd>{{ o.accessories }}</dd>
+          </div>
+        }
+        <div class="wide">
+          <dt>Problema reportado</dt>
+          <dd>{{ o.reportedIssue }}</dd>
+        </div>
+        @if (o.observations) {
+          <div class="wide">
+            <dt>Observaciones</dt>
+            <dd>{{ o.observations }}</dd>
+          </div>
+        }
+        <div>
+          <dt>Recibido por</dt>
+          <dd>{{ o.receivedBy.name }}</dd>
+        </div>
+        <div>
+          <dt>Técnico asignado</dt>
+          <dd>{{ o.technician.name }}</dd>
+        </div>
+        @if (template.showPrices) {
+          @if (o.reviewFee !== null && o.reviewFee !== undefined) {
+            <div>
+              <dt>Tarifa de revisión</dt>
+              <dd>{{ o.reviewFee | currency: 'USD' }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Valor estimado</dt>
+            <dd>
+              {{ o.estimatedCost === null || o.estimatedCost === undefined ? 'Por confirmar' : (o.estimatedCost | currency: 'USD') }}
+            </dd>
+          </div>
+          <div>
+            <dt>Anticipo</dt>
+            <dd>
+              {{ o.advancePaid | currency: 'USD'
+              }}{{ o.advanceMethod ? ' · ' + o.advanceMethod : '' }}
+            </dd>
+          </div>
+        }
+      </dl>
+      <div class="ticket-end">
+      @if (template.importantNotes) {
+        <p class="ticket-terms">{{ template.importantNotes }}</p>
+      }
+      @if (template.showSignatures) {
+        <div class="ticket-signatures">
+          <span>Firma del cliente</span><span>Firma de recepción</span>
+        </div>
+      }
+      @if (template.footer) {
+        <p class="ticket-footer">{{ template.footer }}</p>
+      }
+      </div>
+    </article>
+  }
+</div>

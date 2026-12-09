@@ -1,0 +1,240 @@
+@let data = list.hasValue() ? list.value() : undefined;
+<nx-page-header title="Catálogo de productos" subtitle="Productos y equipos que vende o usa tu empresa" [icon]="icons.box">
+  @if (auth.can('Inventory', 'Create')) {
+    <button class="btn btn-primary" (click)="openNew()"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nuevo producto</button>
+  }
+</nx-page-header>
+
+<div class="filters">
+  <div class="field min-w-[220px] flex-1">
+    <label for="cq">Buscar</label>
+    <input id="cq" class="input" placeholder="Nombre, código o proveedor" [ngModel]="search()" (ngModelChange)="setFilter(() => search.set($event))" />
+  </div>
+  <div class="field">
+    <label for="cc">Categoría</label>
+    <select id="cc" class="input" [ngModel]="category()" (ngModelChange)="setFilter(() => category.set($event))">
+      <option value="">Todas</option>
+      @for (c of data?.categories; track c) {
+        <option [value]="c">{{ c }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="cs">Proveedor</label>
+    <select id="cs" class="input" [ngModel]="supplier()" (ngModelChange)="setFilter(() => supplier.set($event))">
+      <option value="">Todos</option>
+      @for (s of data?.suppliers; track s) {
+        <option [value]="s">{{ s }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="co">Origen</label>
+    <select id="co" class="input" [ngModel]="source()" (ngModelChange)="setFilter(() => source.set($event))">
+      <option value="">Todos</option>
+      <option value="Sistema">Sistema</option>
+      <option value="Excel">Excel</option>
+    </select>
+  </div>
+</div>
+
+@if (list.isLoading() && !list.hasValue()) {
+  <nx-loading />
+} @else if (list.error()) {
+  <nx-load-error message="No pudimos cargar el catálogo."><button class="btn btn-sm btn-secondary" (click)="list.reload()">Reintentar</button></nx-load-error>
+} @else if (data?.page?.items?.length) {
+  <div class="table-wrap">
+    <table class="data stack">
+      <thead>
+        <tr>
+          @for (c of columns; track c.key) {
+            <th [class.num]="c.num" [attr.aria-sort]="ariaSort(c.key)">
+              <button (click)="toggleSort(c.key)">{{ c.label }}<svg [lucideIcon]="icons.sort" class="size-3.5" aria-hidden="true"></svg></button>
+            </th>
+          }
+          <th class="num">Con tarjeta</th>
+          <th>Serie</th>
+          <th><span class="sr-only">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of data!.page.items; track p.id) {
+          <tr>
+            <td data-label="Código" class="mono">{{ p.code }}</td>
+            <td data-label="Producto"><span><a [routerLink]="['/app/inventario/catalogo', p.id]"><b>{{ p.name }}</b></a><span class="sub">Mínimo {{ p.minStock }} · {{ p.source }}</span></span></td>
+            <td data-label="Categoría">{{ p.category }}</td>
+            <td data-label="Proveedor">{{ p.supplier }}</td>
+            <td data-label="Costo" class="num">{{ p.cost | currency }}</td>
+            <td data-label="Contado" class="num">{{ p.cashPrice | currency }}</td>
+            <td data-label="Con tarjeta" class="num">
+              <span>{{ p.cardPrice | currency }}<span class="sub">{{ p.cardPriceIsManual ? 'Precio fijo' : '+' + surcharge() + ' %' }}</span></span>
+            </td>
+            <td data-label="Serie">
+              @if (p.tracksSerial) {
+                <span class="badge tone-info"><svg [lucideIcon]="icons.key" aria-hidden="true"></svg>Por serie</span>
+              } @else {
+                <span class="badge tone-neutral"><svg [lucideIcon]="icons.box" aria-hidden="true"></svg>Por cantidad</span>
+              }
+            </td>
+            <td data-label="Acciones">
+              <div class="flex gap-1">
+                @if (auth.can('Inventory', 'Edit')) {
+                  <button class="btn btn-sm btn-secondary" (click)="openEdit(p)" [attr.aria-label]="'Editar ' + p.name"><svg [lucideIcon]="icons.edit" aria-hidden="true"></svg>Editar</button>
+                }
+                @if (auth.can('Inventory', 'Delete')) {
+                  <button class="btn btn-sm btn-ghost text-err!" (click)="deleting.set(p)" [attr.aria-label]="'Eliminar ' + p.name"><svg [lucideIcon]="icons.trash" aria-hidden="true"></svg></button>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nav class="mt-3 flex flex-wrap items-center justify-between gap-2" aria-label="Páginas">
+    <span class="small muted">{{ data!.page.total }} productos · página {{ page() }} de {{ pages() }}</span>
+    <span class="flex gap-2">
+      <button class="btn btn-sm btn-secondary" [disabled]="page() <= 1" (click)="page.set(page() - 1)"><svg [lucideIcon]="icons.chevronLeft" aria-hidden="true"></svg>Anterior</button>
+      <button class="btn btn-sm btn-secondary" [disabled]="page() >= pages()" (click)="page.set(page() + 1)">Siguiente<svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg></button>
+    </span>
+  </nav>
+} @else if (data && !data.page.total && !data.categories.length && !data.suppliers.length) {
+  <div class="card">
+    <nx-empty [icon]="icons.box" title="Aún no hay productos"
+      [text]="auth.can('Settings', 'Edit')
+        ? 'En la configuración inicial, define si el catálogo se registrará manualmente o se cargará desde un CSV exportado de Excel o Google Sheets (Drive).'
+        : 'Pide al administrador que configure la fuente de productos para registrar el catálogo o importar un CSV de Excel o Google Sheets (Drive).'">
+      @if (auth.can('Settings', 'Edit')) {
+        <a class="btn btn-primary" routerLink="/app/configuracion">
+          <svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg> Configurar fuente de productos
+        </a>
+      }
+    </nx-empty>
+  </div>
+} @else {
+  <div class="card"><nx-empty [icon]="icons.box" title="No hay productos con estos filtros" text="Cambia la búsqueda o registra un producto nuevo." /></div>
+}
+
+@if (editing(); as target) {
+  @let e = formErrors();
+  <nx-modal [title]="target === 'new' ? 'Nuevo producto' : 'Editar producto'" [subtitle]="target === 'new' ? 'Se agrega al catálogo de tu empresa' : target.code" (closed)="editing.set(null)">
+    @if (formError(); as message) {
+      <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ message }}</div></div>
+    }
+    <form id="product-form" class="form-grid" (ngSubmit)="save()">
+      <fieldset class="full m-0 grid grid-cols-[auto_1fr] items-center gap-3 rounded-xl border border-line p-3">
+        <legend class="px-1 text-[13px] font-semibold">Foto del producto</legend>
+        <div class="grid size-24 place-items-center overflow-hidden rounded-lg bg-surface2">
+          @if (photo(); as image) {
+            <img [src]="image" class="size-full object-contain" alt="Vista previa del producto" />
+          } @else {
+            <svg [lucideIcon]="icons.camera" class="size-7 muted" aria-hidden="true"></svg>
+          }
+        </div>
+        <div class="field min-w-0">
+          <label for="product-photo">{{ photo() ? 'Cambiar foto' : 'Seleccionar foto' }}</label>
+          <input #photoInput id="product-photo" class="input w-full" type="file" accept="image/jpeg,image/png,image/webp"
+            aria-describedby="photo-help" [disabled]="busy() || photoBusy()" (change)="choosePhoto(photoInput)" />
+          <span id="photo-help" class="small muted">JPG, PNG o WebP · hasta 10 MB.</span>
+          @if (photoBusy()) { <span class="small muted" role="status">Preparando foto…</span> }
+          @if (photo()) {
+            <button class="btn btn-sm btn-ghost self-start" type="button" [disabled]="busy() || photoBusy()" (click)="removePhoto()">Quitar foto</button>
+          }
+          @if (photoError() || e['photo']; as message) { <span class="field-error" role="alert">{{ message }}</span> }
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="p1">Código <span class="req">*</span></label>
+        <input id="p1" name="code" class="input mono" [(ngModel)]="form.code" [attr.aria-invalid]="!!e['code']" />
+        @if (e['code']) {
+          <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['code'] }}</span>
+        }
+      </div>
+      <div class="field">
+        <label for="p2">Nombre <span class="req">*</span></label>
+        <input id="p2" name="name" class="input" [(ngModel)]="form.name" [attr.aria-invalid]="!!e['name']" />
+        @if (e['name']) {
+          <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['name'] }}</span>
+        }
+      </div>
+      <div class="field">
+        <label for="p3">Categoría <span class="req">*</span></label>
+        <input id="p3" name="category" class="input" list="categories" [(ngModel)]="form.category" [attr.aria-invalid]="!!e['category']" />
+        <datalist id="categories">
+          @for (c of data?.categories; track c) {
+            <option [value]="c"></option>
+          }
+        </datalist>
+        @if (e['category']) {
+          <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['category'] }}</span>
+        }
+      </div>
+      <div class="field">
+        <label for="p4">Proveedor <span class="req">*</span></label>
+        <input id="p4" name="supplier" class="input" list="suppliers" [(ngModel)]="form.supplier" [attr.aria-invalid]="!!e['supplier']" />
+        <datalist id="suppliers">
+          @for (s of data?.suppliers; track s) {
+            <option [value]="s"></option>
+          }
+        </datalist>
+        @if (e['supplier']) {
+          <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['supplier'] }}</span>
+        }
+      </div>
+      <div class="field">
+        <label for="p5">Costo (USD)</label>
+        <input id="p5" name="cost" class="input num" type="number" min="0" step="0.01" [(ngModel)]="form.cost" [attr.aria-invalid]="!!e['cost']" />
+        @if (e['cost']) {
+          <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['cost'] }}</span>
+        }
+      </div>
+      <div class="field">
+        <label for="p6">Precio de contado (USD) <span class="req">*</span></label>
+        <input id="p6" name="cash" class="input num" type="number" min="0" step="0.01" [(ngModel)]="form.cashPrice" [attr.aria-invalid]="!!e['cashPrice']" />
+        @if (e['cashPrice']) {
+          <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['cashPrice'] }}</span>
+        }
+      </div>
+      <fieldset class="full m-0 rounded-[12px] border border-line p-3">
+        <legend class="px-1 text-[13px] font-semibold">Precio con tarjeta</legend>
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="manual" class="size-4 accent-brand" [(ngModel)]="form.manualCard" />
+          Fijar un precio con tarjeta distinto al calculado
+        </label>
+        @if (form.manualCard) {
+          <div class="field mt-2 max-w-60">
+            <label for="p7">Precio con tarjeta (USD)</label>
+            <input id="p7" name="card" class="input num" type="number" min="0" step="0.01" [(ngModel)]="form.cardPrice" [attr.aria-invalid]="!!e['cardPrice']" />
+            @if (e['cardPrice']) {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['cardPrice'] }}</span>
+            }
+          </div>
+        } @else {
+          <p class="small muted mt-2 mb-0">Se calcula con la regla de la empresa: contado + {{ surcharge() }} % = <b>{{ computedCard() | currency }}</b>.</p>
+        }
+      </fieldset>
+      <div class="field">
+        <label for="p8">Stock mínimo</label>
+        <input id="p8" name="min" class="input num" type="number" min="0" step="1" [(ngModel)]="form.minStock" />
+      </div>
+      <label class="flex items-center gap-2 self-end pb-2.5">
+        <input type="checkbox" name="serial" class="size-4 accent-brand" [(ngModel)]="form.tracksSerial" />
+        Controlar por número de serie
+      </label>
+    </form>
+    <ng-container footer>
+      <button class="btn btn-secondary" (click)="editing.set(null)">Cancelar</button>
+      <button class="btn btn-primary" type="submit" form="product-form" [disabled]="busy() || photoBusy()">Guardar producto</button>
+    </ng-container>
+  </nx-modal>
+}
+
+@if (deleting(); as p) {
+  <nx-modal title="Eliminar producto" (closed)="deleting.set(null)">
+    <p class="m-0">¿Eliminar <b>{{ p.name }}</b> ({{ p.code }}) del catálogo? Deja de aparecer en búsquedas; su historial se conserva.</p>
+    <ng-container footer>
+      <button class="btn btn-secondary" (click)="deleting.set(null)">Cancelar</button>
+      <button class="btn btn-danger" [disabled]="busy()" (click)="remove(p)">Eliminar</button>
+    </ng-container>
+  </nx-modal>
+}

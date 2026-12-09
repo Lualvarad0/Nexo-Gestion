@@ -1,0 +1,245 @@
+@let d = data;
+@let e = errors();
+<nx-page-header title="Crear espacio para empresa" subtitle="Alta de una empresa cliente e invitación a su propietario" [icon]="icons.plus" />
+
+<div class="company-wizard">
+  <ol class="wizard-steps" aria-label="Progreso de creación">
+    @for (name of steps; track name; let index = $index) {
+      <li [attr.aria-current]="index === step() ? 'step' : null" [class.complete]="index < step()">
+        <span class="step-number">
+          @if (index < step()) { <svg [lucideIcon]="icons.check" aria-hidden="true"></svg> }
+          @else { {{ index + 1 }} }
+        </span>
+        <span class="step-label">{{ name }}</span>
+      </li>
+    }
+  </ol>
+  <section class="card" aria-label="Creación del espacio">
+  <div class="card-bd wizard-body">
+    @if (step() < 5) {
+      <header class="wizard-heading" aria-live="polite">
+        <span>Paso {{ step() + 1 }} de {{ steps.length }}</span>
+        <h2>{{ steps[step()] }}</h2>
+        <p>{{ stepDescriptions[step()] }}</p>
+      </header>
+    }
+
+    @if (error(); as message) {
+      <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ message }}</div></div>
+    }
+
+    @switch (step()) {
+      @case (0) {
+        <div class="form-grid">
+          <div class="field"><label for="new-business-activity">Actividad comercial <span class="req">*</span></label>
+            <select id="new-business-activity" class="input" [(ngModel)]="d.activity" [attr.aria-invalid]="!!e['activity']" aria-describedby="new-business-activity-error">
+              <option [ngValue]="null">Elige una actividad</option>
+              @for (option of activities; track option[0]) { <option [ngValue]="option[0]">{{ option[1] }}</option> }
+            </select>
+            @if (e['activity']) { <span class="field-error" id="new-business-activity-error">{{ e['activity'] }}</span> }
+          </div>
+          <div class="field">
+            <label for="w1">Nombre comercial <span class="req">*</span></label>
+            <input id="w1" class="input" placeholder="Ej.: AgroSur Milagro" [(ngModel)]="d.name" [attr.aria-invalid]="!!e['name']" />
+            @if (e['name']) {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['name'] }}</span>
+            }
+          </div>
+          <div class="field">
+            <label for="w2">Razón social <span class="req">*</span></label>
+            <input id="w2" class="input" placeholder="Ej.: AgroSur Milagro S.A." [(ngModel)]="d.legalName" [attr.aria-invalid]="!!e['legalName']" />
+            @if (e['legalName']) {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['legalName'] }}</span>
+            }
+          </div>
+          <div class="field">
+            <label for="w3">Responsable <span class="req">*</span></label>
+            <input id="w3" class="input" placeholder="Persona de contacto" [(ngModel)]="d.contactName" [attr.aria-invalid]="!!e['contactName']" />
+            @if (e['contactName']) {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['contactName'] }}</span>
+            }
+          </div>
+          <div class="field">
+            <label for="w4">Correo de contacto <span class="req">*</span></label>
+            <input id="w4" class="input" type="email" autocomplete="off" placeholder="contacto@empresa.com" [(ngModel)]="d.contactEmail" (ngModelChange)="contactCheck.reset()" (blur)="contactCheck.check(d.contactEmail)"
+              [attr.aria-invalid]="!!e['contactEmail'] || contactCheck.state().kind === 'error'" aria-describedby="w4-hint" />
+            @if (e['contactEmail'] && contactCheck.state().kind !== 'error') {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['contactEmail'] }}</span>
+            }
+            <nx-email-hint errorId="w4-hint" [state]="contactCheck.state()" [accept]="useContactSuggestion" />
+          </div>
+          <div class="field">
+            <label for="w5">País</label>
+            <select id="w5" class="input" [(ngModel)]="d.country">
+              @for (c of countries; track c) {
+                <option [value]="c">{{ c }}</option>
+              }
+            </select>
+            <span class="small muted">Define moneda, festivos y formatos del espacio.</span>
+          </div>
+        </div>
+      }
+      @case (1) {
+        <fieldset class="m-0 border-0 p-0">
+          <legend class="mb-2.5 font-display text-base font-semibold">¿Cómo administra su inventario?</legend>
+          @for (m of inventoryModes; track m[0]) {
+            <label class="check" [class.done]="d.inventoryMode === m[0]">
+              <input type="radio" name="inventoryMode" [value]="m[0]" [(ngModel)]="d.inventoryMode" />
+              <span>{{ m[1] }}</span>
+            </label>
+          }
+        </fieldset>
+        @if (d.inventoryMode !== 'OwnLocations') {
+          <div class="alert alert-info mt-3">
+            <svg [lucideIcon]="icons.info" aria-hidden="true"></svg>
+            <div>
+              La bodega operada por otra entidad será una <b>ubicación</b> de {{ d.name }}. La entidad se registra como responsable de la
+              operación; no se crea otra empresa en Nexo Gestión.
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="o1">Entidad que opera la bodega <span class="req">*</span></label>
+              <input id="o1" class="input" placeholder="Ej.: LogiPacífico S.A." [(ngModel)]="d.operatorName" [attr.aria-invalid]="!!e['operatorName']" />
+              @if (e['operatorName']) {
+                <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['operatorName'] }}</span>
+              }
+            </div>
+            <div class="field"><label for="o2">RUC</label><input id="o2" class="input mono" [(ngModel)]="d.operatorTaxId" /></div>
+            <div class="field full"><label for="o3">Contacto de la operación</label><input id="o3" class="input" placeholder="Nombre y teléfono" [(ngModel)]="d.operatorContact" /></div>
+          </div>
+        }
+      }
+      @case (2) {
+        <p class="muted mt-0">
+          Se creará un espacio independiente: usuarios, sucursales, ubicaciones, inventario, clientes, ventas, eventos, documentos y reportes no
+          se comparten con otras empresas.
+        </p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="s1">Identificador del espacio</label>
+            <input id="s1" class="input mono" [(ngModel)]="d.slug" [attr.aria-invalid]="!!e['slug']" />
+            @if (e['slug']) {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['slug'] }}</span>
+            } @else {
+              <span class="small muted">Solo minúsculas, números y guiones.</span>
+            }
+          </div>
+          <div class="field">
+            <label for="s2">Plan</label>
+            <select id="s2" class="input" [(ngModel)]="d.plan">
+              @for (p of plans; track p) {
+                <option [value]="p">{{ planLabel[p] }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (busy()) {
+          <div class="alert alert-info mt-4" role="status">
+            <svg [lucideIcon]="icons.loader" class="animate-spin" aria-hidden="true"></svg>
+            <div>Creando espacio aislado {{ d.slug }}…</div>
+          </div>
+        }
+      }
+      @case (3) {
+        <div class="alert alert-ok">
+          <svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>
+          <div>Espacio <span class="mono">{{ created()?.slug }}</span> creado. Registra a quien lo administrará.</div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="p1">Nombre del propietario o administrador <span class="req">*</span></label>
+            <input id="p1" class="input" [(ngModel)]="d.ownerName" [attr.aria-invalid]="!!e['ownerName']" />
+            @if (e['ownerName']) {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['ownerName'] }}</span>
+            }
+          </div>
+          <div class="field">
+            <label for="p2">Correo <span class="req">*</span></label>
+            <input id="p2" class="input" type="email" autocomplete="off" [(ngModel)]="d.ownerEmail" (ngModelChange)="ownerCheck.reset()" (blur)="ownerCheck.check(d.ownerEmail)"
+              [attr.aria-invalid]="!!e['ownerEmail'] || ownerCheck.state().kind === 'error'" aria-describedby="p2-hint p2-help" />
+            @if (e['ownerEmail'] && ownerCheck.state().kind !== 'error') {
+              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['ownerEmail'] }}</span>
+            }
+            <nx-email-hint errorId="p2-hint" [state]="ownerCheck.state()" [accept]="useOwnerSuggestion" />
+            <span id="p2-help" class="small muted">Verificamos que el dominio reciba correos. La persona confirma que el buzón es suyo al abrir el enlace de la invitación.</span>
+          </div>
+          <div class="field">
+            <label for="p3">Rol inicial</label>
+            <select id="p3" class="input" [(ngModel)]="d.ownerRole">
+              <option value="CompanyOwner">Propietario de empresa</option>
+              <option value="CompanyAdmin">Administrador de empresa</option>
+            </select>
+          </div>
+        </div>
+      }
+      @case (4) {
+        <p class="muted mt-0">Vista previa del correo. El enlace vence en 7 días.</p>
+        <div class="card max-w-[560px] p-5">
+          <div class="mb-3 flex items-center gap-2"><nx-brand-mark /><b>Nexo Gestión</b></div>
+          <p class="mt-0 mb-2">Hola {{ d.ownerName }},</p>
+          <p class="mt-0 mb-2">
+            Se creó el espacio de <b>{{ d.name }}</b>. Configura tu contraseña para registrar logo, sucursales, bodegas y usuarios.
+          </p>
+          <span class="btn btn-sm btn-primary pointer-events-none">Configurar mi contraseña</span>
+          <p class="small muted mt-3 mb-0">Para: {{ d.ownerEmail }}</p>
+        </div>
+        <div class="field mt-4">
+          <label for="m1">Mensaje adicional (opcional)</label>
+          <textarea id="m1" class="input" placeholder="Ej.: Cualquier duda, escribe a soporte@nexogestion.app" [(ngModel)]="d.message"></textarea>
+        </div>
+      }
+      @case (5) {
+        @if (created(); as c) {
+          <div class="text-center">
+            <div class="mx-auto mb-2.5 grid size-12 place-items-center rounded-xl bg-ok-50 text-ok">
+              <svg [lucideIcon]="icons.ok" class="size-6" aria-hidden="true"></svg>
+            </div>
+            <h2 class="m-0 mb-1">Espacio creado para {{ c.name }}</h2>
+            <p class="muted mt-0 mb-5">Quedará pendiente hasta que el propietario acepte la invitación.</p>
+          </div>
+          <dl class="dl mx-auto max-w-[600px]">
+            <dt>Empresa</dt>
+            <dd>{{ c.name }} · {{ c.legalName }}</dd>
+            <dt>Responsable</dt>
+            <dd>{{ d.contactName }} · {{ d.contactEmail }}</dd>
+            <dt>Identificador</dt>
+            <dd class="mono">{{ c.slug }}</dd>
+            <dt>Inventario</dt>
+            <dd>{{ inventoryLabel[c.inventoryMode] }}{{ d.operatorName && c.inventoryMode !== 'OwnLocations' ? ' · Operador: ' + d.operatorName : '' }}</dd>
+            <dt>Propietario</dt>
+            <dd>{{ c.ownerName }} · {{ c.ownerEmail }}</dd>
+            <dt>Estado del espacio</dt>
+            <dd><nx-status [look]="companyStatus[c.status]" /></dd>
+            <dt>Invitación</dt>
+            <dd>
+              <nx-status [look]="invitationState[c.invitation]" [text]="'Enviada · ' + (c.invitationSentAt | date) + ' · vence el ' + (c.invitationExpiresAt | date)" />
+            </dd>
+          </dl>
+        }
+      }
+    }
+  </div>
+  <div class="wizard-footer">
+    @switch (step()) {
+      @case (0) {
+        <a class="btn btn-secondary" routerLink="/plataforma/empresas">Cancelar</a>
+      }
+      @case (3) {}
+      @case (5) {
+        <button class="btn btn-secondary" (click)="restart()">Crear otro espacio</button>
+        <a class="btn btn-secondary" routerLink="/plataforma/invitaciones" [queryParams]="{ empresa: created()?.id }">Gestionar invitación</a>
+        <a class="btn btn-primary" routerLink="/plataforma/empresas">Ver en la lista de empresas</a>
+      }
+      @default {
+        <button class="btn btn-secondary" [disabled]="busy()" (click)="back()">Atrás</button>
+      }
+    }
+    @if (step() < 5) {
+      <button class="btn btn-primary" [disabled]="busy()" (click)="next()">
+        {{ ['Continuar', 'Continuar', 'Crear espacio aislado', 'Continuar', 'Enviar invitación'][step()] }}
+      </button>
+    }
+  </div>
+  </section>
+</div>

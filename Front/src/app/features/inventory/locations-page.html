@@ -1,0 +1,165 @@
+<nx-page-header title="Ubicaciones" subtitle="Empresa → sucursales o sedes → bodegas, tiendas y locales. Una bodega es una ubicación de inventario, no una empresa." [icon]="icons.building">
+  @if (auth.can('Inventory', 'Create')) {
+    <button class="btn btn-secondary" (click)="openBranch('new')"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg>Agregar sucursal</button>
+    <button class="btn btn-primary" (click)="openLocation('new')"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Agregar ubicación</button>
+  }
+</nx-page-header>
+
+@if (branches.isLoading() && !branches.hasValue()) {
+  <nx-loading />
+} @else if (branches.error()) {
+  <nx-load-error message="No pudimos cargar las ubicaciones." />
+} @else {
+  @for (b of branches.value(); track b.id) {
+    <section class="card mb-3">
+      <div class="card-hd">
+        <svg [lucideIcon]="icons.building" class="size-[18px] text-ink-3" aria-hidden="true"></svg>
+        <h3>{{ b.name }}</h3>
+        <span class="small muted">{{ b.address ?? b.city ?? '' }}</span>
+        <span class="end">
+          <span class="badge" [class.tone-ok]="b.isActive" [class.tone-neutral]="!b.isActive">
+            <svg [lucideIcon]="b.isActive ? icons.ok : icons.ban" aria-hidden="true"></svg>{{ b.isActive ? 'Activa' : 'Inactiva' }}
+          </span>
+          @if (auth.can('Inventory', 'Edit')) {
+            <button class="btn btn-sm btn-secondary" (click)="openBranch(b)">Editar</button>
+          }
+        </span>
+      </div>
+      <table class="data stack">
+        <thead><tr><th>Ubicación</th><th>Tipo</th><th>Dirección</th><th>Responsable</th><th>Operación</th><th class="num">Unidades</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <tbody>
+          @for (l of b.locations; track l.id) {
+            <tr>
+              <td data-label="Ubicación"><b>{{ l.name }}</b></td>
+              <td data-label="Tipo">{{ typeLabel[l.type] }}</td>
+              <td data-label="Dirección">{{ l.address ?? '—' }}</td>
+              <td data-label="Responsable">{{ l.responsible ?? '—' }}</td>
+              <td data-label="Operación">
+                @if (l.operatedBy) {
+                  <span><span class="badge tone-warn"><svg [lucideIcon]="icons.truck" aria-hidden="true"></svg>Operada por {{ l.operatedBy }}</span><span class="sub">{{ l.operatorContact }}</span></span>
+                } @else {
+                  <span class="muted">Propia</span>
+                }
+              </td>
+              <td data-label="Unidades" class="num">{{ l.units }}</td>
+              <td data-label="Estado">
+                <span class="badge" [class.tone-ok]="l.isActive" [class.tone-neutral]="!l.isActive">
+                  <svg [lucideIcon]="l.isActive ? icons.ok : icons.ban" aria-hidden="true"></svg>{{ l.isActive ? 'Activa' : 'Inactiva' }}
+                </span>
+              </td>
+              <td data-label="Acciones">
+                @if (auth.can('Inventory', 'Edit')) {
+                  <button class="btn btn-sm btn-secondary" (click)="openLocation(l)">Editar</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="8" class="muted">Sin ubicaciones. <button class="btn btn-sm btn-ghost" (click)="openLocation('new', b.id)">Agregar una</button></td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+}
+
+@if (editingBranch(); as target) {
+  <nx-modal [title]="target === 'new' ? 'Agregar sucursal o sede' : 'Editar sucursal'" (closed)="editingBranch.set(null)">
+    @if (error(); as e) {
+      <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ e }}</div></div>
+    }
+    <div class="form-grid">
+      <div class="field"><label for="bn1">Nombre <span class="req">*</span></label><input id="bn1" class="input" placeholder="Ej.: Sucursal Milagro" [(ngModel)]="branchForm.name" /></div>
+      <div class="field"><label for="bn2">Ciudad</label><input id="bn2" class="input" [(ngModel)]="branchForm.city" /></div>
+      <div class="field full"><label for="bn3">Dirección</label><input id="bn3" class="input" [(ngModel)]="branchForm.address" /></div>
+      @if (target === 'new') {
+        <label class="check full" [class.done]="branchForm.createStore">
+          <input type="checkbox" [(ngModel)]="branchForm.createStore" /><span><b>Crear también una tienda en esta sucursal</b></span>
+        </label>
+      } @else {
+        <label class="check full" [class.done]="branchForm.isActive">
+          <input type="checkbox" [(ngModel)]="branchForm.isActive" /><span><b>Sucursal activa</b></span>
+        </label>
+      }
+    </div>
+    <ng-container footer>
+      <button class="btn btn-secondary" (click)="editingBranch.set(null)">Cancelar</button>
+      <button class="btn btn-primary" [disabled]="busy() || !branchForm.name.trim()" (click)="saveBranch()">{{ target === 'new' ? 'Agregar sucursal' : 'Guardar cambios' }}</button>
+    </ng-container>
+  </nx-modal>
+}
+
+@if (editingLocation(); as target) {
+  @let e = errors();
+  <nx-modal [title]="target === 'new' ? 'Agregar ubicación' : 'Editar ubicación'" [wide]="true" (closed)="editingLocation.set(null)">
+    @if (error(); as message) {
+      <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ message }}</div></div>
+    }
+    <div class="form-grid">
+      <div class="field">
+        <label for="lc1">Sucursal o sede</label>
+        <select id="lc1" class="input" [(ngModel)]="locationForm.branchId">
+          @for (b of branches.value(); track b.id) {
+            <option [value]="b.id">{{ b.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="lc2">Nombre <span class="req">*</span></label>
+        <input id="lc2" class="input" placeholder="Ej.: Bodega Norte" [(ngModel)]="locationForm.name" [attr.aria-invalid]="!!e['name']" />
+        @if (e['name']) {
+          <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['name'] }}</span>
+        }
+      </div>
+      <div class="field">
+        <label for="lc3">Tipo</label>
+        <select id="lc3" class="input" [(ngModel)]="locationForm.type">
+          @for (t of types; track t) {
+            <option [value]="t">{{ typeLabel[t] }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="lc4">Estado</label>
+        <select id="lc4" class="input" [(ngModel)]="locationForm.isActive">
+          <option [ngValue]="true">Activa</option>
+          <option [ngValue]="false">Inactiva</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label for="lc5">Dirección <span class="req">*</span></label>
+        <input id="lc5" class="input" [(ngModel)]="locationForm.address" [attr.aria-invalid]="!!e['address']" />
+        @if (e['address']) {
+          <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['address'] }}</span>
+        }
+      </div>
+      <div class="field"><label for="lc6">Responsable</label><input id="lc6" class="input" [(ngModel)]="locationForm.responsible" /></div>
+      <div class="field">
+        <label for="lc7">¿Quién opera esta ubicación?</label>
+        <select id="lc7" class="input" [(ngModel)]="locationForm.thirdParty">
+          <option [ngValue]="false">La empresa (propia)</option>
+          <option [ngValue]="true">Otra entidad (bodega tercerizada)</option>
+        </select>
+      </div>
+      @if (locationForm.thirdParty) {
+        <div class="alert alert-info full mb-0">
+          <svg [lucideIcon]="icons.info" aria-hidden="true"></svg>
+          <div>La bodega sigue perteneciendo a {{ auth.workspace()?.name }}. La entidad que la opera queda registrada como responsable de la operación; no es una empresa de Nexo Gestión ni tiene acceso al sistema.</div>
+        </div>
+        <div class="field">
+          <label for="lc8">Entidad operadora <span class="req">*</span></label>
+          <input id="lc8" class="input" placeholder="Ej.: LogiPacífico S.A." [(ngModel)]="locationForm.operatedBy" [attr.aria-invalid]="!!e['operatedBy']" />
+          @if (e['operatedBy']) {
+            <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['operatedBy'] }}</span>
+          }
+        </div>
+        <div class="field"><label for="lc9">RUC</label><input id="lc9" class="input mono" [(ngModel)]="locationForm.operatorTaxId" /></div>
+        <div class="field"><label for="lc10">Contacto y teléfono</label><input id="lc10" class="input" [(ngModel)]="locationForm.operatorContact" /></div>
+        <div class="field"><label for="lc11">Correo</label><input id="lc11" class="input" type="email" [(ngModel)]="locationForm.operatorEmail" /></div>
+      }
+    </div>
+    <ng-container footer>
+      <button class="btn btn-secondary" (click)="editingLocation.set(null)">Cancelar</button>
+      <button class="btn btn-primary" [disabled]="busy()" (click)="saveLocation()">{{ target === 'new' ? 'Agregar ubicación' : 'Guardar cambios' }}</button>
+    </ng-container>
+  </nx-modal>
+}

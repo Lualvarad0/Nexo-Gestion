@@ -1,0 +1,189 @@
+<div [class.mx-auto]="focused()" [class.max-w-6xl]="focused()" [class.p-4]="focused()">
+@if (restricted()) {
+  <div class="alert alert-info"><div><strong>Hoy tienes una toma de inventario asignada.</strong><p class="m-0">Registra las cantidades físicas y envía el conteo a revisión.</p></div>
+  <button class="btn btn-secondary" (click)="signOut()">Cerrar sesión</button></div>
+}
+@if (counts.isLoading() && !counts.hasValue()) {
+  <nx-loading />
+} @else if (counts.error()) {
+  <nx-load-error message="No pudimos cargar las tomas de inventario." />
+} @else {
+  @if (count.value(); as c) {
+    <nx-page-header [title]="'Toma ' + c.code + ' · ' + c.locationName" [subtitle]="c.branchName + ' · Creada ' + (c.startedAt | date) + ' por ' + c.startedBy + ' · Cuenta: ' + c.counter" [icon]="icons.clipboard">
+      <nx-status [look]="look[c.status]" />
+      @if (canCreate()) {
+        <button class="btn btn-secondary" (click)="creating.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nueva sesión</button>
+      }
+      @if (c.canBegin) { <button class="btn btn-primary" [disabled]="busy()" (click)="begin()">Iniciar conteo asignado</button> }
+      @if (canSchedule() && c.scheduledFor && c.status !== 'Approved' && c.status !== 'Cancelled') {
+        <button class="btn btn-secondary" (click)="reason = ''; cancelling.set(true)">Cancelar toma</button>
+      }
+      @if (editable()) {
+        <button class="btn btn-secondary" [disabled]="busy()" (click)="save()">Guardar conteo</button>
+        <button class="btn btn-primary" [disabled]="busy() || counted() < lines().length" [attr.title]="counted() < lines().length ? 'Cuenta todas las líneas primero' : null" (click)="submit()">
+          <svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Enviar a revisión
+        </button>
+      }
+      @if (c.status === 'InReview' && c.canApprove && !restricted()) {
+        <button class="btn btn-primary" (click)="approving.set(true)"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>Aprobar ajustes</button>
+      }
+      @if (c.status === 'Approved' && !restricted()) {
+        <button class="btn btn-secondary" (click)="downloadEvidence()">Descargar evidencia</button>
+      }
+    </nx-page-header>
+    @if (c.scheduledFor) {
+      <p class="muted">Fecha programada · {{ c.scheduledFor | date:'dd/MM/yyyy':'UTC' }}</p>
+    }
+
+    <div class="mb-4 grid grid-cols-4 gap-4 max-xl:grid-cols-2">
+      <div class="kpi"><nx-kpi label="Líneas contadas" [value]="counted() + ' de ' + lines().length" [icon]="icons.list" /></div>
+      <div class="kpi"><nx-kpi label="Diferencias" [value]="differences().length" [icon]="icons.warning" /></div>
+      <div class="kpi"><nx-kpi label="Unidades faltantes" [value]="missing()" [icon]="icons.box" /></div>
+      <div class="kpi"><nx-kpi label="Valor de diferencias" [value]="(diffValue() | currency) ?? ''" [icon]="icons.package" /></div>
+    </div>
+    @if (c.blind && c.status === 'Counting' && lines()[0]?.expected === null) {
+      <div class="alert alert-info"><svg [lucideIcon]="icons.eye" aria-hidden="true"></svg><div>Conteo a ciegas: no ves la cantidad registrada para evitar sesgos. Escribe lo que cuentas.</div></div>
+    }
+
+    <div class="table-wrap">
+      <table class="data stack">
+        <thead><tr><th>Producto</th><th class="num">Registrado</th><th class="num">Contado</th><th class="num">Diferencia</th><th>Explicación</th></tr></thead>
+        <tbody>
+          @for (l of lines(); track l.productId; let i = $index) {
+            @let diff = l.counted !== null && l.expected !== null ? l.counted - l.expected : null;
+            <tr>
+              <td data-label="Producto"><span><b>{{ l.name }}</b><span class="sub mono">{{ l.code }}</span></span></td>
+              <td data-label="Registrado" class="num">{{ l.expected ?? '—' }}</td>
+              <td data-label="Contado" class="num">
+                @if (editable()) {
+                  <label class="sr-only" [for]="'cnt' + i">Cantidad contada de {{ l.name }}</label>
+                  <input [id]="'cnt' + i" class="input num w-24!" type="number" min="0" [ngModel]="l.counted" (ngModelChange)="setCounted(l, $event)" />
+                } @else {
+                  {{ l.counted ?? '—' }}
+                }
+              </td>
+              <td data-label="Diferencia" class="num font-semibold" [class.text-err]="diff !== null && diff < 0" [class.text-warn]="diff !== null && diff > 0">
+                {{ diff === null ? '—' : diff > 0 ? '+' + diff : diff }}
+              </td>
+              <td data-label="Explicación">
+                @if (diff) {
+                  @if (editable()) {
+                    <label class="sr-only" [for]="'exp' + i">Explicación de la diferencia</label>
+                    <input [id]="'exp' + i" class="input" placeholder="¿Qué pasó?" [ngModel]="l.explanation" (ngModelChange)="setExplanation(l, $event)" />
+                  } @else {
+                    {{ l.explanation ?? '—' }}
+                  }
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <section class="card mt-4">
+      <div class="card-hd"><h3>Historial de la sesión</h3></div>
+      <div class="card-bd">
+        <ul class="timeline">
+          <li><div>Sesión creada y conteo asignado a {{ c.counter }}</div><div class="when">{{ c.startedAt | date: 'dd/MM/yyyy HH:mm' }} · {{ c.startedBy }}</div></li>
+          @if (c.reviewedAt) {
+            <li><div>Enviada a revisión</div><div class="when">{{ c.reviewedAt | date: 'dd/MM/yyyy HH:mm' }} · {{ c.reviewedBy }}</div></li>
+          }
+          @if (c.approvedAt) {
+            <li><div>Ajustes aprobados</div><div class="when">{{ c.approvedAt | date: 'dd/MM/yyyy HH:mm' }} · {{ c.approvedBy }}</div></li>
+          }
+        </ul>
+      </div>
+    </section>
+  } @else {
+    <nx-page-header title="Toma de inventario físico" subtitle="Conteos periódicos y de cierre por sucursal y ubicación" [icon]="icons.clipboard">
+      @if (canCreate()) {
+        <button class="btn btn-primary" (click)="creating.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Crear sesión de conteo</button>
+      }
+    </nx-page-header>
+    <div class="card"><nx-empty [icon]="icons.clipboard" title="No hay tomas en curso" text="Crea una sesión eligiendo la ubicación a contar." /></div>
+  }
+
+  @if (others().length) {
+    <section class="card mt-4">
+      <div class="card-hd"><h3>Otras tomas</h3></div>
+      <table class="data stack">
+        <thead><tr><th>Sesión</th><th>Ubicación</th><th>Contó</th><th>Aprobó</th><th>Estado</th><th><span class="sr-only">Abrir</span></th></tr></thead>
+        <tbody>
+          @for (o of others(); track o.id) {
+            <tr>
+              <td data-label="Sesión" class="mono">{{ o.code }}</td>
+              <td data-label="Ubicación">{{ o.locationName }}</td>
+              <td data-label="Contó">{{ o.counter }} · {{ o.startedAt | date }}</td>
+              <td data-label="Aprobó">{{ o.approvedBy ? o.approvedBy + ' · ' + (o.approvedAt | date) : '—' }}</td>
+              <td data-label="Estado"><nx-status [look]="look[o.status]" /></td>
+              <td data-label="Abrir"><button class="btn btn-sm btn-ghost" (click)="selectedId.set(o.id)">Ver</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+}
+
+@if (creating()) {
+  <nx-modal title="Crear sesión de conteo" subtitle="Se cargan los productos registrados en la ubicación" (closed)="creating.set(false)">
+    <div class="form-grid">
+      <div class="field full">
+        <label for="c1">Ubicación</label>
+        <select id="c1" class="input" [(ngModel)]="form.locationId">
+          @for (l of options.value()?.locations; track l.id) {
+            <option [value]="l.id">{{ l.name }} · {{ l.branchName }}</option>
+          }
+        </select>
+      </div>
+      <div class="field full">
+        <label for="c2">Responsable del conteo</label>
+        <select id="c2" class="input" [(ngModel)]="form.counterUserId">
+          @for (p of options.value()?.people; track p.id) {
+            <option [value]="p.id">{{ p.name }}</option>
+          }
+        </select>
+      </div>
+      <label class="check full" [class.done]="form.blind">
+        <input type="checkbox" [(ngModel)]="form.blind" />
+        <span><b>Ocultar cantidad registrada al contador</b><span class="small muted block">Conteo a ciegas: evita sesgos.</span></span>
+      </label>
+      @if (canSchedule()) {
+        <label class="field full"><span>Fecha programada · opcional</span><input class="input" type="date" [min]="today" [(ngModel)]="form.scheduledFor" />
+          <small class="muted">Enviaremos un aviso al responsable. El día programado solo podrá trabajar en el conteo asignado.</small>
+        </label>
+      }
+    </div>
+    <ng-container footer>
+      <button class="btn btn-secondary" (click)="creating.set(false)">Cancelar</button>
+      <button class="btn btn-primary" [disabled]="busy()" (click)="start()">{{ form.scheduledFor ? 'Programar conteo' : 'Crear sesión' }}</button>
+    </ng-container>
+  </nx-modal>
+}
+</div>
+
+@if (approving() && count.value(); as c) {
+  <nx-modal title="Aprobar ajustes de inventario" (closed)="approving.set(false)">
+    <p class="mt-0">Se ajustará el stock de {{ c.locationName }} en {{ differences().length }} producto(s). Quedará registrado quién aprobó.</p>
+    @for (l of differences(); track l.productId) {
+      <div class="flex justify-between border-b border-line py-1.5"><span>{{ l.name }}</span><b>{{ l.expected }} → {{ l.counted }}</b></div>
+    }
+    <ng-container footer>
+      <button class="btn btn-secondary" (click)="approving.set(false)">Cancelar</button>
+      <button class="btn btn-primary" [disabled]="busy()" (click)="approve()">Aprobar y ajustar stock</button>
+    </ng-container>
+  </nx-modal>
+}
+@if (cancelling()) {
+  <nx-modal title="Cancelar toma de inventario" (closed)="cancelling.set(false)">
+    <p>La toma quedará en el historial y no se aplicarán ajustes al stock.</p>
+    <label class="field"><span>Motivo de la cancelación</span><textarea class="input" maxlength="250" [(ngModel)]="reason"></textarea></label>
+    <ng-container footer>
+      <button class="btn btn-secondary" (click)="cancelling.set(false)">Volver</button>
+      <button class="btn btn-danger" [disabled]="busy() || reason.trim().length < 8" (click)="cancel()">Confirmar cancelación</button>
+    </ng-container>
+  </nx-modal>
+}

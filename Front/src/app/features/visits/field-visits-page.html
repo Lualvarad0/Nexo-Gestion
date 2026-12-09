@@ -1,0 +1,206 @@
+﻿<div class="field-visits">
+  <header class="field-heading">
+    <span class="field-icon" data-tone="green"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg></span>
+    <div><h1>Visitas en sitio</h1><p>Trabajos en el lugar del cliente: instalaciones, mantenimientos, retiros y entregas</p></div>
+    <div class="field-actions">
+      <select class="input" aria-label="Alcance de visitas" [ngModel]="team()" (ngModelChange)="scope($event)">
+        <option [ngValue]="false">Solo mis visitas</option>@if (admin()) { <option [ngValue]="true">Todo el equipo</option> }
+      </select>
+      @if (canSchedule()) { <a class="btn field-soft" routerLink="/app/visitas/agenda" [queryParams]="{ nueva: true, fecha: selectedDay() }">Agendar visita</a> }
+    </div>
+  </header>
+  <div class="field-week">
+    <button class="btn btn-secondary" type="button" aria-label="Semana anterior" (click)="goWeek(-7)">‹</button>
+    <div class="field-days" role="tablist" aria-label="Días de la semana">
+      @for (day of week.hasValue() ? week.value() : []; track day.fecha) {
+        <button type="button" role="tab" [id]="'visits-day-' + day.fecha" aria-controls="visits-day-content"
+          [attr.aria-selected]="selectedDay() === day.fecha" (click)="choose(day.fecha)">
+          <span>{{ day.fecha === today ? 'Hoy' : (day.fecha | date:'EEE':'UTC') }}</span><strong>{{ day.fecha | date:'d':'UTC' }}</strong>
+          <small>{{ day.total === 0 ? '—' : day.total + (day.total === 1 ? ' visita' : ' visitas') }}</small>
+        </button>
+      }
+    </div>
+    <button class="btn btn-secondary" type="button" aria-label="Semana siguiente" (click)="goWeek(7)">›</button>
+  </div>
+  <div class="field-summary">
+    <span data-tone="blue">{{ visits().length }} {{ visits().length === 1 ? 'visita' : 'visitas' }} {{ selectedDay() === today ? 'hoy' : (selectedDay() | date:'EEE d':'UTC') }}</span>
+    <span data-tone="green">{{ completed() }} {{ completed() === 1 ? 'completada' : 'completadas' }}</span>
+    @if (next(); as upcoming) { <span data-tone="violet">Próxima a las {{ upcoming.hora.slice(0,5) }} · {{ upcoming.cliente }}</span> }
+  </div>
+  @if (notice()) {
+    <div class="field-notice" role="status">{{ notice() }} @if (whatsapp(); as link) {
+      <a [href]="link" target="_blank" rel="noopener">Enviar aviso por WhatsApp</a>
+    }</div>
+  }
+  @if (error()) { <p class="alert alert-err" role="alert">{{ error() }}</p> }
+
+  <div class="field-layout" id="visits-day-content" role="tabpanel" [attr.aria-labelledby]="'visits-day-' + selectedDay()">
+    <div class="field-timeline">
+      @if (day.error()) { <p role="alert">No pudimos consultar las visitas. <button class="btn btn-secondary" (click)="day.reload()">Reintentar</button></p> }
+      @else if (day.isLoading()) { <p role="status">Cargando visitas…</p> }
+      @else {
+        @for (v of visits(); track v.id) {
+          <div class="field-slot">
+            <div class="field-time"><strong>{{ v.hora.slice(0,5) }}</strong><span>{{ v.duracionMinutos }} min</span></div>
+            <article class="field-card" [class.field-next]="next()?.id === v.id && selectedDay() === today" [id]="'visit-' + v.id"
+              [attr.aria-label]="v.hora.slice(0,5) + ', ' + types[v.tipo].label + ' en ' + v.cliente + ', ' + states[v.estado].label">
+              @if (v.estado === 'Done') {
+                <div class="field-card-body field-finished"><strong>{{ v.cliente }}</strong>
+                  <span>Finalizada {{ v.finalizoEn | date:'HH:mm':'-0500' }} · {{ v.firmada ? 'Firmada' : 'Sin firma' }} · {{ v.cobrado | currency:'USD' }} cobrado</span>
+                  @if (v.tieneInforme) { <button type="button" class="btn btn-secondary" (click)="readReport(v)">Ver informe</button> }
+                </div>
+              } @else {
+                <header [attr.data-tone]="types[v.tipo].tone">
+                  <span class="field-icon"><svg [lucideIcon]="types[v.tipo].icon" aria-hidden="true"></svg></span>
+                  <strong>{{ types[v.tipo].label }}</strong>
+                  @if (v.orden) { <code>{{ v.orden }}</code> }
+                  @if (next()?.id === v.id && selectedDay() === today) { <span class="field-pill" data-tone="blue">Próxima</span> }
+                  <span class="field-pill field-state" [attr.data-tone]="states[v.estado].tone">{{ states[v.estado].label }}</span>
+                </header>
+                <div class="field-card-body">
+                  <h2>{{ v.cliente }}</h2>
+                  @if (team()) { <small>Técnico · {{ v.tecnico }}</small> }
+                  <p><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>{{ v.direccion }} @if (v.referencia) { · {{ v.referencia }} }</p>
+                  @if (v.contacto || v.telefono) { <p><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>{{ v.contacto }} {{ v.telefono }}</p> }
+                  <p class="field-description">{{ v.descripcion }}</p>
+                  @if (v.saldo > 0) { <p><strong>Saldo por cobrar · {{ v.saldo | currency:'USD' }}</strong></p> }
+                  @if (v.estado === 'Started' && v.llegoEn) { <p>En sitio desde {{ v.llegoEn | date:'HH:mm':'-0500' }}</p> }
+                  @if (v.estado !== 'Cancelled') {
+                    <div class="field-card-links">
+                      <a class="btn btn-secondary" [href]="maps(v)" target="_blank" rel="noopener">Cómo llegar</a>
+                      @if (v.telefono; as phone) {
+                        <a class="btn btn-secondary" [href]="'tel:' + phone">Llamar</a>
+                        @if (messageLink(phone); as url) { <a class="btn btn-secondary" [href]="url" target="_blank" rel="noopener">WhatsApp</a> }
+                      }
+                      <button class="btn btn-secondary" [disabled]="busy()" (click)="openChange(v, changeSheet)" aria-label="Reprogramar visita"><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg></button>
+                      <button class="btn btn-ghost" [disabled]="busy()" (click)="openChange(v, changeSheet, true)">Cancelar visita</button>
+                    </div>
+                    @switch (v.estado) {
+                      @case ('Traveling') { <button class="btn field-main" data-tone="blue" [disabled]="busy()" (click)="move(v, 'llegar')">Llegué</button> }
+                      @case ('Started') { <button class="btn field-main" data-tone="green" [disabled]="busy()" (click)="openFinish(v, finishSheet)">Finalizar visita</button> }
+                      @default { <button class="btn field-main" data-tone="blue" [disabled]="busy()" (click)="move(v, 'salir')">Salir hacia el cliente</button> }
+                    }
+                  }
+                </div>
+              }
+            </article>
+          </div>
+        } @empty {
+          <section class="field-empty">
+            <svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg>
+            <h2>No tienes visitas {{ selectedDay() === today ? 'hoy' : 'este día' }}</h2>
+            @if (future.hasValue() && future.value()[0]; as visit) {
+              <p>Tu próxima es el {{ visit.fecha | date:'EEE d':'UTC' }} a las {{ visit.hora.slice(0,5) }} en {{ visit.cliente }}.</p>
+            } @else { <p>No hay visitas agendadas en los próximos días.</p> }
+            @if (canSchedule()) { <a class="btn field-soft" routerLink="/app/visitas/agenda" [queryParams]="{ nueva: true, fecha: selectedDay() }">Agendar visita</a> }
+            @if (canOnSite()) { <a class="btn btn-secondary" routerLink="/app/servicio-tecnico/en-sitio">Servicio en sitio</a> }
+          </section>
+        }
+      }
+    </div>
+    <aside class="field-rail">
+      @if (visits().length) {
+        <section class="field-card field-panel">
+          <h2>Ruta del día</h2>
+          <div class="field-route-actions">
+            <button class="btn btn-sm btn-secondary" type="button" [attr.aria-expanded]="showRouteMap()" (click)="toggleRouteMap()">
+              {{ showRouteMap() ? 'Ocultar mapa' : 'Ver mapa de Guayaquil' }}
+            </button>
+            @for (segment of routeSegments(); track segment.from) {
+              <a class="btn btn-sm btn-secondary" [href]="segment.url" target="_blank" rel="noopener noreferrer">
+                {{ routeSegments().length > 1 ? 'Paradas ' + segment.from + '–' + segment.to : segment.from === segment.to ? 'Abrir parada' : 'Abrir recorrido' }}
+              </a>
+            }
+          </div>
+          @if (showRouteMap()) {
+            <iframe class="field-city-map" title="Mapa de Guayaquil en OpenStreetMap" [src]="cityMap" referrerpolicy="no-referrer" loading="lazy"></iframe>
+          }
+          <ol>
+            @for (v of routeVisits(); track v.id; let n = $index) {
+              <li><span class="field-marker" [attr.data-tone]="v.estado === 'Done' ? 'green' : next()?.id === v.id ? 'blue' : 'gray'">{{ n + 1 }}</span>
+                <div><strong>{{ v.cliente }}</strong><small>{{ v.direccion }}</small></div>
+                <a [href]="maps(v)" target="_blank" rel="noopener">{{ v.latitud === null ? 'Buscar ubicación' : 'Abrir mapa' }}</a>
+              </li>
+            } @empty { <li>No hay paradas con ubicación para este día.</li> }
+          </ol>
+        </section>
+      }
+      <section class="field-card field-panel">
+        <h2>Próximos días</h2>
+        @for (v of future.hasValue() ? future.value() : []; track v.id) {
+          <button class="field-upcoming" type="button" (click)="choose(v.fecha)">
+            <span class="field-pill" [attr.data-tone]="types[v.tipo].tone">{{ v.fecha | date:'EEE d':'UTC' }}</span>
+            <span><strong>{{ v.hora.slice(0,5) }} · {{ v.cliente }}</strong><small>{{ types[v.tipo].label }} · {{ v.descripcion }}</small></span>
+          </button>
+        } @empty { <p>No hay próximas visitas.</p> }
+        <a routerLink="/app/calendario">Abrir calendario</a>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<ng-template #changeSheet>
+  @if (chosen(); as visit) {
+    <form class="field-dialog" (ngSubmit)="move(visit, reschedule.cancel ? 'cancelar' : 'reprogramar')">
+      <header data-tone="amber"><h2>{{ reschedule.cancel ? 'Cancelar visita' : 'Reprogramar visita' }}</h2><span>{{ visit.cliente }}</span></header>
+      <div class="field-dialog-body">
+        @if (!reschedule.cancel) {
+          <label>Nueva fecha<input class="input" type="date" name="fecha" [(ngModel)]="reschedule.date" [min]="today" required /></label>
+          <label>Nueva hora<input class="input" type="time" name="hora" [(ngModel)]="reschedule.time" required /></label>
+          <label class="field-check"><input type="checkbox" name="avisar" [(ngModel)]="reschedule.notify" />Avisar al cliente</label>
+        }
+        <label>Motivo<textarea class="input" name="motivo" [(ngModel)]="reschedule.reason" maxlength="300" required></textarea></label>
+        @if (dialogError()) { <p class="alert alert-err" role="alert">{{ dialogError() }}</p> }
+        <div class="field-card-links"><button type="button" class="btn btn-secondary" (click)="close()">Volver</button>
+          <button type="submit" class="btn field-main" [attr.data-tone]="reschedule.cancel ? 'red' : 'blue'" [disabled]="busy()">{{ reschedule.cancel ? 'Cancelar visita' : 'Guardar nueva fecha' }}</button></div>
+      </div>
+    </form>
+  }
+</ng-template>
+<ng-template #finishSheet>
+  @if (chosen(); as visit) {
+    <form class="field-dialog" (ngSubmit)="finish(signatureField)">
+      <header data-tone="green"><h2>Finalizar visita · {{ visit.cliente }}</h2></header>
+      <div class="field-dialog-body">
+        <label>Trabajo realizado<textarea class="input" name="trabajo" [(ngModel)]="report.work" maxlength="1000" placeholder="Describe qué hiciste y cómo quedó el equipo" required></textarea></label>
+        @if (checklist(); as rules) {
+          @if (rules.checks.length) { <fieldset><legend>Verificaciones</legend>
+            @for (check of rules.checks; track check; let n = $index) { <label class="field-check"><input type="checkbox" [name]="'check-' + n" [(ngModel)]="report.checks[check]" />{{ check }}</label> }
+          </fieldset> }
+          @if (rules.speed) { <label>Velocidad medida (Mbps)<input class="input" name="velocidad" [(ngModel)]="report.speed" maxlength="80" /></label> }
+        }
+        <label class="btn btn-secondary field-upload">Tomar o adjuntar fotos
+          <input type="file" accept="image/*" capture="environment" multiple class="sr-only" (change)="addPhotos($any($event.target))" />
+        </label>
+        @if (photos().length) {
+          <div class="field-photos">
+            @for (photo of photos(); track photo.url; let n = $index) {
+              <div><img [src]="photo.url" [alt]="'Foto del trabajo ' + (n + 1)" /><button type="button" class="btn btn-ghost" (click)="removePhoto(n)">Quitar</button></div>
+            }
+          </div>
+        }
+        <!-- Inventario: lo usado en la visita se descuenta del kit del técnico. -->
+        <nx-materiales-usados kind="visita" [id]="visit.id" [embedded]="true" />
+        @if (visit.saldo > 0) {
+          <label>Monto cobrado (USD)<input class="input" name="cobrado" inputmode="decimal" [(ngModel)]="report.paid" [disabled]="report.payment === 'pending'" /></label>
+          <label>Forma de pago<select class="input" name="formaPago" [(ngModel)]="report.payment">
+            <option value="">Seleccionar</option><option value="pending">Queda pendiente</option>
+            @for (method of options.hasValue() ? options.value().formasPago : []; track method) { <option>{{ method }}</option> }
+          </select></label>
+        }
+        <label class="field-check"><input type="checkbox" name="ausente" [(ngModel)]="report.absent" (change)="eraseSignature(signatureField)" />Cliente ausente</label>
+        @if (report.absent) { <label>Motivo de ausencia<textarea class="input" name="ausencia" maxlength="300" [(ngModel)]="report.absence"></textarea></label> }
+        <div [hidden]="report.absent">
+          <label>Nombre de quien firma<input class="input" name="firmante" [(ngModel)]="report.name" maxlength="120" /></label>
+          <canvas #signatureField class="field-signature" aria-label="Área de firma del cliente" (pointerdown)="sign($event, signatureField, true)"
+            (pointermove)="sign($event, signatureField)" (pointerup)="endSignature()" (pointercancel)="endSignature()"></canvas>
+          <button class="btn btn-secondary" type="button" (click)="eraseSignature(signatureField)">Borrar firma</button>
+        </div>
+        @if (dialogError()) { <p class="alert alert-err" role="alert">{{ dialogError() }}</p> }
+        @if (busy()) { <progress aria-label="Progreso de subida del informe" [value]="progress()" max="100"></progress> }
+        <div class="field-card-links"><button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="close()">Cancelar</button>
+          <button type="submit" class="btn field-main" data-tone="green" [disabled]="busy() || processing()">{{ busy() ? 'Enviando…' : 'Finalizar y enviar informe' }}</button></div>
+      </div>
+    </form>
+  }
+</ng-template>

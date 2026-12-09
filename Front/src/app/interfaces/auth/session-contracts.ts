@@ -1,0 +1,100 @@
+﻿import type { CompanyStatus } from '../platform';
+
+export type CompanyRole =
+  | 'CompanyOwner'
+  | 'CompanyAdmin'
+  | 'GeneralManager'
+  | 'Supervisor'
+  | 'Sales'
+  | 'Inventory'
+  | 'Technician'
+  | 'FieldStaff'
+  | 'ReadOnly';
+
+export type Module =
+  | 'Home'
+  | 'Calendar'
+  | 'Inventory'
+  | 'Tools'
+  | 'Purchases'
+  | 'CustomerOrders'
+  | 'Sales'
+  | 'Customers'
+  | 'Service'
+  | 'Visits'
+  | 'Reports'
+  | 'Team'
+  | 'Settings';
+
+export type PermissionAction = 'View' | 'Create' | 'Edit' | 'Approve' | 'Delete' | 'Export' | 'VerSecretosEquipo';
+
+export interface SessionUser {
+  photo?: string | null;
+  id: string;
+  fullName: string;
+  email: string;
+  initials: string;
+  isPlatformAdmin: boolean;
+  twoFactorEnabled: boolean;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  slug: string;
+  role: CompanyRole;
+  roleName: string;
+  logoInitials: string;
+  logoBackground: string;
+  status: CompanyStatus;
+}
+
+export interface CurrentWorkspace {
+  id: string;
+  name: string;
+  slug: string;
+  logoInitials: string;
+  logoBackground: string;
+  role: CompanyRole | null;
+  roleName: string;
+  cardSurchargePercent: number;
+  timeZone: string;
+  currency: string;
+}
+
+export interface SupportInfo {
+  grantId: string;
+  reason: string;
+  ticket: string | null;
+  expiresAt: string;
+}
+
+export interface Session {
+  countOnly?: boolean;
+  user: SessionUser;
+  workspaces: Workspace[];
+  workspace: CurrentWorkspace | null;
+  permissions: string[];
+  support: SupportInfo | null;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  refreshToken: string | null;
+  session: Session;
+}
+
+export interface InvitationPreview {
+  companyName: string;
+  email: string;
+  fullName: string;
+  roleName: string;
+  accountExists: boolean;
+  logoInitials: string;
+  logoBackground: string;
+  expiresAt: string;
+  message: string | null;
+}
+export type AuthStatus = 'unknown' | 'anonymous' | 'authenticated';
+

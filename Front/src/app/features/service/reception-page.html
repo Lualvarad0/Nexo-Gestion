@@ -1,0 +1,379 @@
+﻿<ng-template #fieldError let-key>
+  @if (errorFor(key); as message) { <p class="intake-field-error" [id]="'intake-error-' + key">{{ message }}</p> }
+</ng-template>
+
+@if (outcome(); as done) {
+  <section class="card intake-success">
+    <span class="success-mark" data-tone="green"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg></span>
+    <h1 tabindex="-1">Orden {{ done.order.codigo }} creada</h1>
+    <p>{{ done.equipment }} · {{ done.customer }} · {{ done.technician }} · {{ done.photos }} {{ done.photos === 1 ? 'foto' : 'fotos' }}</p>
+    <div class="success-actions">
+      <select class="input" aria-label="Formato de comprobante" [value]="receiptFormat()" (change)="receiptFormat.set($any($event.target).value)">
+        <option value="a5">A5</option><option value="ticket80">Ticket 80 mm</option>
+      </select>
+      <button type="button" class="btn btn-secondary" (click)="openReceipt(done.order.id)">Imprimir comprobante</button>
+      @if (shareLink()) {
+        <a class="btn btn-secondary" [href]="shareLink()" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+      } @else {
+        <button type="button" class="btn btn-secondary" [disabled]="!customer()?.telefono"
+          (click)="openWhatsApp(done.order.id, true)">Enviar por WhatsApp</button>
+      }
+      <button type="button" class="btn btn-primary intake-primary" (click)="reset()">Registrar otro equipo</button>
+      <a class="btn btn-ghost" [routerLink]="['/app/servicio/ordenes', done.order.id]">Ver la orden</a>
+    </div>
+    @if (error()) { <p class="intake-field-error" role="alert">{{ error() }}</p> }
+  </section>
+} @else {
+  <div class="intake-page">
+    <a class="intake-back" routerLink="/app/servicio-tecnico"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Servicio técnico</a>
+    <header class="intake-heading">
+      <span class="intake-icon" data-tone="blue"><svg [lucideIcon]="icons.inbox" aria-hidden="true"></svg></span>
+      <div><h1>Registrar equipo recibido</h1><p>Se generará una orden de servicio y el comprobante para el cliente</p></div>
+    </header>
+    @if (catalog.error()) {
+      <div class="alert alert-err" role="alert">No pudimos cargar la configuración de recepción.
+        <button type="button" class="btn btn-secondary" (click)="catalog.reload()">Reintentar</button>
+      </div>
+    } @else if (config(); as configuration) {
+      @if (draft()) {
+        <div class="recover-draft" data-tone="blue">
+          <span class="draft-icon"><svg [lucideIcon]="icons.file" aria-hidden="true"></svg></span>
+          <span class="draft-message">Tienes un borrador sin terminar {{ draftAge() }}.</span>
+          <button type="button" class="btn draft-recover" (click)="recoverDraft()">Recuperar borrador</button>
+          <button type="button" class="btn btn-ghost draft-discard" (click)="confirmDiscardDraft()">Descartar</button>
+        </div>
+      }
+      <form class="intake-layout" [formGroup]="form" (ngSubmit)="submit()" (input)="dirty.set(true)" (change)="dirty.set(true)">
+        <div class="intake-sections">
+          <section class="card intake-card service-form-card" data-tone="green">
+            <header class="service-form-header"><span class="service-form-icon"><svg [lucideIcon]="icons.user" aria-hidden="true"></svg></span><h2>Cliente</h2></header>
+            <div class="service-form-body">
+              <div class="service-form-field intake-combobox">
+                <label for="intake-client">Cliente <span aria-hidden="true">*</span></label>
+                <input id="intake-client" class="input" type="search" autocomplete="off" role="combobox"
+                  aria-autocomplete="list" aria-controls="intake-client-matches"
+                  [attr.aria-expanded]="showCustomers() && !!matches().length"
+                  [attr.aria-activedescendant]="showCustomers() && matches().length ? 'intake-client-' + selectedOption() : null"
+                  [attr.aria-invalid]="!!errorFor('clienteId')" aria-describedby="intake-error-clienteId"
+                  placeholder="Nombre, cédula, RUC o teléfono" [value]="customerText()"
+                  (input)="dismissError('clienteId'); inputCustomer($any($event.target).value)" (keydown)="clientKey($event)" />
+                @if (showCustomers() && matches().length) {
+                  <ul class="intake-client-matches" id="intake-client-matches" role="listbox" aria-label="Clientes encontrados">
+                    @for (entry of matches(); track entry.id; let index = $index) {
+                      <li role="option" [id]="'intake-client-' + index" [attr.aria-selected]="selectedOption() === index">
+                        <button type="button" (click)="chooseCustomer(entry); dismissError('clienteId')">
+                          <strong>{{ entry.nombre }}</strong><span>{{ entry.identificacion }}{{ entry.telefono ? ' · ' + entry.telefono : '' }}</span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                } @else if (showCustomers() && clientMatches.hasValue()) { <p class="small muted" role="status">Sin coincidencias.</p> }
+                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'clienteId' }" />
+              </div>
+              <div class="intake-client-meta">
+                <button type="button" class="btn btn-secondary" (click)="quickError.set(''); quickOpen.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente nuevo</button>
+                @if (customer(); as selected) {
+                  <span>{{ selected.telefono || 'Sin teléfono' }} · {{ selected.enTaller }} {{ selected.enTaller === 1 ? 'equipo' : 'equipos' }} en taller ahora</span>
+                }
+              </div>
+            </div>
+          </section>
+          <section class="card intake-card service-form-card" data-tone="blue">
+            <header class="service-form-header"><span class="service-form-icon"><svg [lucideIcon]="typeIcon(selectedType()?.icono ?? 'box')" aria-hidden="true"></svg></span><h2>{{ selectedType()?.nombre ?? 'Equipo' }}</h2><p>Los campos cambian según el tipo</p></header>
+            <div class="service-form-body">
+              <fieldset>
+                <legend>Tipo de equipo</legend>
+                <div class="intake-type-grid">
+                  @for (type of configuration.tipos; track type.id) {
+                    <label class="intake-type">
+                      <input class="sr-only" type="radio" name="intake-type" [value]="type.id" [checked]="selectedType()?.id === type.id"
+                        [attr.aria-invalid]="!!errorFor('tipoEquipoId')" aria-describedby="intake-error-tipoEquipoId"
+                        (click)="changeType(type, $event); dismissError('tipoEquipoId')" />
+                      <svg [lucideIcon]="typeIcon(type.icono)" aria-hidden="true"></svg><span>{{ type.nombre }}</span>
+                    </label>
+                  }
+                </div>
+                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'tipoEquipoId' }" />
+              </fieldset>
+              <div class="intake-fields three">
+                <label class="service-form-field">Marca<input class="input" formControlName="marca" list="intake-brands" maxlength="60" [attr.aria-invalid]="!!errorFor('marca')" [attr.aria-describedby]="'intake-error-marca'" (input)="dismissError('marca')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'marca' }" /></label>
+                <datalist id="intake-brands">@for (brand of selectedType()?.marcasSugeridas ?? []; track brand) { <option [value]="brand"></option> }</datalist>
+                <label class="service-form-field">Modelo<input class="input" formControlName="modelo" maxlength="80" [placeholder]="selectedType()?.placeholderModelo ?? ''" [attr.aria-invalid]="!!errorFor('modelo')" [attr.aria-describedby]="'intake-error-modelo'" (input)="dismissError('modelo')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'modelo' }" /></label>
+                <label class="service-form-field">Número de serie<input class="input" formControlName="serie" maxlength="60" (blur)="checkHistory()" (keydown.enter)="$event.preventDefault(); checkHistory()" [attr.aria-invalid]="!!errorFor('serie')" [attr.aria-describedby]="'intake-error-serie'" (input)="dismissError('serie')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'serie' }" /></label>
+              </div>
+              <div aria-live="polite">
+                @if (history.hasValue() && history.value().ingresos) {
+                  @let prior = history.value();
+                  <div class="intake-history" data-tone="amber">
+                    <svg [lucideIcon]="icons.history" aria-hidden="true"></svg>
+                    <div>Este equipo ya pasó por el taller {{ prior.ingresos }} {{ prior.ingresos === 1 ? 'vez' : 'veces' }}.
+                      @if (prior.ultimaOrden; as previous) {
+                        Última: <b>{{ previous.codigo }}</b>{{ previous.trabajo ? ' · ' + previous.trabajo : '' }} ({{ previous.fecha | date:'dd/MM/yyyy':'-0500' }}).
+                      }
+                      @if (prior.garantiaVigenteHasta) { <strong class="block">Tiene garantía de reparación vigente hasta {{ prior.garantiaVigenteHasta | date:'dd/MM/yyyy':'UTC' }}.</strong> }
+                      <a routerLink="/app/servicio-tecnico/historial-serie" [queryParams]="{ serie: snapshot().serie }">Ver historial</a>
+                    </div>
+                  </div>
+                }
+              </div>
+              @if (selectedType(); as type) {
+                @if (type.campos.length) {
+                  <div class="intake-dynamic" data-tone="violet" formGroupName="campos">
+                    <h3>Datos de {{ type.nombre }}</h3>
+                    <div class="intake-fields">
+                      @for (field of type.campos; track field.clave) {
+                        @let key = 'campos.' + field.clave;
+                        @let references = 'intake-help-' + field.clave + ' intake-error-' + key;
+                        <div class="service-form-field">
+                          <label [for]="'intake-custom-' + field.clave">{{ field.etiqueta }} @if (field.obligatorio) { <span>*</span> }</label>
+                          @if (field.tipo === 'Seleccion') {
+                            <select class="input" [id]="'intake-custom-' + field.clave" [formControlName]="field.clave"
+                              [attr.aria-describedby]="references" [attr.aria-invalid]="!!errorFor(key)" (change)="dismissError(key)">
+                              <option value="">Selecciona</option>
+                              @for (option of field.opciones; track option) { <option [value]="option">{{ option }}</option> }
+                            </select>
+                          } @else {
+                            <div class="intake-secret-wrap">
+                              <input class="input" [id]="'intake-custom-' + field.clave" [formControlName]="field.clave"
+                                [type]="field.tipo === 'Secreto' && !reveal().includes(field.clave) ? 'password' : 'text'"
+                                [attr.inputmode]="field.tipo === 'Numero' || field.formato === 'Imei' ? 'numeric' : null"
+                                [attr.autocomplete]="field.tipo === 'Secreto' ? 'new-password' : 'off'"
+                                [placeholder]="field.placeholder ?? ''" [attr.maxlength]="field.formato === 'Imei' ? 15 : 500"
+                                [attr.aria-describedby]="references" [attr.aria-invalid]="!!errorFor(key)" (input)="dismissError(key)" />
+                              @if (field.tipo === 'Secreto') {
+                                <button class="icon-btn intake-eye" type="button" (click)="toggleSecret(field.clave)"
+                                  [attr.aria-label]="reveal().includes(field.clave) ? 'Ocultar clave' : 'Mostrar clave'">
+                                  <svg [lucideIcon]="reveal().includes(field.clave) ? icons.eyeOff : icons.eye" aria-hidden="true"></svg>
+                                </button>
+                              }
+                            </div>
+                          }
+                          @if (field.ayuda || field.tipo === 'Secreto') {
+                            <small [id]="'intake-help-' + field.clave">{{ field.ayuda || 'Opcional · se guarda cifrada y se borra al entregar' }}</small>
+                          }
+                          <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: key }" />
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          </section>
+          <section class="card intake-card service-form-card" data-tone="amber">
+            <header class="service-form-header"><span class="service-form-icon"><svg [lucideIcon]="icons.clipboard" aria-hidden="true"></svg></span><h2>Estado al recibir</h2><p>Protege al taller ante reclamos</p></header>
+            <div class="service-form-body">
+              <fieldset><legend>¿Enciende al recibirlo?</legend>
+                <div class="intake-segments">
+                  @for (power of powers; track power.id) {
+                    <label [attr.data-tone]="power.tone"><input class="sr-only" type="radio" formControlName="enciendeAlRecibir" [value]="power.id" /><span>{{ power.label }}</span></label>
+                  }
+                </div>
+              </fieldset>
+              
+              <fieldset><legend>Accesorios recibidos</legend>
+                <div class="intake-chips">
+                  @for (item of suggested('accesorios'); track item) {
+                    <label data-tone="green">
+                      <input class="sr-only" type="checkbox" [checked]="snapshot().accesorios.includes(item)" (change)="chip('accesorios', item, $any($event.target).checked)" />
+                      <span>@if (snapshot().accesorios.includes(item)) { <svg [lucideIcon]="icons.check" aria-hidden="true"></svg> }{{ item }}</span>
+                    </label>
+                  }
+                  <button type="button" (click)="customAccessory.set(!customAccessory())">+ Otro accesorio</button>
+                </div>
+                @if (customAccessory()) {
+                  <div class="intake-inline">
+                    <input #extra class="input" aria-label="Otro accesorio" maxlength="100" />
+                    <button type="button" class="btn btn-secondary" (click)="addChip('accesorios', extra)">Agregar</button>
+                  </div>
+                }
+                <small>Si no marcas ninguno, se registra «Sin accesorios».</small><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'accesorios' }" />
+              </fieldset>
+              <fieldset><legend>Daños visibles</legend>
+                <div class="intake-chips">
+                  @for (item of suggested('danosVisibles'); track item) {
+                    <label data-tone="red">
+                      <input class="sr-only" type="checkbox" [checked]="snapshot().danosVisibles.includes(item)" (change)="chip('danosVisibles', item, $any($event.target).checked)" />
+                      <span>@if (snapshot().danosVisibles.includes(item)) { <svg [lucideIcon]="icons.check" aria-hidden="true"></svg> }{{ item }}</span>
+                    </label>
+                  }
+                  <button type="button" (click)="customDamage.set(!customDamage())">+ Otro daño</button>
+                </div>
+                @if (customDamage()) {
+                  <div class="intake-inline">
+                    <input #extra class="input" aria-label="Otro daño" maxlength="100" />
+                    <button type="button" class="btn btn-secondary" (click)="addChip('danosVisibles', extra)">Agregar</button>
+                  </div>
+                }
+                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'danosVisibles' }" />
+              </fieldset>
+              <label class="service-form-field">Detalle del estado físico
+                <textarea class="input" rows="2" formControlName="estadoFisico" maxlength="500" [attr.aria-invalid]="!!errorFor('estadoFisico')" [attr.aria-describedby]="'intake-error-estadoFisico'" (input)="dismissError('estadoFisico')"></textarea>
+                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'estadoFisico' }" />
+              </label>
+              <div class="service-form-field">
+                <h3>Fotos del equipo <small>Opcional · {{ photos().length }}/8</small></h3>
+                <div class="intake-photos" cdkDropList cdkDropListOrientation="mixed" [cdkDropListData]="photos()" (cdkDropListDropped)="movePhoto($event)">
+                  @for (photo of photos(); track photo.id) {
+                    <article class="photo-slot filled" cdkDrag>
+                      <div class="photo-preview">
+                        @if (photo.preview) { <img [src]="photo.preview" [alt]="photo.label" /> }
+                        @else { <span>Imagen HEIC</span> }
+                        <button type="button" class="photo-remove icon-btn" [attr.aria-label]="'Quitar foto ' + photo.label"
+                          (click)="removePhoto(photo.id)"><svg [lucideIcon]="icons.close" aria-hidden="true"></svg></button>
+                      </div>
+                      <div class="photo-meta">
+                        <button type="button" class="btn btn-ghost drag-photo" cdkDragHandle [attr.aria-label]="'Arrastrar foto ' + photo.label">
+                          <svg [lucideIcon]="icons.sort" aria-hidden="true"></svg>
+                        </button>
+                        <select class="input" [attr.aria-label]="'Etiqueta de foto: ' + photo.label" [value]="photo.label"
+                          (change)="labelPhoto(photo.id, $any($event.target).value)">
+                          @for (label of photoLabels; track label) { <option [value]="label">{{ label }}</option> }
+                        </select>
+                      </div>
+                    </article>
+                  }
+                  @if (photos().length < 8) {
+                    <label class="photo-slot upload-photo">
+                      <input class="sr-only" type="file" accept="image/*" capture="environment" multiple
+                        aria-label="Tomar o subir fotos" [disabled]="processingPhotos()" (change)="addPhotos($any($event.target))" />
+                      <svg [lucideIcon]="icons.camera" aria-hidden="true"></svg>
+                      <b>{{ processingPhotos() ? 'Preparando fotos…' : 'Tomar o subir' }}</b><small>{{ nextPhotoName() }}</small>
+                    </label>
+                  }
+                  @for (suggestion of photoLabels.slice(photos().length + 1, 4); track suggestion) {
+                    <div class="photo-slot suggested-photo" aria-hidden="true"><svg [lucideIcon]="icons.camera"></svg><small>{{ suggestion }}</small></div>
+                  }
+                </div>
+                <small>Toma al menos la etiqueta de serie y los daños.</small>
+                @if (photoError()) { <p class="intake-field-error" role="alert">{{ photoError() }}</p> }
+                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'fotos' }" />
+              </div>
+            </div>
+          </section>
+
+          <section class="card intake-card service-form-card" data-tone="violet">
+            <header class="service-form-header"><span class="service-form-icon"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg></span><h2>Problema y asignación</h2></header>
+            <div class="service-form-body">
+              <div class="service-form-field">
+                <label for="intake-issue">Problema reportado por el cliente <span aria-hidden="true">*</span></label>
+                <div class="intake-chips">
+                  @for (issue of selectedType()?.problemasFrecuentes ?? []; track issue) {
+                    <button type="button" (click)="useProblem(issue); dismissError('fallaReportada')">{{ issue }}</button>
+                  }
+                </div>
+                <textarea id="intake-issue" class="input" formControlName="fallaReportada" rows="3" maxlength="1000"
+                  placeholder="Describe con las palabras del cliente qué falla y desde cuándo" [attr.aria-invalid]="!!errorFor('fallaReportada')" [attr.aria-describedby]="'intake-error-fallaReportada'" (input)="dismissError('fallaReportada')"></textarea>
+                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'fallaReportada' }" />
+              </div>
+              <div class="intake-fields three">
+                <label class="service-form-field">Técnico asignado
+                  <select class="input" formControlName="tecnicoId" [attr.aria-invalid]="!!errorFor('tecnicoId')"
+                    aria-describedby="intake-error-tecnicoId" (change)="dismissError('tecnicoId')">
+                    <option value="">Selecciona un técnico</option>
+                    @for (tech of configuration.tecnicos; track tech.id) { <option [value]="tech.id">{{ tech.name }}</option> }
+                  </select><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'tecnicoId' }" />
+                </label>
+                <label class="service-form-field">Entrega estimada<input class="input" formControlName="fechaEntregaEstimada" type="date" [min]="configuration.hoy" [attr.aria-invalid]="!!errorFor('fechaEntregaEstimada')" [attr.aria-describedby]="'intake-error-fechaEntregaEstimada'" (input)="dismissError('fechaEntregaEstimada')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'fechaEntregaEstimada' }" /></label>
+                <fieldset><legend>Prioridad</legend>
+                  <div class="intake-segments">
+                    <label data-tone="violet"><input class="sr-only" type="radio" formControlName="prioridad" value="Normal" /><span>Normal</span></label>
+                    <label data-tone="red"><input class="sr-only" type="radio" formControlName="prioridad" value="Urgente" /><span>Urgente</span></label>
+                  </div>
+                </fieldset>
+              </div>
+            </div>
+          </section>
+          <section class="card intake-card service-form-card" data-tone="teal">
+            <header class="service-form-header"><span class="service-form-icon"><svg [lucideIcon]="icons.dollar" aria-hidden="true"></svg></span><h2>Pago y observaciones</h2></header>
+            <div class="service-form-body">
+              <div class="intake-fields three">
+                <label class="service-form-field">Valor estimado ($)<input class="input" formControlName="valorEstimado" inputmode="decimal" placeholder="0,00" [attr.aria-invalid]="!!errorFor('valorEstimado')" [attr.aria-describedby]="'intake-error-valorEstimado'" (input)="dismissError('valorEstimado')" /><small>Puede cambiar tras el diagnóstico.</small><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'valorEstimado' }" /></label>
+                <label class="service-form-field">Abono recibido ($)<input class="input" formControlName="abono" inputmode="decimal" placeholder="0,00" [readonly]="snapshot().cancelado" [attr.aria-invalid]="!!errorFor('abono')" [attr.aria-describedby]="'intake-error-abono'" (input)="dismissError('abono')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'abono' }" /></label>
+                <label class="service-form-field">Forma de pago
+                  <select class="input" formControlName="formaPago" [attr.aria-invalid]="!!errorFor('formaPago')" aria-describedby="intake-error-formaPago"
+                    (change)="changePayment(); dismissError('formaPago')">
+                    <option value="">Sin abono</option>
+                    @for (method of configuration.formasPago; track method) { <option [value]="method">{{ method }}</option> }
+                  </select><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'formaPago' }" />
+                </label>
+              </div>
+              <label class="intake-check"><input type="checkbox" formControlName="cancelado" />Deja cancelado el valor total</label>
+              <label class="service-form-field">Observaciones
+                <textarea class="input" rows="2" formControlName="observaciones" maxlength="1000" [attr.aria-invalid]="!!errorFor('observaciones')" [attr.aria-describedby]="'intake-error-observaciones'" (input)="dismissError('observaciones')"></textarea>
+                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'observaciones' }" />
+              </label>
+              <dl class="intake-received">
+                <div><dt>Fecha de recepción</dt><dd>{{ now | date:'dd/MM/yyyy · HH:mm' }}</dd></div>
+                <div><dt>Recibido por</dt><dd>{{ auth.user()?.fullName }}</dd></div>
+              </dl>
+            </div>
+          </section>
+        </div>
+        <aside class="intake-summary intake-card service-form-card" data-tone="blue">
+          <header class="intake-card-title service-form-header"><h2>Resumen de la orden</h2><code>{{ nextCode.hasValue() ? nextCode.value().codigo : '—' }}</code></header>
+          <div class="intake-body">
+            <dl class="intake-details">
+              <div><dt>Cliente</dt><dd>{{ customer()?.nombre || '—' }}</dd></div>
+              <div><dt>Equipo</dt><dd>{{ equipmentLabel() || '—' }}</dd></div>
+              <div><dt>Accesorios</dt><dd [title]="snapshot().accesorios.join(', ')">{{ snapshot().accesorios.length }} {{ snapshot().accesorios.length === 1 ? 'accesorio' : 'accesorios' }}</dd></div>
+              <div><dt>Fotos</dt><dd>{{ photos().length }}</dd></div>
+              <div><dt>Técnico</dt><dd>{{ selectedTech() || '—' }}</dd></div>
+              <div><dt>Entrega</dt><dd>{{ (snapshot().fechaEntregaEstimada | date:'EEE d MMM') || '—' }}</dd></div>
+            </dl>
+            <div class="intake-balance" data-tone="teal" aria-live="polite"><span>Saldo pendiente</span><strong>{{ balance() | currency:'USD':'symbol':'1.2-2' }}</strong></div>
+            <ul class="intake-checklist">
+              <li [class.complete]="customer()">{{ customer() ? '✓' : '◌' }} Cliente seleccionado</li>
+              <li [class.complete]="selectedType()">{{ selectedType() ? '✓' : '◌' }} Tipo de equipo</li>
+              <li [class.complete]="form.controls.fallaReportada.valid && snapshot().fallaReportada">{{ form.controls.fallaReportada.valid && snapshot().fallaReportada ? '✓' : '◌' }} Problema descrito</li>
+              <li [class.complete]="photos().length">{{ photos().length ? '✓' : '◌' }} Al menos una foto <small>Recomendado</small></li>
+              <li [class.complete]="snapshot().serie.trim()">{{ snapshot().serie.trim() ? '✓' : '◌' }} Número de serie <small>Recomendado</small></li>
+            </ul>
+            <label class="intake-check"><input type="checkbox" [checked]="print()" (change)="print.set($any($event.target).checked)" />Imprimir comprobante con código QR</label>
+            @if (print()) {
+              <label class="service-form-field">Formato<select class="input" [value]="receiptFormat()" (change)="receiptFormat.set($any($event.target).value)"><option value="a5">A5</option><option value="ticket80">Ticket de 80 mm</option></select></label>
+            }
+            <label class="intake-check"><input type="checkbox" [checked]="!!customer()?.telefono && whatsApp()" [disabled]="!customer()?.telefono" (change)="whatsApp.set($any($event.target).checked)" />Enviar comprobante por WhatsApp</label>
+            @if (!customer()?.telefono) { <small>Selecciona un cliente con teléfono para usar WhatsApp.</small> }
+            <label class="intake-check"><input type="checkbox" [checked]="askSignature()" (change)="askSignature.set($any($event.target).checked)" />Pedir firma del cliente en pantalla</label>
+            @if (error()) { <p class="intake-error" role="alert">{{ error() }}</p> }
+            @if (busy()) { <progress [value]="progress()" max="100" aria-label="Progreso de subida"></progress> }
+            <div class="intake-actions intake-desktop-actions">
+              <button type="submit" class="btn intake-submit" [disabled]="busy() || processingPhotos()">{{ busy() ? 'Registrando…' : 'Registrar y generar orden' }}</button>
+              <button type="button" class="btn btn-secondary" (click)="cancel()">Cancelar</button>
+            </div>
+          </div>
+        </aside>
+      <div class="intake-mobile-actions">
+        <button type="button" class="btn btn-secondary" (click)="cancel()">Cancelar</button>
+        <button type="submit" class="btn intake-submit" [disabled]="busy() || processingPhotos()">{{ busy() ? 'Registrando…' : 'Registrar orden' }}</button>
+      </div>
+    </form>
+    } @else {
+      <p role="status">Cargando configuración de recepción…</p>
+    }
+  </div>
+}
+@if (quickOpen()) {
+  <nx-modal title="Registrar cliente nuevo" (closed)="quickOpen.set(false)">
+    <form class="intake-body" [formGroup]="quick" (ngSubmit)="addCustomer()">
+      <label class="service-form-field">Nombre<input class="input" formControlName="nombre" autocomplete="name" /></label>
+      <label class="service-form-field">Cédula o RUC<input class="input" formControlName="identificacion" inputmode="numeric" /></label>
+      <label class="service-form-field">Teléfono<input class="input" formControlName="telefono" type="tel" autocomplete="tel" /></label>
+      @if (quickError()) { <p class="intake-error" role="alert">{{ quickError() }}</p> }
+      <button type="submit" class="btn btn-primary" [disabled]="quickBusy()">Guardar cliente</button>
+    </form>
+  </nx-modal>
+}
+@if (signatureOpen()) {
+  <nx-modal title="Firma del cliente" (closed)="signatureOpen.set(false)">
+    <div class="intake-body">
+      <canvas class="intake-canvas" #signatureCanvas width="640" height="220" aria-label="Área de firma del cliente"
+        (pointerdown)="signatureStart($event)" (pointermove)="signatureMove($event)" (pointerup)="signatureEnd($event)" (pointercancel)="signatureEnd($event)"></canvas>
+      <div class="intake-actions">
+        <button class="btn btn-secondary" type="button" (click)="clearSignature()">Limpiar</button>
+        <button class="btn btn-primary" type="button" [disabled]="!signed()" (click)="confirmSignature()">Aceptar firma</button>
+      </div>
+    </div>
+  </nx-modal>
+}

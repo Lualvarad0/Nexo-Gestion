@@ -1,0 +1,168 @@
+@let s = summary();
+<div class="kpis" [class.three]="s?.valorStock === null">
+  <button type="button" class="kpi-btn" data-tone="blue" [attr.aria-pressed]="filter() === ''" (click)="setFilter('')">
+    <span class="tile sm" data-tone="blue"><svg [lucideIcon]="i.boxes" aria-hidden="true"></svg></span>
+    <span><b>{{ s?.articulos ?? '—' }}</b><span class="lbl">Artículos</span></span>
+  </button>
+  <button type="button" class="kpi-btn" data-tone="red" [attr.aria-pressed]="filter() === 'bajoMinimo'" (click)="setFilter('bajoMinimo')">
+    <span class="tile sm" data-tone="red"><svg [lucideIcon]="i.alert" aria-hidden="true"></svg></span>
+    <span><b>{{ s?.bajoMinimo ?? '—' }}</b><span class="lbl">Bajo el mínimo</span></span>
+  </button>
+  <button type="button" class="kpi-btn" data-tone="violet" [attr.aria-pressed]="filter() === 'reservados'" (click)="setFilter('reservados')">
+    <span class="tile sm" data-tone="violet"><svg [lucideIcon]="i.lock" aria-hidden="true"></svg></span>
+    <span><b>{{ s?.conReservas ?? '—' }}</b><span class="lbl">Reservados para órdenes</span></span>
+  </button>
+  @if (s?.valorStock !== null && s?.valorStock !== undefined) {
+    <div class="kpi-btn" data-tone="green" style="cursor: default">
+      <span class="tile sm" data-tone="green"><svg [lucideIcon]="i.money" aria-hidden="true"></svg></span>
+      <span><b>{{ money(s?.valorStock) }}</b><span class="lbl">Valor en stock (al costo)</span></span>
+    </div>
+  }
+</div>
+
+@if (alert(); as text) {
+  <div class="strip" data-tone="red" role="status">
+    <svg [lucideIcon]="i.alert" aria-hidden="true"></svg>
+    <p>{{ text }}</p>
+    @if (state.canManage()) {
+      <button type="button" class="btn btn-sm btn-danger" (click)="exportOrder()">
+        <svg [lucideIcon]="i.cart" aria-hidden="true"></svg> Crear pedido al proveedor
+      </button>
+    }
+  </div>
+}
+
+<section class="card" aria-labelledby="parts-title">
+  <h2 id="parts-title" class="sr-only">Repuestos e insumos</h2>
+  <div class="toolbar">
+    <div class="search-input">
+      <svg [lucideIcon]="i.search" aria-hidden="true"></svg>
+      <input class="input" type="search" aria-label="Buscar por nombre, código o categoría" placeholder="Buscar por nombre, código o categoría"
+        [ngModel]="q()" (ngModelChange)="q.set($event); page.set(1)" />
+    </div>
+    <div class="segmented" role="group" aria-label="Tipo de artículo">
+      <button type="button" [attr.aria-pressed]="kind() === ''" (click)="setKind('')">Todos</button>
+      <button type="button" [attr.aria-pressed]="kind() === 'SparePart'" (click)="setKind('SparePart')">Repuestos</button>
+      <button type="button" [attr.aria-pressed]="kind() === 'Supply'" (click)="setKind('Supply')">Insumos</button>
+    </div>
+    <select class="input" style="width: auto" aria-label="Categoría" [ngModel]="category()" (ngModelChange)="category.set($event); page.set(1)">
+      <option value="">Todas las categorías</option>
+      @for (c of list.hasValue() ? list.value().categorias : []; track c) { <option [value]="c">{{ c }}</option> }
+    </select>
+    @if (list.hasValue()) {
+      <span class="count" aria-live="polite">{{ list.value().total }} {{ list.value().total === 1 ? 'artículo' : 'artículos' }}</span>
+    }
+  </div>
+
+  @if (list.isLoading() && !list.hasValue()) {
+    <div class="empty-row"><nx-loading /></div>
+  } @else if (list.error()) {
+    <div class="empty-row">
+      <nx-load-error message="No pudimos cargar el inventario.">
+        <button type="button" class="btn btn-sm btn-secondary" (click)="list.reload()">Reintentar</button>
+      </nx-load-error>
+    </div>
+  } @else if (!rows().length) {
+    <div class="empty-row"><nx-empty [icon]="i.boxes" title="No hay artículos con estos filtros" /></div>
+  } @else {
+    <div class="scroll-x">
+      <table class="inv-table">
+        <thead>
+          <tr>
+            <th>Artículo</th>
+            <th>Stock</th>
+            <th class="hide-md">Reservado</th>
+            <th>Disponible</th>
+            @if (state.canSeeCosts()) { <th class="num hide-lg">Costo</th> }
+            <th class="num hide-md">Precio al cliente</th>
+            <th class="hide-lg">Dónde está</th>
+            <th><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of rows(); track a.id) {
+            @let tag = kindTag(a);
+            @let m = meter(a);
+            <tr>
+              <td>
+                <div class="ident">
+                  <span class="tile sm" [attr.data-tone]="kindTone[a.tipo]"><svg [lucideIcon]="itemIcon(a.icono, a.tipo)" aria-hidden="true"></svg></span>
+                  <span>
+                    <b>{{ a.nombre }}</b>
+                    <span class="meta"><span class="mono">{{ a.codigo }}</span> · {{ a.categoria || 'Sin categoría' }}</span>
+                    <span class="tag" [attr.data-tone]="tag.tone">{{ tag.text }}</span>
+                  </span>
+                </div>
+              </td>
+              <td class="stock-cell">
+                @if (a.stock <= 0) {
+                  <span class="out">Agotado</span>
+                } @else {
+                  <b>{{ withUnit(a.stock, a.unidad) }}</b>
+                }
+                <div class="meter" [attr.data-tone]="m.tone" role="img"
+                  [attr.aria-label]="qty(a.stock) + ' de mínimo ' + qty(a.stockMinimo)"><span [style.width.%]="m.pct"></span></div>
+                <span class="muted-sm">mínimo {{ qty(a.stockMinimo) }}</span>
+              </td>
+              <td class="hide-md">
+                @if (a.reservado > 0) {
+                  <span class="tag" data-tone="violet"><svg [lucideIcon]="i.lock" aria-hidden="true"></svg>{{ qty(a.reservado) }}</span>
+                } @else { <span class="muted-sm">—</span> }
+              </td>
+              <td>
+                <span class="nowrap" [class.err-txt]="a.disponible <= 0" [class.warn-txt]="a.disponible > 0 && a.disponible < a.stockMinimo">{{ withUnit(a.disponible, a.unidad) }}</span>
+                @for (o of a.ordenesEsperando; track o) { <span class="muted-sm">{{ o }} esperando</span> }
+              </td>
+              @if (state.canSeeCosts()) { <td class="num hide-lg">{{ money(a.costo) }}</td> }
+              <td class="num hide-md">
+                @if (a.seCobra) { {{ money(a.precio) }} } @else { <span class="muted-sm">No se cobra</span> }
+              </td>
+              <td class="hide-lg">{{ whereIs(a) }}</td>
+              <td>
+                @if (state.canManage()) {
+                  <div class="row-acts">
+                    <button type="button" class="btn btn-sm btn-secondary" (click)="state.entryFor.set({ articuloId: a.id })">
+                      <svg [lucideIcon]="i.plus" aria-hidden="true"></svg> Entrada</button>
+                    <button type="button" class="icon-btn" [attr.aria-label]="'Más acciones de ' + a.nombre" aria-haspopup="menu"
+                      [attr.aria-expanded]="menu() === a.id" (click)="toggleMenu(a.id, $event)">
+                      <svg [lucideIcon]="i.more" aria-hidden="true"></svg></button>
+                    @if (menu() === a.id) {
+                      <div class="menu" role="menu">
+                        <button type="button" role="menuitem" (click)="menu.set(null); state.editorFor.set({ articuloId: a.id })">
+                          <svg [lucideIcon]="i.edit" aria-hidden="true"></svg> Editar</button>
+                        <button type="button" role="menuitem" (click)="menu.set(null); moving.set({ item: a, mode: 'transfer' })">
+                          <svg [lucideIcon]="i.transfer" aria-hidden="true"></svg> Traspasar a un kit</button>
+                        <button type="button" role="menuitem" (click)="menu.set(null); moving.set({ item: a, mode: 'adjust' })">
+                          <svg [lucideIcon]="i.adjust" aria-hidden="true"></svg> Ajustar</button>
+                        <button type="button" role="menuitem" (click)="movements(a)">
+                          <svg [lucideIcon]="i.history" aria-hidden="true"></svg> Ver movimientos</button>
+                        <button type="button" role="menuitem" class="danger" (click)="deactivate(a)">
+                          <svg [lucideIcon]="i.ban" aria-hidden="true"></svg> Desactivar</button>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="row-acts">
+                    <a class="icon-btn" [routerLink]="['/app/inventario/movimientos']" [queryParams]="{ articulo: a.id }"
+                      [attr.aria-label]="'Movimientos de ' + a.nombre"><svg [lucideIcon]="i.history" aria-hidden="true"></svg></a>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (pages() > 1) {
+      <div class="toolbar" style="border-top: 1px solid var(--color-line); border-bottom: 0">
+        <button type="button" class="btn btn-sm btn-secondary" [disabled]="page() === 1" (click)="page.set(page() - 1)">Anterior</button>
+        <span class="count">Página {{ page() }} de {{ pages() }}</span>
+        <button type="button" class="btn btn-sm btn-secondary" [disabled]="page() >= pages()" (click)="page.set(page() + 1)">Siguiente</button>
+      </div>
+    }
+  }
+</section>
+
+@if (moving(); as mv) {
+  <nx-stock-move-dialog [item]="mv.item" [mode]="mv.mode" (closed)="moving.set(null)" (saved)="state.changed()" />
+}

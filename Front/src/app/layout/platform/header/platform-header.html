@@ -1,0 +1,27 @@
+﻿<header class="top bg-surface! min-h-[60px]!">
+  <div class="header-context">
+    <nx-brand-mark [size]="34" />
+    <div class="header-path">
+      <span class="header-company truncate">Nexo Gestión</span>
+      <span class="header-section truncate">{{ sectionLabel() }}</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn relative" [cdkMenuTriggerFor]="notifications" aria-label="Notificaciones">
+      <svg [lucideIcon]="icons.bell" aria-hidden="true"></svg>
+      @if (support.unread()) { <span class="absolute right-1 top-1 size-2 rounded-full bg-err" role="img" aria-label="Notificaciones sin leer"></span> }
+    </button>
+  </div>
+</header>
+
+<ng-template #notifications>
+  <div class="menu-panel" cdkMenu>
+    @if (support.unread(); as unread) {
+      <a cdkMenuItem routerLink="/admin/soporte"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>
+        {{ unread === 1 ? '1 ticket sin revisar' : unread + ' tickets sin revisar' }}
+      </a>
+    } @else {
+      <p class="small muted m-0 px-2 py-1">No tienes notificaciones nuevas.</p>
+    }
+  </div>
+</ng-template>

@@ -1,0 +1,348 @@
+<div class="support-page" [class.thread-selected]="!!id()" [class.admin]="admin"
+  [style.--support-viewport-height]="viewportHeight() ? viewportHeight() + 'px' : null">
+  <header class="support-heading">
+    <div>
+      <h1>{{ admin ? 'Bandeja de soporte' : 'Mis tickets' }}</h1>
+      <p class="muted">{{ admin ? 'Conversaciones de todas las empresas' : 'Sigue tus reportes y conversa con Soporte Nexo.' }}</p>
+    </div>
+    @if (!admin && summary.hasValue() && summary.value().puedeVerEmpresa) {
+      <div class="chips" role="group" aria-label="Alcance de los tickets">
+        <button class="chip" [class.on]="!company()" [attr.aria-pressed]="!company()" (click)="company.set(false)">Míos</button>
+        <button class="chip" [class.on]="company()" [attr.aria-pressed]="company()" (click)="company.set(true)">De mi empresa</button>
+      </div>
+    }
+  </header>
+
+  @if (summary.hasValue(); as loaded) {
+    @if (loaded) {
+      @let counts = summary.value()!;
+      <section class="support-counts" aria-label="Resumen de tickets">
+        <button class="support-count" type="button" [attr.aria-pressed]="!status() && !indicator()" (click)="selectIndicator('')">
+          <strong>{{ counts.reportados }}</strong> Reportados
+        </button>
+        <button class="support-count" data-tone="amber" type="button" [attr.aria-pressed]="indicator() === 'pendientes'" (click)="selectIndicator('pendientes')">
+          <strong>{{ counts.pendientes }}</strong> Pendientes de solución
+        </button>
+        <button class="support-count" data-tone="violet" type="button" [attr.aria-pressed]="status() === 'EnRevision'" (click)="indicator.set(''); status.set(status() === 'EnRevision' ? '' : 'EnRevision')">
+          <strong>{{ counts.enRevision }}</strong> En revisión por el desarrollador
+        </button>
+        <button class="support-count" data-tone="green" type="button" [attr.aria-pressed]="indicator() === 'resueltos'" (click)="selectIndicator('resueltos')">
+          <strong>{{ counts.resueltos }}</strong> Resueltos <small>Este mes: {{ counts.resueltosMes }}</small>
+        </button>
+      </section>
+      @if (admin) {
+        <div class="support-averages">
+          <span>Primera respuesta promedio <b>{{ counts.primeraRespuestaMinutos === null ? '—' : counts.primeraRespuestaMinutos.toFixed(0) + ' min' }}</b></span>
+          <span>Resolución promedio <b>{{ counts.resolucionMinutos === null ? '—' : counts.resolucionMinutos.toFixed(0) + ' min' }}</b></span>
+        </div>
+      }
+    }
+  }
+
+  <div class="support-grid">
+    @if (admin) {
+      <section class="card support-filters" aria-label="Filtros administrativos">
+        <h2>Filtros</h2>
+        <label class="field">Empresa
+          <select class="input" [ngModel]="companyId()" (ngModelChange)="companyId.set($event)">
+            <option value="">Todas</option>
+            @if (options.hasValue()) {
+              @for (option of options.value()?.empresas; track option.id) { <option [value]="option.id">{{ option.nombre }}</option> }
+            }
+          </select>
+        </label>
+        <label class="field">Tipo
+          <select class="input" [ngModel]="type()" (ngModelChange)="type.set($event)">
+            <option value="">Todos</option><option>Error</option><option>Sugerencia</option><option>Consulta</option>
+          </select>
+        </label>
+        <label class="field">Prioridad
+          <select class="input" [ngModel]="priority()" (ngModelChange)="priority.set($event)">
+            <option value="">Todas</option>
+            @for (item of priorities; track item) { <option>{{ item }}</option> }
+          </select>
+        </label>
+        <label class="field">Módulo
+          <select class="input" [ngModel]="filterModule()" (ngModelChange)="filterModule.set($event)">
+            <option value="">Todos</option>
+            @for (module of modules; track module[0]) { <option [value]="module[0]">{{ module[1] }}</option> }
+          </select>
+        </label>
+        <label class="field">Asignado a
+          <select class="input" [ngModel]="assignee()" (ngModelChange)="assignee.set($event)">
+            <option value="">Cualquiera</option>
+            @if (options.hasValue()) {
+              @for (person of options.value()?.agentes; track person.id) { <option [value]="person.id">{{ person.nombre }}</option> }
+            }
+          </select>
+        </label>
+        <label class="support-checkbox"><input type="checkbox" [ngModel]="overdue()" (ngModelChange)="overdue.set($event)" /> Sin respuesta hace más de 24 h</label>
+      </section>
+    }
+
+    <section class="card ticket-list" aria-label="Lista de tickets">
+      <div class="ticket-list-tools">
+        @if (!admin) {
+          <button class="btn btn-secondary" type="button" (click)="reportOpen.set(true)">
+            <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nuevo reporte
+          </button>
+        }
+        <input class="input" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)"
+          placeholder="Buscar por código o asunto" aria-label="Buscar tickets" maxlength="180" />
+        <select class="input" aria-label="Filtrar por estado" [ngModel]="status()"
+          (ngModelChange)="status.set($event); indicator.set('')">
+          <option value="">Todos los estados</option>
+          @for (item of statuses; track item) { <option [value]="item">{{ labels[item] }}</option> }
+        </select>
+      </div>
+
+      @if (tickets.error()) {
+        <p class="support-feedback" role="alert">No se pudieron cargar los tickets.</p>
+      } @else if (tickets.hasValue()) {
+        @let list = tickets.value();
+        @for (ticket of list.items; track ticket.id) {
+          <a class="ticket-item" [class.active]="ticket.id === id()" [class.waiting]="ticket.estado === 'EsperandoRespuesta'"
+            [routerLink]="[root, ticket.id]" [attr.aria-current]="ticket.id === id() ? 'page' : null">
+            <span class="ticket-item-line">
+              <span class="mono">{{ ticket.codigo }}</span>
+              <span class="small muted">{{ relative(ticket.actualizadoEn) }}</span>
+              @if (ticket.noLeido) { <span class="unread-dot" role="img" aria-label="Sin leer"></span> }
+            </span>
+            <strong class="truncate">{{ ticket.asunto }}</strong>
+            <span class="ticket-item-line">
+              <span class="small truncate">{{ ticket.empresa ? ticket.empresa + ' · ' : '' }}{{ moduleLabel(ticket.modulo) }}</span>
+              <span class="ticket-status" [attr.data-tone]="tones[ticket.estado]">{{ labels[ticket.estado] }}</span>
+            </span>
+            @if (ticket.ultimoMensaje) { <span class="small muted truncate">{{ ticket.ultimoMensaje }}</span> }
+          </a>
+        } @empty {
+          <nx-empty [icon]="icons.inbox" title="No hay tickets" text="Los reportes que coincidan con los filtros aparecerán aquí." />
+        }
+        @if (list.total > list.pageSize) {
+          <div class="ticket-pagination">
+            <button class="btn btn-secondary" type="button" [disabled]="page() <= 1" (click)="page.set(page() - 1)">Anterior</button>
+            <span class="small">Página {{ page() }}</span>
+            <button class="btn btn-secondary" type="button" [disabled]="page() * list.pageSize >= list.total" (click)="page.set(page() + 1)">Siguiente</button>
+          </div>
+        }
+      } @else {
+        <p class="support-feedback" role="status">Cargando tickets…</p>
+      }
+    </section>
+
+    <section class="card ticket-chat" aria-label="Conversación del ticket">
+      @if (id()) {
+        @if (details.hasValue()) {
+          @let detail = details.value();
+          @let ticket = detail.ticket;
+          <header class="chat-heading">
+            <a class="icon-btn mobile-back" [routerLink]="root" aria-label="Volver a Mis tickets">
+              <svg [lucideIcon]="icons.back" aria-hidden="true"></svg>
+            </a>
+            <div class="min-w-0 flex-1">
+              <div class="ticket-item-line justify-start">
+                <span class="mono small">{{ ticket.codigo }}</span>
+                <span class="ticket-status" [attr.data-tone]="tones[ticket.estado]">{{ labels[ticket.estado] }}</span>
+              </div>
+              <h2>{{ ticket.asunto }}</h2>
+              <p class="chat-subtitle small muted">{{ ticket.tipo }} · {{ moduleLabel(ticket.modulo) }} · Prioridad {{ ticket.prioridad }} · {{ ticket.creadoEn | date: 'd MMM y' }}</p>
+            </div>
+            <button type="button" class="icon-btn technical-button" aria-label="Datos técnicos" (click)="technicalOpen.set(true)">
+              <svg [lucideIcon]="icons.info" aria-hidden="true"></svg>
+            </button>
+          </header>
+          @if (admin) {
+            <div class="admin-controls">
+              <label class="field">Estado
+                <select class="input" [ngModel]="ticket.estado" [disabled]="busy()" (ngModelChange)="patch({ estado: $event })">
+                  <option [value]="ticket.estado">{{ labels[ticket.estado] }}</option>
+                  @for (item of nextStatus[ticket.estado]; track item) { <option [value]="item">{{ labels[item] }}</option> }
+                </select>
+              </label>
+              <label class="field">Prioridad
+                <select class="input" [ngModel]="ticket.prioridad" [disabled]="busy()" (ngModelChange)="patch({ prioridad: $event })">
+                  @for (item of priorities; track item) { <option>{{ item }}</option> }
+                </select>
+              </label>
+              <label class="field">Asignado a
+                <select class="input" [ngModel]="detail.asignadoAId ?? ''" [disabled]="busy()" (ngModelChange)="patch({ asignadoAId: $event || null, cambiarAsignacion: true })">
+                  <option value="">Sin asignar</option>
+                  @if (options.hasValue()) {
+                    @for (person of options.value()?.agentes; track person.id) { <option [value]="person.id">{{ person.nombre }}</option> }
+                  }
+                </select>
+              </label>
+            </div>
+          }
+
+          <div class="chat-thread" #thread role="log" aria-label="Mensajes del ticket" aria-live="polite">
+            @if (canLoadOlder()) {
+              <button class="btn btn-secondary earlier" type="button" [disabled]="loadingOlder()" (click)="olderMessages()">Cargar mensajes anteriores</button>
+            }
+            @for (entry of entries(); track entry.id; let index = $index) {
+              @if (newDay(entry, entries()[index - 1])) {
+                <div class="chat-day"><time [attr.datetime]="entry.creadoEn">{{ entry.creadoEn | date: 'EEEE d MMM' }}</time></div>
+              }
+              @if (entry.evento) {
+                <p class="chat-event">{{ eventText(entry) }} · <time [attr.datetime]="entry.creadoEn">{{ entry.creadoEn | date: 'HH:mm' }}</time></p>
+              } @else {
+                <article class="message" [class.requester]="!entry.esSoporte" [class.note]="entry.esNotaInterna">
+                  @if (entry.esSoporte) {
+                    <span class="support-avatar" aria-hidden="true"><svg [lucideIcon]="icons.help" aria-hidden="true"></svg></span>
+                  }
+                  <div class="message-bubble">
+                    <b class="small">{{ entry.esNotaInterna ? 'Nota interna' : entry.esSoporte ? 'Soporte Nexo' : detail.usuario }}</b>
+                    @if (entry.contenido) { <p>{{ entry.contenido }}</p> }
+                    @for (file of entry.adjuntos; track file.id) {
+                      <button type="button" class="attachment-button" (click)="download(file)">
+                        <svg [lucideIcon]="icons.clip" aria-hidden="true"></svg><span>{{ file.nombreArchivo }}</span>
+                      </button>
+                    }
+                    <div class="message-meta">
+                      <time [attr.datetime]="entry.creadoEn">{{ entry.creadoEn | date: 'HH:mm' }}</time>
+                      @if (!entry.esNotaInterna && entry.esSoporte === admin && entry.autorId) {
+                        <span role="img" [attr.aria-label]="entry.leido ? 'Leído' : 'Enviado'">{{ entry.leido ? '✓✓' : '✓' }}</span>
+                      }
+                    </div>
+                  </div>
+                </article>
+              }
+            }
+          </div>
+
+          @if (typing()) { <p class="typing-status" role="status">{{ admin ? 'El usuario está escribiendo…' : 'Soporte está escribiendo…' }}</p> }
+          @if (error()) { <p class="support-feedback text-err" role="alert">{{ error() }}</p> }
+          <footer class="chat-footer">
+            @if (!admin && detail.puedeResponder && ticket.estado === 'Resuelto') {
+              <div class="support-state-actions">
+                <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="confirm()">Sí, se solucionó</button>
+                @if (detail.puedeReabrir) {
+                  <button type="button" class="btn btn-secondary" (click)="reopenOpen.set(true)">Reabrir</button>
+                }
+              </div>
+            }
+            @if (ticket.estado === 'Cerrado' && !(admin && note())) {
+              <div class="support-state-actions">
+                <span>Este ticket está cerrado</span>
+                @if (detail.puedeReabrir) {
+                  <button type="button" class="btn btn-secondary" (click)="reopenOpen.set(true)">Reabrir</button>
+                } @else if (!admin && detail.puedeResponder) {
+                  <button type="button" class="btn btn-secondary" (click)="reportOpen.set(true)">Crear un reporte nuevo</button>
+                }
+                @if (!admin && detail.puedeResponder && detail.calificacion === null) {
+                  <button type="button" class="btn btn-secondary" (click)="ratingOpen.set(true)">Calificar soporte</button>
+                }
+                @if (admin) {
+                  <button type="button" class="btn btn-secondary" (click)="note.set(true)">Agregar nota interna</button>
+                }
+              </div>
+            } @else if (detail.puedeResponder) {
+              @if (admin) {
+                <div class="composer-tools">
+                  <label class="support-checkbox"><input type="checkbox" [ngModel]="note()" (ngModelChange)="note.set($event)" /> Nota interna</label>
+                  <select class="input" aria-label="Respuestas rápidas" [ngModel]="''" (ngModelChange)="message.set($event)">
+                    <option value="">Respuestas rápidas</option>
+                    @for (reply of quickReplies; track reply) { <option [value]="reply">{{ reply }}</option> }
+                  </select>
+                </div>
+              }
+              <textarea class="input composer" rows="1" maxlength="8000" aria-label="Escribir mensaje" [class.note]="note()"
+                [placeholder]="note() ? 'Escribe una nota para el equipo' : 'Escribe un mensaje'"
+                [ngModel]="message()" (ngModelChange)="messageChanged($event)" (keydown)="sendKey($event)"
+                (paste)="paste($event)" (dragover)="$event.preventDefault()" (drop)="drop($event)"></textarea>
+              <div class="composer-tools">
+                <nx-support-upload [files]="files" />
+                <button type="button" class="btn btn-secondary" [disabled]="busy() || (!message().trim() && !files.entries().length)" (click)="send()">
+                  <svg [lucideIcon]="icons.send" aria-hidden="true"></svg>{{ note() ? 'Guardar nota' : 'Enviar' }}
+                </button>
+              </div>
+            }
+          </footer>
+
+          @if (technicalOpen()) {
+            <nx-modal title="Datos técnicos" (closed)="technicalOpen.set(false)">
+              <dl class="technical-data">
+                <dt>Usuario</dt><dd>{{ detail.usuario }}</dd>
+                <dt>Empresa</dt><dd>{{ ticket.empresa ?? '—' }}</dd>
+                @if (detail.datosTecnicos; as data) {
+                  <dt>Ruta</dt><dd>{{ data.ruta || '—' }}
+                    @if (admin && routeLink(data.ruta); as route) {
+                      <button type="button" class="btn btn-secondary" (click)="requestAccess(route, ticket.empresaId, ticket.codigo)">
+                        Abrir ruta reportada
+                      </button>
+                    }
+                  </dd>
+                  <dt>Navegador</dt><dd>{{ data.navegador || '—' }}</dd>
+                  <dt>Sistema operativo</dt><dd>{{ data.sistema || '—' }}</dd>
+                  <dt>Resolución</dt><dd>{{ data.resolucion || '—' }}</dd>
+                  <dt>Versión</dt><dd>{{ data.version || '—' }}</dd>
+                  <dt>Fecha y hora</dt><dd>{{ data.fecha | date: 'medium' }}</dd>
+                }
+              </dl>
+              <button footer class="btn btn-secondary" type="button" (click)="technicalOpen.set(false)">Cerrar</button>
+            </nx-modal>
+          }
+        } @else if (details.error()) {
+          <nx-empty [icon]="icons.inbox" title="No se pudo abrir el ticket">
+            <a class="btn btn-secondary" [routerLink]="root">Volver a la bandeja</a>
+          </nx-empty>
+        } @else {
+          <p class="support-feedback" role="status">Cargando conversación…</p>
+        }
+      } @else {
+        <nx-empty [icon]="icons.mail" title="Selecciona una conversación" text="Abre un ticket de la bandeja para ver las respuestas." />
+      }
+    </section>
+  </div>
+</div>
+
+@if (reportOpen()) {
+  <nx-support-report [origin]="origen() ?? '/app/soporte'" [initialSubject]="asunto() ?? ''"
+    [initialType]="initialType()" (closed)="closeReport()" (created)="created($event)" />
+}
+@if (helpOpen()) {
+  <nx-modal title="Centro de ayuda" (closed)="closeHelp()">
+    <p>Encuentra las respuestas del equipo en Mis tickets. Si algo te impide trabajar, abre un reporte con los pasos para reproducirlo.</p>
+    <button footer class="btn btn-secondary" type="button" (click)="closeHelp(); reportOpen.set(true)">Nuevo reporte</button>
+  </nx-modal>
+}
+@if (ratingOpen()) {
+  <nx-modal title="Calificar soporte" (closed)="ratingOpen.set(false)">
+    <div class="rating-choices" role="group" aria-label="Calificación de 1 a 5">
+      @for (value of [1, 2, 3, 4, 5]; track value) {
+        <button class="btn btn-secondary" type="button" [attr.aria-pressed]="rating() === value" (click)="rating.set(value)">{{ value }}</button>
+      }
+    </div>
+    <label for="rating-comment">Comentario opcional</label>
+    <textarea id="rating-comment" class="input support-input" [(ngModel)]="comment" maxlength="1000"></textarea>
+    @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+    <ng-container footer>
+      <button type="button" class="btn btn-secondary" (click)="ratingOpen.set(false)">Omitir</button>
+      <button type="button" class="btn btn-primary" [disabled]="!rating() || busy()" (click)="rate()">Guardar</button>
+    </ng-container>
+  </nx-modal>
+}
+@if (reportedAccess(); as access) {
+  <nx-modal title="Abrir ruta reportada" [subtitle]="access.route" (closed)="reportedAccess.set(null)">
+    <p>El acceso es de solo lectura, dura 15 minutos y queda en la auditor?a.</p>
+    <label for="support-access-reason">Motivo del acceso</label>
+    <input id="support-access-reason" class="input support-input" [ngModel]="accessReason()" (ngModelChange)="accessReason.set($event)" />
+    @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+    <ng-container footer>
+      <button class="btn btn-secondary" type="button" (click)="reportedAccess.set(null)">Cancelar</button>
+      <button class="btn btn-primary" type="button" [disabled]="busy() || !accessReason().trim()" (click)="openReportedRoute()">Abrir ruta</button>
+    </ng-container>
+  </nx-modal>
+}
+@if (reopenOpen()) {
+  <nx-modal title="Reabrir ticket" (closed)="reopenOpen.set(false)">
+    <label for="reopen-message">¿Qué sigue ocurriendo?</label>
+    <textarea id="reopen-message" class="input support-input" [(ngModel)]="reopenMessage" maxlength="8000" rows="3"></textarea>
+    @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+    <ng-container footer>
+      <button type="button" class="btn btn-secondary" (click)="reopenOpen.set(false)">Cancelar</button>
+      <button type="button" class="btn btn-primary" [disabled]="busy() || !reopenMessage().trim()" (click)="reopen()">Reabrir ticket</button>
+    </ng-container>
+  </nx-modal>
+}
+

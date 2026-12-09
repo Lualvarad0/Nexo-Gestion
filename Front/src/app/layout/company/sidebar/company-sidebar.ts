@@ -1,0 +1,138 @@
+﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import type { ConnectedPosition } from '@angular/cdk/overlay';
+import { ConfirmDialogService } from '../../../shared/confirm-dialog';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+import { LucideDynamicIcon, LucideSun } from '@lucide/angular';
+import type { LucideIconData } from '@lucide/angular';
+import { CompanyLogo } from '../../shared/brand';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { AuthStore } from '../../../core/auth/auth-store';
+import { ProfileWorkPreferences } from '../../../core/auth/work-preferences';
+import { IfRole } from '../../../core/auth/if-role';
+import { canManageTechnicalSettings } from '../../../core/auth/guards';
+import type { NavModule } from '../../../core/navigation';
+import type { CompanyRole } from '../../../interfaces/auth';
+import { ICONS } from '../../../shared/icons';
+import { Toaster } from '../../../shared/ui';
+import { CompleteRows } from '../../../shared/ui/complete-rows';
+import { SidebarData } from './sidebar-data';
+import { SupportLive } from '../../../features/support/support-live';
+
+const GROUPS = ['General', 'Operación'] as const;
+
+interface NavItem {
+  label: string;
+  icon: LucideIconData;
+  route: string;
+  group: (typeof GROUPS)[number];
+  roles?: readonly CompanyRole[];
+}
+
+const PRIMARY_ROUTES = [
+  'inicio', 'calendario', 'clientes', 'clientes-servicio', 'servicio', 'inventario', 'visitas',
+] as const;
+
+@Component({
+  selector: 'nx-company-sidebar',
+  imports: [
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
+    RouterLink,
+    RouterLinkActive,
+    LucideDynamicIcon,
+    CompanyLogo,
+    CompleteRows,
+    IfRole,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './company-sidebar.html',
+  styleUrl: './company-sidebar.css',
+  host: { '(document:keydown)': 'accountShortcut($event)' },
+})
+export class CompanySidebar {
+  protected readonly auth = inject(AuthStore);
+  private readonly router = inject(Router);
+  private readonly toaster = inject(Toaster);
+  protected readonly icons = ICONS;
+  private readonly dialogs = inject(ConfirmDialogService);
+  protected readonly companyAdmin = computed(() => canManageTechnicalSettings(this.auth));
+  protected readonly administratorRoles = ['CompanyOwner', 'CompanyAdmin'] as const;
+  protected readonly accountPosition = computed<ConnectedPosition[]>(() => this.collapsed()
+    ? [{ originX: 'end', originY: 'bottom', overlayX: 'start', overlayY: 'bottom', offsetX: 8 }]
+    : [{ originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 }]);
+  protected readonly data = inject(SidebarData);
+  private readonly work = inject(ProfileWorkPreferences);
+  protected readonly showRecents = computed(() => this.work.read(this.auth.user()?.id)?.recents ?? true);
+  protected readonly support = inject(SupportLive);
+  protected readonly sun = LucideSun.icon;
+  readonly modules = input.required<NavModule[]>();
+  readonly collapsed = input(false);
+  readonly mobile = input(false);
+  readonly origin = input('');
+  readonly toggleRequested = output<void>();
+  readonly closeRequested = output<void>();
+  protected readonly switching = signal(false);
+
+  protected readonly groups = computed(() => {
+    const items: NavItem[] = this.modules().filter(module => module.path !== 'configuracion').map(({ label, icon, path, role }) => ({
+      label,
+      icon,
+      route: path,
+      group: path === 'inicio' || path === 'calendario' ? 'General' : 'Operación',
+      roles: role ? [role] : undefined,
+    }));
+    const rank = (route: string) => {
+      const index = PRIMARY_ROUTES.findIndex((path) => path === route);
+      return index < 0 ? PRIMARY_ROUTES.length : index;
+    };
+    items.sort((a, b) => rank(a.route) - rank(b.route));
+    return GROUPS.map((label) => ({ label, items: items.filter((item) => item.group === label) }))
+      .filter((group) => group.items.length > 0);
+  });
+
+  protected onLinkClick(event: MouseEvent): void {
+    if (this.mobile() && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+      this.closeRequested.emit();
+    }
+  }
+
+  protected count(route: string): number | undefined {
+    if (route === 'servicio') return this.data.openOrders();
+    if (route === 'mis-visitas' || route === 'visitas') return this.data.pendingVisits();
+    return undefined;
+  }
+
+  protected accountShortcut(event: KeyboardEvent): void {
+    if (event.key !== '?' || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+      document.querySelector('[aria-modal="true"], [role="menu"]') ||
+      (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]'))) return;
+    event.preventDefault();
+    void this.shortcuts();
+  }
+
+  protected shortcuts(): Promise<void> {
+    return this.dialogs.alert({ title: 'Atajos de teclado', tone: 'info',
+      message: 'Ctrl+K / ⌘K o /: búsqueda global · N: registrar equipo · Ctrl+B / ⌘B: ajustar el menú · ?: ver atajos' });
+  }
+
+  protected async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/ingresar', { replaceUrl: true });
+  }
+
+  protected async switchTo(companyId: string): Promise<void> {
+    if (companyId === this.auth.workspace()?.id) return;
+    this.switching.set(true);
+    try {
+      const session = await this.auth.switchCompany(companyId);
+      await this.router.navigateByUrl('/app/inicio');
+      this.toaster.show(`Ahora trabajas en ${session.workspace?.name}.`);
+    } catch (error) {
+      this.toaster.show((error as Error).message, 'err');
+    } finally {
+      this.switching.set(false);
+    }
+  }
+}

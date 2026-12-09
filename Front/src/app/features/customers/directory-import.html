@@ -1,0 +1,62 @@
+﻿<nx-modal title="Importar clientes" [subtitle]="'Paso ' + step() + ' de 3'" [wide]="true" (closed)="working() || closed.emit()">
+  @switch (step()) {
+    @case (1) {
+      <p>Usa la plantilla para preparar un archivo Excel o CSV. Guarda la identificación como texto para conservar los ceros iniciales.</p>
+      <button class="btn btn-secondary" type="button" (click)="template()"><svg [lucideIcon]="icons.file" aria-hidden="true"></svg>Descargar plantilla</button>
+      <label class="field mt-4">
+        <span>Archivo de clientes</span>
+        <input type="file" class="input" accept=".xlsx,.csv" (change)="choose($event)" [disabled]="working()" />
+      </label>
+      @if (file(); as selected) { <p class="small muted">{{ selected.name }}</p> }
+    }
+    @case (2) {
+      @if (result(); as preview) {
+        <p role="status"><strong>{{ preview.validas }}</strong> válidas · <strong>{{ preview.conErrores }}</strong> con errores</p>
+        <div class="import-preview">
+          <table>
+            <thead><tr><th scope="col">Fila</th><th scope="col">Cliente</th><th scope="col">Resultado</th></tr></thead>
+            <tbody>
+              @for (row of preview.filas; track row.fila) {
+                <tr>
+                  <td>{{ row.fila }}</td>
+                  <td>{{ row.nombre }} <span class="block mono small muted">{{ row.identificacion }}</span></td>
+                  <td>
+                    @if (row.errores.length) { <ul class="text-err">@for (error of row.errores; track error) { <li>{{ error }}</li> }</ul> }
+                    @else { <span class="text-ok">Válida</span> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+    @case (3) {
+      @if (result(); as completed) {
+        <p role="status">{{ completed.importadas === 1 ? '1 cliente importado' : completed.importadas + ' clientes importados' }} · {{ completed.conErrores }} filas omitidas</p>
+        @if (completed.conErrores) {
+          <details><summary>Ver filas omitidas</summary>
+            <ul>@for (row of completed.filas; track row.fila) {
+              @if (row.errores.length) { <li>Fila {{ row.fila }} · {{ row.errores.join(' ') }}</li> }
+            }</ul>
+          </details>
+        }
+      }
+    }
+  }
+  @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+  <ng-container footer>
+    @switch (step()) {
+      @case (1) {
+        <button class="btn btn-secondary" type="button" (click)="closed.emit()" [disabled]="working()">Cancelar</button>
+        <button class="btn btn-secondary" type="button" (click)="run(false)" [disabled]="!file() || working()">Validar archivo</button>
+      }
+      @case (2) {
+        <button class="btn btn-secondary" type="button" (click)="step.set(1)" [disabled]="working()">Volver</button>
+        <button class="btn btn-secondary" type="button" (click)="run(true)" [disabled]="!result()?.validas || working()">Importar filas válidas</button>
+      }
+      @case (3) { <button class="btn btn-secondary" type="button" (click)="closed.emit()">Cerrar</button> }
+    }
+  </ng-container>
+</nx-modal>
+

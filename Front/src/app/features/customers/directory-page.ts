@@ -1,0 +1,149 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { AuthStore } from '../../core/auth/auth-store';
+import { ICONS } from '../../shared/icons';
+import { COMPANY_SIZE, PERSON_TYPE, SEGMENT } from '../../shared/labels';
+import type { CompanySizeKey, SegmentKey, CustomerItem } from '../../interfaces/customers';
+import { EmptyState, LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
+import { CustomerDialog } from './customer-dialogs';
+import { CustomersApi } from '../../api/customers';
+
+@Component({
+  selector: 'nx-directory-page',
+  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, CustomerDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <nx-page-header title="Directorio de clientes" subtitle="Personas naturales y empresas que compran, solicitan servicios o reciben visitas" [icon]="icons.users">
+      @if (auth.can('Customers', 'Create')) {
+        <button class="btn btn-primary" (click)="creating.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente</button>
+      }
+    </nx-page-header>
+    <div class="card mb-4 p-3.5">
+      <div class="filters mb-0">
+        <div class="field min-w-[200px] flex-1">
+          <label for="kq">Buscar</label>
+          <input id="kq" class="input" placeholder="Nombre, identificación o contacto" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+        </div>
+        <div class="field">
+          <span class="field-label">Tipo de persona</span>
+          <div class="chips" role="group" aria-label="Tipo de persona">
+            <button class="chip" [class.on]="!personType()" (click)="personType.set('')">Todos</button>
+            <button class="chip" [class.on]="personType() === 'Natural'" (click)="personType.set('Natural')">Natural</button>
+            <button class="chip" [class.on]="personType() === 'Legal'" (click)="personType.set('Legal')">Jurídica</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Tamaño de empresa</span>
+          <div class="chips" role="group" aria-label="Tamaño de empresa">
+            <button class="chip" [class.on]="!size()" (click)="size.set('')">Todos</button>
+            @for (s of sizes; track s) {
+              <button class="chip" [class.on]="size() === s" (click)="size.set(s)">{{ sizeLabel[s] }}</button>
+            }
+          </div>
+        </div>
+        <div class="field">
+          <label for="kr">Relación comercial</label>
+          <select id="kr" class="input" [ngModel]="relationship()" (ngModelChange)="relationship.set($event)">
+            <option value="">Todas</option>
+            @for (r of relationships.value(); track r) {
+              <option [value]="r">{{ r }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <span class="field-label">Segmento</span>
+          <div class="chips" role="group" aria-label="Segmento">
+            <button class="chip" [class.on]="!segment()" (click)="segment.set('')">Todos</button>
+            @for (s of segments; track s) {
+              <button class="chip" [class.on]="segment() === s" (click)="segment.set(s)">{{ segmentLook[s].label }}</button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+    @if (customers.isLoading() && !customers.hasValue()) {
+      <nx-loading />
+    } @else if (customers.error()) {
+      <nx-load-error message="No pudimos cargar los clientes." />
+    } @else if (customers.value()?.length) {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Cliente</th><th>Identificación</th><th>Tipo</th><th>Relación comercial</th><th>Segmento</th><th class="num">Comprado</th><th class="num">Saldo</th></tr></thead>
+          <tbody>
+            @for (c of customers.value(); track c.id) {
+              <tr>
+                <td data-label="Cliente"><div class="flex items-center gap-3">
+                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 font-bold text-brand" aria-hidden="true">{{ c.name.slice(0, 2).toUpperCase() }}</span>
+                  <span><a [routerLink]="['/app/clientes/directorio', c.id]"><b>{{ c.name }}</b></a><span class="sub">{{ c.city ?? '' }}</span></span>
+                </div></td>
+                <td data-label="Identificación" class="mono">{{ c.idNumber }}</td>
+                <td data-label="Tipo"><span>{{ personLabel[c.personType] }}@if (c.size !== 'None') {<span class="sub">{{ sizeLabel[c.size] }} empresa</span>}</span></td>
+                <td data-label="Relación">{{ c.relationship }}</td>
+                <td data-label="Segmento"><nx-status [look]="segmentLook[c.segment]" /></td>
+                <td data-label="Comprado" class="num">{{ c.purchased | currency: 'USD' : 'symbol' : '1.0-0' }}@if (c.lastPurchase) {<span class="sub">Última {{ c.lastPurchase | date: 'dd/MM/yyyy' }}</span>}</td>
+                <td data-label="Saldo" class="num" [class.text-warn]="c.balance > 0">{{ c.balance | currency: 'USD' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="card">
+        <nx-empty [icon]="icons.users" title="Ningún cliente coincide" text="Las clasificaciones se combinan: prueba quitando alguna.">
+          <button class="btn btn-secondary" (click)="clear()">Borrar filtros</button>
+        </nx-empty>
+      </div>
+    }
+    @if (creating()) {
+      <nx-customer-dialog [initialName]="nuevo() ?? ''" (closed)="closeCreate()" (saved)="opened($event)" />
+    }
+  `,
+})
+export class DirectoryPage {
+  protected readonly auth = inject(AuthStore);
+  private readonly api = inject(CustomersApi);
+  private readonly router = inject(Router);
+  protected readonly icons = ICONS;
+  protected readonly sizes = (Object.keys(COMPANY_SIZE) as CompanySizeKey[]).filter((s) => s !== 'None');
+  protected readonly sizeLabel = COMPANY_SIZE;
+  protected readonly personLabel = PERSON_TYPE;
+  protected readonly segments = Object.keys(SEGMENT) as SegmentKey[];
+  protected readonly segmentLook = SEGMENT;
+
+  readonly relacion = input<string>();
+  readonly tamano = input<string>();
+  readonly nuevo = input<string>();
+  protected readonly search = signal('');
+  protected readonly personType = signal('');
+  protected readonly size = linkedSignal(() => this.tamano() ?? '');
+  protected readonly relationship = linkedSignal(() => this.relacion() ?? '');
+  protected readonly segment = signal('');
+  protected readonly creating = linkedSignal(() => this.nuevo() !== undefined && this.auth.can('Customers', 'Create'));
+  protected readonly relationships = rxResource({ stream: () => this.api.relationships() });
+  protected readonly customers = rxResource({
+    params: () => ({ search: this.search(), personType: this.personType(), size: this.size(), relationship: this.relationship(), segment: this.segment() }),
+    stream: ({ params }) => this.api.list(params),
+  });
+
+  protected clear(): void {
+    this.search.set('');
+    this.personType.set('');
+    this.size.set('');
+    this.relationship.set('');
+    this.segment.set('');
+  }
+
+  protected opened(c: CustomerItem): void {
+    this.creating.set(false);
+    void this.router.navigate(['/app/clientes/directorio', c.id]);
+  }
+
+  protected closeCreate(): void {
+    this.creating.set(false);
+    if (this.nuevo() !== undefined) void this.router.navigateByUrl('/app/clientes/directorio', { replaceUrl: true });
+  }
+}

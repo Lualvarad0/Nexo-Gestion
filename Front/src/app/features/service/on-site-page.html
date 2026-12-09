@@ -1,0 +1,221 @@
+﻿<section class="site-wizard">
+  <a routerLink="/app/visitas" class="site-back"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Visitas en sitio</a>
+  <h1>Nuevo servicio en sitio</h1>
+  <p class="site-muted">Agenda un trabajo en el lugar del cliente.</p>
+
+  @if (result(); as done) {
+    <section class="site-card site-success">
+      <svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>
+      <h2 tabindex="-1" data-step-focus>Servicio agendado para el {{ data().fecha | date:'EEE d MMM':'UTC' }} a las {{ data().hora }}</h2>
+      <p>{{ data().tipoTrabajo }} · {{ client()?.nombre }} · {{ technician() }} @if (done.codigo) { · {{ done.codigo }} }</p>
+      <a class="btn btn-secondary" routerLink="/app/visitas" [queryParams]="{ fecha: data().fecha, visita: done.visitaId, equipo: true }">Ver en Visitas en sitio</a>
+      @if (done.reservas?.length) {
+        <ul class="site-muted" aria-label="Materiales reservados">@for (line of done.reservas; track $index) {
+          <li>{{ line.nombre }} × {{ line.cantidad }} · {{ line.ubicacion }}</li>
+        }</ul>
+      }
+      @if (done.whatsapp) { <a class="btn btn-secondary" [href]="done.whatsapp" target="_blank" rel="noopener">Enviar confirmación por WhatsApp</a> }
+      <button class="btn btn-secondary" type="button" (click)="restart()">Agendar otro</button>
+    </section>
+  } @else {
+    <ol class="site-progress" aria-label="Pasos para agendar">
+      @for (title of steps; track title; let i = $index) {
+        <li [class.past]="i < step()" [attr.aria-current]="step() === i ? 'step' : null">
+          @if (i < step()) {
+            <button type="button" [attr.aria-label]="'Volver a ' + title" (click)="go(i)"><span>✓</span><b>{{ title }}</b></button>
+          } @else { <div><span>{{ i + 1 }}</span><b>{{ title }}</b></div> }
+        </li>
+      }
+    </ol>
+    <form class="site-card" [formGroup]="form" (ngSubmit)="next()">
+      <h2 aria-live="polite">{{ steps[step()] }}</h2>
+      @if (failure()) { <p class="site-error" role="alert">{{ failure() }}</p> }
+      @switch (step()) {
+        @case (0) {
+          <p class="site-muted">¿Para quién es y a dónde va el técnico?</p>
+          <div class="site-step">
+            <label>Cliente
+              <input data-step-focus class="site-input" role="combobox" type="search" autocomplete="off" [value]="search()"
+                [attr.aria-expanded]="searching() && results.hasValue() && results.value().length > 0" aria-controls="site-client-items"
+                placeholder="Nombre, cédula, RUC o teléfono" (input)="customerText($any($event.target).value)"
+                [attr.aria-invalid]="!!issues()['cliente']" aria-describedby="site-client-error" />
+            </label>
+            @if (issues()['cliente']) { <small id="site-client-error" class="site-error">{{ issues()['cliente'] }}</small> }
+            @if (searching() && results.hasValue() && results.value().length) {
+              <ul id="site-client-items" class="site-options" role="listbox" aria-label="Clientes encontrados">
+                @for (option of results.value(); track option.id) {
+                  <li role="option" aria-selected="false"><button type="button" (click)="chooseClient(option)">{{ option.nombre }} · {{ option.identificacion }}</button></li>
+                }
+              </ul>
+            }
+            @if (client(); as c) {
+              <div class="site-client"><span>{{ initials(c.nombre) }}</span><div><strong>{{ c.nombre }}</strong><small>{{ c.telefono || 'Sin teléfono' }} · {{ c.enTaller }} {{ c.enTaller === 1 ? 'orden abierta' : 'órdenes abiertas' }}</small></div></div>
+            }
+            <button type="button" class="site-text-button" (click)="quickError.set(''); quick.set(true)">+ Cliente nuevo</button>
+            @if (client()) {
+              @if (addresses().length) {
+                <label>Dirección<select class="site-input" [value]="addressId()" (change)="switchAddress($any($event.target).value)">
+                  @for (entry of addresses(); track entry.id) { <option [value]="entry.id">{{ entry.alias }} · {{ entry.direccion }}</option> }
+                  <option value="otra">+ Otra dirección</option>
+                </select></label>
+              }
+              @if (manual() || !addresses().length) {
+                <label>Dirección de la visita<input class="site-input" formControlName="direccion" maxlength="200"
+                  [attr.aria-invalid]="!!issues()['direccion']" aria-describedby="site-address-error" /></label>
+                <label class="site-check"><input type="checkbox" formControlName="guardar" />Guardar en las direcciones del cliente</label>
+                @if (data().guardar) {
+                  <label>Alias<input class="site-input" formControlName="alias" maxlength="80" [attr.aria-invalid]="!!issues()['alias']" aria-describedby="site-alias-error" /></label>
+                  @if (issues()['alias']) { <small id="site-alias-error" class="site-error">{{ issues()['alias'] }}</small> }
+                }
+              }
+              @if (issues()['direccion']) { <small id="site-address-error" class="site-error">{{ issues()['direccion'] }}</small> }
+              <label>Referencia <span class="site-muted">· opcional</span><input class="site-input" formControlName="referencia" maxlength="200" /></label>
+              <div class="site-two">
+                <label>Quién recibe al técnico<input class="site-input" formControlName="contacto" maxlength="120" /></label>
+                <label>Teléfono<input class="site-input" type="tel" formControlName="telefono" maxlength="40" /></label>
+              </div>
+              @if (location()) { <label>Enlace o coordenadas<input class="site-input" formControlName="mapa" /></label> }
+              @else { <button type="button" class="site-text-button" (click)="location.set(true)">Agregar ubicación de Google Maps</button> }
+            }
+          </div>
+        }
+        @case (1) {
+          <p class="site-muted">¿Qué va a hacer el técnico?</p>
+          <div class="site-step">
+            <div class="site-types" role="group" aria-label="Tipo de trabajo">
+              @for (type of types(); track type.codigo) {
+                <button data-step-focus type="button" [attr.aria-pressed]="data().tipoTrabajo === type.nombre" [attr.aria-invalid]="!!issues()['tipo']"
+                  aria-describedby="site-type-error" (click)="chooseType(type)"><svg [lucideIcon]="workIcon(type.icono)" aria-hidden="true"></svg>
+                  <strong>{{ type.nombre }}</strong><small>{{ type.descripcion }}</small></button>
+              }
+            </div>
+            @if (issues()['tipo']) { <small id="site-type-error" class="site-error">{{ issues()['tipo'] }}</small> }
+            @if (typeCatalog.isLoading()) { <p role="status">Cargando tipos de trabajo…</p> }
+            @if (typeCatalog.error()) { <p role="alert" class="site-error">No pudimos consultar el catálogo de trabajos. <button type="button" (click)="typeCatalog.reload()">Reintentar</button></p> }
+            @if (workType(); as selectedType) {
+              <div class="site-two" [formGroup]="extra">
+                @for (field of selectedType.campos; track field.clave) {
+                  <div>
+                    <label [for]="'site-work-' + field.clave">{{ field.etiqueta }}</label>
+                    @if (field.tipo === 'seleccion') {
+                      <select class="site-input" [id]="'site-work-' + field.clave" [formControlName]="field.clave"><option value="">Seleccionar</option>
+                        @for (option of field.opciones; track option) { <option>{{ option }}</option> }
+                      </select>
+                    } @else {
+                      <input class="site-input" [id]="'site-work-' + field.clave" [formControlName]="field.clave" [attr.inputmode]="field.tipo === 'numero' ? 'decimal' : null" maxlength="100" />
+                    }
+                  </div>
+                }
+              </div>
+            }
+            <label>Detalle del trabajo<textarea class="site-input" rows="4" formControlName="descripcion" maxlength="300"
+              placeholder="Describe el alcance del trabajo y qué debe quedar funcionando"
+              [attr.aria-invalid]="!!issues()['descripcion']" aria-describedby="site-detail-error"></textarea></label>
+            @if (issues()['descripcion']) { <small id="site-detail-error" class="site-error">{{ issues()['descripcion'] }}</small> }
+            <label>Materiales a llevar · se reservan del inventario
+              <input class="site-input" type="search" placeholder="Agregar router, conectores, cable…" [value]="materialQuery()" (input)="materialQuery.set($any($event.target).value)" />
+            </label>
+            @for (item of materialResults.hasValue() ? materialResults.value() : []; track item.id) {
+              <button class="site-text-button" type="button" [disabled]="item.kit + item.bodega <= 0" (click)="addMaterial(item)">
+                + {{ item.nombre }} · Kit {{ item.kit }} · {{ item.precio | currency:'USD' }}</button>
+            }
+            @for (line of materials(); track line.item.id) {
+              <div class="site-material"><div><strong>{{ line.item.nombre }}</strong>
+                <small>{{ line.item.kit >= line.amount ? 'Disponible en el kit: ' + line.item.kit : 'Se consultará stock de bodega al guardar' }}</small></div>
+                <button type="button" class="btn btn-secondary" aria-label="Reducir cantidad" (click)="quantity(line.item, -1)">−</button>
+                <span>{{ line.amount }}</span>
+                <button type="button" class="btn btn-secondary" aria-label="Aumentar cantidad" (click)="quantity(line.item, 1)">+</button>
+                <button type="button" class="site-text-button" (click)="removeMaterial(line.item.id)">Quitar</button>
+              </div>
+            }
+          </div>
+        }
+        @case (2) {
+          <p class="site-muted">Solo se muestran las horas libres.</p>
+          <div class="site-step">
+            <div class="site-two">
+              <label>Técnico<select class="site-input" data-step-focus formControlName="tecnicoId" (change)="resetTime()" [attr.aria-invalid]="!!issues()['tecnico']">
+                <option value="">Seleccionar técnico</option>
+                @for (tech of catalog.hasValue() ? catalog.value().tecnicos : []; track tech.id) { @if (canAssign() || tech.id === auth.user()?.id) { <option [value]="tech.id">{{ tech.name }}</option> } }
+              </select></label>
+              <label>Duración<select class="site-input" formControlName="duracionMinutos" (change)="resetTime()">
+                <option [ngValue]="30">30 min</option><option [ngValue]="60">1 h</option><option [ngValue]="90">1 h 30</option>
+                <option [ngValue]="120">2 h</option><option [ngValue]="180">3 h</option>
+                @if (![30,60,90,120,180].includes(data().duracionMinutos)) { <option [ngValue]="data().duracionMinutos">{{ data().duracionMinutos }} min</option> }
+              </select></label>
+            </div>
+            @if (issues()['tecnico']) { <small class="site-error">{{ issues()['tecnico'] }}</small> }
+            <div class="site-pills" role="group" aria-label="Día">
+              @for (day of days(); track day; let i = $index) {
+                <button class="site-pill" type="button" [attr.aria-pressed]="data().fecha === day" (click)="chooseDay(day)">
+                  {{ i === 0 ? 'Hoy · ' : i === 1 ? 'Mañana · ' : '' }}{{ day | date:(i < 2 ? 'd MMM' : 'EEE d'):'UTC' }}
+                </button>
+              }
+            </div>
+            <label>Otra fecha<input class="site-input" type="date" formControlName="fecha" [min]="days()[0]" (change)="resetTime()" /></label>
+            @if (slots.isLoading()) { <p role="status">Consultando disponibilidad…</p> }
+            @else if (slots.error()) { <p class="site-error" role="alert">No se pudo consultar la disponibilidad. <button type="button" (click)="slots.reload()">Reintentar</button></p> }
+            @else if (slots.hasValue(); as available) {
+              @if (available && slots.value().horasLibres.length) {
+                <div class="site-pills" role="group" aria-label="Horas libres">
+                  @for (hour of slots.value().horasLibres; track hour) {
+                    <button class="site-pill" type="button" [attr.aria-pressed]="data().hora === hour" (click)="form.controls.hora.setValue(hour)">{{ hour }}</button>
+                  }
+                </div>
+              } @else { <p class="site-muted">No hay horas libres este día para esa duración. Prueba otro día u otro técnico.</p> }
+              @if (slots.value().ocupado.length) {
+                <p class="site-muted">Ya tiene:
+                  @for (item of slots.value().ocupado; track $index) { {{ item.inicio.slice(0,5) }}–{{ item.fin.slice(0,5) }} · {{ item.cliente }}@if (!$last) { · } }
+                </p>
+              } @else { <p class="site-muted">{{ technician() }} tiene el día libre.</p> }
+            }
+            @if (issues()['hora']) { <small class="site-error" role="alert">{{ issues()['hora'] }}</small> }
+          </div>
+        }
+        @case (3) {
+          <p class="site-muted">Revisa y agenda.</p>
+          <div class="site-step">
+            <dl class="site-review">
+              <div><dt>Cliente</dt><dd>{{ client()?.nombre }}<small>{{ data().contacto }} {{ data().telefono }}</small></dd><button type="button" (click)="go(0)">Cambiar</button></div>
+              <div><dt>Lugar</dt><dd>{{ data().direccion }}<small>{{ data().referencia }}</small></dd><button type="button" (click)="go(0)">Cambiar</button></div>
+              <div><dt>Trabajo</dt><dd>{{ data().tipoTrabajo }}<small>{{ data().descripcion }} · {{ materials().length }} materiales</small></dd><button type="button" (click)="go(1)">Cambiar</button></div>
+              <div><dt>Cuándo</dt><dd>{{ data().fecha | date:'EEE d MMM':'UTC' }} · {{ data().hora }}<small>{{ technician() }} · {{ data().duracionMinutos }} min</small></dd><button type="button" (click)="go(2)">Cambiar</button></div>
+            </dl>
+            <div class="site-two">
+              <label>Valor estimado (USD)<input class="site-input" data-step-focus formControlName="valor" inputmode="decimal" [attr.aria-invalid]="!!issues()['pago']" aria-describedby="site-pay-error" /></label>
+              <label>Abono <span class="site-muted">· opcional</span><input class="site-input" formControlName="abono" inputmode="decimal" [attr.aria-invalid]="!!issues()['pago']" aria-describedby="site-pay-error" /></label>
+            </div>
+            @if (issues()['pago']) { <small id="site-pay-error" class="site-error">{{ issues()['pago'] }}</small> }
+            @if (materialCost()) { <p class="site-muted">Materiales {{ materialCost() | currency:'USD' }}</p> }
+            <p class="site-balance">Se cobra en el sitio <strong>{{ balance() | currency:'USD' }}</strong></p>
+            <label class="site-check"><input type="checkbox" formControlName="whatsapp" />Confirmar la cita por WhatsApp</label>
+            <label class="site-check"><input type="checkbox" formControlName="recordatorio" />Guardar preferencia de recordatorio</label>
+            @if (data().recordatorio) { <p class="site-muted">El envío automático del día anterior aún está pendiente.</p> }
+            @if (data().whatsapp) {
+              <p class="site-preview">Hola, {{ data().contacto || client()?.nombre }}. Confirmamos tu servicio de {{ data().tipoTrabajo.toLowerCase() }} con {{ technician() }} el {{ data().fecha | date:'EEE d MMM':'UTC' }} a las {{ data().hora }}. {{ auth.workspace()?.name }}</p>
+            }
+          </div>
+        }
+      }
+      <footer class="site-footer">
+        @if (step()) { <button type="button" class="btn btn-secondary" (click)="go(step() - 1)" [disabled]="busy()">Atrás</button> }
+        <span>Paso {{ step() + 1 }} de 4</span>
+        <button class="btn site-next" [class.site-submit]="step() === 3" type="submit" [disabled]="busy()">
+          @if (step() === 3) { <svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg>{{ busy() ? 'Agendando…' : 'Agendar servicio' }} }
+          @else { Siguiente → }
+        </button>
+      </footer>
+    </form>
+  }
+</section>
+@if (quick()) {
+  <nx-modal title="Cliente nuevo" (closed)="quick.set(false)">
+    <form class="site-step" [formGroup]="quickForm" (ngSubmit)="createClient()">
+      <label>Nombre<input class="site-input" formControlName="nombre" /></label>
+      <label>Cédula o RUC<input class="site-input" formControlName="identificacion" inputmode="numeric" /></label>
+      <label>Teléfono<input class="site-input" formControlName="telefono" type="tel" /></label>
+      @if (quickError()) { <p class="site-error" role="alert">{{ quickError() }}</p> }
+      <button type="submit" class="btn btn-secondary">Guardar cliente</button>
+    </form>
+  </nx-modal>
+}

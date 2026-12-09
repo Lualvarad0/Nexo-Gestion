@@ -1,0 +1,47 @@
+﻿nx-confirm-dialog { display: block; width: 100%; }
+nx-confirm-dialog .dialog-content {
+  padding: 1.25rem;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--color-surface, white);
+  box-shadow: var(--shadow-pop);
+  animation: nx-confirm-dialog-enter 150ms ease-out;
+}
+nx-confirm-dialog header { display: flex; align-items: flex-start; gap: .75rem; }
+nx-confirm-dialog .dialog-icon {
+  display: grid;
+  flex: 0 0 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--tone-solid);
+  background: var(--tone-bg);
+}
+nx-confirm-dialog svg { width: 21px; height: 21px; }
+nx-confirm-dialog h2 { margin: 0; font-size: 16px; font-weight: 600; }
+nx-confirm-dialog p { margin: .35rem 0 0; font-size: 14px; color: var(--color-ink-3); overflow-wrap: anywhere; }
+nx-confirm-dialog footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
+nx-confirm-dialog .tone-action { background: var(--tone-solid); border-color: var(--tone-solid); color: white; }
+nx-confirm-dialog .tone-action[data-tone='amber'], .tone-action[data-tone='green'] { color: #0b1430; }
+nx-confirm-dialog .tone-action:hover { filter: brightness(.92); }
+@keyframes nx-confirm-dialog-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 767px) {
+  nx-confirm-dialog .dialog-content { max-height: 100dvh; border-radius: 14px 14px 0 0; padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+  nx-confirm-dialog footer { flex-direction: column; }
+  nx-confirm-dialog footer button { width: 100%; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  nx-confirm-dialog .dialog-content { animation: none; }
+  .cdk-overlay-backdrop.nx-confirm-dialog-backdrop { transition: none; }
+}
+
+.cdk-overlay-backdrop.nx-confirm-dialog-backdrop { background: rgb(11 20 48 / 65%); }
+.cdk-overlay-pane.nx-confirm-dialog-panel { width: min(440px, calc(100vw - 32px)); }
+@media (max-width: 767px) {
+  .cdk-global-overlay-wrapper:has(> .nx-confirm-dialog-panel) { align-items: flex-end !important; }
+  .cdk-overlay-pane.nx-confirm-dialog-panel { width: 100%; }
+}

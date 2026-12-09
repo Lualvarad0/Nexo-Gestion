@@ -1,0 +1,239 @@
+<header class="home-heading">
+  <div>
+    <div class="home-greeting">
+      <h1>{{ greeting() }}</h1>
+      @if (birthday(); as event) {
+        <span class="birthday"><svg [lucideIcon]="gift" aria-hidden="true"></svg>
+          {{ isToday(event) ? 'Hoy es tu cumpleaños' : 'Tu cumpleaños es el ' + (event.date | date: 'EEEE' : 'UTC') }}
+        </span>
+      }
+    </div>
+    <p class="muted">{{ subtitle() }}</p>
+  </div>
+  <div class="home-actions">
+    @if (salesHome() && auth.can('Sales', 'Create')) {
+      <a class="btn btn-soft" routerLink="/app/ventas/nueva"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nueva venta</a>
+    }
+    @if (!salesHome() && auth.can('Visits', 'Create')) {
+      <a class="btn btn-secondary" routerLink="/app/visitas/agenda" [queryParams]="{ nueva: true }">
+        <svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg>Agendar visita
+      </a>
+    }
+    @if (!salesHome() && auth.can('Service', 'Create')) {
+      <a class="btn btn-soft" routerLink="/app/servicio/recepcion">
+        <svg [lucideIcon]="icons.inbox" aria-hidden="true"></svg>Registrar equipo
+      </a>
+    }
+  </div>
+</header>
+@if (salesHome()) {
+  <section aria-label="Panel comercial">
+    @if (sales.value(); as summary) {
+      <div class="home-kpis">
+        <a class="home-kpi" data-tone="blue" routerLink="/app/ventas/facturas"><span><strong class="home-value">{{ summary.monthCount }}</strong><b class="block">Mis ventas del mes</b></span></a>
+        <a class="home-kpi" data-tone="green" routerLink="/app/ventas/resumen"><span><strong class="home-value">{{ summary.monthTotal | currency:'USD' }}</strong><b class="block">Facturado este mes</b></span></a>
+        <a class="home-kpi" data-tone="amber" routerLink="/app/ventas/pagos"><span><strong class="home-value">{{ summary.balance | currency:'USD' }}</strong><b class="block">Saldo por cobrar</b></span></a>
+      </div>
+      <section class="card home-card" data-tone="blue">
+        <header class="home-card-head"><span class="home-icon"><svg [lucideIcon]="icons.clipboard" aria-hidden="true"></svg></span><h2>Mis ventas recientes</h2></header>
+        <ul class="home-rows">
+          @for (sale of summary.latest.slice(0, 6); track sale.id) {
+            <li><span class="min-w-0 flex-1"><strong class="mono">{{ sale.invoice }}</strong><span class="block truncate">{{ sale.customer }}</span></span><strong>{{ sale.total | currency:'USD' }}</strong></li>
+          } @empty {
+            <li class="muted">Aún no tienes ventas registradas.</li>
+          }
+        </ul>
+      </section>
+    } @else if (sales.error()) {
+      <p role="alert">No pudimos cargar tus ventas. <button class="btn btn-secondary" (click)="sales.reload()">Reintentar</button></p>
+    } @else if (sales.isLoading()) {
+      <p role="status">Cargando tus ventas…</p>
+    }
+    <div class="home-actions mt-4">
+      @if (auth.can('Customers')) { <a class="btn btn-secondary" routerLink="/app/clientes">Clientes</a> }
+      @if (auth.can('CustomerOrders')) { <a class="btn btn-secondary" routerLink="/app/compras/pedidos">Pedidos de clientes</a> }
+    </div>
+  </section>
+} @else {
+@if (auth.can('Inventory', 'Edit')) {
+  <nx-inventory-alert />
+}
+
+<div class="home-kpis">
+  @for (kpi of kpis(); track kpi.label) {
+    <a class="home-kpi" [attr.data-tone]="kpi.tone" [routerLink]="kpi.link">
+      <span class="home-icon"><svg [lucideIcon]="kpi.icon" aria-hidden="true"></svg></span>
+      <span><strong class="home-value">{{ kpi.value }}</strong><b class="block">{{ kpi.label }}</b>
+        <span class="home-hint">{{ kpi.hint }}</span></span>
+    </a>
+  }
+</div>
+
+<div class="home-grid">
+  @if (auth.can('Service')) {
+    <section class="card home-card" data-tone="blue">
+      <header class="home-card-head">
+        <span class="home-icon"><svg [lucideIcon]="icons.clipboard" aria-hidden="true"></svg></span>
+        <h2>Mis órdenes de trabajo</h2><span class="count">{{ myOrders().length }}</span>
+      </header>
+      @if (myOrders().length) {
+        <ul class="home-rows" nxCompleteRows>
+          @for (order of myOrders(); track order.id) {
+            <li data-fit-row>
+              <a class="min-w-0 flex-1" [routerLink]="['/app/servicio/ordenes', order.id]">
+                <span class="mono home-code">{{ order.code }}</span>
+                <b class="block truncate">{{ order.brand }} {{ order.model }}</b>
+                <span class="small muted block truncate">{{ order.customerName }}</span>
+              </a>
+              <span class="status-pill" [attr.data-tone]="orderTone[order.status]">{{ serviceStatus[order.status].label }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="home-empty"><nx-empty [icon]="icons.clipboard" title="No tienes órdenes abiertas" text="Las órdenes que te asignen aparecerán aquí." /></div>
+      }
+      <a class="home-card-link" routerLink="/app/servicio/ordenes" [queryParams]="{ mias: true }">
+        {{ myOrders().length === 1 ? 'Ver la orden' : 'Ver las ' + myOrders().length + ' órdenes' }}
+        <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>
+      </a>
+    </section>
+  }
+
+  <section class="card home-card" data-tone="red">
+    <header class="home-card-head">
+      <span class="home-icon"><svg [lucideIcon]="icons.bell" aria-hidden="true"></svg></span>
+      <h2>Requiere atención</h2><span class="count">{{ alerts().length }}</span>
+    </header>
+    @if (alerts().length) {
+      <ul class="home-rows" nxCompleteRows>
+        @for (alert of alerts(); track alert.id) {
+          <ng-container *ngTemplateOutlet="alertRow; context: { $implicit: alert }" />
+        }
+      </ul>
+    } @else {
+      <div class="home-empty"><nx-empty [icon]="icons.ok" title="Todo al día" text="No tienes alertas pendientes." /></div>
+    }
+    <button type="button" class="home-card-link" (click)="alertsOpen.set(true)">
+      Ver todas las alertas <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>
+    </button>
+  </section>
+
+  @if (auth.can('Calendar')) {
+    <section class="card home-card" data-tone="violet">
+      <header class="home-card-head">
+        <span class="home-icon"><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg></span>
+        <h2>Agenda próxima</h2><span class="count">{{ agenda().length }}</span>
+        <div class="agenda-switch" role="group" aria-label="Vista de agenda">
+          <button type="button" [attr.aria-pressed]="agendaView() === 'list'" (click)="agendaView.set('list')">Lista</button>
+          <button type="button" [attr.aria-pressed]="agendaView() === 'calendar'" (click)="agendaView.set('calendar')">Calendario</button>
+        </div>
+      </header>
+      @if (agendaView() === 'calendar') {
+        <div class="mini-days">
+          @for (weekday of weekdays; track weekday) { <span aria-hidden="true">{{ weekday }}</span> }
+          @for (day of agendaDays(); track day.date; let first = $first) {
+            <button type="button" [style.grid-column-start]="first ? firstDayColumn() : null"
+              [attr.aria-label]="(day.date | date: 'EEEE d MMMM' : 'UTC') + ', ' + day.count + ' actividades'"
+              [attr.aria-current]="day.isToday ? 'date' : null"
+              [attr.aria-pressed]="agendaDay() === day.date" (click)="agendaDay.set(day.date)">
+              {{ day.date | date: 'd' : 'UTC' }}@if (day.count) { <span aria-hidden="true"> ·</span> }
+            </button>
+          }
+        </div>
+      }
+      @if (agendaRows().length) {
+        <ul class="home-rows" nxCompleteRows>
+          @for (event of agendaRows(); track event.id) {
+            <li data-fit-row>
+              <time class="event-time" [attr.datetime]="event.date" [attr.data-tone]="eventTone(event)">
+                <b>{{ event.allDay ? 'Todo el día' : event.start.slice(0, 5) }}</b>
+                <span>{{ event.date | date: 'dd MMM' : 'UTC' }}</span>
+              </time>
+              <span class="min-w-0 flex-1">
+                <b class="block truncate">{{ event.title }}</b>
+                <span class="small muted">{{ area(event) }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="home-empty"><nx-empty [icon]="icons.calendar" title="Sin actividades" text="Las próximas actividades aparecerán aquí." /></div>
+      }
+      <a class="home-card-link" routerLink="/app/calendario">Abrir calendario <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg></a>
+    </section>
+  }
+
+  @if (auth.can('Tools')) {
+    <section class="card home-card" data-tone="teal">
+      <header class="home-card-head">
+        <span class="home-icon"><svg [lucideIcon]="icons.hammer" aria-hidden="true"></svg></span>
+        <h2>Herramientas a mi cargo</h2><span class="count">{{ myTools().length }}</span>
+      </header>
+      @if (myTools().length) {
+        <ul class="home-rows" nxCompleteRows>
+          @for (tool of myTools(); track tool.id) {
+            <li data-fit-row>
+              <span class="min-w-0 flex-1">
+                <span class="mono home-code">{{ tool.code }}</span>
+                <b class="block truncate">{{ tool.name }}</b>
+                <span class="small muted block truncate">{{ tool.location }}</span>
+              </span>
+              <span class="status-pill" [attr.data-tone]="tool.status === 'Overdue' ? 'red' : 'teal'">
+                {{ tool.dueOn ? 'Devolver el ' + (tool.dueOn | date: 'EEEE' : 'UTC') : toolStatus[tool.status].label }}
+              </span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="home-empty"><nx-empty [icon]="icons.hammer" title="Sin herramientas asignadas" /></div>
+      }
+      @if (!auth.support()) {
+        <a class="home-card-link" routerLink="/app/soporte"
+          [queryParams]="{ nuevo: true, origen: '/app/inventario/herramientas', tipoReporte: 'Consulta', asunto: 'Solicitud de herramienta' }">
+          Solicitar herramienta <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>
+        </a>
+      }
+    </section>
+  }
+</div>
+
+<ng-template #alertRow let-alert>
+  <li data-fit-row>
+    <span class="alert-icon"><svg [lucideIcon]="alert.tone === 'err' ? icons.error : icons.clock" aria-hidden="true"></svg></span>
+    <span class="min-w-0 flex-1">
+      <b class="block truncate">{{ alert.title }}</b>
+      <span class="small muted block truncate">{{ alert.detail }}</span>
+    </span>
+    <a class="btn btn-sm btn-secondary" [routerLink]="alert.link" [queryParams]="alert.query" (click)="alertsOpen.set(false)">{{ alert.action }}</a>
+  </li>
+</ng-template>
+
+@if (alertsOpen()) {
+  <nx-modal title="Requiere atención" [wide]="true" (closed)="alertsOpen.set(false)">
+    @if (alerts().length) {
+      <ul class="home-rows all-alerts">
+        @for (alert of alerts(); track alert.id) { <ng-container *ngTemplateOutlet="alertRow; context: { $implicit: alert }" /> }
+      </ul>
+    } @else {
+      <nx-empty [icon]="icons.ok" title="Todo al día" />
+    }
+    <button footer type="button" class="btn btn-secondary" (click)="alertsOpen.set(false)">Cerrar</button>
+  </nx-modal>
+}
+
+@if (!auth.can('Service') && modules().length) {
+  <section class="card mt-4">
+    <div class="card-hd"><h2>Tus módulos</h2></div>
+    <div class="card-bd grid grid-cols-3 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1">
+      @for (module of modules(); track module.path) {
+        <a class="kpi flex! items-center gap-3" [routerLink]="['/app', module.path]">
+          <svg [lucideIcon]="module.icon" class="size-5 text-brand" aria-hidden="true"></svg>
+          <span><b>{{ module.label }}</b>@if (module.upcoming) {<span class="small muted block">Próxima fase</span>}</span>
+        </a>
+      }
+    </div>
+  </section>
+}
+
+
+}

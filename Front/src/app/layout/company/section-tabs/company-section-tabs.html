@@ -1,0 +1,15 @@
+@let module = current();
+@if (module && sections().length) {
+  <nav class="tabs" [attr.aria-label]="'Secciones de ' + module.label">
+    @for (s of sections(); track s.path) {
+      <a
+        [routerLink]="['/app', module.path, s.path]"
+        routerLinkActive="on"
+        [class.on]="alsoActive(s)"
+        ariaCurrentWhenActive="page"
+      >
+        <svg [lucideIcon]="s.icon" aria-hidden="true"></svg>{{ s.label }}
+      </a>
+    }
+  </nav>
+}

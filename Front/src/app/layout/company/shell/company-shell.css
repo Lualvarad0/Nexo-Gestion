@@ -1,0 +1,51 @@
+.app.company-app {
+  --sidebar-width: calc(var(--spacing) * 60);
+  --sidebar-rail-width: calc(var(--spacing) * 19);
+  display: flex;
+}
+
+.company-app .main {
+  flex: 1;
+}
+
+.sidebar-slot {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  min-width: 0;
+  flex: none;
+  width: var(--sidebar-width);
+  z-index: 30;
+  transition: width 200ms ease;
+}
+
+.rail-layout .sidebar-slot {
+  width: var(--sidebar-rail-width);
+}
+
+.mobile-layout .content {
+  padding-bottom: calc(var(--spacing) * 12);
+}
+
+.drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgb(16 24 40 / 45%);
+  touch-action: none;
+}
+
+.sidebar-slot.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: calc(var(--spacing) * 70);
+  max-width: calc(100% - var(--spacing) * 12);
+  z-index: 40;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-slot {
+    transition: none;
+  }
+}
