@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "installCommand": "npm ci",
+  "outputDirectory": "dist/nexo-web/browser",
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "${BACKEND_URL}/api/$1",
+      "env": ["BACKEND_URL"]
+    },
+    {
+      "src": "/hubs/(.*)",
+      "dest": "${BACKEND_URL}/hubs/$1",
+      "env": ["BACKEND_URL"]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!api/|hubs/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
