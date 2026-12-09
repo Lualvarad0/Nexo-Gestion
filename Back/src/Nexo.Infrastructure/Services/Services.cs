@@ -1,0 +1,51 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Nexo.Application.Common;
+using Nexo.Domain.Identity;
+using Nexo.Infrastructure.Persistence;
+
+namespace Nexo.Infrastructure.Services;
+
+public sealed class AppOptions
+{
+    public const string Section = "App";
+
+    /// <summary>URL pública de la aplicación web, usada en los enlaces de los correos.</summary>
+    public string PublicUrl { get; set; } = "http://localhost:4200";
+}
+
+internal sealed class AppLinks(IOptions<AppOptions> options) : IAppLinks
+{
+    public string Invitation(string token) => $"{options.Value.PublicUrl.TrimEnd('/')}/invitacion/{Uri.EscapeDataString(token)}";
+}
+
+internal sealed class UserDirectory(ISystemDbContext db) : IUserDirectory
+{
+    public async Task<IReadOnlyDictionary<Guid, UserSummary>> GetAsync(IEnumerable<Guid> userIds, CancellationToken cancellationToken)
+    {
+        var ids = userIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, UserSummary>();
+        return await ((NexoDbContext)db).Users.AsNoTracking().Where(u => ids.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => new UserSummary(u.Id, u.FullName, u.Email ?? "", u.BirthDate), cancellationToken);
+    }
+}
+
+/// <summary>Trabajo diario de Hangfire: marca como vencidas las invitaciones pendientes fuera de plazo.</summary>
+public sealed partial class ExpireInvitationsJob(ISystemDbContext db, TimeProvider clock, ILogger<ExpireInvitationsJob> logger)
+{
+    public const string Id = "expire-invitations";
+
+    public async Task<int> RunAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var due = await db.Invitations.Where(i => i.Status == InvitationStatus.Pending && i.ExpiresAt <= now).ToListAsync(cancellationToken);
+        var expired = due.Count(i => i.ExpireIfDue(now));
+        if (expired > 0) await db.SaveChangesAsync(cancellationToken);
+        LogExpired(expired);
+        return expired;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Invitaciones vencidas: {Count}")]
+    private partial void LogExpired(int count);
+}

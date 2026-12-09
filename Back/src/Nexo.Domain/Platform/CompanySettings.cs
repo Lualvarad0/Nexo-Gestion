@@ -44,7 +44,7 @@ public sealed record PickupReminder(string Subject, string Body)
 
 public sealed record TechnicalPreferences(decimal? GeneralReviewFee, IReadOnlyList<ReviewFee> DeviceFees, string? TicketLogo,
     PickupReminder? Reminder = null, IReadOnlyList<string>? PaymentMethods = null,
-    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 30, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null)
+    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 30, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null)
 {
     public static TechnicalPreferences Empty { get; } = new(null, [], null);
 

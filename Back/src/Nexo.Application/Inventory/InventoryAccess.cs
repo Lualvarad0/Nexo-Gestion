@@ -25,7 +25,7 @@ public sealed class InventoryAccess(ITenantContext tenant, ICurrentUser user)
     private bool Writable => Active && !user.IsSupportSession;
 
     private bool Has(Module module, PermissionAction action) =>
-        user.Role is { } role && (user.IsSupportSession ? RolePermissions.SupportHas(module, action) : RolePermissions.Has(role, module, action));
+        user.HasPermission(module, action);
 
     public bool CanView => Active && (Has(Module.Inventory, PermissionAction.View) || Has(Module.Tools, PermissionAction.View) ||
                                       Has(Module.Service, PermissionAction.View) || Has(Module.Visits, PermissionAction.View));

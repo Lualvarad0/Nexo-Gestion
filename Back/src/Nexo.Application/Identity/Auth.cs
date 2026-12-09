@@ -68,7 +68,7 @@ public sealed record SupportInfo(Guid GrantId, string Reason, string? Ticket, Da
 
 public sealed record SessionDto(
     SessionUser User, IReadOnlyList<WorkspaceDto> Workspaces, CurrentWorkspace? Workspace, IReadOnlyList<string> Permissions,
-    SupportInfo? Support);
+    SupportInfo? Support, bool CountOnly = false);
 
 /// <summary>
 /// Resultado de autenticación. <see cref="RefreshToken"/> es nulo cuando el refresh token no cambió (reintento dentro del

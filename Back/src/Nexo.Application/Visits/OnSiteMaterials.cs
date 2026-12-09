@@ -17,7 +17,7 @@ public sealed partial class FieldVisits
 {
     public async Task<Result<IReadOnlyList<OnSiteStock>>> MaterialOptions(string? q, Guid? technicianId, CancellationToken ct)
     {
-        if (!Active || user.Role is not { } role || !RolePermissions.Has(role, Module.Service, PermissionAction.Create) ||
+        if (!Active || !user.HasPermission(Module.Service, PermissionAction.Create) ||
             technicianId.HasValue && technicianId != user.UserId && !Admin) return Forbidden;
         var search = q?.Trim().ToLower() ?? "";
         var technician = technicianId ?? user.UserId;

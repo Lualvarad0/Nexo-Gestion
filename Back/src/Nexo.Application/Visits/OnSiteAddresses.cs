@@ -12,10 +12,10 @@ public sealed record SiteAddressDto(Guid Id, string Alias, string Direccion, str
 
 public sealed partial class FieldVisits
 {
-    private bool MayReadAddresses => Active && user.Role is { } r &&
-        (RolePermissions.Has(r, Module.Service, PermissionAction.View) || RolePermissions.Has(r, Module.Customers, PermissionAction.View));
-    private bool MayWriteAddresses => Active && user.Role is { } r &&
-        (RolePermissions.Has(r, Module.Service, PermissionAction.Create) || RolePermissions.Has(r, Module.Customers, PermissionAction.Edit));
+    private bool MayReadAddresses => Active &&
+        (user.HasPermission(Module.Service, PermissionAction.View) || user.HasPermission(Module.Customers, PermissionAction.View));
+    private bool MayWriteAddresses => Active &&
+        (user.HasPermission(Module.Service, PermissionAction.Create) || user.HasPermission(Module.Customers, PermissionAction.Edit));
 
     private static SiteAddressDto AddressRow(CustomerAddress address) => new(address.Id, address.Alias, address.Address,
         address.Reference, address.Latitude, address.Longitude, address.ContactName, address.ContactPhone, address.Primary);

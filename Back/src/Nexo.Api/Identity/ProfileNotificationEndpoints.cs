@@ -20,10 +20,7 @@ internal static class ProfileNotificationEndpoints
         {
             var user = await Find(users, current);
             if (user is null) return Results.Unauthorized();
-            var options = user.ProfileNotifications is { } stored
-                ? JsonSerializer.Deserialize<ProfileNotificationOptions>(stored)
-                : null;
-            return Results.Ok(options ?? Defaults(user.EmailNotifications));
+            return Results.Ok(Read(user));
         });
         group.MapPut("/notificaciones", async (ProfileNotificationOptions options, UserManager<AppUser> users, ICurrentUser current) =>
         {
@@ -41,6 +38,10 @@ internal static class ProfileNotificationEndpoints
                 Results.Problem(statusCode: 409, detail: "Tu perfil cambió. Vuelve a cargarlo antes de guardar.");
         });
     }
+
+    internal static ProfileNotificationOptions Read(AppUser user) =>
+        (user.ProfileNotifications is { } value ? JsonSerializer.Deserialize<ProfileNotificationOptions>(value) : null)
+        ?? Defaults(user.EmailNotifications);
 
     private static ProfileNotificationOptions Defaults(bool email) => new(
         Events.ToDictionary(key => key, key => new ProfileChannel(key != "summary",

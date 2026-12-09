@@ -40,6 +40,9 @@ public interface ICurrentUser
     bool IsPlatformAdmin { get; }
     bool IsSupportSession { get; }
     CompanyRole? Role { get; }
+    bool HasPermission(Module module, PermissionAction action) => IsSupportSession
+        ? RolePermissions.SupportHas(module, action)
+        : Role is { } role && RolePermissions.Has(role, module, action);
 }
 
 /// <summary>Datos operativos vistos a través de la empresa activa: filtro global de EF + RLS en PostgreSQL.</summary>

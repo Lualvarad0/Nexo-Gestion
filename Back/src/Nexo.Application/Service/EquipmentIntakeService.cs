@@ -117,7 +117,13 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
             .Select(m => m.UserId).ToListAsync(ct);
         var names = await people.GetAsync(techs, ct);
         var prefs = company.ReadTechnicalPreferences();
-        return new IntakeCatalog(types.Select(t => TypeRow(t, fields[t.Id])).ToArray(),
+        var orderedTypes = prefs.WorkshopFocus switch
+        {
+            "Mobile" => types.OrderByDescending(t => t.Code == "celular"),
+            "Computing" => types.OrderByDescending(t => t.Code is "laptop" or "escritorio"),
+            _ => types.AsEnumerable(),
+        };
+        return new IntakeCatalog(orderedTypes.Select(t => TypeRow(t, fields[t.Id])).ToArray(),
             prefs.DefaultDeliveryDays, Today(company).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             names.Values.OrderBy(n => n.FullName).Select(n => new PersonRef(n.Id, n.FullName)).ToArray(),
             prefs.EffectivePaymentMethods().Where(PaymentMethods.Contains).ToArray());

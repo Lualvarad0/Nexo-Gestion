@@ -1,0 +1,120 @@
+using System.Data.Common;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Nexo.Application.Common;
+using Nexo.Domain.Common;
+
+namespace Nexo.Infrastructure.Persistence;
+
+/// <summary>
+/// En cada conexión abierta fija <c>app.company_id</c>, que usan las políticas RLS de PostgreSQL. Sin empresa activa se fija
+/// vacío y las políticas no devuelven filas.
+/// </summary>
+internal sealed class TenantConnectionInterceptor(ITenantContext tenant) : DbConnectionInterceptor
+{
+    public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
+    {
+        using var command = CreateCommand(connection);
+        command.ExecuteNonQuery();
+    }
+
+    public override async Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        await using var command = CreateCommand(connection);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private DbCommand CreateCommand(DbConnection connection)
+    {
+        var command = connection.CreateCommand();
+        command.CommandText = "select set_config('app.company_id', @company_id, false)";
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = "company_id";
+        parameter.Value = tenant.CompanyId?.ToString() ?? "";
+        command.Parameters.Add(parameter);
+        return command;
+    }
+}
+
+/// <summary>
+/// Antes de guardar: asigna la empresa a lo nuevo, completa la auditoría (creado/modificado por), convierte los borrados en
+/// borrados lógicos y registra en <c>audit_logs</c> cada cambio de datos de la empresa.
+/// </summary>
+internal sealed class AuditSaveChangesInterceptor(ITenantContext tenant, ICurrentUser user, TimeProvider clock) : SaveChangesInterceptor
+{
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        Apply(eventData.Context);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        Apply(eventData.Context);
+        return ValueTask.FromResult(result);
+    }
+
+    private void Apply(DbContext? context)
+    {
+        if (context is not NexoDbContext db) return;
+        var now = clock.GetUtcNow();
+        var userId = user.UserId;
+        var auditEntries = new List<AuditLog>();
+
+        foreach (var entry in db.ChangeTracker.Entries().ToList())
+        {
+            if (entry.Entity is TenantEntity tenantEntity && entry.State == EntityState.Added)
+            {
+                if (tenantEntity.CompanyId == Guid.Empty)
+                    tenantEntity.AssignCompany(tenant.CompanyId ?? throw new InvalidOperationException(
+                        $"No hay empresa activa para guardar {entry.Entity.GetType().Name}."));
+            }
+
+            if (!db.BypassTenant && entry.Entity is ITenantEntity owned && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+                && owned.CompanyId != tenant.CompanyId)
+                throw new InvalidOperationException("No se pueden modificar datos de otra empresa.");
+
+            if (entry.Entity is not AuditableEntity auditable) continue;
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    // Los datos de ejemplo traen su fecha histórica; todo lo demás toma la fecha actual.
+                    if (auditable.CreatedAt == default) auditable.MarkCreated(now, userId);
+                    break;
+                case EntityState.Modified:
+                    auditable.MarkUpdated(now, userId);
+                    break;
+                case EntityState.Deleted:
+                    entry.State = EntityState.Modified;
+                    auditable.MarkDeleted(now, userId);
+                    break;
+                default:
+                    continue;
+            }
+
+            if (!db.BypassTenant && entry.Entity is TenantEntity changed)
+                auditEntries.Add(DataChange(entry, changed, now, userId));
+        }
+
+        db.AuditLogs.AddRange(auditEntries);
+    }
+
+    private AuditLog DataChange(EntityEntry entry, TenantEntity entity, DateTimeOffset now, Guid? userId)
+    {
+        var type = entity.GetType().Name;
+        var (action, verb) = entity.IsDeleted ? ("deleted", "Eliminó") : entry.State == EntityState.Added ? ("created", "Creó") : ("updated", "Editó");
+        string? changes = null;
+        if (action == "updated")
+        {
+            var modified = entry.Properties.Where(p => p.IsModified && p.Metadata.Name is not (nameof(AuditableEntity.UpdatedAt) or nameof(AuditableEntity.UpdatedBy)))
+                .Select(p => p.Metadata.Name).ToArray();
+            changes = JsonSerializer.Serialize(new { fields = modified });
+        }
+        return AuditLog.Create(AuditScope.Company, AuditCategory.DataChange, entity.CompanyId, now, userId, user.Name,
+            $"{type}.{action}", $"{verb} {type} {entity.Id}", type, entity.Id.ToString(), changes);
+    }
+}

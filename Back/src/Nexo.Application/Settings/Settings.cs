@@ -77,10 +77,13 @@ internal sealed class SetTechnicalSettingsHandler(IAppDbContext db, ITenantConte
         var saved = company.SetServiceTicket(ticket.Title, ticket.ImportantNotes, ticket.Footer, ticket.ShowLogo, ticket.ShowSignatures, ticket.ShowPrices, ticket.Copies);
         if (saved.IsFailure) return saved.Error!;
         var current = company.ReadTechnicalPreferences();
+        if (c.Technical.WorkshopFocus is not (null or "General" or "Mobile" or "Computing"))
+            return Error.Validation("technical.workshop_focus", "Elige un enfoque de taller válido.");
         company.SetTechnicalPreferences(current with
         {
             GeneralReviewFee = c.Technical.GeneralReviewFee is { } general ? Math.Round(general, 2) : null,
             DeviceFees = fees, TicketLogo = c.Technical.TicketLogo,
+            WorkshopFocus = c.Technical.WorkshopFocus ?? current.WorkshopFocus,
         });
         await db.SaveChangesAsync(ct);
         return SettingsShared.Print(company);
@@ -187,7 +190,7 @@ internal static class SettingsShared
     {
         var technical = c.ReadTechnicalPreferences();
         return new PrintProfile(c.Name, c.LegalName, c.TaxId, c.Address, c.City, c.Phone, c.ContactEmail, c.LogoInitials, c.LogoBackground,
-            LogoDataUrl(c), Ticket(c), technical with { Reminder = technical.EffectiveReminder(), PaymentMethods = technical.EffectivePaymentMethods() });
+            LogoDataUrl(c), Ticket(c), technical with { Reminder = technical.EffectiveReminder(), PaymentMethods = technical.EffectivePaymentMethods(), MemberPermissionOverrides = null });
     }
 
     public static ServiceTicketDto Ticket(Company c) =>

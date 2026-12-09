@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<TenantConnectionInterceptor>();
         services.AddDbContext<NexoDbContext>((sp, options) => Configure(options, appConnection)
             .AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>(), sp.GetRequiredService<TenantConnectionInterceptor>()));
+        services.AddScoped<Nexo.Application.Team.IInvitationQuotaLock, Nexo.Infrastructure.Services.InvitationQuotaLock>();
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<NexoDbContext>());
         services.AddScoped<ISystemDbContext>(sp =>
         {
@@ -162,9 +163,9 @@ public static class DependencyInjection
             .AddPolicy(NexoPolicies.CommercialLookups, p => p.RequireAssertion(ctx =>
                 ctx.User.FindFirst(NexoClaims.CompanyId) is not null &&
                 (ctx.User.FindFirst(NexoClaims.SupportGrant) is not null ||
-                 (Enum.TryParse<Nexo.Domain.Identity.CompanyRole>(ctx.User.FindFirst(NexoClaims.Role)?.Value, out var role) &&
+                 (
                   new[] { Nexo.Domain.Identity.Module.Inventory, Nexo.Domain.Identity.Module.Purchases, Nexo.Domain.Identity.Module.CustomerOrders, Nexo.Domain.Identity.Module.Sales, Nexo.Domain.Identity.Module.Visits }
-                      .Any(m => Nexo.Domain.Identity.RolePermissions.Has(role, m, Nexo.Domain.Identity.PermissionAction.View))))))
+                      .Any(m => HttpCurrentUser.HasPermission(ctx.User, m, Nexo.Domain.Identity.PermissionAction.View))))))
             .AddPolicy(NexoPolicies.CompanyMember, p => p.RequireAuthenticatedUser().RequireClaim(NexoClaims.CompanyId))
             .AddPolicy(NexoPolicies.CompanyAdministrator, p => p.RequireAuthenticatedUser().RequireClaim(NexoClaims.CompanyId)
                 .RequireClaim(NexoClaims.Role, nameof(Nexo.Domain.Identity.CompanyRole.CompanyOwner), nameof(Nexo.Domain.Identity.CompanyRole.CompanyAdmin))

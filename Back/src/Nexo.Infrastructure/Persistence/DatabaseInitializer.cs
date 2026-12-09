@@ -1,0 +1,123 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Nexo.Infrastructure.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Nexo.Application.Common;
+using Nexo.Infrastructure.Seeding;
+using Npgsql;
+
+namespace Nexo.Infrastructure.Persistence;
+
+public sealed class DatabaseOptions
+{
+    public const string Section = "Database";
+
+    /// <summary>Rol sin privilegios con el que la API lee y escribe datos de empresa (sujeto a RLS). Lo crea la migración.</summary>
+    public const string AppRole = "nexo_app";
+
+    /// <summary>Contraseña del rol <c>nexo_app</c>. Se define en user-secrets o en la variable <c>Database__AppRolePassword</c>.</summary>
+    public string AppRolePassword { get; set; } = "";
+
+    public bool MigrateOnStartup { get; set; }
+
+    /// <summary>Cadena de conexión del rol de la aplicación, derivada de la cadena propietaria.</summary>
+    public static string AppConnectionString(string ownerConnectionString, string appRolePassword) =>
+        new NpgsqlConnectionStringBuilder(ownerConnectionString) { Username = AppRole, Password = appRolePassword }.ConnectionString;
+}
+
+public static class DatabaseInitializer
+{
+    /// <summary>Aplica migraciones, habilita el inicio de sesión del rol de la aplicación y carga los datos de ejemplo si corresponde.</summary>
+    public static async Task InitializeAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var options = scope.ServiceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+        var db = (NexoDbContext)scope.ServiceProvider.GetRequiredService<ISystemDbContext>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseInitializer));
+
+        if (options.MigrateOnStartup)
+        {
+            await db.Database.MigrateAsync(cancellationToken);
+            await SetAppRolePasswordAsync(db, options.AppRolePassword, cancellationToken);
+            logger.LogInformation("Base de datos actualizada.");
+        }
+
+        await BootstrapPlatformAdminAsync(scope.ServiceProvider, db, logger, cancellationToken);
+        var seeder = scope.ServiceProvider.GetRequiredService<DevSeeder>();
+        await seeder.SeedAsync(cancellationToken);
+    }
+
+    private static async Task BootstrapPlatformAdminAsync(IServiceProvider services, NexoDbContext db, ILogger logger, CancellationToken ct)
+    {
+        var configuration = services.GetRequiredService<IConfiguration>();
+        var settings = configuration.GetSection("PlatformBootstrap");
+        if (!settings.GetValue<bool>("Enabled")) return;
+        if (configuration.GetValue<bool>("Seed:Enabled"))
+            throw new InvalidOperationException("Desactiva Seed:Enabled para inicializar el superadministrador de producción.");
+
+        const string email = "cornestonedevelopment@gmail.com";
+        var users = services.GetRequiredService<UserManager<AppUser>>();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("select pg_advisory_xact_lock(hashtext('nexo.platform.bootstrap'))", ct);
+        if (await users.Users.AnyAsync(user => user.IsPlatformAdmin, ct))
+        {
+            if (!await users.Users.AnyAsync(user => user.IsPlatformAdmin && user.Email == email, ct))
+                logger.LogWarning("Alta inicial omitida: la base ya tiene un superadministrador distinto.");
+            return;
+        }
+        if (await users.FindByEmailAsync(email) is not null || await users.FindByNameAsync(email) is not null)
+            throw new InvalidOperationException("El correo inicial ya está registrado. El arranque no cambia los privilegios de cuentas existentes.");
+
+        var password = settings["Password"];
+        if (password is not { Length: >= 20 and <= 128 } ||
+            !password.Any(char.IsUpper) || !password.Any(char.IsLower) || !password.Any(char.IsDigit) ||
+            password.All(char.IsLetterOrDigit) || password.Contains("cornstone", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Configura PlatformBootstrap:Password con una contraseña única de 20 a 128 caracteres, con mayúscula, minúscula, número y símbolo.");
+
+        var admin = AppUser.Create(email, "Cornstone Development", services.GetRequiredService<TimeProvider>().GetUtcNow());
+        admin.IsPlatformAdmin = true;
+        var created = await users.CreateAsync(admin, password);
+        if (!created.Succeeded) throw new InvalidOperationException("No se pudo crear la cuenta inicial de plataforma. Revisa la configuración del secreto.");
+        await transaction.CommitAsync(ct);
+        logger.LogInformation("Superadministrador inicial creado. Desactiva el alta inicial y retira el secreto del despliegue.");
+    }
+
+    private static async Task SetAppRolePasswordAsync(NexoDbContext db, string password, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+            throw new InvalidOperationException("Falta Database:AppRolePassword (user-secrets o variable Database__AppRolePassword).");
+
+        // ALTER ROLE no acepta parámetros: la contraseña viaja como parámetro a set_config y se cita con format(%L).
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("select set_config('nexo.app_password', {0}, false)", [password], ct);
+            await db.Database.ExecuteSqlRawAsync(
+                $"DO $$ BEGIN EXECUTE format('ALTER ROLE {DatabaseOptions.AppRole} WITH LOGIN PASSWORD %L', current_setting('nexo.app_password')); END $$;",
+                ct);
+            await db.Database.ExecuteSqlRawAsync("select set_config('nexo.app_password', '', false)", ct);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+}
+
+/// <summary>Fábrica para <c>dotnet ef</c>. Usa la variable NEXO_DESIGN_CONNECTION o una cadena local sin contraseña.</summary>
+internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<NexoDbContext>
+{
+    public NexoDbContext CreateDbContext(string[] args)
+    {
+        var connection = Environment.GetEnvironmentVariable("NEXO_DESIGN_CONNECTION") ?? "Host=localhost;Database=nexo_design";
+        var options = new DbContextOptionsBuilder<NexoDbContext>()
+            .UseNpgsql(connection)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        return new NexoDbContext(options, null, bypassTenant: true);
+    }
+}

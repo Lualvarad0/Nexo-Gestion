@@ -49,7 +49,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
 
     private DateOnly Today => VisitShared.Today(clock);
     private bool Admin => user.Role is CompanyRole.CompanyOwner or CompanyRole.CompanyAdmin or CompanyRole.GeneralManager;
-    private bool MaySchedule => user.Role is { } role && RolePermissions.Has(role, Module.Visits, PermissionAction.Create);
+    private bool MaySchedule => user.HasPermission(Module.Visits, PermissionAction.Create);
     private bool Active => tenant.CompanyId.HasValue && user.UserId.HasValue && !user.IsSupportSession;
 
     private Task<Company> Company(CancellationToken ct) => db.Companies.SingleAsync(c => c.Id == tenant.CompanyId, ct);
@@ -159,7 +159,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
 
     public Task<Result<OnSiteCreated>> ScheduleOnSite(OnSiteRequest input, CancellationToken ct)
     {
-        if (!Active || user.Role is not { } role || !RolePermissions.Has(role, Module.Service, PermissionAction.Create))
+        if (!Active || !user.HasPermission(Module.Service, PermissionAction.Create))
             return Task.FromResult<Result<OnSiteCreated>>(Forbidden);
         if (input.TipoTrabajo?.Trim().Length is not (>= 3 and <= 80))
             return Task.FromResult<Result<OnSiteCreated>>(Error.Validation("visit.work_type", "Selecciona el tipo de trabajo."));

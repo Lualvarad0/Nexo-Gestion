@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Nexo.Api.Common;
+using Nexo.Api.Identity;
+using Nexo.Application.Common;
 using Nexo.Application.Service;
 using Nexo.Application.Visits;
 using Nexo.Domain.Common;
@@ -10,10 +12,22 @@ namespace Nexo.Api.Modules;
 
 public static class FieldVisitEndpoints
 {
+    private static Task Assigned(ProfileAlertEmail email, Guid company, Guid technician, Guid visit, DateOnly date, TimeOnly hour) =>
+        email.Send(company, technician, "visit", "Te asignaron una visita",
+            $"Consulta en Nexo la visita del {date:dd/MM/yyyy} a las {hour:HH:mm}.", $"/app/visitas?fecha={date:yyyy-MM-dd}&visita={visit}");
+
+    private static async Task<IResult> ScheduleOnSite(OnSiteRequest body, FieldVisits service, ITenantContext tenant,
+        ProfileAlertEmail email, CancellationToken ct)
+    {
+        var result = await service.ScheduleOnSite(body, ct);
+        if (result.IsSuccess && tenant.CompanyId is { } company)
+            await Assigned(email, company, body.TecnicoId, result.Value.VisitaId, body.Fecha, body.Hora);
+        return result.ToHttp();
+    }
+
     public static void MapFieldVisits(this WebApplication app)
     {
-        app.MapPost("/api/servicio/ordenes/en-sitio", async (OnSiteRequest body, FieldVisits service, CancellationToken ct) =>
-            (await service.ScheduleOnSite(body, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
+        app.MapPost("/api/servicio/ordenes/en-sitio", ScheduleOnSite).RequireAuthorization(NexoPolicies.CompanyMember);
         app.MapGet("/api/clientes/{id:guid}/direcciones", async (Guid id, FieldVisits service, CancellationToken ct) =>
             (await service.Addresses(id, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
         app.MapPost("/api/clientes/{id:guid}/direcciones", async (Guid id, SiteAddressInput body, FieldVisits service, CancellationToken ct) =>
@@ -29,16 +43,20 @@ public static class FieldVisitEndpoints
             (await service.SetOnSiteTypes(tipos, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
         app.MapGet("/api/servicio/en-sitio/materiales", async (string? q, Guid? tecnicoId, FieldVisits service, CancellationToken ct) =>
             (await service.MaterialOptions(q, tecnicoId, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
-        app.MapPost("/api/servicio/en-sitio", async (OnSiteRequest body, FieldVisits service, CancellationToken ct) =>
-            (await service.ScheduleOnSite(body, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
+        app.MapPost("/api/servicio/en-sitio", ScheduleOnSite).RequireAuthorization(NexoPolicies.CompanyMember);
         group.MapGet("/resumen-semana", async (DateOnly? inicio, Guid? tecnicoId, FieldVisits service, CancellationToken ct) =>
             (await service.Week(inicio, tecnicoId, ct)).ToHttp());
         group.MapGet("/proximas", async (DateOnly? despues, Guid? tecnicoId, int? limite, FieldVisits service, CancellationToken ct) =>
             (await service.Upcoming(despues, tecnicoId, limite ?? 4, ct)).ToHttp());
         group.MapGet("/configuracion", async (FieldVisits service, CancellationToken ct) => (await service.Options(ct)).ToHttp());
         group.MapGet("/{id:guid}", async (Guid id, FieldVisits service, CancellationToken ct) => (await service.Get(id, ct)).ToHttp());
-        group.MapPost("", async (FieldVisitSchedule body, FieldVisits service, CancellationToken ct) =>
-            (await service.Schedule(null, body, ct)).ToHttp());
+        group.MapPost("", async (FieldVisitSchedule body, FieldVisits service, ITenantContext tenant, ProfileAlertEmail email, CancellationToken ct) =>
+        {
+            var result = await service.Schedule(null, body, ct);
+            if (result.IsSuccess && tenant.CompanyId is { } company)
+                await Assigned(email, company, body.TecnicoId, result.Value.Id, body.Fecha, body.Hora);
+            return result.ToHttp();
+        });
         group.MapPut("/{id:guid}", async (Guid id, FieldVisitSchedule body, FieldVisits service, CancellationToken ct) =>
             (await service.Schedule(id, body, ct)).ToHttp());
         group.MapPost("/{id:guid}/salir", async (Guid id, FieldVisitVersion body, FieldVisits service, CancellationToken ct) =>

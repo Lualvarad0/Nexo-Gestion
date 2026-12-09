@@ -1,0 +1,464 @@
+using Nexo.Application.Team;
+using System.Globalization;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Nexo.Application.Common;
+using Nexo.Domain.Common;
+using Nexo.Domain.Identity;
+using Nexo.Domain.Platform;
+using Nexo.Domain.Service;
+
+namespace Nexo.Application.Platform;
+
+// Área del superadministrador. Usa el contexto de sistema porque trabaja sobre todas las empresas, pero solo lee
+// datos de cuentas (empresas, membresías, invitaciones, auditoría): nunca datos operativos.
+
+public enum OwnerInvitationState { NotSent, Pending, Accepted, Expired, Revoked }
+
+public sealed record CompanyListItem(
+    Guid Id, string Name, string LegalName, string Slug, string Country, CompanyPlan Plan, CompanyStatus Status, string? StatusReason,
+    string OwnerName, string OwnerEmail, DateTimeOffset CreatedAt, int Users, OwnerInvitationState Invitation,
+    DateTimeOffset? InvitationSentAt, DateTimeOffset? InvitationExpiresAt, InventoryMode InventoryMode, int? UserLimit = null, int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null);
+
+public sealed record MonthCount(int Year, int Month, int Count);
+
+public sealed record AuditEntryDto(
+    Guid Id, DateTimeOffset At, string UserName, string Action, string Description, AuditCategory Category, Guid? CompanyId,
+    string? CompanySlug, string? CompanyName = null);
+
+public sealed record PlatformDashboard(
+    int Active, int Pending, int Suspended, int Users, IReadOnlyList<MonthCount> CreatedPerMonth,
+    IReadOnlyList<AuditEntryDto> RecentActions, IReadOnlyList<CompanyListItem> ExpiredInvitations);
+
+public sealed record GetPlatformDashboardQuery;
+
+public sealed record ListCompaniesQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom);
+
+public sealed record GetCompanyQuery(Guid Id);
+
+public sealed record SlugAvailabilityQuery(string Slug);
+
+public sealed record SlugAvailability(string Slug, bool Available, string Suggestion);
+
+public sealed record CreateCompanyCommand(
+    string Name, string LegalName, string ContactName, string ContactEmail, string Country, InventoryMode InventoryMode,
+    string? OperatorName, string? OperatorTaxId, string? OperatorContact, string Slug, CompanyPlan Plan, BusinessActivity? Activity = null);
+
+public sealed record UpdateCompanyCommand(string Name, string LegalName, string ContactEmail, string Country, CompanyPlan Plan, BusinessActivity? Activity = null)
+{
+    public Guid Id { get; init; }
+}
+
+public sealed record SuspendCompanyCommand(string Reason)
+{
+    public Guid Id { get; init; }
+}
+
+public sealed record ReactivateCompanyCommand(string? Note)
+{
+    public Guid Id { get; init; }
+}
+
+public sealed record ActivateCompanyCommand(Guid Id);
+
+public sealed record SendOwnerInvitationCommand(string FullName, string Email, CompanyRole Role, string? Message)
+{
+    public Guid CompanyId { get; init; }
+}
+
+public sealed record RevokeOwnerInvitationCommand(Guid CompanyId);
+
+public sealed record ListAuditQuery(string? Search, AuditCategory? Category, Guid? CompanyId, int Take = 200);
+
+internal static class PlatformShared
+{
+    public static Error CompanyNotFound => Error.NotFound("company.not_found", "No encontramos la empresa.");
+
+    public static string Plan(CompanyPlan plan) => plan switch
+    {
+        CompanyPlan.Basic => "Básico",
+        CompanyPlan.Enterprise => "Empresarial",
+        _ => "Profesional",
+    };
+
+    public static string InventoryLabel(InventoryMode mode) => mode switch
+    {
+        InventoryMode.ThirdPartyWarehouse => "bodega operada por otra entidad",
+        InventoryMode.Mixed => "mixto",
+        _ => "ubicaciones propias",
+    };
+
+    public static void Audit(this IAppDbContext db, ICurrentUser user, DateTimeOffset now, AuditCategory category, Guid? companyId,
+        string action, string description) =>
+        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, category, companyId, now, user.UserId, user.Name, action, description,
+            "Company", companyId?.ToString()));
+
+    public static async Task<IReadOnlyList<CompanyListItem>> ListAsync(IAppDbContext db, IQueryable<Company> companies,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var list = await companies.AsNoTracking().OrderByDescending(c => c.CreatedAt).ToListAsync(ct);
+        var ids = list.Select(c => c.Id).ToList();
+        var users = await db.Memberships.Where(m => ids.Contains(m.CompanyId) && m.Status == MembershipStatus.Active)
+            .GroupBy(m => m.CompanyId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var invitations = (await db.Invitations
+                .Where(i => ids.Contains(i.CompanyId) && i.Kind == InvitationKind.Owner)
+                .OrderByDescending(i => i.SentAt).ToListAsync(ct))
+            .GroupBy(i => i.CompanyId).ToDictionary(g => g.Key, g => g.First());
+
+        var reserved = await db.Invitations.Where(i => ids.Contains(i.CompanyId) && i.Status == InvitationStatus.Pending && i.ExpiresAt > now)
+            .GroupBy(i => i.CompanyId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+
+        return [.. list.Select(c =>
+        {
+            invitations.TryGetValue(c.Id, out var inv);
+            var state = inv is null ? OwnerInvitationState.NotSent : inv.EffectiveStatus(now) switch
+            {
+                InvitationStatus.Accepted => OwnerInvitationState.Accepted,
+                InvitationStatus.Expired => OwnerInvitationState.Expired,
+                InvitationStatus.Revoked => OwnerInvitationState.Revoked,
+                _ => OwnerInvitationState.Pending,
+            };
+            return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.Plan, c.Status, c.StatusReason, c.ContactName,
+                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.ReadTechnicalPreferences().InvitationUserLimit, reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt);
+        })];
+    }
+
+    public static async Task<IReadOnlyList<AuditEntryDto>> AuditAsync(IAppDbContext db, IQueryable<AuditLog> query, int take,
+        CancellationToken ct)
+    {
+        var rows = await query.OrderByDescending(a => a.OccurredAt).Take(take).ToListAsync(ct);
+        var companyIds = rows.Where(r => r.CompanyId is not null).Select(r => r.CompanyId!.Value).Distinct().ToList();
+        var companies = await db.Companies.Where(c => companyIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => new { c.Slug, c.Name }, ct);
+        return [.. rows.Select(a => new AuditEntryDto(a.Id, a.OccurredAt, a.UserName, a.Action, a.Description, a.Category, a.CompanyId,
+            a.CompanyId is { } id ? companies.GetValueOrDefault(id)?.Slug : null, a.CompanyId is { } companyId ? companies.GetValueOrDefault(companyId)?.Name : null))];
+    }
+}
+
+internal sealed class GetPlatformDashboardHandler(ISystemDbContext db, TimeProvider clock)
+    : IHandler<GetPlatformDashboardQuery, PlatformDashboard>
+{
+    public async Task<Result<PlatformDashboard>> Handle(GetPlatformDashboardQuery q, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var companies = await PlatformShared.ListAsync(db, db.Companies, now, ct);
+        var users = await db.Memberships.Where(m => m.Status == MembershipStatus.Active).Select(m => m.UserId).Distinct().CountAsync(ct);
+
+        var months = Enumerable.Range(0, 6).Select(i => now.AddMonths(-5 + i)).Select(d => (d.Year, d.Month)).ToList();
+        var perMonth = months.Select(m => new MonthCount(m.Year, m.Month,
+            companies.Count(c => c.CreatedAt.Year == m.Year && c.CreatedAt.Month == m.Month))).ToList();
+
+        var recent = await PlatformShared.AuditAsync(db, db.AuditLogs.Where(a => a.Scope == AuditScope.Platform), 5, ct);
+        return new PlatformDashboard(
+            companies.Count(c => c.Status == CompanyStatus.Active), companies.Count(c => c.Status == CompanyStatus.Pending),
+            companies.Count(c => c.Status == CompanyStatus.Suspended), users, perMonth, recent,
+            [.. companies.Where(c => c.Invitation == OwnerInvitationState.Expired)]);
+    }
+}
+
+internal sealed class ListCompaniesHandler(ISystemDbContext db, TimeProvider clock) : IHandler<ListCompaniesQuery, IReadOnlyList<CompanyListItem>>
+{
+    public async Task<Result<IReadOnlyList<CompanyListItem>>> Handle(ListCompaniesQuery q, CancellationToken ct)
+    {
+        var query = db.Companies.AsQueryable();
+        if (q.Status is { } status) query = query.Where(c => c.Status == status);
+        if (q.CreatedFrom is { } from)
+        {
+            var fromUtc = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            query = query.Where(c => c.CreatedAt >= fromUtc);
+        }
+        if (!string.IsNullOrWhiteSpace(q.Search))
+        {
+            var term = q.Search.Trim().ToLower();
+            query = query.Where(c => c.Name.ToLower().Contains(term) || c.LegalName.ToLower().Contains(term) ||
+                                     c.Slug.Contains(term) || c.ContactEmail.Contains(term) || c.ContactName.ToLower().Contains(term));
+        }
+        return Result.Success(await PlatformShared.ListAsync(db, query, clock.GetUtcNow(), ct));
+    }
+}
+
+internal sealed class GetCompanyHandler(ISystemDbContext db, TimeProvider clock) : IHandler<GetCompanyQuery, CompanyListItem>
+{
+    public async Task<Result<CompanyListItem>> Handle(GetCompanyQuery q, CancellationToken ct)
+    {
+        var list = await PlatformShared.ListAsync(db, db.Companies.Where(c => c.Id == q.Id), clock.GetUtcNow(), ct);
+        return list.Count == 0 ? PlatformShared.CompanyNotFound : list[0];
+    }
+}
+
+internal sealed class SlugAvailabilityHandler(ISystemDbContext db) : IHandler<SlugAvailabilityQuery, SlugAvailability>
+{
+    public async Task<Result<SlugAvailability>> Handle(SlugAvailabilityQuery q, CancellationToken ct)
+    {
+        var slug = q.Slug.Trim().ToLowerInvariant();
+        var taken = await db.Companies.AnyAsync(c => c.Slug == slug, ct);
+        var suggestion = slug;
+        for (var i = 2; taken && i < 50 && await db.Companies.AnyAsync(c => c.Slug == suggestion, ct); i++)
+            suggestion = $"{slug}-{i}";
+        return new SlugAvailability(slug, !taken, suggestion);
+    }
+}
+
+internal sealed class CreateCompanyValidator : AbstractValidator<CreateCompanyCommand>
+{
+    public CreateCompanyValidator(IEmailDomainVerifier emails)
+    {
+        RuleFor(x => x.Activity).IsInEnum().WithMessage("Selecciona una actividad comercial válida.");
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Escribe el nombre comercial.").MaximumLength(120);
+        RuleFor(x => x.LegalName).NotEmpty().WithMessage("Escribe la razón social.").MaximumLength(160);
+        RuleFor(x => x.ContactName).NotEmpty().WithMessage("Escribe el nombre del responsable.").MaximumLength(120);
+        RuleFor(x => x.ContactEmail).Cascade(CascadeMode.Stop).NotEmpty().WithMessage("Escribe el correo de contacto.").RealEmail(emails);
+        RuleFor(x => x.Country).NotEmpty().WithMessage("Selecciona el país.");
+        RuleFor(x => x.Slug).NotEmpty().WithMessage("Escribe el identificador del espacio.")
+            .Matches("^[a-z0-9]+(-[a-z0-9]+)*$").WithMessage("El identificador solo admite minúsculas, números y guiones.")
+            .MaximumLength(60);
+        RuleFor(x => x.OperatorName).NotEmpty().When(x => x.InventoryMode != InventoryMode.OwnLocations)
+            .WithMessage("Registra la entidad que opera la bodega.");
+    }
+}
+
+internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock)
+    : IHandler<CreateCompanyCommand, CompanyListItem>
+{
+    public async Task<Result<CompanyListItem>> Handle(CreateCompanyCommand c, CancellationToken ct)
+    {
+        var slug = c.Slug.Trim().ToLowerInvariant();
+        if (await db.Companies.AnyAsync(x => x.Slug == slug, ct))
+            return Error.Conflict("company.slug_taken", "Ese identificador ya existe.");
+
+        var created = Company.Create(c.Name, c.LegalName, slug, c.ContactName, c.ContactEmail, c.Country, c.Plan, c.InventoryMode);
+        if (created.IsFailure) return created.Error!;
+        var company = created.Value;
+        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with { Activity = c.Activity, PlanAssignedAt = clock.GetUtcNow() });
+        db.Companies.Add(company);
+
+        // Sede inicial con su bodega. Si la opera otra entidad, se registra como responsable de la operación.
+        var branch = Branch.Create("Matriz", "matriz");
+        branch.AssignCompany(company.Id);
+        db.Branches.Add(branch);
+        var thirdParty = c.InventoryMode != InventoryMode.OwnLocations;
+        var warehouse = Location.Create(branch.Id, thirdParty ? $"Bodega {c.OperatorName!.Trim()}" : "Bodega principal", "bodega",
+            LocationType.Warehouse, thirdParty ? c.OperatorName : null, c.OperatorTaxId, c.OperatorContact);
+        warehouse.AssignCompany(company.Id);
+        db.Locations.Add(warehouse);
+
+        foreach (var requirement in DefaultDeliveryRequirements())
+        {
+            requirement.AssignCompany(company.Id);
+            db.DeliveryRequirements.Add(requirement);
+        }
+
+        var now = clock.GetUtcNow();
+        db.Audit(user, now, AuditCategory.Administrative, company.Id, "company.created",
+            $"Creó el espacio {slug} ({PlatformShared.Plan(c.Plan)}) · inventario: {PlatformShared.InventoryLabel(c.InventoryMode)}");
+        await db.SaveChangesAsync(ct);
+
+        return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
+    }
+
+    public static IEnumerable<DeliveryRequirement> DefaultDeliveryRequirements() =>
+    [
+        DeliveryRequirement.Create(DeliveryRequirement.RepairCompletedKey, "Reparación completada", "El técnico registró el trabajo realizado.", 1),
+        DeliveryRequirement.Create("final-check", "Revisión final realizada", "Prueba de funcionamiento con el cliente o supervisor.", 2),
+        DeliveryRequirement.Create("customer-consent", "Conformidad del cliente", "Nombre y cédula de quien retira.", 3),
+    ];
+}
+
+internal sealed class UpdateCompanyValidator : AbstractValidator<UpdateCompanyCommand>
+{
+    public UpdateCompanyValidator()
+    {
+        RuleFor(x => x.Activity).IsInEnum().WithMessage("Selecciona una actividad comercial válida.");
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Escribe el nombre comercial.").MaximumLength(120);
+        RuleFor(x => x.LegalName).NotEmpty().WithMessage("Escribe la razón social.").MaximumLength(160);
+        RuleFor(x => x.ContactEmail).NotEmpty().WithMessage("Escribe el correo de contacto.")
+            .Must(EmailRules.IsWellFormed).WithMessage("El correo de contacto no es válido.");
+        RuleFor(x => x.Country).NotEmpty().WithMessage("Selecciona el país.");
+    }
+}
+
+internal sealed class UpdateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock)
+    : IHandler<UpdateCompanyCommand, CompanyListItem>
+{
+    public async Task<Result<CompanyListItem>> Handle(UpdateCompanyCommand c, CancellationToken ct)
+    {
+        var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.Id, ct);
+        if (company is null) return PlatformShared.CompanyNotFound;
+        company.UpdateBasics(c.Name, c.LegalName, c.ContactEmail, c.Country);
+        var now = clock.GetUtcNow();
+        var settings = company.ReadTechnicalPreferences();
+        if (company.Plan != c.Plan)
+        {
+            db.Audit(user, now, AuditCategory.Administrative, company.Id, "company.plan_changed",
+                $"Cambió el plan de {PlatformShared.Plan(company.Plan)} a {PlatformShared.Plan(c.Plan)}.");
+            company.SetPlan(c.Plan);
+            settings = settings with { PlanAssignedAt = now };
+        }
+        company.SetTechnicalPreferences(settings with { Activity = c.Activity });
+        db.Audit(user, now, AuditCategory.Administrative, company.Id, "company.updated", $"Editó datos básicos de {company.Slug}");
+        await db.SaveChangesAsync(ct);
+        return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
+    }
+}
+
+internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IEmailSender email)
+    : IHandler<SuspendCompanyCommand, Done>
+{
+    public async Task<Result<Done>> Handle(SuspendCompanyCommand c, CancellationToken ct)
+    {
+        var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.Id, ct);
+        if (company is null) return PlatformShared.CompanyNotFound;
+        var result = company.Suspend(c.Reason);
+        if (result.IsFailure) return result.Error!;
+
+        var now = clock.GetUtcNow();
+        // Al suspender se cierran las sesiones abiertas en ese espacio.
+        var sessions = await db.Sessions.Where(s => s.CompanyId == company.Id && s.RevokedAt == null).ToListAsync(ct);
+        foreach (var session in sessions) session.Revoke(now, "company_suspended");
+        db.Audit(user, now, AuditCategory.Suspension, company.Id, "company.suspended",
+            $"Suspendió {company.Slug} · Motivo: {company.StatusReason}");
+        await db.SaveChangesAsync(ct);
+
+        await email.SendAsync(new EmailMessage(company.ContactEmail, $"Tu espacio {company.Name} fue suspendido",
+            "Tu espacio de trabajo está suspendido",
+            [$"El espacio de {company.Name} en Nexo Gestión fue suspendido y por ahora nadie de tu equipo puede ingresar.",
+             "Tus datos se conservan completos. Cuando regularices la cuenta volverás a tener acceso con los mismos usuarios y permisos."])
+        {
+            Preheader = $"Motivo: {company.StatusReason}",
+            Greeting = $"Hola, {company.ContactName}:",
+            Details = [new EmailDetail("Motivo", company.StatusReason ?? ""), new EmailDetail("Espacio", company.Slug)],
+            Footnote = "Si crees que es un error, responde a este correo y te ayudamos.",
+        }, ct);
+        return new Done();
+    }
+}
+
+internal sealed class ReactivateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock) : IHandler<ReactivateCompanyCommand, Done>
+{
+    public async Task<Result<Done>> Handle(ReactivateCompanyCommand c, CancellationToken ct)
+    {
+        var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.Id, ct);
+        if (company is null) return PlatformShared.CompanyNotFound;
+        var result = company.Reactivate(c.Note);
+        if (result.IsFailure) return result.Error!;
+        db.Audit(user, clock.GetUtcNow(), AuditCategory.Reactivation, company.Id, "company.reactivated",
+            $"Volvió a activar {company.Slug}{(string.IsNullOrWhiteSpace(c.Note) ? "" : " · " + c.Note.Trim())}");
+        await db.SaveChangesAsync(ct);
+        return new Done();
+    }
+}
+
+internal sealed class ActivateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock) : IHandler<ActivateCompanyCommand, Done>
+{
+    public async Task<Result<Done>> Handle(ActivateCompanyCommand c, CancellationToken ct)
+    {
+        var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.Id, ct);
+        if (company is null) return PlatformShared.CompanyNotFound;
+        if (company.Status != CompanyStatus.Pending)
+            return Error.Conflict("company.not_pending", "Solo se puede activar manualmente un espacio pendiente.");
+        company.Activate();
+        db.Audit(user, clock.GetUtcNow(), AuditCategory.Reactivation, company.Id, "company.activated", $"Activó manualmente {company.Slug}");
+        await db.SaveChangesAsync(ct);
+        return new Done();
+    }
+}
+
+internal sealed class SendOwnerInvitationValidator : AbstractValidator<SendOwnerInvitationCommand>
+{
+    public SendOwnerInvitationValidator(IEmailDomainVerifier emails)
+    {
+        RuleFor(x => x.FullName).NotEmpty().WithMessage("Ingresa el nombre del propietario.").MaximumLength(120);
+        RuleFor(x => x.Email).Cascade(CascadeMode.Stop).NotEmpty().WithMessage("Ingresa el correo del propietario.").RealEmail(emails);
+        RuleFor(x => x.Role).Must(r => r is CompanyRole.CompanyOwner or CompanyRole.CompanyAdmin)
+            .WithMessage("El rol inicial debe ser propietario o administrador de empresa.");
+        RuleFor(x => x.Message).MaximumLength(1000);
+    }
+}
+
+/// <summary>Envía o reenvía la invitación del propietario. Cualquier enlace anterior deja de funcionar.</summary>
+internal sealed class SendOwnerInvitationHandler(
+    ISystemDbContext db, ICurrentUser user, TimeProvider clock, ISecureTokens tokens, IAppLinks links, IEmailSender email, IInvitationQuotaLock quotaLock)
+    : IHandler<SendOwnerInvitationCommand, CompanyListItem>
+{
+    public async Task<Result<CompanyListItem>> Handle(SendOwnerInvitationCommand c, CancellationToken ct)
+    {
+        await using var quotaTx = await quotaLock.AcquireAsync(db, c.CompanyId, ct);
+        var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.CompanyId, ct);
+        if (company is null) return PlatformShared.CompanyNotFound;
+        if (company.Status == CompanyStatus.Archived) return Error.Conflict("company.archived", "Restaura la empresa antes de enviar invitaciones.");
+        var now = clock.GetUtcNow();
+        var previous = await db.Invitations.Where(i => i.CompanyId == company.Id && i.Kind == InvitationKind.Owner).ToListAsync(ct);
+        if (previous.Any(i => i.Status == InvitationStatus.Accepted))
+            return Error.Conflict("invitation.already_accepted", "El propietario ya aceptó la invitación.");
+        var quota = await InvitationQuota.Read(db, company, now, ct);
+        if (!quota.Allows(1 - previous.Count(i => i.EffectiveStatus(now) == InvitationStatus.Pending))) return InvitationQuota.Full;
+        foreach (var old in previous.Where(i => i.Status is InvitationStatus.Pending or InvitationStatus.Expired))
+            old.Revoke(now);
+
+        var (token, hash) = tokens.Generate();
+        var invitation = Invitation.Create(company.Id, InvitationKind.Owner, c.Email, c.FullName, c.Role, [], hash, now, user.UserId, c.Message);
+        db.Invitations.Add(invitation);
+        company.SetOwnerContact(c.FullName, c.Email);
+        db.Audit(user, now, AuditCategory.Administrative, company.Id, "invitation.sent",
+            $"{(previous.Count == 0 ? "Envió" : "Reenvió")} invitación de propietario a {invitation.Email} para {company.Slug}");
+        await db.SaveChangesAsync(ct);
+        await quotaTx.CommitAsync(ct);
+
+        var expires = invitation.ExpiresAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+        var role = Identity.RoleNames.Spanish(invitation.Role);
+        await email.SendAsync(new EmailMessage(invitation.Email, $"Configura tu espacio de {company.Name} en Nexo Gestión",
+            $"{company.Name} ya tiene su espacio en Nexo Gestión",
+            [$"Se creó el espacio de trabajo de {company.Name} y te invitamos como {role.ToLowerInvariant()} para que lo configures.",
+             "Crea tu contraseña y empieza a registrar el logo, las sucursales, las bodegas y a tu equipo."])
+        {
+            Preheader = $"Tu invitación vence el {expires}.",
+            Greeting = $"Hola, {invitation.FullName}:",
+            ActionText = "Configurar mi contraseña",
+            ActionUrl = links.Invitation(token),
+            Details = [new EmailDetail("Empresa", company.Name), new EmailDetail("Correo de acceso", invitation.Email),
+                new EmailDetail("Rol", role), new EmailDetail("Vence", $"{expires} (hora de Ecuador)")],
+            Note = invitation.Message,
+            Footnote = "El enlace es personal y de un solo uso. Si no esperabas esta invitación, ignora este correo.",
+        }, ct);
+
+        return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
+    }
+}
+
+internal sealed class RevokeOwnerInvitationHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IInvitationQuotaLock quotaLock)
+    : IHandler<RevokeOwnerInvitationCommand, Done>
+{
+    public async Task<Result<Done>> Handle(RevokeOwnerInvitationCommand c, CancellationToken ct)
+    {
+        await using var quotaTx = await quotaLock.AcquireAsync(db, c.CompanyId, ct);
+        var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.CompanyId, ct);
+        if (company is null) return PlatformShared.CompanyNotFound;
+        var invitation = await db.Invitations
+            .Where(i => i.CompanyId == company.Id && i.Kind == InvitationKind.Owner &&
+                        (i.Status == InvitationStatus.Pending || i.Status == InvitationStatus.Expired))
+            .OrderByDescending(i => i.SentAt).FirstOrDefaultAsync(ct);
+        if (invitation is null) return Error.NotFound("invitation.not_found", "No hay una invitación pendiente para revocar.");
+        var now = clock.GetUtcNow();
+        var result = invitation.Revoke(now);
+        if (result.IsFailure) return result.Error!;
+        db.Audit(user, now, AuditCategory.Suspension, company.Id, "invitation.revoked", $"Revocó la invitación de propietario de {company.Slug}");
+        await db.SaveChangesAsync(ct);
+        await quotaTx.CommitAsync(ct);
+        return new Done();
+    }
+}
+
+internal sealed class ListAuditHandler(ISystemDbContext db) : IHandler<ListAuditQuery, IReadOnlyList<AuditEntryDto>>
+{
+    public async Task<Result<IReadOnlyList<AuditEntryDto>>> Handle(ListAuditQuery q, CancellationToken ct)
+    {
+        var query = db.AuditLogs.Where(a => a.Scope == AuditScope.Platform);
+        if (q.Category is { } category) query = query.Where(a => a.Category == category);
+        if (q.CompanyId is { } companyId) query = query.Where(a => a.CompanyId == companyId);
+        if (!string.IsNullOrWhiteSpace(q.Search))
+        {
+            var term = q.Search.Trim().ToLower();
+            query = query.Where(a => a.Description.ToLower().Contains(term) || a.UserName.ToLower().Contains(term));
+        }
+        return Result.Success(await PlatformShared.AuditAsync(db, query, Math.Clamp(q.Take, 1, 500), ct));
+    }
+}

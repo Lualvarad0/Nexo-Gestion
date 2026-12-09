@@ -22,6 +22,7 @@ builder.Services.AddScoped<Nexo.Application.Search.GlobalSearch>();
 builder.Services.AddScoped<Nexo.Application.Support.TicketService>();
 builder.Services.AddScoped<Nexo.Application.Support.IAgentesSoporte, SupportAgents>();
 builder.Services.AddScoped<SupportEvents>();
+builder.Services.AddScoped<Nexo.Api.Identity.ProfileAlertEmail>();
 builder.Services.AddSignalR();
 builder.Services.AddHttpClient<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.WhatsAppProfilePhoneSender>(http =>
     http.Timeout = TimeSpan.FromSeconds(12));
@@ -127,6 +128,7 @@ app.Use(async (context, next) =>
 app.UseSerilogRequestLogging();
 app.UseCors();
 app.UseAuthentication();
+app.UseMiddleware<Nexo.Api.Modules.InventoryCountAccess>();
 app.UseAuthorization();
 app.UseRateLimiter();
 

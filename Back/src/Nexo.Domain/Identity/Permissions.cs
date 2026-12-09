@@ -102,6 +102,30 @@ public static class RolePermissions
             .Where(a => a != PermissionAction.None && Has(role, m, a))
             .Select(a => $"{m}.{a}"))];
 
+    public static IReadOnlyList<string> EditableExceptions { get; } =
+        [.. Enum.GetValues<Module>().Where(m => m is Module.Service or Module.Inventory or Module.Tools or Module.Customers
+            or Module.Sales or Module.CustomerOrders or Module.Purchases or Module.Calendar or Module.Reports)
+            .SelectMany(m => Enum.GetValues<PermissionAction>().Where(a => a is not (PermissionAction.None or PermissionAction.VerSecretosEquipo))
+                .Select(a => $"{m}.{a}"))];
+
+    public static IReadOnlyList<string> Effective(CompanyRole role, IReadOnlyDictionary<string, bool>? exceptions)
+    {
+        var result = Flatten(role).ToHashSet();
+        if (exceptions is null) return Flatten(role);
+        foreach (var (permission, allowed) in exceptions)
+        {
+            if (!EditableExceptions.Contains(permission)) continue;
+            if (allowed) result.Add(permission);
+            else result.Remove(permission);
+        }
+        foreach (var module in Enum.GetValues<Module>())
+        {
+            if (exceptions.GetValueOrDefault($"{module}.View", true) == false)
+                result.RemoveWhere(permission => permission.StartsWith($"{module}.", StringComparison.Ordinal));
+        }
+        return result.Order(StringComparer.Ordinal).ToArray();
+    }
+
     public static IReadOnlyList<string> FlattenSupport() =>
         [.. Enum.GetValues<Module>().Select(m => $"{m}.{PermissionAction.View}")];
 

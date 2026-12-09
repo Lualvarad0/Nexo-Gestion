@@ -1,0 +1,77 @@
+# Nexo Gestión: PostgreSQL 18 + API (.NET 10) + web (Angular servido por nginx).
+# Los secretos se leen de .env (copia .env.example; .env no se versiona).
+name: nexo-gestion
+
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: nexo
+      POSTGRES_USER: nexo_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexo_owner -d nexo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: Back/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Nexo: Host=db;Port=5432;Database=nexo;Username=nexo_owner;Password=${POSTGRES_PASSWORD}
+      Database__AppRolePassword: ${NEXO_APP_DB_PASSWORD:?Define NEXO_APP_DB_PASSWORD en .env}
+      Database__MigrateOnStartup: "true"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Define JWT_SIGNING_KEY en .env (32+ caracteres)}
+      Seed__Enabled: ${SEED_ENABLED:-false}
+      PlatformBootstrap__Enabled: ${PLATFORM_BOOTSTRAP_ENABLED:-false}
+      PlatformBootstrap__Password: ${PLATFORM_BOOTSTRAP_PASSWORD:-}
+      RateLimiting__LoginPerMinute: ${LOGIN_RATE_LIMIT:-10}
+      Seed__Password: ${SEED_PASSWORD:-}
+      App__PublicUrl: ${PUBLIC_URL:-http://localhost:8080}
+      DataProtection__KeysPath: /keys
+      # Correo: por defecto se envía a Mailpit (bandeja de prueba en http://localhost:8025).
+      # En producción define EMAIL_HOST, EMAIL_PORT, EMAIL_SECURITY, EMAIL_USER, EMAIL_PASSWORD y EMAIL_FROM del proveedor.
+      Email__Mode: Smtp
+      Email__Host: ${EMAIL_HOST:-mailpit}
+      Email__Port: ${EMAIL_PORT:-1025}
+      Email__Security: ${EMAIL_SECURITY:-None}
+      Email__UserName: ${EMAIL_USER:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM:-no-responder@nexogestion.app}
+      # Dominios aceptados sin consultar DNS al validar correos (solo pruebas, p. ej. ejemplo.test). Vacío en producción.
+      EmailVerification__TrustedDomains: ${EMAIL_TRUSTED_DOMAINS:-}
+      Https__Redirect: ${HTTPS_REDIRECT:-false}
+    volumes:
+      - api-keys:/keys
+
+  # Bandeja de correo de prueba: recibe todos los correos y los muestra en http://localhost:8025 (no los entrega).
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+  web:
+    build:
+      context: .
+      dockerfile: Front/Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  db-data:
+  api-keys:

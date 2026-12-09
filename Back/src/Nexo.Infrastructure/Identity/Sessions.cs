@@ -32,8 +32,9 @@ internal sealed class SessionIssuer(
         user.LastLoginAt = now;
         await db.SaveChangesAsync(ct);
 
-        var (access, expires) = accessTokens.Create(user, session, role);
-        return new AuthResult(access, expires, refresh, session.ExpiresAt, await DescribeAsync(user, session, ct));
+        var description = await DescribeAsync(user, session, ct);
+        var (access, expires) = accessTokens.Create(user, session, role, description.Permissions);
+        return new AuthResult(access, expires, refresh, session.ExpiresAt, description);
     }
 
     /// <summary>Nuevo access token para una sesión existente (rotación, cambio de empresa o reintento).</summary>
@@ -43,8 +44,9 @@ internal sealed class SessionIssuer(
         if (session.CompanyId is { } id && session.SupportGrantId is null)
             role = await db.Memberships.Where(m => m.CompanyId == id && m.UserId == user.Id).Select(m => (CompanyRole?)m.Role)
                 .FirstOrDefaultAsync(ct);
-        var (access, expires) = accessTokens.Create(user, session, role);
-        return new AuthResult(access, expires, newRefreshToken, session.ExpiresAt, await DescribeAsync(user, session, ct));
+        var description = await DescribeAsync(user, session, ct);
+        var (access, expires) = accessTokens.Create(user, session, role, description.Permissions);
+        return new AuthResult(access, expires, newRefreshToken, session.ExpiresAt, description);
     }
 
     public async Task<SessionDto> DescribeAsync(AppUser user, UserSession session, CancellationToken ct)
@@ -55,7 +57,7 @@ internal sealed class SessionIssuer(
         var companies = await db.Companies.AsNoTracking().Where(c => companyIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
 
         var workspaces = memberships
-            .Where(m => companies.ContainsKey(m.CompanyId) && companies[m.CompanyId].Status != CompanyStatus.Pending)
+            .Where(m => companies.ContainsKey(m.CompanyId) && companies[m.CompanyId].Status is not (CompanyStatus.Pending or CompanyStatus.Archived))
             .Select(m =>
             {
                 var c = companies[m.CompanyId];
@@ -78,15 +80,18 @@ internal sealed class SessionIssuer(
             }
             else if (memberships.FirstOrDefault(m => m.CompanyId == companyId) is { } membership)
             {
-                permissions = [.. RolePermissions.Flatten(membership.Role).Where(p => !company.DisabledModules.Contains(p.Split('.')[0]))];
+                permissions = [.. RolePermissions.Effective(membership.Role, company.ReadTechnicalPreferences().MemberPermissionOverrides?.GetValueOrDefault(user.Id)).Where(p => !company.DisabledModules.Contains(p.Split('.')[0]))];
                 current = new CurrentWorkspace(company.Id, company.Name, company.Slug, company.LogoInitials, company.LogoBackground,
                     membership.Role, RoleNames.Spanish(membership.Role), company.CardSurchargePercent, company.TimeZone, company.Currency);
             }
         }
 
+        var localDay = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(clock.GetUtcNow(), "America/Guayaquil").DateTime);
+        var countOnly = session.CompanyId is { } id && session.SupportGrantId is null &&
+            await db.InventoryCounts.AnyAsync(c => c.CompanyId == id && c.CounterUserId == user.Id && c.ScheduledFor == localDay && c.Status != Nexo.Domain.Inventory.CountStatus.Cancelled, ct);
         return new SessionDto(
             new SessionUser(user.Id, user.FullName, user.Email ?? "", user.Initials, user.IsPlatformAdmin, user.TwoFactorEnabled, user.ProfilePhoto),
-            workspaces, current, permissions, support);
+            workspaces, current, permissions, support, countOnly);
     }
 
     /// <summary>Comprueba que la sesión sigue pudiendo operar en su empresa (membresía activa y empresa activa, o soporte vigente).</summary>
@@ -97,7 +102,8 @@ internal sealed class SessionIssuer(
         if (session.SupportGrantId is { } grantId)
         {
             var grant = await db.SupportGrants.AsNoTracking().FirstOrDefaultAsync(g => g.Id == grantId, ct);
-            return grant is not null && grant.IsActive(now)
+            return grant is not null && grant.IsActive(now) &&
+                await db.Companies.AnyAsync(c => c.Id == companyId && c.Status != CompanyStatus.Archived, ct)
                 ? null
                 : Error.Unauthorized("support.expired", "El acceso de soporte terminó.");
         }
@@ -122,7 +128,8 @@ public sealed class SessionValidator(ISystemDbContext db, TimeProvider clock)
         if (companyId is null) return true;
 
         if (session.SupportGrantId is { } grantId)
-            return await db.SupportGrants.AnyAsync(g => g.Id == grantId && g.EndedAt == null && g.ExpiresAt > clock.GetUtcNow(), ct);
+            return await db.SupportGrants.AnyAsync(g => g.Id == grantId && g.EndedAt == null && g.ExpiresAt > clock.GetUtcNow(), ct) &&
+                await db.Companies.AnyAsync(c => c.Id == companyId && c.Status != CompanyStatus.Archived, ct);
 
         return await db.Memberships.AnyAsync(m => m.CompanyId == companyId && m.UserId == session.UserId &&
                                                    m.Status == MembershipStatus.Active, ct) &&

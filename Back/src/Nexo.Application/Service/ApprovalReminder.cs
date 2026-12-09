@@ -1,0 +1,47 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Nexo.Application.Common;
+using Nexo.Domain.Common;
+using Nexo.Domain.Service;
+
+namespace Nexo.Application.Service;
+
+public sealed record SendApprovalReminderCommand(Guid OrderId);
+
+internal sealed class SendApprovalReminderHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user,
+    IEmailSender email, TimeProvider clock) : IHandler<SendApprovalReminderCommand, Done>
+{
+    public async Task<Result<Done>> Handle(SendApprovalReminderCommand request, CancellationToken ct)
+    {
+        if (tenant.CompanyId is not { } companyId || user.UserId is not { } actor) return Guard.NoCompany;
+        var order = await db.ServiceOrders.SingleOrDefaultAsync(o => o.Id == request.OrderId, ct);
+        if (order is null) return ServiceShared.NotFound;
+        if (order.Status != ServiceOrderStatus.PendingApproval)
+            return Error.Conflict("service.approval_status", "La orden debe estar esperando aprobación.");
+        var customer = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).SingleOrDefaultAsync(c => c.Id == order.CustomerId, ct);
+        if (customer is null || string.IsNullOrWhiteSpace(customer.Email))
+            return Error.Validation("service.customer_email", "El cliente no tiene un correo registrado.");
+        var company = await db.Companies.SingleAsync(c => c.Id == companyId, ct);
+        try
+        {
+            await email.SendAsync(new EmailMessage(customer.Email, $"Presupuesto pendiente de aprobación · {order.Code}",
+                "Confirma el presupuesto de tu equipo",
+                [$"Hola, {customer.Name}. El presupuesto de la orden {order.Code} sigue pendiente de tu aprobación.",
+                 "Comunícate con nosotros para confirmar si deseas continuar con el servicio."])
+            {
+                Brand = new EmailBrand(company.Name, company.LogoInitials, company.LogoBackground)
+                {
+                    Logo = company.LogoImage, LogoContentType = company.LogoContentType,
+                },
+                Footnote = string.Join(" · ", new[] { company.Address, company.City, company.Phone }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                PropagateFailure = true,
+            }, ct);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return Error.Conflict("service.reminder_failed", "No pudimos enviar el recordatorio por correo.");
+        }
+        return await ServiceShared.SaveAsync(db, order.AddNote("Recordatorio de aprobación enviado por correo.", actor,
+            clock.GetUtcNow()), ct);
+    }
+}
+

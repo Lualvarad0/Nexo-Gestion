@@ -139,7 +139,7 @@ public sealed class StockMovement : Entity, ITenantEntity
     };
 }
 
-public enum CountStatus { Counting, InReview, Approved }
+public enum CountStatus { Counting, InReview, Approved, Scheduled, Cancelled }
 
 /// <summary>Toma de inventario físico de una ubicación. Las diferencias se ajustan solo al aprobarla.</summary>
 public sealed class InventoryCount : TenantEntity
@@ -153,6 +153,7 @@ public sealed class InventoryCount : TenantEntity
     public Guid CounterUserId { get; private set; }
     public bool Blind { get; private set; }
     public CountStatus Status { get; private set; } = CountStatus.Counting;
+    public DateOnly? ScheduledFor { get; private set; }
     public DateTimeOffset StartedAt { get; private set; }
     public Guid StartedByUserId { get; private set; }
     public DateTimeOffset? ReviewedAt { get; private set; }
@@ -181,6 +182,25 @@ public sealed class InventoryCount : TenantEntity
         return count;
     }
 
+    public void Schedule(DateOnly date)
+    {
+        ScheduledFor = date;
+        Status = CountStatus.Scheduled;
+    }
+
+    public void BeginScheduled(IEnumerable<(Guid ProductId, decimal Expected)> lines, DateTimeOffset now)
+    {
+        foreach (var (productId, expected) in lines)
+            _lines.Add(new InventoryCountLine(CompanyId, productId, expected));
+        StartedAt = now;
+        Status = CountStatus.Counting;
+    }
+
+    public void CancelScheduled()
+    {
+        Status = CountStatus.Cancelled;
+    }
+
     public Result SetCounted(Guid productId, decimal? counted, string? explanation)
     {
         if (Status != CountStatus.Counting) return Error.Conflict("count.closed", "La toma ya se envió a revisión.");
@@ -207,6 +227,8 @@ public sealed class InventoryCount : TenantEntity
     public Result Approve(Guid by, DateTimeOffset now)
     {
         if (Status != CountStatus.InReview) return Error.Conflict("count.not_in_review", "La toma debe estar en revisión para aprobarla.");
+        if (ScheduledFor.HasValue && (by == CounterUserId || by == ReviewedByUserId))
+            return Error.Forbidden("count.separation", "El conteo programado debe aprobarlo otra persona.");
         Status = CountStatus.Approved;
         ApprovedAt = now;
         ApprovedByUserId = by;

@@ -114,7 +114,7 @@ internal static class VisitShared
 
     /// <summary>La persona asignada actúa sobre su visita; el resto necesita «Editar» en Visitas.</summary>
     public static bool CanAct(ICurrentUser user, Visit v) =>
-        user.UserId == v.AssignedUserId || (user.Role is { } role && RolePermissions.Has(role, Module.Visits, PermissionAction.Edit));
+        user.UserId == v.AssignedUserId || (user.HasPermission(Module.Visits, PermissionAction.Edit));
 
     public static string Spanish(VisitStatus s) => s switch
     {
@@ -173,7 +173,7 @@ internal sealed class GetVisitHandler(IAppDbContext db, IUserDirectory users, IC
     {
         var visit = await db.Visits.AsNoTracking().WithDetails().FirstOrDefaultAsync(v => v.Id == q.Id, ct);
         if (visit is null) return VisitShared.NotFound;
-        var canView = VisitShared.CanAct(user, visit) || (user.Role is { } role && RolePermissions.Has(role, Module.Visits, PermissionAction.View));
+        var canView = VisitShared.CanAct(user, visit) || (user.HasPermission(Module.Visits, PermissionAction.View));
         if (!canView) return VisitShared.NotFound;
         return (await VisitShared.ToDtosAsync(db, users, user, [visit], ct))[0];
     }

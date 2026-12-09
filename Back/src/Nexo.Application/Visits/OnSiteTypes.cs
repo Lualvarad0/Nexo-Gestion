@@ -38,7 +38,7 @@ public sealed partial class FieldVisits
 
     public async Task<Result<IReadOnlyList<OnSiteTypeRow>>> OnSiteTypes(CancellationToken ct)
     {
-        if (!Active || user.Role is not { } role || !RolePermissions.Has(role, Module.Service, PermissionAction.Create)) return Forbidden;
+        if (!Active || !user.HasPermission(Module.Service, PermissionAction.Create)) return Forbidden;
         var types = await ReadOnSiteTypes(ct);
         var codes = types.SelectMany(t => new[] { t.Codigo, t.Nombre }).ToArray();
         var recipes = await db.ServiceRecipes.AsNoTracking().Include(r => r.Lines).Where(r => codes.Contains(r.ServiceType)).ToListAsync(ct);

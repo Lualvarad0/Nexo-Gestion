@@ -1,0 +1,34 @@
+# Dependencias y compilaciones
+node_modules/
+dist/
+.angular/
+coverage/
+bin/
+obj/
+TestResults/
+*.log
+*.tsbuildinfo
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Configuración local y secretos (nunca al repositorio)
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+**/src/environments/environment.local.ts
+keys/
+*.pfx
+*.p12
+
+# Sistema
+.DS_Store
+Thumbs.db
+.keys/
+playwright-report/
+test-results/
