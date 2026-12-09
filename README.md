@@ -1,143 +1,232 @@
-# Nexo Gestión
+<div align="center">
+  <img src="Front/public/icons/nexo-mark.svg" width="72" alt="Logo de Nexo Gestión" />
+  <h1>Nexo Gestión</h1>
+  <p>Una plataforma para organizar la operación, el inventario y el servicio de tu empresa.</p>
+  <p>
+    <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white" />
+    <img alt="Angular 22" src="https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white" />
+    <img alt="PostgreSQL 18" src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" />
+    <img alt="PWA" src="https://img.shields.io/badge/PWA-lista-5A0FC8?logo=pwa&logoColor=white" />
+  </p>
+</div>
 
-Plataforma web multiempresa para administrar inventario, ventas, clientes, compras, pedidos, servicio técnico,
-herramientas, visitas, reuniones y reportes. Cada empresa trabaja en un espacio aislado.
+Nexo Gestión es una aplicación web multiempresa. Cada empresa trabaja en un espacio separado y administra sus actividades según los permisos de su equipo.
 
-Esta es la **Fase 0**: la base técnica completa, el área del **superadministrador**, el área del **técnico**
-(servicio técnico y herramientas) y el módulo de ejemplo **Catálogo de productos**.
+## Contenido
 
-## Tecnología y versiones
+- [Qué incluye](#qué-incluye)
+- [Tecnologías](#tecnologías)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Inicio rápido con Docker](#inicio-rápido-con-docker)
+- [Desarrollo local](#desarrollo-local)
+- [Pruebas](#pruebas)
+- [Producción](#producción)
+- [Seguridad](#seguridad)
+- [Documentación](#documentación)
 
-| Parte | Versión |
+## Qué incluye
+
+| Área | Funciones |
 | --- | --- |
-| .NET SDK / runtime | 10.0.404 / 10.0.15 (LTS) |
-| EF Core + Npgsql | 10.0.15 + 10.0.4 |
-| PostgreSQL | 18.7 |
-| Angular / CDK | 22.3.2 / 22.3.0 |
-| Node.js | 26.14.0 (`.nvmrc`) |
-| Tailwind CSS | 4.3.5 |
+| Plataforma | Administración de empresas, planes, invitaciones y soporte global |
+| Operación | Clientes, ventas, compras, pedidos e inventario |
+| Servicio técnico | Recepción de equipos, órdenes, presupuestos, entregas y visitas en sitio |
+| Equipo | Usuarios, roles, permisos, sucursales y equipos de trabajo |
+| Seguimiento | Calendario, notificaciones, auditoría, soporte e informes |
 
-Todas las versiones están fijadas: NuGet con Central Package Management (`Directory.Packages.props`) y npm con
-versiones exactas. La compilación falla si un paquete tiene una vulnerabilidad conocida (`NuGetAudit` +
-`TreatWarningsAsErrors`); `npm audit` reporta 0 vulnerabilidades. No se usan paquetes con licencia comercial
-(MediatR, AutoMapper, MassTransit): los casos de uso son clases `IHandler` propias y el mapeo es manual.
+## Tecnologías
 
-## Estructura
+| Aplicación | Tecnologías |
+| --- | --- |
+| Frontend | Angular 22, TypeScript, signals, Tailwind CSS, Lucide, Angular CDK y PWA |
+| Backend | .NET 10, ASP.NET Core Minimal APIs, Entity Framework Core e Identity |
+| Datos | PostgreSQL 18, migraciones EF Core y Row Level Security |
+| Entorno local | Docker Compose, nginx y Mailpit |
 
+Versiones fijadas del proyecto: .NET SDK `10.0.404`, Node.js `26.14.0` y PostgreSQL `18.7`.
+
+## Estructura del proyecto
+
+```text
+Back/
+  src/
+    Nexo.Api/             API HTTP
+    Nexo.Application/     Casos de uso y validaciones
+    Nexo.Domain/          Entidades y reglas de negocio
+    Nexo.Infrastructure/  PostgreSQL, Identity, migraciones y servicios
+  tests/                  Pruebas de dominio, aplicación e integración
+Front/
+  src/                    Aplicación Angular
+  e2e/                    Pruebas de extremo a extremo
+docs/                     Arquitectura y notas técnicas
+Prototipo/                Maquetas HTML de referencia
+docker-compose.yml        Servicios para desarrollo y despliegue
 ```
-Back/                 Solución .NET (NexoGestion.sln)
-  src/Nexo.Domain           Entidades y reglas (sin dependencias)
-  src/Nexo.Application      Casos de uso por módulo: Platform, Identity, Catalog, Service, Tools
-  src/Nexo.Infrastructure   EF Core, RLS, Identity, tokens, Hangfire, datos de ejemplo
-  src/Nexo.Api              Minimal API /api/v1
-  tests/                    xUnit: dominio, aplicación e integración (Testcontainers + PostgreSQL 18)
-Front/                Angular 22 (standalone, signals, zoneless, OnPush, Tailwind 4, Lucide, CDK, PWA)
-docs/                 Decisiones de arquitectura
-docker-compose.yml    PostgreSQL + API + web
+
+## Inicio rápido con Docker
+
+### Requisitos
+
+- Docker Desktop con Docker Compose.
+- Git para clonar el repositorio.
+
+### 1. Clonar el repositorio
+
+```powershell
+git clone https://github.com/Lualvarad0/Nexo-Gestion.git
+cd Nexo-Gestion
+```
+
+### 2. Preparar la configuración
+
+En PowerShell, desde la raíz del repositorio:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Abre `.env` y define, como mínimo, `POSTGRES_PASSWORD`, `NEXO_APP_DB_PASSWORD` y `JWT_SIGNING_KEY`. Usa valores aleatorios distintos; la clave JWT debe tener al menos 32 caracteres.
+
+Para cargar empresas y usuarios de demostración en una instalación local, activa también:
+
+```dotenv
+SEED_ENABLED=true
+SEED_PASSWORD=una-clave-local-para-los-usuarios-de-demostracion
+```
+
+El archivo `.env` está excluido de Git. No publiques sus valores.
+
+### 3. Iniciar la aplicación
+
+```powershell
+docker compose up -d --build
+```
+
+Cuando los servicios estén listos:
+
+| Servicio | Dirección |
+| --- | --- |
+| Nexo Gestión | <http://localhost:8080> |
+| Bandeja local de correos (Mailpit) | <http://localhost:8025> |
+| PostgreSQL desde el equipo | `localhost:5433` |
+
+Mailpit recibe los correos de prueba y no los entrega a destinatarios reales.
+
+Para ver los registros de la API:
+
+```powershell
+docker compose logs -f api
+```
+
+Para detener los servicios sin borrar la base de datos:
+
+```powershell
+docker compose down
 ```
 
 ## Desarrollo local
 
-Requisitos: .NET SDK 10.0.404, Node 26.14.0 y Docker.
+El entorno local ejecuta PostgreSQL y Mailpit en Docker, y el backend y frontend desde sus herramientas de desarrollo.
 
-1. Copia `.env.example` como `.env` y completa los valores (contraseñas largas y aleatorias).
-2. Levanta la base de datos (queda en el puerto 5433 de tu equipo):
+### 1. Iniciar PostgreSQL y Mailpit
 
-   ```powershell
-   docker compose up -d db
-   ```
+Completa primero las variables requeridas en `.env` y ejecuta:
 
-3. Configura los secretos de la API con user-secrets (nunca en el repositorio):
+```powershell
+docker compose up -d db mailpit
+```
 
-   ```powershell
-   cd Back/src/Nexo.Api
-   dotnet user-secrets set "ConnectionStrings:Nexo" "Host=localhost;Port=5433;Database=nexo;Username=nexo_owner;Password=<POSTGRES_PASSWORD>"
-   dotnet user-secrets set "Database:AppRolePassword" "<NEXO_APP_DB_PASSWORD>"
-   dotnet user-secrets set "Jwt:SigningKey" "<clave de 32+ caracteres>"
-   dotnet user-secrets set "Seed:Password" "<contraseña de los usuarios de ejemplo>"
-   ```
+### 2. Configurar secretos para la API
 
-4. API en http://localhost:5080 (aplica migraciones y carga los datos de ejemplo en Development):
+Los siguientes comandos guardan secretos en el almacén local de .NET, fuera del repositorio:
 
-   ```powershell
-   dotnet run --project Back/src/Nexo.Api --launch-profile http
-   ```
+```powershell
+cd Back/src/Nexo.Api
+dotnet user-secrets set "ConnectionStrings:Nexo" "Host=localhost;Port=5433;Database=nexo;Username=nexo_owner;Password=<POSTGRES_PASSWORD>"
+dotnet user-secrets set "Database:AppRolePassword" "<NEXO_APP_DB_PASSWORD>"
+dotnet user-secrets set "Jwt:SigningKey" "<JWT_SIGNING_KEY>"
+dotnet user-secrets set "Seed:Password" "<CLAVE_LOCAL_DE_DEMO>"
+```
 
-5. Web en http://localhost:4200 (el proxy envía `/api` a la API):
+### 3. Ejecutar el backend
 
-   ```powershell
-   cd Front; npm ci; npm start
-   ```
+Desde la raíz del repositorio:
 
-La documentación de la API (Scalar) está en http://localhost:5080/scalar/v1 solo en Development.
+```powershell
+dotnet run --project Back/src/Nexo.Api --launch-profile http
+```
 
-### Usuarios de ejemplo
+La API queda en <http://localhost:5080>. En Development, aplica migraciones, carga datos de demostración y habilita Scalar en <http://localhost:5080/scalar/v1>.
 
-Todos usan la contraseña definida en `Seed:Password`.
+### 4. Ejecutar el frontend
 
-| Usuario | Rol |
-| --- | --- |
-| andres@nexogestion.app | Superadministrador |
-| carla.mendoza@tecnosur.ec | Gerente general en TecnoSur y Supervisora en Climatec Andina |
-| mvelez@tecnosur.ec | Técnico en TecnoSur |
-| hmendoza@tecnosur.ec | Propietario de TecnoSur |
-| jparedes@climatec.ec | Propietario de Climatec Andina |
+En otra terminal:
 
-El resto del equipo del prototipo también está cargado (ventas, inventario, personal de campo, consulta).
+```powershell
+cd Front
+npm ci
+npm start
+```
 
-## Comprobaciones
+Abre <http://localhost:4200>. El proxy de desarrollo conecta la web con la API local.
+
+## Pruebas
+
+Desde la raíz del repositorio, compila y ejecuta las pruebas de .NET:
 
 ```powershell
 dotnet build Back/NexoGestion.sln
 dotnet test --solution Back/NexoGestion.sln
-cd Front; npm run build; npm test -- --watch=false; npm run lint
 ```
 
-Pruebas de punta a punta con Playwright contra la versión publicada (por defecto el stack de Docker en
-http://localhost:8080; cambia la dirección con `E2E_BASE_URL`). Toman la contraseña de `SEED_PASSWORD` en `.env`.
-Para correrlas sube el límite de intentos de inicio de sesión con `LOGIN_RATE_LIMIT=300` en tu `.env` local:
+Para el frontend:
 
 ```powershell
-cd Front; npx playwright install chromium; npm run e2e
+cd Front
+npm ci
+npm run build
+npm run lint
+npm test -- --watch=false
 ```
 
-Las pruebas de integración levantan PostgreSQL 18 en un contenedor, aplican las migraciones (incluida RLS) y prueban,
-entre otros, que la empresa A no puede leer ni escribir datos de la empresa B aun sin los filtros de EF.
+Las pruebas e2e usan Playwright y necesitan que la aplicación esté en ejecución. Para ejecutarlas:
+
+```powershell
+npx playwright install chromium
+npm run e2e
+```
 
 ## Producción
 
-`docker compose up -d --build` publica la web en http://localhost:8080; nginx sirve Angular y envía `/api` a la API en
-el mismo dominio. Define `PUBLIC_URL` con la dirección real (se usa en los enlaces de los correos) y monta un volumen
-persistente para las claves de DataProtection (`/keys`).
+El stack de Docker publica la web en el puerto `8080`; nginx enruta las solicitudes de API al backend. En producción:
 
-## Correos
+1. Configura TLS en el proxy o balanceador y establece `PUBLIC_URL` con el dominio HTTPS real.
+2. Configura un proveedor SMTP con `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURITY`, `EMAIL_USER`, `EMAIL_PASSWORD` y `EMAIL_FROM`.
+3. Conserva los volúmenes `db-data` y `api-keys`; contienen la base de datos y las claves persistentes de ASP.NET Data Protection.
+4. Mantén `SEED_ENABLED=false`.
 
-Los correos (invitaciones, suspensiones, accesos de soporte) usan una plantilla HTML con la marca y una versión de texto
-plano. En Docker se envían a **Mailpit**, una bandeja de prueba que no entrega a nadie: ábrela en http://localhost:8025.
+### Crear el primer superadministrador
 
-Para enviarlos de verdad, define en `.env` los datos SMTP del proveedor que elijas (por ejemplo Amazon SES, Resend,
-Brevo o el correo de Microsoft 365/Google Workspace): `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURITY` (`StartTls` para el
-puerto 587 o `SslOnConnect` para 465), `EMAIL_USER`, `EMAIL_PASSWORD` y `EMAIL_FROM`. Fuera de Docker, configura la
-sección `Email` con user-secrets. Si el envío falla, la operación no se pierde: se registra el error y la invitación se
-puede reenviar.
+Para una base nueva, define temporalmente `PLATFORM_BOOTSTRAP_ENABLED=true` y proporciona `PLATFORM_BOOTSTRAP_PASSWORD` mediante el gestor de secretos del entorno. La contraseña debe ser única, tener entre 20 y 128 caracteres e incluir mayúsculas, minúsculas, números y símbolos.
 
-## Seguridad en breve
+El proceso crea `cornestonedevelopment@gmail.com` solo cuando no existe ya un superadministrador. Después del primer ingreso:
 
-- **Aislamiento por empresa**: filtro global de EF por `company_id` y, debajo, Row Level Security de PostgreSQL
-  forzada. La API opera con el rol `nexo_app` (sin privilegios ni BYPASSRLS), que no puede leer cuentas ni sesiones.
-- **Sesiones**: access token de 15 minutos y refresh token opaco que rota en cada uso y se guarda solo como hash.
-  Reutilizar un refresh token ya rotado cierra la sesión. La web lo recibe en una cookie HttpOnly; la app móvil
-  (`X-Client-Type: mobile`) en el cuerpo. Cerrar sesión o suspender una empresa revoca los tokens al instante.
-- **Permisos**: módulo × acción (Ver, Crear, Editar, Aprobar, Eliminar, Exportar) según la matriz del prototipo.
-  El menú solo muestra módulos con «Ver» y la API valida cada llamada.
-- **Superadministrador**: gestiona cuentas y espacios, sin acceso a datos operativos. El acceso de soporte exige motivo,
-  dura 30 min, 1 h o 2 h, es de solo lectura, se notifica al propietario y queda en la auditoría.
-- Bloqueo de cuenta tras 5 intentos, 2FA TOTP preparado, límite de intentos en el login, CORS restringido y cabeceras
-  de seguridad.
+1. Activa la verificación en dos pasos en **Mi perfil → Seguridad**.
+2. Retira el secreto de la configuración del servidor.
+3. Vuelve a establecer `PLATFORM_BOOTSTRAP_ENABLED=false`.
 
+El alta inicial no convierte cuentas existentes en superadministradoras ni cambia sus contraseñas.
 
-## Primer superadministrador en producción
+## Seguridad
 
-Despliega con una base nueva, HTTPS y `SEED_ENABLED=false`. Activa `PLATFORM_BOOTSTRAP_ENABLED=true` y entrega `PLATFORM_BOOTSTRAP_PASSWORD` mediante el gestor de secretos del despliegue. Genera una contraseña única de al menos 20 caracteres con mayúsculas, minúsculas, números y símbolos. El arranque crea el superadministrador `cornestonedevelopment@gmail.com` si todavía no hay uno. El alta inicial no cambia contraseñas ni convierte cuentas existentes en administradores.
+- Los datos se filtran por empresa y PostgreSQL aplica Row Level Security.
+- Los permisos se validan en la API; ocultar una opción en la interfaz no concede ni revoca permisos.
+- Los refresh tokens se rotan y se almacenan como hash.
+- Configura secretos con `.env` en local o con el gestor de secretos de la plataforma en producción. No los guardes en el repositorio.
 
-Ingresa a Nexo, activa la verificación en dos pasos en **Mi perfil → Seguridad** y retira `PLATFORM_BOOTSTRAP_PASSWORD` del servicio. Vuelve a desplegar con `PLATFORM_BOOTSTRAP_ENABLED=false`. Si restauras una base que ya tiene superadministradores, conserva sus accesos y resuelve el cambio de titularidad antes de usarla en producción.
+## Documentación
+
+- [Arquitectura](docs/arquitectura.md)
+- [Tablero de servicio técnico](docs/tablero-servicio-tecnico.md)
+- [Script de actualización del estado de órdenes](docs/backfill-service-state.sql)
+- [Maquetas de referencia](Prototipo/)
