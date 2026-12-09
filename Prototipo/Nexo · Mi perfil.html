@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexo · Mi perfil</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+/* VOICE: producto real de Nexo Gestión, sobrio, operativo y con color por tipo de dato
+   IDEA: consola de trabajo diaria del técnico
+   PICTURE: la app completa: sidebar adaptable + panel 2x2 de cards iguales
+   COLOUR and TYPE: navy #0f1a36 + azul #2563eb; cada card con su tono (azul, ámbar, violeta, verde, rosa, teal); Inter
+   LAYOUT: sidebar 100vh, KPIs en fila, cuatro paneles 2x2 que llenan el alto; una columna en móvil */
+:root{color-scheme:light;--nav:#0f1a36;--nav2:#16234a;--nav3:#1c2a52;--navt:#b8c2dc;--navm:#6f7ca0;--line:#e6e9f0;--bg:#f4f6fb;--ink:#141a2b;--mut:#5d6680;--acc:#2563eb;
+--b1:#eef4ff;--b2:#d6e4ff;--b3:#2563eb;--b4:#1e3a8a;--a1:#fff6e9;--a2:#fde2b8;--a3:#d97706;--a4:#7a3d00;--v1:#f4f0ff;--v2:#e3d9ff;--v3:#7c3aed;--v4:#4c1d95;--g1:#ecfaf3;--g2:#c9efdc;--g3:#059669;--g4:#065f46;--r1:#fff1f3;--r2:#fecdd6;--r3:#e11d48;--r4:#881337;--t1:#ecfdf8;--t2:#bdeee2;--t3:#0d9488;--t4:#134e4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);overflow:hidden}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:flex;height:100vh;height:100dvh}
+.sb{position:relative;flex:none;width:240px;height:100%;background:var(--nav);color:var(--navt);display:flex;flex-direction:column;padding:12px 10px;transition:width .2s ease;z-index:20}
+.top{display:flex;align-items:center;gap:10px;padding:6px 8px 12px;border-bottom:1px solid #1f2c52;margin-bottom:4px}
+.lg{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;flex:none;background:#147a63}
+.tn{flex:1;line-height:1.2;overflow:hidden;white-space:nowrap}.tn b{display:block;color:#fff;font-weight:600}.tn span{font-size:12px;color:var(--navm)}
+.grp{font-size:11px;color:var(--navm);padding:10px 10px 3px;white-space:nowrap}
+.it{display:flex;align-items:center;gap:11px;padding:7px 10px;border-radius:8px;color:var(--navt);text-decoration:none;white-space:nowrap;position:relative;background:none;border:0;width:100%;text-align:left;font-size:14px}
+.it i{font-size:18px;flex:none}.it:hover{background:#ffffff0d}
+.it.on{background:var(--nav3);color:#fff;box-shadow:inset 3px 0 0 #4c8dff}.it.on i{color:#7fb0ff}
+.bdg{margin-left:auto;font-size:11px;padding:1px 7px;border-radius:10px;background:#5a3a12;color:#ffd79a}
+.bdg.bl{background:#1e3a8a;color:#cfe0ff}
+.tip{display:none;position:absolute;left:62px;z-index:30;background:#0b1430;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;opacity:0}
+.fill{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin-top:4px}
+.dia{background:var(--nav2);border-radius:10px;padding:10px;margin:4px 2px 4px}
+.dia .h{display:flex;justify-content:space-between;font-size:11px;color:var(--navm);margin-bottom:5px}
+.nv{color:#fff;font-weight:500;font-size:13px}.nv small{display:block;color:#8f9bbd;font-weight:400;font-size:12px}
+.st{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.st div{background:var(--nav);border-radius:8px;padding:6px 8px}.st b{display:block;color:#fff;font-size:16px;font-weight:600}.st span{font-size:11px;color:#8f9bbd}
+.rec{flex:1;min-height:0;overflow:hidden}
+.rec .it{font-size:13px;padding:5px 10px}.rec .it i{font-size:16px}.rec .it span{overflow:hidden;text-overflow:ellipsis}
+.sup{border-top:1px solid #1f2c52;padding-top:6px;margin-top:4px}
+.rep{color:#ffb4c2}.rep i{color:#ff8fa3}
+.foot{border-top:1px solid #1f2c52;padding-top:10px;margin-top:6px;display:flex;align-items:center;gap:10px;padding-left:6px}
+.av{width:30px;height:30px;border-radius:50%;background:#2a3760;color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+.foot .tn b{font-size:13px}
+.ib{background:none;border:0;color:var(--navt);padding:6px;border-radius:6px;display:grid;place-items:center}.ib:hover{background:#ffffff14}
+.hdl{position:absolute;right:-12px;top:22px;width:24px;height:24px;border-radius:50%;background:#fff;border:1px solid var(--line);color:var(--ink);display:grid;place-items:center;opacity:0;transition:opacity .15s;box-shadow:0 1px 3px #0002;z-index:25}
+.sb:hover .hdl,.hdl:focus-visible{opacity:1}
+.sep{display:none;height:1px;background:#1f2c52;margin:8px 10px}
+.rail{display:none;justify-content:center;margin-top:6px}
+.dot{position:absolute;top:3px;right:6px;min-width:16px;height:16px;border-radius:8px;background:#e8a23a;color:#2a1800;font-size:10px;display:grid;place-items:center;font-weight:600}
+.c .sb{width:76px}
+.c nav .it,.c .sup .it,.c .rail .it{padding:11px;margin:4px 6px;width:auto}.c nav .it i,.c .sup .it i,.c .rail .it i{font-size:21px}
+.c .sep{margin:12px 14px}
+.c .tn,.c .grp,.c .it>span:not(.tip):not(.bdg),.c .rec,.c .dia,.c .foot .ib{display:none}
+.c .it{justify-content:center;padding:9px}.c .tip{display:block}.c .it:hover .tip,.c .it:focus-visible .tip{opacity:1}
+.c .bdg{position:absolute;top:2px;right:5px;margin:0;padding:0;min-width:16px;height:16px;font-size:10px;display:grid;place-items:center;background:#e8a23a;color:#2a1800}
+.c .bdg.bl{background:#4c8dff;color:#fff}
+.c .sep{display:block}.c .rail{display:flex}
+.c .top{justify-content:center;padding:6px 0 12px}.c .foot{justify-content:center;padding-left:0}
+.c .hdl i{transform:rotate(180deg)}
+@media (max-height:760px){.dia .st{display:none}}
+@media (max-height:660px){.dia{display:none}.c .rail{display:none}}
+.scrim{display:none}
+@media (max-width:767px){
+ .sb{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .2s ease;width:280px!important;box-shadow:0 0 40px #0006}
+ .o .sb{transform:none}.o .scrim{display:block;position:fixed;inset:0;background:#0008;z-index:15}
+ .hdl{display:none}
+ .c .tn,.c .grp,.c .it>span:not(.tip),.c .rec,.c .dia,.c .foot .ib{display:revert}
+}
+</style>
+<style>
+.acw{position:relative}
+.acbtn{width:100%;background:none;border:0;border-top:1px solid #1f2c52;color:inherit;text-align:left;cursor:pointer;border-radius:8px 8px 0 0;padding:10px 6px 4px;margin-top:6px;font:inherit}
+.acbtn:hover{background:#ffffff0d}
+.acm{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 14px 40px #0006;display:none;z-index:40;padding:6px;font-size:14px}
+.acm.op{display:block}
+.acm .ah{display:flex;gap:10px;align-items:center;padding:8px 8px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.acm .ah b{display:block;font-weight:600;font-size:14px}.acm .ah small{display:block;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+.acm .rp{display:inline-block;margin-top:3px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:20px;background:var(--b1);color:var(--b4)}
+.acm a,.acm button{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border-radius:8px;color:var(--ink);text-decoration:none;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.acm a:hover,.acm button:hover,.acm a:focus-visible,.acm button:focus-visible{background:var(--bg);outline:0}
+.acm a.on{background:var(--b1);color:var(--b4)}
+.acm i{font-size:18px;color:var(--mut)}.acm a.on i{color:var(--b3)}
+.acm .as{height:1px;background:var(--line);margin:4px 2px}
+.acm .lo{color:var(--r3)}.acm .lo i{color:var(--r3)}
+.c .acm{left:calc(100% + 10px);right:auto;bottom:0;width:260px}
+.c .acbtn{justify-content:center;padding:10px 0 4px}
+@media (max-width:767px){.c .acm{left:0;right:0;bottom:calc(100% + 6px);width:auto}}
+</style>
+<div class="app" id="app">
+<aside class="sb" id="sb" aria-label="Barra lateral">
+ <button class="hdl" id="hdl" aria-label="Contraer barra lateral (Ctrl+B)" title="Contraer (Ctrl+B)"><i class="ti ti-chevron-left" style="font-size:14px"></i></button>
+ <div class="top">
+  <div class="lg">TS</div>
+  <div class="tn"><b>TecnoSur</b><span>Técnico</span></div>
+  <i class="ti ti-selector tn" style="flex:none;font-size:16px"></i>
+ </div>
+ <nav aria-label="Navegación principal" id="nav"></nav>
+ <div class="rail"><a class="it" href="#" aria-label="Mi día"><i class="ti ti-sun"></i><span class="dot">2</span><span class="tip">Mi día · 2 por retirar</span></a></div>
+ <div class="fill">
+  <div class="dia">
+   <div class="h"><span>Mi día · lun 7 dic</span><span>3 visitas</span></div>
+   <div class="nv">Próxima visita · 14:00<small>Clínica Santa Lucía · Dell OptiPlex</small></div>
+   <div class="st"><div><b>2</b><span>listos</span></div><div><b style="color:#ffd79a">2</b><span>por retirar</span></div></div>
+  </div>
+  <div class="grp">Recientes</div>
+  <div class="rec" id="rec"></div>
+ </div>
+ <div class="sup">
+  <div class="grp">Soporte</div>
+  <a class="it" href="#"><i class="ti ti-help-circle"></i><span>Centro de ayuda</span><span class="tip">Centro de ayuda</span></a>
+  <button class="it rep" id="openT"><i class="ti ti-bug"></i><span>Reportar un problema</span><span class="tip">Reportar un problema</span></button>
+  <a class="it" href="#" id="myT"><i class="ti ti-ticket"></i><span>Mis tickets</span><span class="bdg bl" id="tcount">1</span><span class="tip">Mis tickets</span></a>
+ </div>
+ <div class="acw">
+ <div class="acm" id="acm" role="menu" aria-label="Mi cuenta">
+  <div class="ah"><span class="av" style="background:var(--b3)">MV</span><div style="min-width:0"><b>Marco Vélez</b><small>mvelez@tecnosur.ec</small><span class="rp">Técnico · TecnoSur</span></div></div>
+  <a href="#" role="menuitem" class="on"><i class="ti ti-user"></i>Mi perfil</a>
+  <a href="#" role="menuitem"><i class="ti ti-adjustments"></i>Preferencias</a>
+  <a href="#" role="menuitem"><i class="ti ti-keyboard"></i>Atajos de teclado<span class="kb" style="margin-left:auto">?</span></a>
+  <div class="as"></div>
+  <button role="menuitem" class="lo"><i class="ti ti-logout"></i>Cerrar sesión</button>
+ </div>
+ <button class="foot acbtn" id="acb" aria-haspopup="menu" aria-expanded="false" aria-label="Mi cuenta: Marco Vélez">
+  <div class="av">MV</div>
+  <div class="tn"><b>Marco Vélez</b><span>Técnico · TecnoSur</span></div>
+  <i class="ti ti-selector tn" style="flex:none;font-size:16px;color:var(--navm)"></i>
+ </button>
+ </div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<style>
+.main{flex:1;display:flex;flex-direction:column;height:100%;overflow:hidden}
+.hd{display:flex;align-items:center;gap:10px;height:60px;padding:0 24px;background:#fff;border-bottom:1px solid var(--line);flex:none}
+.crumb{font-size:15px;white-space:nowrap}.crumb b{font-weight:600}
+.srch{width:min(520px,42vw);display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px;color:#8a92a8;font-size:14px;cursor:text}.srch:hover{border-color:#cfd6e4}
+.hdate{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap;padding:0 4px}
+.nw{position:relative}.nw .btn{min-height:38px}
+.nwm{display:none;position:absolute;right:0;top:44px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0f1a3626;padding:6px;width:230px;z-index:40}.nwm.op{display:block}
+.nwm a{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:13px}.nwm a:hover{background:var(--bg)}
+.nwm a i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:16px}.nwm .kb{margin-left:auto}
+.kb{margin-left:auto;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:#fff}
+.hb{width:38px;height:38px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--mut);display:grid;place-items:center;position:relative;flex:none}
+.hb .pt{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:#e5484d;border:2px solid #fff}
+.usr{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border:1px solid var(--line);border-radius:8px}
+.usr .av{width:28px;height:28px;background:var(--b1);color:var(--b3);font-weight:600}
+.usr b{display:block;font-size:13px;font-weight:500;line-height:1.2}.usr span{font-size:11px;color:var(--mut)}
+.mob{display:none!important}
+.body{flex:1;overflow:auto;padding:20px 24px 24px;display:flex;flex-direction:column}
+@media (max-width:1200px){.hdate{display:none}.nw{margin-left:auto}}
+@media (max-width:900px){.srch{display:none}.usr .txt{display:none}.mob.s{display:grid!important;margin-left:auto}.nw{margin-left:0}.nw .btn span,.nw .btn .ti-chevron-down{display:none}.nw .btn{width:38px;padding:0}}
+@media (max-width:767px){.mob{display:grid!important}.crumb.mob{display:block!important}.hd{padding:0 12px;gap:6px}.body{padding:16px 12px 24px}.usr{padding:3px;border:0}.usr .ti{display:none}}
+</style>
+<div class="main">
+ <header class="hd">
+  <button class="hb mob" id="burger" aria-label="Abrir menú"><i class="ti ti-menu-2" style="font-size:18px"></i></button>
+  <div class="crumb mob"><b>Mi perfil</b></div>
+  <div class="srch"><i class="ti ti-search" style="font-size:17px"></i>Buscar clientes, órdenes, equipos o series<span class="kb">Ctrl K</span></div>
+  <button class="hb mob s" aria-label="Buscar"><i class="ti ti-search" style="font-size:18px"></i></button>
+  <span class="hdate"><i class="ti ti-calendar-event" style="font-size:16px"></i>Lun 7 dic</span>
+  <div class="nw"><button class="btn p" id="nwb" aria-haspopup="true" aria-expanded="false"><i class="ti ti-plus" style="font-size:16px"></i><span>Nuevo</span><i class="ti ti-chevron-down" style="font-size:14px"></i></button>
+   <div class="nwm" id="nwm" role="menu">
+    <a href="#" role="menuitem"><i class="ti ti-device-laptop" style="background:var(--b1);color:var(--b3)"></i>Equipo recibido<span class="kb">N</span></a>
+    <a href="#" role="menuitem"><i class="ti ti-clipboard-plus" style="background:var(--v1);color:var(--v3)"></i>Orden de servicio</a>
+    <a href="#" role="menuitem"><i class="ti ti-user-plus" style="background:var(--g1);color:var(--g3)"></i>Cliente</a>
+    <a href="#" role="menuitem"><i class="ti ti-calendar-plus" style="background:var(--a1);color:var(--a3)"></i>Visita</a>
+   </div></div>
+  <button class="hb" aria-label="Notificaciones"><i class="ti ti-bell" style="font-size:18px"></i><span class="pt"></span></button>
+  
+ </header>
+ <div class="body">
+
+<style>
+.body>*{flex-shrink:0}
+.ph{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:4px}
+.bigav{position:relative;width:68px;height:68px;border-radius:50%;background:var(--b3);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:600;flex:none;overflow:hidden}
+.bigav img{width:100%;height:100%;object-fit:cover}
+.ph h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}
+.ph p{margin:3px 0 0;color:var(--mut);font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rol{font-size:12px;font-weight:600;padding:2px 9px;border-radius:20px;background:var(--b1);color:var(--b4)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:16px 0 18px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px;font-size:14px;font-weight:500;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:7px;align-items:center}
+.tabs button.on{color:var(--b4);border-color:var(--b3)}
+.pane{display:none}.pane.on{display:block}
+.two{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start;max-width:1200px}
+.two.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1100px){.two,.two.eq{grid-template-columns:minmax(0,1fr)}}
+.cc{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.ch{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ch .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:16px;flex:none}
+.ch h2{margin:0;font-size:15px;font-weight:600;flex:1}.ch small{font-size:12px;color:var(--mut)}
+.cb{padding:16px;display:grid;gap:14px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:767px){.g2{grid-template-columns:minmax(0,1fr)}}
+.f label,.f .lb{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:500;margin-bottom:5px}
+.f input,.f select{width:100%;font-size:14px;border:1px solid #d5dae6;border-radius:8px;padding:9px 11px;background:#fff;color:var(--ink);min-height:40px;font-family:inherit}
+.f input:focus,.f select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px #2563eb22}
+.f input[readonly]{background:var(--bg);color:var(--mut)}
+.hint{font-size:12px;color:var(--mut);margin-top:4px}
+.err{font-size:12px;color:var(--r3);margin-top:4px;display:none}
+.f.bad input{border-color:var(--r3)}.f.bad .err{display:block}
+.okp{font-size:11px;font-weight:600;padding:1px 7px;border-radius:20px;background:var(--g1);color:var(--g4);display:inline-flex;gap:3px;align-items:center}
+.lock{font-size:11px;color:var(--mut);font-weight:400;margin-left:auto;display:inline-flex;gap:3px;align-items:center}
+.tel{display:flex;border:1px solid #d5dae6;border-radius:8px;overflow:hidden}
+.tel span{padding:0 10px;display:flex;align-items:center;gap:5px;background:var(--bg);font-size:14px;border-right:1px solid #d5dae6;white-space:nowrap}
+.tel span{flex:none}.tel input{flex:1;min-width:0;border:0!important;border-radius:0!important;box-shadow:none!important}
+.tel:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px #2563eb22}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;padding:8px 13px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:500;font-size:13px;min-height:38px;white-space:nowrap}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.sm{min-height:32px;padding:5px 10px;font-size:12px}
+.btn.dg{color:var(--r4);border-color:var(--r2);background:var(--r1)}
+.phc{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:20px 16px}
+.phc .bigav{width:96px;height:96px;font-size:32px}
+.sig{width:100%;height:110px;border:1.5px dashed #c9d0df;border-radius:10px;background:#fafbfd;touch-action:none;display:block}
+.sw{position:relative;width:36px;height:20px;flex:none;display:inline-block}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:20px;background:#cfd5e2;transition:.15s}.sw span::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+span{background:var(--g3)}.sw input:checked+span::after{left:18px}
+.sw input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+<div class="ph">
+ <div class="bigav" id="hav">MV</div>
+ <div style="flex:1"><h1>Marco Vélez</h1><p><span class="rol">Técnico</span>TecnoSur · mvelez@tecnosur.ec</p></div>
+</div>
+<div class="tabs" role="tablist" id="tabs">
+ <button class="on" data-t="dat" role="tab"><i class="ti ti-user" style="font-size:17px"></i>Datos personales</button>
+ <button data-t="seg" role="tab"><i class="ti ti-shield-lock" style="font-size:17px"></i>Seguridad</button>
+ <button data-t="not" role="tab"><i class="ti ti-bell" style="font-size:17px"></i>Notificaciones</button>
+ <button data-t="pre" role="tab"><i class="ti ti-adjustments" style="font-size:17px"></i>Preferencias</button>
+ <button data-t="emp" role="tab"><i class="ti ti-building-store" style="font-size:17px"></i>Empresas y roles</button>
+</div>
+
+<form id="pf" onsubmit="return false">
+<div class="pane on" id="p-dat">
+ <div class="two">
+  <div>
+   <section class="cc">
+    <div class="phc">
+     <div class="bigav" id="av2">MV</div>
+     <div><b style="font-weight:600">Foto de perfil</b><div class="hint" style="margin:2px 0 0">La ven tus compañeros y los clientes en el seguimiento de su orden.</div></div>
+     <div style="display:flex;gap:8px"><label class="btn sm" style="cursor:pointer"><i class="ti ti-camera"></i>Cambiar foto<input type="file" id="phf" accept="image/*" hidden></label><button type="button" class="btn sm" id="phr">Quitar</button></div>
+    </div>
+   </section>
+   <section class="cc">
+    <div class="ch"><span class="ic" style="background:var(--v1);color:var(--v3)"><i class="ti ti-signature"></i></span><h2>Mi firma</h2></div>
+    <div class="cb">
+     <canvas class="sig" id="sig" aria-label="Área para dibujar tu firma"></canvas>
+     <div style="display:flex;justify-content:space-between;align-items:center"><span class="hint" style="margin:0">Se usa en "Firma de recepción" de los comprobantes.</span><button type="button" class="btn sm" id="sgc">Borrar</button></div>
+    </div>
+   </section>
+  </div>
+  <section class="cc">
+   <div class="ch"><span class="ic" style="background:var(--b1);color:var(--b3)"><i class="ti ti-id"></i></span><h2>Datos personales</h2></div>
+   <div class="cb">
+    <div class="f" id="fn"><label for="nom">Nombre completo <span style="color:var(--r3)">*</span></label><input id="nom" value="Marco Vélez" autocomplete="name"><div class="err">Escribe tu nombre completo.</div></div>
+    <div class="g2">
+     <div class="f"><label for="ced">Cédula <span class="okp"><i class="ti ti-check" style="font-size:11px"></i>Validada</span></label><input id="ced" value="0950631614" readonly><div class="hint">Para corregirla, pídelo a tu administrador.</div></div>
+     <div class="f" id="ft"><label for="tel">Teléfono celular</label><div class="tel"><span>🇪🇨 +593</span><input id="tel" value="96 073 0449" inputmode="tel" autocomplete="tel-national"></div><div class="err">Escribe un celular válido de 9 dígitos (09…).</div><div class="hint" id="telh"><span class="okp"><i class="ti ti-brand-whatsapp" style="font-size:11px"></i>Verificado por WhatsApp</span></div></div>
+    </div>
+    <div class="g2">
+     <div class="f"><label for="mail">Correo de acceso <span class="lock"><i class="ti ti-lock" style="font-size:12px"></i>Solo el administrador</span></label><input id="mail" value="mvelez@tecnosur.ec" readonly></div>
+     <div class="f"><label for="car">Cargo <span class="lock"><i class="ti ti-lock" style="font-size:12px"></i>Solo el administrador</span></label><input id="car" value="Técnico de campo" readonly></div>
+    </div>
+    <div class="g2">
+     <div class="f"><label for="ciu">Ciudad</label><select id="ciu"><option selected>Daule</option><option>Guayaquil</option><option>Samborondón</option><option>Durán</option><option>Otra</option></select></div>
+     <div class="f"><label for="nac">Fecha de nacimiento <span style="font-weight:400;color:var(--mut)">· opcional</span></label><input id="nac" type="date"><div class="hint">Solo para el aviso de cumpleaños en el equipo.</div></div>
+    </div>
+   </div>
+  </section>
+ </div>
+</div>
+
+<div class="pane" id="p-seg">
+ <div class="two eq">
+  <div>
+   <section class="cc">
+    <div class="ch"><span class="ic" style="background:var(--b1);color:var(--b3)"><i class="ti ti-key"></i></span><h2>Cambiar contraseña</h2></div>
+    <div class="cb">
+     <div class="f"><label for="pw0">Contraseña actual</label><input id="pw0" type="password" autocomplete="current-password"></div>
+     <div class="f"><label for="pw1">Nueva contraseña</label><input id="pw1" type="password" autocomplete="new-password">
+      <div style="display:flex;gap:4px;margin-top:6px" id="pwb"><i></i><i></i><i></i><i></i></div>
+      <div id="pwr" style="display:grid;gap:2px;margin-top:6px;font-size:12px"></div></div>
+     <div class="f" id="fpw2"><label for="pw2">Repite la nueva contraseña</label><input id="pw2" type="password" autocomplete="new-password"><div class="err">Las contraseñas no coinciden.</div></div>
+     <div><button type="button" class="btn p" id="pwok">Cambiar contraseña</button></div>
+    </div>
+   </section>
+   <section class="cc">
+    <div class="ch"><span class="ic" style="background:var(--g1);color:var(--g3)"><i class="ti ti-device-mobile-check"></i></span><h2>Verificación en dos pasos</h2><span class="sw"><input type="checkbox" id="tfa" aria-label="Activar verificación en dos pasos"><span></span></span></div>
+    <div class="cb" style="font-size:13px;color:var(--mut)" id="tfat">Además de tu contraseña, te pedirá un código de una app como Google Authenticator. Recomendado si entras desde equipos compartidos del taller.</div>
+   </section>
+  </div>
+  <section class="cc">
+   <div class="ch"><span class="ic" style="background:var(--a1);color:var(--a3)"><i class="ti ti-devices"></i></span><h2>Sesiones activas</h2><button type="button" class="btn sm dg" id="kall">Cerrar las demás</button></div>
+   <div id="ses"></div>
+   <div style="padding:12px 16px;border-top:1px solid #f0f2f6;font-size:12px;color:var(--mut);display:grid;gap:3px"><span>Cuenta creada el 01/01/2025</span><span>Si no reconoces una sesión, ciérrala y cambia tu contraseña.</span></div>
+  </section>
+ </div>
+</div>
+
+<style>
+.nt{width:100%;border-collapse:collapse;font-size:13px}
+.nt th{font-size:12px;font-weight:500;color:var(--mut);padding:10px 12px;text-align:center;border-bottom:1px solid var(--line);background:#fafbfd}
+.nt th:first-child{text-align:left}
+.nt td{padding:10px 12px;border-bottom:1px solid #f0f2f6;text-align:center}
+.nt td:first-child{text-align:left}
+.nt td b{display:block;font-weight:500}.nt td small{color:var(--mut);font-size:12px}
+@media (max-width:767px){.nt th,.nt td{padding:9px 6px}.nt td small{display:none}}
+</style>
+<div class="pane" id="p-not">
+ <div style="max-width:1200px">
+ <section class="cc">
+  <div class="ch"><span class="ic" style="background:var(--b1);color:var(--b3)"><i class="ti ti-bell"></i></span><h2>Qué te avisamos y por dónde</h2></div>
+  <div style="overflow-x:auto"><table class="nt"><thead><tr><th>Aviso</th><th><i class="ti ti-app-window" style="vertical-align:-2px"></i> En Nexo</th><th><i class="ti ti-mail" style="vertical-align:-2px"></i> Correo</th><th><i class="ti ti-brand-whatsapp" style="vertical-align:-2px"></i> WhatsApp</th></tr></thead><tbody id="ntb"></tbody></table></div>
+ </section>
+ <section class="cc">
+  <div class="ch"><span class="ic" style="background:var(--v1);color:var(--v3)"><i class="ti ti-moon"></i></span><h2>No molestar</h2><span class="sw"><input type="checkbox" checked aria-label="Activar no molestar"><span></span></span></div>
+  <div class="cb"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px" class="f">Pausar correo y WhatsApp entre <input type="time" value="20:00" style="width:120px"> y <input type="time" value="07:00" style="width:120px"><span class="hint" style="margin:0">Los avisos en Nexo siguen llegando.</span></div></div>
+ </section>
+ </div>
+</div>
+
+<style>
+.opt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#pf .opt label{display:flex;flex-direction:column;gap:8px;border:1px solid #d5dae6;border-radius:10px;padding:10px;cursor:pointer;font-size:13px;font-weight:500;margin:0}
+#pf .opt label:has(input:checked){border-color:var(--b3);background:var(--b1);color:var(--b4)}
+.opt input{position:absolute;opacity:0;width:0}
+.opt .pv{height:54px;border-radius:7px;border:1px solid var(--line);overflow:hidden;display:flex}
+.row2{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #f0f2f6}.row2:last-child{border:0}
+.row2 b{display:block;font-size:13px;font-weight:500}.row2 small{font-size:12px;color:var(--mut)}
+</style>
+<div class="pane" id="p-pre">
+ <div class="two eq">
+  <section class="cc">
+   <div class="ch"><span class="ic" style="background:var(--b1);color:var(--b3)"><i class="ti ti-palette"></i></span><h2>Apariencia</h2></div>
+   <div class="cb"><div class="opt">
+    <label><input type="radio" name="th" checked><span class="pv"><span style="width:28%;background:#0f1a36"></span><span style="flex:1;background:#f4f6fb"></span></span>Claro</label>
+    <label><input type="radio" name="th"><span class="pv"><span style="width:28%;background:#0b1226"></span><span style="flex:1;background:#1b2236"></span></span>Oscuro</label>
+    <label><input type="radio" name="th"><span class="pv"><span style="width:28%;background:#0f1a36"></span><span style="flex:1;background:linear-gradient(90deg,#f4f6fb 50%,#1b2236 50%)"></span></span>Según el sistema</label>
+   </div></div>
+  </section>
+  <section class="cc">
+   <div class="ch"><span class="ic" style="background:var(--t1);color:var(--t3)"><i class="ti ti-layout-sidebar"></i></span><h2>Pantalla de trabajo</h2></div>
+   <div class="cb" style="gap:0">
+    <div class="row2"><span class="sw"><input type="checkbox" id="pcol"><span></span></span><div><b>Abrir con el menú lateral contraído</b><small>Más espacio para el tablero y las tablas.</small></div></div>
+    <div class="row2"><div style="flex:1"><b>Pantalla de inicio</b><small>Lo primero que ves al entrar.</small></div><div class="f" style="width:200px"><select><option>Inicio</option><option>Servicio técnico</option><option>Visitas en sitio</option></select></div></div>
+    <div class="row2"><div style="flex:1"><b>Vista de Servicio técnico</b></div><div class="f" style="width:200px"><select><option>Bandeja</option><option>Lista</option></select></div></div>
+    <div class="row2"><span class="sw"><input type="checkbox" checked><span></span></span><div><b>Mostrar "Recientes" en el menú lateral</b></div></div>
+   </div>
+  </section>
+ </div>
+</div>
+
+<style>
+.ec{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-bottom:1px solid #f0f2f6;flex-wrap:wrap}.ec:last-child{border:0}
+.ec .lg2{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px;flex:none}
+.ec b{font-weight:600}
+.perm{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.perm span{font-size:12px;padding:3px 9px;border-radius:20px;display:inline-flex;gap:4px;align-items:center}
+</style>
+<div class="pane" id="p-emp">
+ <div style="max-width:1200px">
+ <section class="cc">
+  <div class="ch"><span class="ic" style="background:var(--g1);color:var(--g3)"><i class="ti ti-building-store"></i></span><h2>Empresas donde trabajas</h2><small>Cambias de empresa desde el selector de arriba del menú</small></div>
+  <div class="ec"><span class="lg2" style="background:#147a63">TS</span><div style="flex:1;min-width:240px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>TecnoSur Soluciones S.A.</b><span class="rol">Técnico</span><span class="okp">Empresa actual</span></div><div class="hint" style="margin:2px 0 0">Sucursales: Tienda Centro (Guayaquil) y Daule · desde 01/01/2025</div>
+   <div class="perm"><span style="background:var(--g1);color:var(--g4)"><i class="ti ti-check" style="font-size:12px"></i>Registrar y atender órdenes</span><span style="background:var(--g1);color:var(--g4)"><i class="ti ti-check" style="font-size:12px"></i>Visitas en sitio</span><span style="background:var(--g1);color:var(--g4)"><i class="ti ti-check" style="font-size:12px"></i>Usar materiales del inventario</span><span style="background:var(--g1);color:var(--g4)"><i class="ti ti-check" style="font-size:12px"></i>Ver clientes</span><span style="background:#f1f3f8;color:#5d6680"><i class="ti ti-lock" style="font-size:12px"></i>Configuración de la empresa</span><span style="background:#f1f3f8;color:#5d6680"><i class="ti ti-lock" style="font-size:12px"></i>Ajustes de inventario</span></div></div></div>
+  <div class="ec"><span class="lg2" style="background:#7c3aed">RD</span><div style="flex:1;min-width:240px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Redes Daule</b><span class="rol" style="background:var(--v1);color:var(--v4)">Administrador</span></div><div class="hint" style="margin:2px 0 0">Sucursal: Matriz · desde 15/06/2026</div></div><button type="button" class="btn sm"><i class="ti ti-switch-horizontal"></i>Cambiar a esta empresa</button></div>
+ </section>
+ <p class="hint">Los roles y permisos los asigna el administrador de cada empresa.</p>
+ </div>
+</div>
+
+<style>
+.sbar{position:sticky;bottom:-24px;margin:6px -24px -24px;padding:12px 24px;background:#fff;border-top:1px solid var(--line);display:none;align-items:center;gap:10px;z-index:6;box-shadow:0 -6px 20px #0f1a3612}
+.sbar.op{display:flex}
+@media (max-width:767px){.sbar{margin:6px -12px -24px;padding:10px 12px}.sbar span{display:none}.sbar .btn{flex:1}}
+.tst{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f1a36;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;display:none;gap:8px;align-items:center;z-index:60;max-width:calc(100% - 24px)}
+.tst.op{display:flex}
+</style>
+<div class="sbar" id="sbar"><i class="ti ti-point-filled" style="color:var(--a3)"></i><span style="font-size:13px;color:var(--mut);flex:1">Tienes cambios sin guardar</span><button type="button" class="btn" id="dsc">Descartar</button><button type="button" class="btn p" id="sav"><i class="ti ti-device-floppy"></i>Guardar cambios</button></div>
+</form>
+<p style="font-size:12px;color:#8a92a8;margin-top:14px">Maqueta con datos de ejemplo. Abre el menú de cuenta desde tu nombre, abajo a la izquierda.</p>
+<div class="tst" id="tst" role="status"><i class="ti ti-circle-check" style="color:#5ee0a0"></i><span id="tstt"></span></div>
+
+ </div>
+</div>
+</div>
+
+<style>
+.mdl{position:fixed;inset:0;background:#0b1430a6;display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.mdl.op{display:flex}
+.box{background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px #0004}
+.bh{display:flex;align-items:flex-start;gap:12px;padding:16px 18px;background:var(--r1);border-bottom:1px solid var(--r2)}
+.bh h3{margin:0;font-size:16px;font-weight:600}.bh p{margin:2px 0 0;font-size:12px;color:var(--mut)}
+.bb{padding:16px 18px;overflow:auto;display:grid;gap:14px}
+.fl label,.fl .lb{display:block;font-size:13px;font-weight:500;margin-bottom:5px}
+.fl input[type=text],.fl select,.fl textarea{width:100%;font-size:16px;border:1px solid #d5dae6;border-radius:8px;padding:9px 11px;background:#fff;color:var(--ink)}
+.fl textarea{min-height:96px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tp label{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid #d5dae6;border-radius:10px;padding:10px 6px;font-size:12px;font-weight:500;cursor:pointer;text-align:center;margin:0}
+.tp input{position:absolute;opacity:0}.tp i{font-size:20px}
+.tp label:has(input:checked){border-color:var(--r3);background:var(--r1);color:var(--r4)}
+.tp label:has(input:focus-visible){outline:2px solid var(--acc)}
+.drop{border:1.5px dashed #c9d0df;border-radius:10px;padding:12px;text-align:center;font-size:13px;color:var(--mut);cursor:pointer;display:block}
+.tech{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--mut)}
+.tech b{color:var(--ink);font-weight:500}
+.err{color:var(--r3);font-size:12px;margin-top:4px;display:none}
+.bf{display:flex;gap:10px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
+.ok{text-align:center;padding:28px 22px}
+.ok .big{width:56px;height:56px;border-radius:50%;background:var(--g1);color:var(--g3);display:grid;place-items:center;margin:0 auto 10px;font-size:28px}
+@media (max-width:767px){.mdl{padding:0;align-items:flex-end}.box{max-width:none;border-radius:16px 16px 0 0;max-height:94dvh}.two{grid-template-columns:1fr}.bf .btn{flex:1}}
+</style>
+<div class="mdl" id="mdl" role="dialog" aria-modal="true" aria-labelledby="mt">
+ <div class="box" id="box">
+  <form id="tf" novalidate style="display:contents">
+  <div class="bh"><span class="ic" style="width:34px;height:34px;border-radius:9px;background:var(--r3);color:#fff;display:grid;place-items:center;flex:none"><i class="ti ti-bug" style="font-size:18px"></i></span><div style="flex:1"><h3 id="mt">Reportar un problema</h3><p>Lo recibe el superadministrador de Nexo y te responde por la campana de notificaciones.</p></div><button type="button" class="hb" id="closeT" aria-label="Cerrar" style="width:34px;height:34px"><i class="ti ti-x" style="font-size:16px"></i></button></div>
+  <div class="bb">
+   <div class="fl"><span class="lb">Tipo de reporte</span>
+    <div class="tp">
+     <label><input type="radio" name="tipo" value="Error" checked><i class="ti ti-bug"></i>Error del sistema</label>
+     <label><input type="radio" name="tipo" value="Sugerencia"><i class="ti ti-bulb"></i>Sugerencia</label>
+     <label><input type="radio" name="tipo" value="Consulta"><i class="ti ti-message-question"></i>Consulta</label>
+    </div>
+   </div>
+   <div class="two">
+    <div class="fl"><label for="mod">Módulo</label><select id="mod"><option>Inicio</option><option>Calendario</option><option>Clientes</option><option>Servicio técnico</option><option>Inventario</option><option>Visitas en sitio</option><option>Otro</option></select></div>
+    <div class="fl"><label for="pri">Prioridad</label><select id="pri"><option>Baja</option><option selected>Media</option><option>Alta: no puedo trabajar</option></select></div>
+   </div>
+   <div class="fl"><label for="asu">Asunto</label><input type="text" id="asu" placeholder="No se guarda la orden al cambiar el estado"><div class="err" id="e1">Escribe un asunto corto.</div></div>
+   <div class="fl"><label for="des">¿Qué pasó?</label><textarea id="des" placeholder="Qué estabas haciendo, qué esperabas que pasara y qué pasó en realidad."></textarea><div class="err" id="e2">Cuéntanos qué pasó en al menos 15 caracteres.</div></div>
+   <div class="fl"><label class="drop" for="cap"><i class="ti ti-photo-up" style="font-size:18px;vertical-align:-3px"></i> <span id="capn">Adjuntar captura de pantalla (opcional)</span></label><input type="file" id="cap" accept="image/*" hidden></div>
+   <div class="tech"><label style="display:flex;gap:8px;align-items:center;font-size:12px;font-weight:500;color:var(--ink);margin-bottom:4px"><input type="checkbox" checked> Adjuntar información técnica</label>Usuario <b>Marco Vélez</b> · Empresa <b>TecnoSur</b> · Ruta <b>/app/inicio</b> · <span id="nav2"></span></div>
+  </div>
+  <div class="bf"><button type="button" class="btn" id="cancelT">Cancelar</button><button type="submit" class="btn p" style="background:var(--r3);border-color:var(--r3)"><i class="ti ti-send" style="font-size:16px"></i>Enviar ticket</button></div>
+  </form>
+ </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nav=[["General",[["ti-home","Inicio"],["ti-calendar","Calendario"]]],["Operación",[["ti-users","Clientes"],["ti-tool","Servicio técnico",0,5],["ti-package","Inventario"],["ti-map-pin","Visitas en sitio",0,2]]]];
+$("nav").innerHTML=nav.map(([g,its],gi)=>(gi?'<div class="sep"></div>':'')+`<div class="grp">${g}</div>`+its.map(([ic,l,on,b])=>`<a class="it${on?" on":""}" href="#"${on?' aria-current="page"':''}><i class="ti ${ic}"></i><span>${l}</span>${b?`<span class="bdg">${b}</span>`:""}<span class="tip">${l}</span></a>`).join("")).join("");
+const recs=[["ti-file-description","ST-1025 · Cisco SG110-24"],["ti-user","Clínica Santa Lucía"],["ti-file-description","ST-1042 · HP Pavilion 15"],["ti-user","Comercial Megaredes"],["ti-file-description","ST-1036 · Dell OptiPlex"],["ti-package","SSD Kingston 480 GB"],["ti-user","José Luis Macías"],["ti-file-description","ST-1043 · Asus VivoBook"]];
+const rec=$("rec");
+rec.innerHTML=recs.map(([i,l])=>`<a class="it" href="#"><i class="ti ${i}"></i><span>${l}</span></a>`).join("");
+const fit=()=>{const a=[...rec.children];a.forEach(e=>e.style.display="");for(let k=a.length-1;k>=0&&rec.scrollHeight>rec.clientHeight+1;k--)a[k].style.display="none";rec.previousElementSibling.style.display=a.some(e=>e.style.display!=="none")?"":"none"};
+const app=$("app");
+let col=false;try{col=localStorage.getItem("nx-col")==="1"}catch(e){}
+const set=v=>{col=v;app.classList.toggle("c",v);try{localStorage.setItem("nx-col",v?"1":"0")}catch(e){};$("hdl").setAttribute("aria-label",v?"Expandir barra lateral (Ctrl+B)":"Contraer barra lateral (Ctrl+B)");setTimeout(fit,220)};
+set(col);
+$("hdl").onclick=()=>set(!col);
+const closeNav=()=>{app.classList.remove("o");$("burger").focus()};
+$("burger").onclick=()=>{app.classList.add("o");setTimeout(fit,220)};
+$("scrim").onclick=closeNav;
+$("nav2").textContent=navigator.userAgent.includes("Chrome")?"Chrome":"Navegador";
+const mdl=$("mdl"),box=$("box"),form=box.innerHTML;let last=null;
+const openT=()=>{last=document.activeElement;app.classList.remove("o");mdl.classList.add("op");bind();setTimeout(()=>$("asu").focus(),30)};
+const closeT=()=>{mdl.classList.remove("op");box.innerHTML=form;if(last)last.focus()};
+function bind(){
+ $("closeT").onclick=closeT;$("cancelT").onclick=closeT;
+ $("cap").onchange=e=>{const f=e.target.files[0];$("capn").textContent=f?f.name:"Adjuntar captura de pantalla (opcional)"};
+ ["asu","des"].forEach((id,i)=>$(id).oninput=()=>$("e"+(i+1)).style.display="none");
+ $("tf").onsubmit=e=>{e.preventDefault();const a=$("asu").value.trim(),d=$("des").value.trim();let ok=true;
+  if(a.length<4){$("e1").style.display="block";ok=false}if(d.length<15){$("e2").style.display="block";ok=false}if(!ok)return;
+  const n="TK-"+String(43+Math.floor(Math.random()*5)).padStart(4,"0");
+  box.innerHTML=`<div class="okp"><div class="big"><i class="ti ti-check"></i></div><h3 style="margin:0 0 4px;font-size:17px;font-weight:600">Ticket ${n} enviado</h3><p style="margin:0 0 4px;color:var(--mut)">“${esc(a)}”</p><p style="margin:0 0 18px;color:var(--mut);font-size:13px">El superadministrador lo revisará y te avisará por la campana. Puedes seguirlo en Mis tickets.</p><button class="btn p" id="okT">Entendido</button></div>`;
+  $("okT").onclick=closeT;$("okT").focus();$("tcount").textContent=+$("tcount").textContent+1};
+}
+$("openT").onclick=openT;
+const nwb=$("nwb"),nwm=$("nwm");
+nwb.onclick=e=>{e.stopPropagation();const o=nwm.classList.toggle("op");nwb.setAttribute("aria-expanded",o)};
+document.addEventListener("click",e=>{if(!nwm.contains(e.target)){nwm.classList.remove("op");nwb.setAttribute("aria-expanded","false")}});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="b"){e.preventDefault();set(!col)}if(e.key==="Escape"){nwm.classList.remove("op");if(mdl.classList.contains("op"))closeT();else if(app.classList.contains("o"))closeNav()}});
+const ro=new ResizeObserver(fit);ro.observe(rec.parentElement);
+fit();
+const acb=$("acb"),acm=$("acm");
+acb.onclick=e=>{e.stopPropagation();const o=acm.classList.toggle("op");acb.setAttribute("aria-expanded",o);if(o)acm.querySelector("a,button").focus()};
+document.addEventListener("click",e=>{if(!acm.contains(e.target)){acm.classList.remove("op");acb.setAttribute("aria-expanded","false")}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&acm.classList.contains("op")){acm.classList.remove("op");acb.focus()}});
+acm.addEventListener("keydown",e=>{if(!["ArrowDown","ArrowUp"].includes(e.key))return;e.preventDefault();const it=[...acm.querySelectorAll("a,button")],i=it.indexOf(document.activeElement);it[(i+(e.key==="ArrowDown"?1:-1)+it.length)%it.length].focus()});
+let tm;const toast=t=>{$("tstt").textContent=t;$("tst").classList.add("op");clearTimeout(tm);tm=setTimeout(()=>$("tst").classList.remove("op"),3000)};
+$("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;[...$("tabs").children].forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-selected",x===b)});document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="p-"+b.dataset.t))};
+let purl="";
+$("phf").onchange=e=>{const f=e.target.files[0];if(!f)return;if(purl)URL.revokeObjectURL(purl);purl=URL.createObjectURL(f);["hav","av2"].forEach(id=>$(id).innerHTML=`<img src="${purl}" alt="Foto de perfil">`);dirty()};
+$("phr").onclick=()=>{["hav","av2"].forEach(id=>$(id).textContent="MV");dirty()};
+const cv=$("sig"),cx=cv.getContext("2d");
+const fitS=()=>{const r=cv.getBoundingClientRect();if(!r.width)return;cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;cx.scale(devicePixelRatio,devicePixelRatio);cx.lineWidth=2.2;cx.lineCap="round";cx.lineJoin="round";cx.strokeStyle="#111";
+ cx.beginPath();const w=r.width;[[.1,.62],[.16,.4],[.22,.7],[.28,.35],[.34,.66],[.42,.5],[.5,.62],[.58,.42],[.66,.6],[.74,.48],[.82,.56]].forEach(([x,y],i)=>i?cx.lineTo(x*w,y*110):cx.moveTo(x*w,y*110));cx.stroke()};
+setTimeout(fitS,30);
+let dw=false;const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+cv.onpointerdown=e=>{dw=true;cv.setPointerCapture(e.pointerId);cx.beginPath();cx.moveTo(...pt(e))};cv.onpointermove=e=>{if(!dw)return;cx.lineTo(...pt(e));cx.stroke()};cv.onpointerup=()=>{dw=false;dirty(true)};
+$("sgc").onclick=()=>{cx.clearRect(0,0,cv.width,cv.height);dirty(true)};
+$("tel").oninput=e=>{const d=e.target.value.replace(/\D/g,"");$("telh").innerHTML=d==="960730449"?'<span class="okp"><i class="ti ti-brand-whatsapp" style="font-size:11px"></i>Verificado por WhatsApp</span>':'Al guardar te enviaremos un código por WhatsApp para verificarlo.';$("ft").classList.remove("bad")};
+const rules=[["8 caracteres o más",v=>v.length>=8],["Una mayúscula",v=>/[A-Z]/.test(v)],["Un número",v=>/\d/.test(v)],["Un símbolo",v=>/[^A-Za-z0-9]/.test(v)]];
+function pw(){const v=$("pw1").value,n=rules.filter(([,f])=>f(v)).length,col=["#cfd5e2","var(--r3)","var(--a3)","var(--a3)","var(--g3)"][n];
+ [...$("pwb").children].forEach((b,i)=>b.style.cssText=`flex:1;height:4px;border-radius:2px;background:${i<n?col:"#e6e9f0"}`);
+ $("pwr").innerHTML=rules.map(([t,f])=>`<span style="color:${f(v)?"var(--g4)":"var(--mut)"}"><i class="ti ti-${f(v)?"circle-check":"circle"}" style="font-size:13px;vertical-align:-2px"></i> ${t}</span>`).join("")}
+$("pw1").oninput=pw;pw();
+$("pwok").onclick=()=>{const ok=$("pw1").value===$("pw2").value&&$("pw1").value;$("fpw2").classList.toggle("bad",!ok);if(ok&&rules.every(([,f])=>f($("pw1").value))){["pw0","pw1","pw2"].forEach(i=>$(i).value="");pw();toast("Contraseña cambiada. Cerramos tus otras sesiones.")}};
+$("tfa").onchange=e=>{$("tfat").innerHTML=e.target.checked?'<b style="color:var(--g4);font-weight:600">Activada.</b> Escanea el código QR con tu app de autenticación y escribe el código de 6 dígitos para confirmar. Guarda tus códigos de respaldo en un lugar seguro.':'Además de tu contraseña, te pedirá un código de una app como Google Authenticator. Recomendado si entras desde equipos compartidos del taller.'};
+let S=[["ti-brand-windows","Chrome en Windows","Daule · este dispositivo","Activa ahora",1],["ti-brand-android","App Nexo en Android","Guayaquil · Samsung A54","Hace 2 horas",0],["ti-brand-windows","Edge en Windows","Tienda Centro · PC de recepción","Hace 3 días",0]];
+function ses(){$("ses").innerHTML=S.map(([i,n,l,t,me],k)=>`<div class="row2" style="padding:12px 16px"><span style="width:36px;height:36px;border-radius:9px;background:#f1f3f8;color:#5d6680;display:grid;place-items:center;font-size:19px;flex:none"><i class="ti ${i}"></i></span><div style="flex:1;min-width:0"><b>${n} ${me?'<span class="okp" style="margin-left:4px">Esta sesión</span>':""}</b><small>${l} · ${t}</small></div>${me?"":`<button type="button" class="btn sm" data-k="${k}">Cerrar sesión</button>`}</div>`).join("")}
+ses();$("ses").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;S.splice(+b.dataset.k,1);ses();toast("Sesión cerrada")};
+$("kall").onclick=()=>{S=S.filter(s=>s[4]);ses();toast("Cerramos todas tus otras sesiones")};
+const NT=[["Me asignan una visita","Con la dirección y la hora",[1,1,1]],["Me asignan una orden","Equipo y cliente",[1,1,0]],["El cliente aprobó un presupuesto","Para empezar la reparación",[1,0,1]],["Soporte respondió mi ticket","Mensaje del desarrollador",[1,1,0]],["Tengo una herramienta por devolver","Un día antes de la fecha",[1,0,1]],["Mi kit necesita reposición","Cuando algo baja de la mitad",[1,0,0]],["Resumen del día","A las 07:30, con mis visitas y pendientes",[0,1,1]]];
+$("ntb").innerHTML=NT.map(([t,s,c],r)=>`<tr><td><b>${t}</b><small>${s}</small></td>${c.map((v,k)=>`<td><span class="sw"><input type="checkbox"${v?" checked":""} aria-label="${t} por ${["Nexo","correo","WhatsApp"][k]}"><span></span></span></td>`).join("")}</tr>`).join("");
+let snap,sigD=false;const SNAP=()=>JSON.stringify([...document.querySelectorAll("#pf input:not([type=password]):not([type=file]),#pf select")].map(x=>x.type==="checkbox"||x.type==="radio"?x.checked:x.value));
+function dirty(f){if(f)sigD=true;$("sbar").classList.toggle("op",SNAP()!==snap||sigD||!!purl&&!snap.endsWith("p"))}
+$("pf").addEventListener("input",e=>{if(e.target.type!=="password")dirty()});$("pf").addEventListener("change",e=>{if(e.target.type!=="password")dirty()});
+$("sav").onclick=()=>{const nm=$("nom").value.trim().length>=3,d=$("tel").value.replace(/\D/g,""),tl=/^9\d{8}$/.test(d)||/^09\d{8}$/.test(d);$("fn").classList.toggle("bad",!nm);$("ft").classList.toggle("bad",!tl);if(!nm||!tl){document.querySelector(".tabs [data-t=dat]").click();return}
+ snap=SNAP()+(purl?"p":"");sigD=false;$("sbar").classList.remove("op");toast(d==="960730449"?"Cambios guardados":"Cambios guardados. Te enviamos un código por WhatsApp para verificar tu nuevo número.")};
+$("dsc").onclick=()=>location.reload();
+snap=SNAP();
+
+}
+</script>
+</body>
+</html>
