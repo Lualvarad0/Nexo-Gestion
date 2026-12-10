@@ -21,7 +21,7 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
 @Component({
   selector: 'nx-platform-dashboard',
   imports: [PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, PlatformStatusStrip],
-  styleUrl: './platform.css',
+  styleUrls: ['./platform.css', './platform-chart.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Panel de plataforma" [subtitle]="pageSummary()" [icon]="icons.grid">
@@ -132,18 +132,23 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
           </div>
         </section></div><div class="platform-overview-grid">
         <section class="pt-panel">
-          <div class="card-hd"><span class="pt-ico"><svg [lucideIcon]="chart" aria-hidden="true"></svg></span><h3>Espacios creados por mes</h3><span class="end small muted">Últimos 6 meses</span></div>
+          <div class="card-hd"><span class="pt-ico audit-tone"><svg [lucideIcon]="chart" aria-hidden="true"></svg></span><h3>Espacios creados por mes</h3><span class="end platform-chart-legend"><span><i class="real"></i>Reales</span><span><i class="test"></i>Prueba</span></span></div>
           <div class="card-bd">
-            @for (m of d.createdPerMonth; track m.year * 100 + m.month) {
-              <div class="mb-2.5 grid grid-cols-[60px_minmax(0,1fr)_auto] items-center gap-2.5 text-[13px]">
-                <span>{{ monthName(m.month) }} {{ m.year % 100 }}</span>
-                <div class="bar" role="img" [attr.aria-label]="m.count + ' espacios'"><i [style.width.%]="(m.count / maxMonth()) * 100"></i></div>
-                <b class="num">{{ m.count }}</b>
-              </div>
+            <div class="platform-month-chart" role="list" aria-label="Espacios creados en los últimos seis meses">
+              @for (m of d.createdPerMonth; track m.year * 100 + m.month) {
+                <div class="platform-month-cell" role="listitem" [attr.aria-label]="monthName(m.month) + ' ' + m.year + ': ' + m.count + ' espacios, ' + m.realCount + ' reales y ' + m.testCount + ' de prueba'">
+                  <b class="platform-month-total">{{ m.count }}@if (m.testCount > 0) { <small>({{ m.realCount }} reales)</small> }</b>
+                  <div class="platform-month-stack" aria-hidden="true">
+                    @if (m.realCount > 0) { <i class="real" [style.height.%]="(m.realCount / maxMonth()) * 100"></i> }
+                    @if (m.testCount > 0) { <i class="test" [style.height.%]="(m.testCount / maxMonth()) * 100"></i> }
+                  </div>
+                  <span class="platform-month-label">{{ monthName(m.month) }} {{ m.year % 100 }}</span>
+                </div>
+              }
+            </div>
+            @if (testSpacesOutnumberReal()) {
+              <p class="platform-chart-note" role="note">En los últimos seis meses se crearon más espacios de prueba que reales. Los espacios E2E se eliminan automáticamente después de 24 horas.</p>
             }
-            <p class="small muted mb-0">
-              <a routerLink="/plataforma/control">Ver empresas por actividad y abrir controles de acceso</a>
-            </p>
           </div>
         </section>
         <section class="pt-panel">
@@ -214,7 +219,11 @@ export class PlatformDashboardPage {
   protected readonly suspendedCompanies = computed(() => (this.companies.value() ?? []).filter(company => company.status === 'Suspended').slice(0, 5));
   protected readonly attentionCount = computed(() => (this.data.value()?.expiredInvitations.length ?? 0)
     + this.lowCapacity().length + this.suspendedCompanies().length + (this.support.summary.value()?.pendientes ? 1 : 0));
-  protected readonly maxMonth = computed(() => Math.max(1, ...(this.data.value()?.createdPerMonth.map((m) => m.count) ?? [1])));
+  protected readonly maxMonth = computed(() => Math.max(1, ...(this.data.value()?.createdPerMonth.map((m) => m.realCount + m.testCount) ?? [1])));
+  protected readonly testSpacesOutnumberReal = computed(() => {
+    const months = this.data.value()?.createdPerMonth ?? [];
+    return months.reduce((total, month) => total + month.testCount, 0) > months.reduce((total, month) => total + month.realCount, 0);
+  });
   protected readonly expiredNames = computed(() => this.data.value()?.expiredInvitations.map((c) => c.name).join(', ') ?? '');
 
   protected setPeriod(period: '1d' | '7d' | '30d'): void {

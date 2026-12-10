@@ -1,0 +1,20 @@
+.platform-chart-legend { display: flex; align-items: center; gap: 12px; font-size: 10px; color: var(--color-ink-2); }
+.platform-chart-legend > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.platform-chart-legend i { width: 8px; height: 8px; border-radius: 3px; }
+.platform-chart-legend i.real, .platform-month-stack i.real { background: #7c3aed; }
+.platform-chart-legend i.test, .platform-month-stack i.test { background: #d9d3f3; }
+.platform-month-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: stretch; gap: 10px; height: 190px; padding: 8px 0 2px; }
+.platform-month-cell { display: grid; grid-template-rows: 28px minmax(0, 1fr) 20px; justify-items: center; min-width: 0; text-align: center; }
+.platform-month-total { align-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+.platform-month-total small { color: var(--color-ink-2); font-size: 9px; font-weight: 400; }
+.platform-month-stack { display: flex; flex-direction: column; justify-content: flex-end; width: min(36px, 80%); height: 100%; overflow: hidden; border-bottom: 1px solid var(--color-line); border-radius: 5px 5px 0 0; background: repeating-linear-gradient(to top, transparent 0 34px, var(--color-line) 35px, transparent 36px); }
+.platform-month-stack i { display: block; width: 100%; flex: none; min-height: 2px; }
+.platform-month-label { align-self: end; color: var(--color-ink-2); font-size: 10px; white-space: nowrap; }
+.platform-chart-note { margin: 12px 0 0; padding: 9px 11px; border: 1px solid #e3d9ff; border-radius: 9px; background: #f4f0ff; color: #4c1d95; font-size: 11px; line-height: 1.45; }
+@media (max-width: 540px) {
+  .platform-month-chart { gap: 4px; }
+  .platform-month-total { font-size: 10px; }
+  .platform-month-total small { display: block; font-size: 8px; }
+  .platform-month-label { font-size: 9px; }
+  .platform-chart-legend { gap: 7px; }
+}

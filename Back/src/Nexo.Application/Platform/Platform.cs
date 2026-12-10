@@ -22,7 +22,7 @@ public sealed record CompanyListItem(
     int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null,
     string? City = null, DateTimeOffset? LastActivity = null, bool IsTest = false);
 
-public sealed record MonthCount(int Year, int Month, int Count);
+public sealed record MonthCount(int Year, int Month, int Count, int RealCount, int TestCount);
 
 public sealed record AuditEntryDto(
     Guid Id, DateTimeOffset At, string UserName, string Action, string Description, AuditCategory Category, Guid? CompanyId,
@@ -149,9 +149,18 @@ internal sealed class GetPlatformDashboardHandler(ISystemDbContext db, TimeProvi
         var users = await db.Memberships.Where(m => companyIds.Contains(m.CompanyId) && m.Status == MembershipStatus.Active)
             .Select(m => m.UserId).Distinct().CountAsync(ct);
 
-        var months = Enumerable.Range(0, 6).Select(i => now.AddMonths(-5 + i)).Select(d => (d.Year, d.Month)).ToList();
-        var perMonth = months.Select(m => new MonthCount(m.Year, m.Month,
-            companies.Count(c => c.CreatedAt.Year == m.Year && c.CreatedAt.Month == m.Month))).ToList();
+        var firstMonth = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-5);
+        var afterLastMonth = firstMonth.AddMonths(6);
+        var monthlyCounts = await db.Companies.Where(company => company.CreatedAt >= firstMonth && company.CreatedAt < afterLastMonth)
+            .GroupBy(company => new { company.CreatedAt.Year, company.CreatedAt.Month, company.IsTest })
+            .Select(group => new { group.Key.Year, group.Key.Month, group.Key.IsTest, Count = group.Count() })
+            .ToListAsync(ct);
+        var perMonth = Enumerable.Range(0, 6).Select(offset => firstMonth.AddMonths(offset)).Select(month =>
+        {
+            var real = monthlyCounts.Where(count => count.Year == month.Year && count.Month == month.Month && !count.IsTest).Sum(count => count.Count);
+            var test = monthlyCounts.Where(count => count.Year == month.Year && count.Month == month.Month && count.IsTest).Sum(count => count.Count);
+            return new MonthCount(month.Year, month.Month, real + test, real, test);
+        }).ToList();
 
         var recent = await PlatformShared.AuditAsync(db, db.AuditLogs.Where(a => a.Scope == AuditScope.Platform), 5, ct);
         return new PlatformDashboard(

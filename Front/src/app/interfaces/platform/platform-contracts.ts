@@ -78,7 +78,7 @@ export interface PlatformDashboard {
   pending: number;
   suspended: number;
   users: number;
-  createdPerMonth: { year: number; month: number; count: number }[];
+  createdPerMonth: { year: number; month: number; count: number; realCount: number; testCount: number }[];
   recentActions: AuditEntry[];
   expiredInvitations: CompanyItem[];
 }
