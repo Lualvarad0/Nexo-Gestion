@@ -8,7 +8,7 @@ import { PlatformApi } from '../../api/platform';
 @Component({
   selector: 'nx-platform-status-strip',
   imports: [RouterLink],
-  styleUrl: './platform.css',
+  styleUrl: './platform-status-strip.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pt-system" aria-label="Estado del sistema">

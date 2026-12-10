@@ -40,16 +40,6 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
         <button class="btn btn-sm btn-secondary" (click)="data.reload()">Reintentar</button>
       </nx-load-error>
     } @else if (data.value(); as d) {
-      @if (d.expiredInvitations.length) {
-        <div class="alert alert-err" role="alert">
-          <svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>
-          <div>
-            <b>{{ d.expiredInvitations.length === 1 ? '1 invitación de propietario vencida.' : d.expiredInvitations.length + ' invitaciones de propietario vencidas.' }}</b>
-            {{ expiredNames() }} {{ d.expiredInvitations.length === 1 ? 'aún no ha configurado su contraseña.' : 'aún no han configurado su contraseña.' }}
-          </div>
-          <a class="btn btn-sm btn-secondary" routerLink="/plataforma/invitaciones" [queryParams]="{ empresa: d.expiredInvitations[0].id }">Reenviar invitación</a>
-        </div>
-      }
       @if (summary.value(); as s) {
         <div class="pt-kpis pt-kpis-five">
           <a class="pt-kpi" data-tone="green" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Active' }">
@@ -73,9 +63,42 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
             <div class="val">{{ s.ordersCreated }}</div><span class="hint">En todas las empresas · {{ period() === '1d' ? 'hoy' : period() === '7d' ? '7 días' : '30 días' }}</span>
           </a>
         </div>
-      }      <div class="platform-workspace-grid">
-        <section class="pt-panel">
-          <header class="card-hd"><span class="pt-ico"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span><h3>Acceso a empresas</h3></header>
+      }      <div class="platform-attention-support-grid"><section class="pt-panel platform-attention-card">
+          <header class="card-hd"><span class="pt-ico warn"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg></span><h3>Requiere tu atención</h3></header>
+          <div class="card-bd">
+            @if (support.summary.value()?.pendientes; as openTickets) {
+              <article class="platform-attention"><span class="pt-ico err"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg></span><div><strong>{{ openTickets }} tickets de soporte abiertos</strong><small>Revisa las conversaciones pendientes de respuesta.</small></div><a class="btn btn-sm btn-secondary" routerLink="/plataforma/soporte">Responder</a></article>
+            }
+            @if (d.expiredInvitations.length) {
+              <article class="platform-attention"><span class="pt-ico warn"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg></span><div><strong>{{ d.expiredInvitations.length }} invitaciones de propietario vencidas</strong><small>{{ expiredNames() }}</small></div><button class="btn btn-sm btn-secondary" type="button" (click)="resendExpired()">Reenviar las {{ d.expiredInvitations.length }}</button></article>
+            }
+            @for (item of lowCapacity(); track item.company.id) {
+              <article class="platform-attention"><span class="pt-ico warn"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg></span><div><strong>{{ item.company.name }}</strong><small>{{ item.remaining === 0 ? 'Límite alcanzado' : 'Queda ' + item.remaining + ' cupo(s)' }} · cerca del límite del plan</small></div><a class="btn btn-sm btn-secondary" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Active' }">Ver plan</a></article>
+            }
+            @for (company of suspendedCompanies(); track company.id) {
+              <article class="platform-attention"><span class="pt-ico err"><svg [lucideIcon]="icons.ban" aria-hidden="true"></svg></span><div><strong>{{ company.name }}</strong><small>Empresa suspendida</small></div><a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', company.id]">Ver empresa</a></article>
+            }
+            @if (!attentionCount()) { <div class="platform-attention-empty"><span aria-hidden="true">✓</span><strong>Todo en orden</strong></div> }
+          </div>
+        </section><section class="pt-panel platform-support-card">
+        <header class="card-hd"><span class="pt-ico info"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg></span><h3>Soporte</h3><span class="end small muted">{{ support.summary.value()?.pendientes ?? 0 }} abiertos · {{ support.summary.value()?.resueltosMes ?? 0 }} resueltos este mes</span></header>
+        <div class="card-bd">
+          @if (supportTickets.isLoading()) { <p class="muted">Cargando conversaciones…</p> }
+          @else if (supportTickets.error()) { <p class="text-err">No se pudieron cargar los tickets.</p> }
+          @else {
+            @for (ticket of supportTickets.value()?.items?.slice(0, 4) ?? []; track ticket.id) {
+              <a class="platform-ticket" [routerLink]="['/admin/soporte', ticket.id]">
+                <span class="platform-ticket-logo">{{ companyInitials(ticket.empresa ?? 'Nexo') }}</span>
+                <span class="platform-ticket-copy"><strong>{{ ticket.asunto }}</strong><small>{{ ticket.empresa ?? 'Empresa' }} · {{ ticket.ultimoAutor || 'Soporte Nexo' }}: {{ ticket.ultimoMensaje || ticket.codigo }}</small></span>
+                <span class="platform-ticket-meta"><time>{{ relativeTime(ticket.actualizadoEn) }}</time><span class="command-badge" [attr.data-tone]="ticketTone(ticket.estado)">{{ ticketLabel(ticket.estado) }}</span></span>
+                @if (ticket.noLeido) { <span class="platform-ticket-unread" aria-label="No leído"></span> }
+              </a>
+            } @empty { <p class="muted">No hay conversaciones de soporte.</p> }
+          }
+          <a class="btn btn-sm btn-ghost mt-2" routerLink="/admin/soporte">Abrir bandeja</a>
+        </div>
+      </section></div><div class="platform-company-panel"><section class="pt-panel">
+          <header class="card-hd"><span class="pt-ico"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span><h3>Empresas</h3></header>
           <div class="card-bd">
             <form class="platform-company-search" (submit)="$event.preventDefault()">
               <label class="field"><span>Buscar empresa</span><input #companySearch class="input" type="search" placeholder="Nombre, identificador o correo" (input)="query.set(companySearch.value)" /></label>
@@ -107,45 +130,7 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
               @else { <p class="muted">No se encontraron empresas.</p> }
             }
           </div>
-        </section>
-        <section class="pt-panel">
-          <header class="card-hd"><span class="pt-ico warn"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg></span><h3>Requiere tu atención</h3></header>
-          <div class="card-bd">
-            @if (support.summary.value()?.pendientes; as openTickets) {
-              <article class="platform-attention"><span class="pt-ico err"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg></span><div><strong>{{ openTickets }} tickets de soporte abiertos</strong><small>Revisa las conversaciones pendientes de respuesta.</small></div><a class="btn btn-sm btn-secondary" routerLink="/plataforma/soporte">Responder</a></article>
-            }
-            @if (d.expiredInvitations.length) {
-              <article class="platform-attention"><span class="pt-ico warn"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg></span><div><strong>{{ d.expiredInvitations.length }} invitaciones de propietario vencidas</strong><small>{{ expiredNames() }}</small></div><button class="btn btn-sm btn-secondary" type="button" (click)="resendExpired()">Reenviar las {{ d.expiredInvitations.length }}</button></article>
-            }
-            @for (item of lowCapacity(); track item.company.id) {
-              <article class="platform-attention"><span class="pt-ico warn"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg></span><div><strong>{{ item.company.name }}</strong><small>{{ item.remaining === 0 ? 'Límite alcanzado' : 'Queda ' + item.remaining + ' cupo(s)' }} · cerca del límite del plan</small></div><a class="btn btn-sm btn-secondary" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Active' }">Ver plan</a></article>
-            }
-            @for (company of suspendedCompanies(); track company.id) {
-              <article class="platform-attention"><span class="pt-ico err"><svg [lucideIcon]="icons.ban" aria-hidden="true"></svg></span><div><strong>{{ company.name }}</strong><small>Empresa suspendida</small></div><a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', company.id]">Ver empresa</a></article>
-            }
-            @if (!attentionCount()) { <div class="platform-attention-empty"><span aria-hidden="true">✓</span><strong>Todo en orden</strong></div> }
-          </div>
-        </section>
-      </div>
-      <section class="pt-panel platform-support-card">
-        <header class="card-hd"><span class="pt-ico info"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg></span><h3>Soporte</h3><span class="end small muted">{{ support.summary.value()?.pendientes ?? 0 }} abiertos · {{ support.summary.value()?.resueltosMes ?? 0 }} resueltos este mes</span></header>
-        <div class="card-bd">
-          @if (supportTickets.isLoading()) { <p class="muted">Cargando conversaciones…</p> }
-          @else if (supportTickets.error()) { <p class="text-err">No se pudieron cargar los tickets.</p> }
-          @else {
-            @for (ticket of supportTickets.value()?.items?.slice(0, 4) ?? []; track ticket.id) {
-              <a class="platform-ticket" [routerLink]="['/admin/soporte', ticket.id]">
-                <span class="platform-ticket-logo">{{ companyInitials(ticket.empresa ?? 'Nexo') }}</span>
-                <span class="platform-ticket-copy"><strong>{{ ticket.asunto }}</strong><small>{{ ticket.empresa ?? 'Empresa' }} · {{ ticket.ultimoAutor || 'Soporte Nexo' }}: {{ ticket.ultimoMensaje || ticket.codigo }}</small></span>
-                <span class="platform-ticket-meta"><time>{{ relativeTime(ticket.actualizadoEn) }}</time><span class="command-badge" [attr.data-tone]="ticketTone(ticket.estado)">{{ ticketLabel(ticket.estado) }}</span></span>
-                @if (ticket.noLeido) { <span class="platform-ticket-unread" aria-label="No leído"></span> }
-              </a>
-            } @empty { <p class="muted">No hay conversaciones de soporte.</p> }
-          }
-          <a class="btn btn-sm btn-ghost mt-2" routerLink="/admin/soporte">Abrir bandeja</a>
-        </div>
-      </section>
-      <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 max-lg:grid-cols-1">
+        </section></div><div class="platform-overview-grid">
         <section class="pt-panel">
           <div class="card-hd"><span class="pt-ico"><svg [lucideIcon]="chart" aria-hidden="true"></svg></span><h3>Espacios creados por mes</h3><span class="end small muted">Últimos 6 meses</span></div>
           <div class="card-bd">
