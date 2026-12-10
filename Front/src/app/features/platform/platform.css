@@ -382,6 +382,12 @@ a.pt-kpi .hint {
 .platform-company-search { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 12px; }
 .platform-company-search .field { flex: 1 1 185px; }
 .platform-workspace { display: flex; align-items: center; gap: 10px; padding-block: 10px; border-bottom: 1px solid var(--color-line); }
+.platform-attention { display: flex; align-items: center; gap: 10px; padding-block: 10px; border-bottom: 1px solid var(--color-line); }
+.platform-attention > div { flex: 1; min-width: 0; }
+.platform-attention strong, .platform-attention small { display: block; }
+.platform-attention small { color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.platform-attention-empty { display: grid; justify-items: center; gap: 7px; padding: 20px 8px; color: #065f46; }
+.platform-attention-empty span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #ecfaf3; font-size: 20px; }
 .platform-workspace div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .platform-workspace small { display: block; color: var(--color-ink-2); }
 .platform-workspace:last-of-type { margin-bottom: 8px; }

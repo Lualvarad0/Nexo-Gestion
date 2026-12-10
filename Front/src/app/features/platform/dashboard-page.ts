@@ -9,6 +9,10 @@ import { ICONS } from '../../shared/icons';
 import { LoadError, Loading, PageHeader } from '../../shared/ui';
 import { PlatformApi } from '../../api/platform';
 import { PlatformStatusStrip } from './platform-status-strip';
+import { SupportLive } from '../support/support-live';
+import { ConfirmDialogService } from '../../shared/confirm-dialog';
+import { Toaster } from '../../shared/ui';
+import { firstValueFrom } from 'rxjs';
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
@@ -89,22 +93,21 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
           </div>
         </section>
         <section class="pt-panel">
-          <header class="card-hd"><span class="pt-ico warn"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg></span><h3>Cupos por revisar</h3></header>
+          <header class="card-hd"><span class="pt-ico warn"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg></span><h3>Requiere tu atención</h3></header>
           <div class="card-bd">
+            @if (support.summary.value()?.pendientes; as openTickets) {
+              <article class="platform-attention"><span class="pt-ico err"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg></span><div><strong>{{ openTickets }} tickets de soporte abiertos</strong><small>Revisa las conversaciones pendientes de respuesta.</small></div><a class="btn btn-sm btn-secondary" routerLink="/plataforma/soporte">Responder</a></article>
+            }
+            @if (d.expiredInvitations.length) {
+              <article class="platform-attention"><span class="pt-ico warn"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg></span><div><strong>{{ d.expiredInvitations.length }} invitaciones de propietario vencidas</strong><small>{{ expiredNames() }}</small></div><button class="btn btn-sm btn-secondary" type="button" (click)="resendExpired()">Reenviar las {{ d.expiredInvitations.length }}</button></article>
+            }
             @for (item of lowCapacity(); track item.company.id) {
-              <article class="platform-workspace">
-                <div><strong>{{ item.company.name }}</strong><small>{{ item.remaining === 0 ? 'Límite alcanzado' : item.remaining === 1 ? 'Queda 1 cupo' : 'Quedan 2 cupos' }}</small></div>
-                <a class="btn btn-sm btn-secondary" routerLink="/plataforma/invitaciones" [queryParams]="{ empresa: item.company.id }">Gestionar cupo</a>
-              </article>
-            } @empty {
-              @if (companies.hasValue()) { <p class="muted">No hay empresas activas cerca del límite.</p> }
+              <article class="platform-attention"><span class="pt-ico warn"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg></span><div><strong>{{ item.company.name }}</strong><small>{{ item.remaining === 0 ? 'Límite alcanzado' : 'Queda ' + item.remaining + ' cupo(s)' }} · cerca del límite del plan</small></div><a class="btn btn-sm btn-secondary" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Active' }">Ver plan</a></article>
             }
-            <a routerLink="/plataforma/invitaciones">Ver invitaciones por empresa</a>
-            @if (unclassified()) {
-              <a class="btn btn-sm btn-secondary mt-3" routerLink="/plataforma/empresas" [queryParams]="{ giro: 'Unspecified' }">
-                Clasificar {{ unclassified() }} {{ unclassified() === 1 ? 'empresa' : 'empresas' }}
-              </a>
+            @for (company of suspendedCompanies(); track company.id) {
+              <article class="platform-attention"><span class="pt-ico err"><svg [lucideIcon]="icons.ban" aria-hidden="true"></svg></span><div><strong>{{ company.name }}</strong><small>Empresa suspendida</small></div><a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', company.id]">Ver empresa</a></article>
             }
+            @if (!attentionCount()) { <div class="platform-attention-empty"><span aria-hidden="true">✓</span><strong>Todo en orden</strong></div> }
           </div>
         </section>
       </div>
@@ -145,6 +148,9 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
 })
 export class PlatformDashboardPage {
   private readonly api = inject(PlatformApi);
+  protected readonly support = inject(SupportLive);
+  private readonly dialogs = inject(ConfirmDialogService);
+  private readonly toaster = inject(Toaster);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly queryParams = toSignal(this.route.queryParamMap);
@@ -179,11 +185,34 @@ export class PlatformDashboardPage {
     .filter(company => company.status === 'Active' && company.userLimit != null)
     .map(company => ({ company, remaining: Math.max(0, (company.userLimit ?? 0) - company.users - company.pendingInvitations) }))
     .filter(item => item.remaining <= 2).sort((a, b) => a.remaining - b.remaining).slice(0, 5));
+  protected readonly suspendedCompanies = computed(() => (this.companies.value() ?? []).filter(company => company.status === 'Suspended').slice(0, 5));
+  protected readonly attentionCount = computed(() => (this.data.value()?.expiredInvitations.length ?? 0)
+    + this.lowCapacity().length + this.suspendedCompanies().length + (this.support.summary.value()?.pendientes ? 1 : 0));
   protected readonly maxMonth = computed(() => Math.max(1, ...(this.data.value()?.createdPerMonth.map((m) => m.count) ?? [1])));
   protected readonly expiredNames = computed(() => this.data.value()?.expiredInvitations.map((c) => c.name).join(', ') ?? '');
 
   protected setPeriod(period: '1d' | '7d' | '30d'): void {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { periodo: period }, queryParamsHandling: 'merge' });
+  }
+
+  protected async resendExpired(): Promise<void> {
+    const companies = this.data.value()?.expiredInvitations ?? [];
+    if (!companies.length) return;
+    const choice = await this.dialogs.confirm({
+      title: `Reenviar ${companies.length} invitaciones vencidas`,
+      message: `Se enviará una nueva invitación de propietario a: ${companies.map(company => company.name).join(', ')}.`,
+      tone: 'warning', confirmText: `Reenviar las ${companies.length}`, cancelText: 'Cancelar',
+    });
+    if (choice !== 'confirm') return;
+    try {
+      await Promise.all(companies.map(company => firstValueFrom(this.api.sendInvitation(company.id, {
+        fullName: company.ownerName, email: company.ownerEmail, role: 'CompanyOwner', message: null,
+      }))));
+      this.toaster.show(`Se reenviaron ${companies.length} invitaciones.`);
+      this.data.reload();
+    } catch {
+      this.toaster.show('No se pudieron reenviar todas las invitaciones. Revisa la bandeja.', 'err');
+    }
   }
 
   protected monthName(month: number): string {
