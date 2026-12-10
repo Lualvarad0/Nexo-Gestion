@@ -14,6 +14,7 @@ import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { Toaster } from '../../shared/ui';
 import { firstValueFrom } from 'rxjs';
 import { SupportApi, STATUS_LABELS, STATUS_TONES, TicketStatus } from '../support/support-api';
+import { COMPANY_STATUS, PLAN_LABEL } from '../../shared/labels';
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
@@ -80,13 +81,27 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
               <label class="field"><span>Buscar empresa</span><input #companySearch class="input" type="search" placeholder="Nombre, identificador o correo" (input)="query.set(companySearch.value)" /></label>
               <a class="btn btn-secondary" routerLink="/plataforma/empresas" [queryParams]="{ buscar: query().trim() || null }">Abrir directorio</a>
             </form>
-            @for (company of companyMatches(); track company.id) {
-              <article class="platform-workspace">
-                <span class="pt-ico"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span>
-                <div><strong>{{ company.name }}</strong><small>{{ company.users }} {{ company.users === 1 ? 'persona activa' : 'personas activas' }} · {{ company.slug }}</small></div>
-                <a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', company.id, 'equipo']">Administrar<span class="sr-only"> {{ company.name }}</span></a>
-              </article>
-            } @empty {
+            @if (companyMatches().length) {
+              <div class="platform-company-table-scroll">
+                <table class="platform-company-table">
+                  <thead><tr><th>Empresa</th><th>Plan</th><th>Usuarios</th><th>Uso del plan</th><th>Última actividad</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+                  <tbody>
+                    @for (company of companyMatches(); track company.id) {
+                      <tr>
+                        <td><span class="platform-company-name"><i>{{ companyInitials(company.name) }}</i><span><b>{{ company.name }}</b><small>{{ company.city || 'Ecuador' }} · {{ company.slug }}</small></span></span></td>
+                        <td>{{ planLabel[company.plan] }}</td>
+                        <td>{{ company.users }}<small class="platform-cell-sub">{{ company.pendingInvitations }} invitaciones</small></td>
+                        <td>@if (company.userLimit) { <span class="platform-usage"><i [class.warn]="usage(company) >= 85" [style.width.%]="usage(company)"></i></span><small class="platform-cell-sub">{{ company.users + company.pendingInvitations }} / {{ company.userLimit }}</small> } @else { <small>Sin límite</small> }</td>
+                        <td>{{ relativeTime(company.lastActivity || company.createdAt) }}</td>
+                        <td><span class="platform-company-status" [attr.data-status]="company.status">{{ companyStatus[company.status].label }}</span></td>
+                        <td><a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', company.id]">{{ company.status === 'Active' ? 'Entrar como soporte' : company.status === 'Suspended' ? 'Reactivar' : 'Revisar' }}</a></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <a class="platform-view-all" routerLink="/plataforma/empresas">Ver las {{ companies.value()?.length ?? 0 }} empresas →</a>
+            } @else {
               @if (companies.isLoading()) { <p class="muted">Cargando empresas…</p> }
               @else if (companies.error()) { <p class="text-err">No se pudo cargar el directorio.</p> }
               @else { <p class="muted">No se encontraron empresas.</p> }
@@ -191,6 +206,8 @@ export class PlatformDashboardPage {
     return `${date} · ${state}`;
   });
   protected readonly chart = LucideChartColumn.icon;
+  protected readonly planLabel = PLAN_LABEL;
+  protected readonly companyStatus = COMPANY_STATUS;
   protected readonly data = rxResource({ stream: () => this.api.dashboard() });
   protected readonly summary = rxResource({ stream: () => this.api.summary(this.period()) });
   protected readonly systemStatus = rxResource({ stream: () => this.api.systemStatus() });
@@ -200,7 +217,8 @@ export class PlatformDashboardPage {
   protected readonly companyMatches = computed(() => {
     const query = this.query().trim().toLocaleLowerCase('es');
     return (this.companies.value() ?? []).filter(c =>
-      c.status !== 'Archived' && [c.name, c.slug, c.ownerEmail].some(value => value.toLocaleLowerCase('es').includes(query))).slice(0, 5);
+      c.status !== 'Archived' && !this.isTestCompany(c) && [c.name, c.slug, c.ownerEmail].some(value => value.toLocaleLowerCase('es').includes(query)))
+      .sort((a, b) => Date.parse(b.lastActivity ?? b.createdAt) - Date.parse(a.lastActivity ?? a.createdAt)).slice(0, 5);
   });
   protected readonly lowCapacity = computed(() => (this.companies.value() ?? [])
     .filter(company => company.status === 'Active' && company.userLimit != null)
@@ -241,6 +259,13 @@ export class PlatformDashboardPage {
   }
 
   protected companyInitials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
+  protected usage(company: { users: number; pendingInvitations: number; userLimit: number | null }): number {
+    return company.userLimit ? Math.min(100, Math.round((company.users + company.pendingInvitations) / company.userLimit * 100)) : 0;
+  }
+  private isTestCompany(company: { slug: string; name: string }): boolean {
+    const name = company.name.toLocaleLowerCase('es');
+    return company.slug.startsWith('ws-prueba-e2e') || company.slug.startsWith('ws-ferreteria-e2e') || name.includes('e2e');
+  }
   protected ticketLabel(status: TicketStatus): string { return status === 'EsperandoRespuesta' ? 'Esperando cliente' : STATUS_LABELS[status]; }
   protected ticketTone(status: TicketStatus): string { return STATUS_TONES[status]; }
   protected relativeTime(value: string): string {

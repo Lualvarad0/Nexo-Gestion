@@ -381,6 +381,22 @@ a.pt-kpi .hint {
 .platform-workspace-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-bottom: 16px; }
 .platform-company-search { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 12px; }
 .platform-company-search .field { flex: 1 1 185px; }
+.platform-company-table-scroll { overflow-x: auto; }
+.platform-company-table { width: 100%; min-width: 780px; border-collapse: collapse; font-size: 12px; }
+.platform-company-table th { padding: 8px 7px; text-align: left; color: var(--color-ink-2); font-size: 10px; font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--color-line); }
+.platform-company-table td { padding: 10px 7px; border-bottom: 1px solid var(--color-line); vertical-align: middle; }
+.platform-company-name { display: flex; align-items: center; gap: 8px; min-width: 180px; }
+.platform-company-name i { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; background: #eeeafb; color: #4c1d95; font-size: 10px; font-style: normal; font-weight: 700; }
+.platform-company-name b, .platform-company-name small { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.platform-company-name small, .platform-cell-sub { display: block; color: var(--color-ink-2); font-size: 10px; }
+.platform-usage { display: block; width: 76px; height: 5px; overflow: hidden; border-radius: 999px; background: #ecfaf3; }
+.platform-usage i { display: block; height: 100%; border-radius: inherit; background: #059669; }
+.platform-usage i.warn { background: #d97706; }
+.platform-company-status { padding: 3px 7px; border-radius: 999px; background: #f2f4f7; color: #475467; white-space: nowrap; }
+.platform-company-status[data-status="Active"] { background: #ecfaf3; color: #065f46; }
+.platform-company-status[data-status="Pending"] { background: #fff6e9; color: #7a3d00; }
+.platform-company-status[data-status="Suspended"] { background: #fff1f3; color: #881337; }
+.platform-view-all { display: inline-block; margin-top: 12px; color: var(--color-brand); font-size: 12px; font-weight: 600; text-decoration: none; }
 .platform-workspace { display: flex; align-items: center; gap: 10px; padding-block: 10px; border-bottom: 1px solid var(--color-line); }
 .platform-attention { display: flex; align-items: center; gap: 10px; padding-block: 10px; border-bottom: 1px solid var(--color-line); }
 .platform-attention > div { flex: 1; min-width: 0; }

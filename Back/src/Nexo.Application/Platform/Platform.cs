@@ -18,7 +18,7 @@ public enum OwnerInvitationState { NotSent, Pending, Accepted, Expired, Revoked 
 public sealed record CompanyListItem(
     Guid Id, string Name, string LegalName, string Slug, string Country, CompanyPlan Plan, CompanyStatus Status, string? StatusReason,
     string OwnerName, string OwnerEmail, DateTimeOffset CreatedAt, int Users, OwnerInvitationState Invitation,
-    DateTimeOffset? InvitationSentAt, DateTimeOffset? InvitationExpiresAt, InventoryMode InventoryMode, int? UserLimit = null, int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null);
+    DateTimeOffset? InvitationSentAt, DateTimeOffset? InvitationExpiresAt, InventoryMode InventoryMode, int? UserLimit = null, int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, string? City = null, DateTimeOffset? LastActivity = null);
 
 public sealed record MonthCount(int Year, int Month, int Count);
 
@@ -100,6 +100,8 @@ internal static class PlatformShared
         var ids = list.Select(c => c.Id).ToList();
         var users = await db.Memberships.Where(m => ids.Contains(m.CompanyId) && m.Status == MembershipStatus.Active)
             .GroupBy(m => m.CompanyId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var activity = await db.Memberships.Where(m => ids.Contains(m.CompanyId) && m.Status == MembershipStatus.Active && m.LastAccessAt != null)
+            .GroupBy(m => m.CompanyId).Select(g => new { g.Key, Last = g.Max(m => m.LastAccessAt) }).ToDictionaryAsync(x => x.Key, x => x.Last, ct);
         var invitations = (await db.Invitations
                 .Where(i => ids.Contains(i.CompanyId) && i.Kind == InvitationKind.Owner)
                 .OrderByDescending(i => i.SentAt).ToListAsync(ct))
@@ -119,7 +121,7 @@ internal static class PlatformShared
                 _ => OwnerInvitationState.Pending,
             };
             return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.Plan, c.Status, c.StatusReason, c.ContactName,
-                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.ReadTechnicalPreferences().InvitationUserLimit, reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt);
+                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.ReadTechnicalPreferences().InvitationUserLimit, reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt, c.City, activity.GetValueOrDefault(c.Id));
         })];
     }
 

@@ -36,6 +36,8 @@ export interface CompanyItem {
   pendingInvitations: number;
   activity?: BusinessActivity | null;
   planAssignedAt?: string | null;
+  city?: string | null;
+  lastActivity?: string | null;
   invitation: OwnerInvitationState;
   invitationSentAt: string | null;
   invitationExpiresAt: string | null;
