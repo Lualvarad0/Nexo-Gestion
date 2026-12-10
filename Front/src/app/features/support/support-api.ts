@@ -37,6 +37,7 @@ export interface TicketRow {
   estado: TicketStatus;
   asunto: string;
   ultimoMensaje: string | null;
+  ultimoAutor?: string | null;
   actualizadoEn: string;
   creadoEn: string;
   noLeido: boolean;
@@ -82,7 +83,7 @@ export interface TicketThread {
   entradas: TicketEntry[];
   antesDe: string | null;
 }
-interface Page {
+export interface TicketPage {
   items: TicketRow[];
   page: number;
   pageSize: number;
@@ -112,7 +113,7 @@ export class SupportApi {
     for (const [key, value] of Object.entries(filters)) {
       if (value !== '') params = params.set(key, String(value));
     }
-    return this.http.get<Page>(this.base(admin) + '/tickets', { params });
+    return this.http.get<TicketPage>(this.base(admin) + '/tickets', { params });
   }
   options() { return this.http.get<Options>(this.base(true) + '/opciones'); }
   detail(admin: boolean, id: string) {

@@ -13,6 +13,7 @@ import { SupportLive } from '../support/support-live';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { Toaster } from '../../shared/ui';
 import { firstValueFrom } from 'rxjs';
+import { SupportApi, STATUS_LABELS, STATUS_TONES, TicketStatus } from '../support/support-api';
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
@@ -111,6 +112,24 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
           </div>
         </section>
       </div>
+      <section class="pt-panel platform-support-card">
+        <header class="card-hd"><span class="pt-ico info"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg></span><h3>Soporte</h3><span class="end small muted">{{ support.summary.value()?.pendientes ?? 0 }} abiertos · {{ support.summary.value()?.resueltosMes ?? 0 }} resueltos este mes</span></header>
+        <div class="card-bd">
+          @if (supportTickets.isLoading()) { <p class="muted">Cargando conversaciones…</p> }
+          @else if (supportTickets.error()) { <p class="text-err">No se pudieron cargar los tickets.</p> }
+          @else {
+            @for (ticket of supportTickets.value()?.items?.slice(0, 4) ?? []; track ticket.id) {
+              <a class="platform-ticket" [routerLink]="['/admin/soporte', ticket.id]">
+                <span class="platform-ticket-logo">{{ companyInitials(ticket.empresa ?? 'Nexo') }}</span>
+                <span class="platform-ticket-copy"><strong>{{ ticket.asunto }}</strong><small>{{ ticket.empresa ?? 'Empresa' }} · {{ ticket.ultimoAutor || 'Soporte Nexo' }}: {{ ticket.ultimoMensaje || ticket.codigo }}</small></span>
+                <span class="platform-ticket-meta"><time>{{ relativeTime(ticket.actualizadoEn) }}</time><span class="command-badge" [attr.data-tone]="ticketTone(ticket.estado)">{{ ticketLabel(ticket.estado) }}</span></span>
+                @if (ticket.noLeido) { <span class="platform-ticket-unread" aria-label="No leído"></span> }
+              </a>
+            } @empty { <p class="muted">No hay conversaciones de soporte.</p> }
+          }
+          <a class="btn btn-sm btn-ghost mt-2" routerLink="/admin/soporte">Abrir bandeja</a>
+        </div>
+      </section>
       <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 max-lg:grid-cols-1">
         <section class="pt-panel">
           <div class="card-hd"><span class="pt-ico"><svg [lucideIcon]="chart" aria-hidden="true"></svg></span><h3>Espacios creados por mes</h3><span class="end small muted">Últimos 6 meses</span></div>
@@ -148,7 +167,9 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
 })
 export class PlatformDashboardPage {
   private readonly api = inject(PlatformApi);
+  private readonly supportApi = inject(SupportApi);
   protected readonly support = inject(SupportLive);
+  protected readonly supportTickets = rxResource({ stream: () => this.supportApi.list(true, { pagina: 1, recientes: true }) });
   private readonly dialogs = inject(ConfirmDialogService);
   private readonly toaster = inject(Toaster);
   private readonly router = inject(Router);
@@ -217,5 +238,15 @@ export class PlatformDashboardPage {
 
   protected monthName(month: number): string {
     return MONTHS[month - 1];
+  }
+
+  protected companyInitials(name: string): string { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
+  protected ticketLabel(status: TicketStatus): string { return status === 'EsperandoRespuesta' ? 'Esperando cliente' : STATUS_LABELS[status]; }
+  protected ticketTone(status: TicketStatus): string { return STATUS_TONES[status]; }
+  protected relativeTime(value: string): string {
+    const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
+    if (minutes < 60) return 'hace ' + minutes + ' min';
+    if (minutes < 1440) return 'hace ' + Math.floor(minutes / 60) + ' h';
+    return 'hace ' + Math.floor(minutes / 1440) + ' d';
   }
 }
