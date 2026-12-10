@@ -23,10 +23,7 @@ internal sealed class GetPlatformSummaryHandler(ISystemDbContext db, TimeProvide
         var periodStart = now.AddDays(-periodDays);
         var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
         var weekStart = now.AddDays(-7);
-        var companies = db.Companies.Where(company =>
-            !company.Slug.StartsWith("ws-prueba-e2e") &&
-            !company.Slug.StartsWith("ws-ferreteria-e2e") &&
-            !company.Name.ToLower().Contains("e2e"));
+        var companies = db.Companies.Where(company => !company.IsTest);
         var ids = await companies.Select(company => company.Id).ToListAsync(ct);
         var memberships = db.Memberships.Where(membership => ids.Contains(membership.CompanyId) && membership.Status == MembershipStatus.Active);
         var activeUsers = await memberships.Where(membership => membership.LastAccessAt >= periodStart)

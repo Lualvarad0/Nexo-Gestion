@@ -59,6 +59,16 @@ public sealed class CompanyTests
         Assert.True(Company.Create("X", "X S.A.", "Mal Slug", "A", "a@b.ec", "Ecuador", CompanyPlan.Basic, InventoryMode.OwnLocations).IsFailure);
     }
 
+    [Theory]
+    [InlineData("Prueba E2E abc", "ws-prueba-e2e-abc", true)]
+    [InlineData("Ferreteria de prueba", "ws-ferreteria-e2e-abc", true)]
+    [InlineData("TecnoSur", "ws-tecnosur", false)]
+    public void Test_spaces_are_marked_from_their_reserved_identifier(string name, string slug, bool expected)
+    {
+        var company = Company.Create(name, name, slug, "Persona", "persona@example.ec", "Ecuador", CompanyPlan.Basic, InventoryMode.OwnLocations).Value;
+        Assert.Equal(expected, company.IsTest);
+    }
+
     [Fact]
     public void Suspension_requires_reason_and_reactivation_requires_suspension()
     {

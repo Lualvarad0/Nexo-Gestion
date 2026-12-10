@@ -36,6 +36,7 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
     {
         b.ToTable("companies");
         b.HasIndex(x => x.Slug).IsUnique();
+        b.Property(x => x.IsTest).HasDefaultValue(false);
         b.Property(x => x.Name).HasMaxLength(120);
         b.Property(x => x.LegalName).HasMaxLength(160);
         b.Property(x => x.Slug).HasMaxLength(60);

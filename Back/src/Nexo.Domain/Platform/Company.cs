@@ -39,6 +39,7 @@ public sealed partial class Company : AuditableEntity
     public string LogoInitials { get; private set; } = "";
     public string LogoBackground { get; private set; } = "#2563EB";
     public string PrimaryColor { get; private set; } = "Azul Nexo";
+    public bool IsTest { get; private set; }
 
     public static Result<Company> Create(string name, string legalName, string slug, string contactName, string contactEmail,
         string country, CompanyPlan plan, InventoryMode inventoryMode)
@@ -56,9 +57,15 @@ public sealed partial class Company : AuditableEntity
             Country = country.Trim(),
             Plan = plan,
             InventoryMode = inventoryMode,
+            IsTest = IsTestIdentifier(slug, name),
             LogoInitials = Initials(name),
         };
     }
+
+    public static bool IsTestIdentifier(string slug, string name) =>
+        slug.StartsWith("ws-prueba-e2e", StringComparison.OrdinalIgnoreCase) ||
+        slug.StartsWith("ws-ferreteria-e2e", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("E2E", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Propone un identificador «ws-nombre» sin tildes ni símbolos, como en el prototipo.</summary>
     public static string SuggestSlug(string name)

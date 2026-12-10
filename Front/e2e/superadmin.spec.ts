@@ -31,7 +31,11 @@ test.describe('Superadministrador', () => {
     await page.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(page.getByLabel('Identificador del espacio')).toHaveValue(`ws-prueba-e2e-${suffix}`);
+    const createResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/api/v1/platform/companies'));
     await page.getByRole('button', { name: 'Crear espacio aislado' }).click();
+    const createdCompany = await (await createResponsePromise).json() as { isTest?: boolean };
+    expect(createdCompany.isTest).toBe(true);
     await expect(page.getByText(/creado\. Registra a quien lo administrará/)).toBeVisible();
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.getByRole('button', { name: 'Enviar invitación' }).click();

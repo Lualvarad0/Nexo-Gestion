@@ -18,7 +18,9 @@ public enum OwnerInvitationState { NotSent, Pending, Accepted, Expired, Revoked 
 public sealed record CompanyListItem(
     Guid Id, string Name, string LegalName, string Slug, string Country, CompanyPlan Plan, CompanyStatus Status, string? StatusReason,
     string OwnerName, string OwnerEmail, DateTimeOffset CreatedAt, int Users, OwnerInvitationState Invitation,
-    DateTimeOffset? InvitationSentAt, DateTimeOffset? InvitationExpiresAt, InventoryMode InventoryMode, int? UserLimit = null, int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, string? City = null, DateTimeOffset? LastActivity = null);
+    DateTimeOffset? InvitationSentAt, DateTimeOffset? InvitationExpiresAt, InventoryMode InventoryMode, int? UserLimit = null,
+    int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null,
+    string? City = null, DateTimeOffset? LastActivity = null, bool IsTest = false);
 
 public sealed record MonthCount(int Year, int Month, int Count);
 
@@ -32,7 +34,7 @@ public sealed record PlatformDashboard(
 
 public sealed record GetPlatformDashboardQuery;
 
-public sealed record ListCompaniesQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom);
+public sealed record ListCompaniesQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom, bool IncludeTestSpaces = false);
 
 public sealed record GetCompanyQuery(Guid Id);
 
@@ -121,7 +123,7 @@ internal static class PlatformShared
                 _ => OwnerInvitationState.Pending,
             };
             return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.Plan, c.Status, c.StatusReason, c.ContactName,
-                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.ReadTechnicalPreferences().InvitationUserLimit, reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt, c.City, activity.GetValueOrDefault(c.Id));
+                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.ReadTechnicalPreferences().InvitationUserLimit, reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt, c.City, activity.GetValueOrDefault(c.Id), c.IsTest);
         })];
     }
 
@@ -142,8 +144,10 @@ internal sealed class GetPlatformDashboardHandler(ISystemDbContext db, TimeProvi
     public async Task<Result<PlatformDashboard>> Handle(GetPlatformDashboardQuery q, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var companies = await PlatformShared.ListAsync(db, db.Companies, now, ct);
-        var users = await db.Memberships.Where(m => m.Status == MembershipStatus.Active).Select(m => m.UserId).Distinct().CountAsync(ct);
+        var companies = await PlatformShared.ListAsync(db, db.Companies.Where(company => !company.IsTest), now, ct);
+        var companyIds = companies.Select(company => company.Id).ToList();
+        var users = await db.Memberships.Where(m => companyIds.Contains(m.CompanyId) && m.Status == MembershipStatus.Active)
+            .Select(m => m.UserId).Distinct().CountAsync(ct);
 
         var months = Enumerable.Range(0, 6).Select(i => now.AddMonths(-5 + i)).Select(d => (d.Year, d.Month)).ToList();
         var perMonth = months.Select(m => new MonthCount(m.Year, m.Month,
@@ -162,6 +166,7 @@ internal sealed class ListCompaniesHandler(ISystemDbContext db, TimeProvider clo
     public async Task<Result<IReadOnlyList<CompanyListItem>>> Handle(ListCompaniesQuery q, CancellationToken ct)
     {
         var query = db.Companies.AsQueryable();
+        if (!q.IncludeTestSpaces) query = query.Where(company => !company.IsTest);
         if (q.Status is { } status) query = query.Where(c => c.Status == status);
         if (q.CreatedFrom is { } from)
         {

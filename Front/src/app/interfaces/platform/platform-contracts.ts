@@ -38,6 +38,7 @@ export interface CompanyItem {
   planAssignedAt?: string | null;
   city?: string | null;
   lastActivity?: string | null;
+  isTest?: boolean;
   invitation: OwnerInvitationState;
   invitationSentAt: string | null;
   invitationExpiresAt: string | null;

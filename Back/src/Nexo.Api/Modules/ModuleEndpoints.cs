@@ -138,9 +138,9 @@ public static class PlatformEndpoints
             h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));
         g.MapGet("/dashboard", (IHandler<GetPlatformDashboardQuery, PlatformDashboard> h, CancellationToken ct) =>
             h.Run(new GetPlatformDashboardQuery(), ct));
-        g.MapGet("/companies", (string? search, CompanyStatus? status, DateOnly? createdFrom,
+        g.MapGet("/companies", (string? search, CompanyStatus? status, DateOnly? createdFrom, bool includeTestSpaces,
                 IHandler<ListCompaniesQuery, IReadOnlyList<CompanyListItem>> h, CancellationToken ct) =>
-            h.Run(new ListCompaniesQuery(search, status, createdFrom), ct));
+            h.Run(new ListCompaniesQuery(search, status, createdFrom, includeTestSpaces), ct));
         g.MapGet("/email-check", (string email, IHandler<EmailCheckQuery, EmailCheck> h, CancellationToken ct) =>
             h.Run(new EmailCheckQuery(email), ct));
         g.MapGet("/companies/slug-availability", (string slug, IHandler<SlugAvailabilityQuery, SlugAvailability> h, CancellationToken ct) =>

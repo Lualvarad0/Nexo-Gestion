@@ -31,8 +31,8 @@ export class PlatformApi {
     return this.api.get<PlatformSystemService[]>('/platform/status');
   }
 
-  companies(search?: string, status?: CompanyStatus | '', createdFrom?: string) {
-    return this.api.get<CompanyItem[]>('/platform/companies', { search, status, createdFrom });
+  companies(search?: string, status?: CompanyStatus | '', createdFrom?: string, includeTestSpaces = false) {
+    return this.api.get<CompanyItem[]>('/platform/companies', { search, status, createdFrom, includeTestSpaces });
   }
 
   company(id: string) {
