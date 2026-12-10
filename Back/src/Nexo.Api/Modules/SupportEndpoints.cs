@@ -146,6 +146,8 @@ public static class SupportEndpoints
 [Authorize]
 public sealed class SupportHub(TicketService tickets, ICurrentUser user, ITenantContext tenant) : Hub
 {
+    private static int activeConnections;
+    internal static int ActiveConnections => Volatile.Read(ref activeConnections);
     private bool Admin => user.IsPlatformAdmin && tenant.CompanyId is null && !user.IsSupportSession;
     internal const string AdminInbox = "support:admin";
     internal static string UserInbox(Guid company, Guid userId) => $"support:user:{company}:{userId}";
@@ -157,7 +159,14 @@ public sealed class SupportHub(TicketService tickets, ICurrentUser user, ITenant
         else if (!user.IsSupportSession && tenant.CompanyId is { } company && user.UserId is { } id)
             await Groups.AddToGroupAsync(Context.ConnectionId, UserInbox(company, id));
         else Context.Abort();
+        Interlocked.Increment(ref activeConnections);
         await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        Interlocked.Decrement(ref activeConnections);
+        await base.OnDisconnectedAsync(exception);
     }
 
     public async Task Abrir(Guid id)

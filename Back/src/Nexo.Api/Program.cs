@@ -24,6 +24,7 @@ builder.Services.AddScoped<Nexo.Application.Support.IAgentesSoporte, SupportAgen
 builder.Services.AddScoped<SupportEvents>();
 builder.Services.AddScoped<Nexo.Api.Identity.ProfileAlertEmail>();
 builder.Services.AddSignalR();
+builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.WhatsAppProfilePhoneSender>(http =>
     http.Timeout = TimeSpan.FromSeconds(12));
 builder.Services.AddScoped<Nexo.Application.Service.EquipmentIntakeService>();

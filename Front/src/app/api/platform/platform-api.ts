@@ -22,6 +22,10 @@ export class PlatformApi {
     return this.api.get<PlatformDashboard>('/platform/dashboard');
   }
 
+  systemStatus() {
+    return this.api.get<PlatformSystemService[]>('/platform/status');
+  }
+
   companies(search?: string, status?: CompanyStatus | '', createdFrom?: string) {
     return this.api.get<CompanyItem[]>('/platform/companies', { search, status, createdFrom });
   }
@@ -81,4 +85,10 @@ export class PlatformApi {
   audit(search?: string, category?: AuditCategory | '', companyId?: string) {
     return this.api.get<AuditEntry[]>('/platform/audit', { search, category, companyId });
   }
+}
+
+export interface PlatformSystemService {
+  name: string;
+  status: 'ok' | 'degradado' | 'caído';
+  metric: string;
 }

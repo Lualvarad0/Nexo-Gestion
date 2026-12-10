@@ -132,6 +132,7 @@ public static class PlatformEndpoints
     {
         var g = api.MapGroup("/platform").WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);
         g.MapPlatformTeam();
+        g.MapPlatformSystem();
 
         g.MapGet("/dashboard", (IHandler<GetPlatformDashboardQuery, PlatformDashboard> h, CancellationToken ct) =>
             h.Run(new GetPlatformDashboardQuery(), ct));

@@ -8,7 +8,7 @@
 ## Checklist
 - [x] T1 — Layout superadministrador. Archivos: `Front/src/app/core/navigation.ts`, `Front/src/app/core/auth/guards.ts`, `Front/src/app/app.routes.ts`, `Front/src/app/features/platform/platform.routes.ts`, `Front/src/app/features/platform/password-admin-page.ts`, `Front/src/app/features/platform/platform-status-page.ts` (nuevo), `Front/src/app/features/platform/platform-billing-page.ts` (nuevo), `Front/src/app/layout/platform/sidebar/platform-sidebar.{ts,html,css}`, `Front/src/app/layout/platform/header/platform-header.{ts,html,css}`, `Front/src/app/layout/platform/mobile-nav/platform-mobile-nav.{ts,html,css}`. Sidebar con identidad violeta, grupos y contadores; header limpio con búsqueda Ctrl+K, entorno, campana y Crear espacio; rutas antiguas redirigen; Facturación muestra Próximamente. El grupo de API `/api/v1/platform` ya exige policy `PlatformAdmin`; se añadió CanMatch además de CanActivate.
 - [x] T2 — Encabezado del panel, fecha/hora local y filtro Hoy/7 días/30 días persistido en query params. Archivos: `Front/src/app/features/platform/dashboard-page.ts`, `Front/src/app/features/platform/platform.css`. Eliminados los botones repetidos; el periodo por defecto es 7 días y se sincroniza con `?periodo=`. El estado queda como “consultando…” hasta T3.
-- [ ] T3 — Estado del sistema con health checks, latencias/colas/conexiones y refresco en pantalla visible.
+- [x] T3 — Estado del sistema y franja visible. Archivos: `Front/src/app/api/platform/platform-api.ts`, `Front/src/app/features/platform/platform-status-strip.ts` (nuevo), `Front/src/app/features/platform/platform-status-page.ts`, `Front/src/app/features/platform/dashboard-page.ts`, `Front/src/app/features/platform/platform.css`, `Back/src/Nexo.Api/Program.cs`, `Back/src/Nexo.Api/Modules/ModuleEndpoints.cs`, `Back/src/Nexo.Api/Modules/SupportEndpoints.cs`, `Back/src/Nexo.Api/Modules/PlatformSystemEndpoints.cs` (nuevo). Endpoint protegido `/api/v1/platform/status`, `SELECT 1`, configuración SMTP/WhatsApp/Hangfire, conexiones SignalR y caché 30 s; la UI actualiza cada 60 s si la pestaña está visible.
 - [ ] T4 — Indicadores por periodo que excluyen espacios de prueba y enlazan a sus filtros.
 - [ ] T5 — Atención prioritaria, invitaciones vencidas agrupadas, empresas al límite/suspendidas y errores 500 agrupados.
 - [ ] T6 — Resumen de los últimos 4 tickets de soporte, no leídos, estado y vínculo a bandeja.
@@ -29,6 +29,8 @@
 - La vista actual necesitaba scroll vertical en 1366×768; densidad y jerarquía no coinciden con la composición solicitada.
 
 ## Decisiones
+- La base de datos de este checkout es PostgreSQL/Npgsql, no SQL Server; el chequeo usa `SELECT 1` con el proveedor existente. Correo, WhatsApp y Hangfire reflejan configuración, no una prueba de extremo a extremo.
+- Tiempo real cuenta conexiones al hub de soporte existente; el backend no tiene un hub de servicio separado.
 - La referencia exacta falta en el checkout; se usó la maqueta antigua de `Prototipo/` solo como comparación parcial. No se inventó contenido para sustituir el diseño ausente.
 - El chip del entorno se infiere del hostname (`localhost` = Desarrollo, `*.vercel.app` = Pruebas, dominio personalizado = Producción), ya que el frontend estático no recibe `ASPNETCORE_ENVIRONMENT`.
 - Facturación queda como Próximamente porque no hay módulo ni proveedor de pagos conectado.

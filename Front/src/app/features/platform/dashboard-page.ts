@@ -8,12 +8,13 @@ import { LucideChartColumn, LucideDynamicIcon } from '@lucide/angular';
 import { ICONS } from '../../shared/icons';
 import { LoadError, Loading, PageHeader } from '../../shared/ui';
 import { PlatformApi } from '../../api/platform';
+import { PlatformStatusStrip } from './platform-status-strip';
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 @Component({
   selector: 'nx-platform-dashboard',
-  imports: [PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, DatePipe],
+  imports: [PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, DatePipe, PlatformStatusStrip],
   styleUrl: './platform.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -24,6 +25,7 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
         }
       </div>
     </nx-page-header>
+    <nx-platform-status-strip />
 
     @if (data.isLoading()) {
       <nx-loading />
@@ -154,10 +156,15 @@ export class PlatformDashboardPage {
   });
   protected readonly pageSummary = computed(() => {
     const date = new Intl.DateTimeFormat('es-EC', { dateStyle: 'full', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(this.now());
-    return `${date} · Estado del sistema: consultando…`;
+    const services = this.systemStatus.value() ?? [];
+    const degraded = services.filter(service => service.status !== 'ok').length;
+    const state = this.systemStatus.isLoading() ? 'consultando el estado del sistema' : degraded === 0
+      ? 'todo funcionando' : `${degraded} ${degraded === 1 ? 'servicio con demora' : 'servicios con demora'}`;
+    return `${date} · ${state}`;
   });
   protected readonly chart = LucideChartColumn.icon;
   protected readonly data = rxResource({ stream: () => this.api.dashboard() });
+  protected readonly systemStatus = rxResource({ stream: () => this.api.systemStatus() });
   protected readonly companies = rxResource({ stream: () => this.api.companies() });
   protected readonly query = signal('');
   protected readonly unclassified = computed(() => (this.companies.value() ?? []).filter(company => company.status !== 'Archived' && !company.activity).length);
