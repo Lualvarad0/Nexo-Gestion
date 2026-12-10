@@ -1,4 +1,5 @@
-﻿<header class="platform-top">
+<header class="platform-top">
+  <span class="platform-env" [attr.data-tone]="environment.tone"><i aria-hidden="true"></i>{{ environment.label }}</span>
   <form class="platform-search" role="search" (submit)="$event.preventDefault(); search(query())">
     <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
     <input #searchInput type="search" aria-label="Buscar empresa, usuario, correo o ticket"
@@ -7,7 +8,6 @@
     <kbd>Ctrl K</kbd>
   </form>
   <div class="platform-header-actions">
-    <span class="platform-env" [attr.data-tone]="environment.tone"><i aria-hidden="true"></i>{{ environment.label }}</span>
     <button class="icon-btn relative" [cdkMenuTriggerFor]="notifications" aria-label="Notificaciones">
       <svg [lucideIcon]="icons.bell" aria-hidden="true"></svg>
       @if (support.unread()) { <span class="platform-notification-dot" role="img" aria-label="Notificaciones sin leer"></span> }

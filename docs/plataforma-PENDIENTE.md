@@ -53,6 +53,7 @@
 - Las migraciones EF Core deben generarse, aplicarse y verificarse completas en la misma tarea/commit.
 
 ## Verificación final de esta continuación
+- La comparación también llevó a alinear el chip de entorno, búsqueda, notificaciones y botón “Crear espacio” con el orden de la maqueta; en móvil se conserva el chip y el botón con texto.
 - [x] T12 — Capturas de la maqueta aprobada y la aplicación servida desde Docker con API real en 1920×1000, 1366×768 y 390×844. Evidencia: `Front/.angular/platform-reference-final-{1920x1000,1366x768,390x844}.png`, `platform-live-final-{1920x1000,1366x768,390x844}.png`, además de las capturas `*-full-*` y `platform-live-chart-final.png`.
 - La API real confirmó que los KPIs excluyen espacios de prueba (`activeCompanies=6`, `pendingCompanies=2`, `openTickets=1`, `activeUsers=6/22`, `ordersCreated=16`) y el directorio por defecto devuelve únicamente empresas `isTest=false`.
 - Comparación final: la estructura, jerarquía, tarjetas, columnas y comportamiento responsive coinciden en general. Las diferencias restantes son datos vivos frente a los ejemplos fijos de maqueta (fecha, métricas, empresas, tickets y conteos), el chip de entorno `Desarrollo` frente a `Producción` por estar en localhost, y la navegación inferior móvil propia de la app. El estado real muestra degradación cuando la base responde lentamente o WhatsApp no está configurado; los mensajes corresponden al estado observado.
