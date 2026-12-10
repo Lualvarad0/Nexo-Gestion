@@ -1,0 +1,42 @@
+# Rediseño del panel de plataforma — pendiente
+
+## Línea base (antes de cambios)
+- [ ] Abrir `docs/maquetas/maqueta-plataforma.html` y revisar su CSS/JS. **Bloqueo:** ese archivo y la carpeta `docs/maquetas/` no están en el checkout. Se revisó como referencia parcial `Prototipo/Nexo Gestión · Prototipo.html` y su HTML/CSS/JS.
+- [x] Levantar el frontend y capturar la maqueta disponible y `/plataforma` en 1366×768 con Playwright. Evidencia local en archivos ignorados: `Front/.angular/platform-mockup-1366x768.png` y `Front/.angular/platform-current-1366x768.png`. La app se abrió con respuestas API simuladas porque API y base de datos no están levantadas.
+- [x] Anotar las diferencias observadas antes de modificar código.
+
+## Checklist
+- [x] T1 — Layout superadministrador. Archivos: `Front/src/app/core/navigation.ts`, `Front/src/app/core/auth/guards.ts`, `Front/src/app/app.routes.ts`, `Front/src/app/features/platform/platform.routes.ts`, `Front/src/app/features/platform/password-admin-page.ts`, `Front/src/app/features/platform/platform-status-page.ts` (nuevo), `Front/src/app/features/platform/platform-billing-page.ts` (nuevo), `Front/src/app/layout/platform/sidebar/platform-sidebar.{ts,html,css}`, `Front/src/app/layout/platform/header/platform-header.{ts,html,css}`, `Front/src/app/layout/platform/mobile-nav/platform-mobile-nav.{ts,html,css}`. Sidebar con identidad violeta, grupos y contadores; header limpio con búsqueda Ctrl+K, entorno, campana y Crear espacio; rutas antiguas redirigen; Facturación muestra Próximamente. El grupo de API `/api/v1/platform` ya exige policy `PlatformAdmin`; se añadió CanMatch además de CanActivate.
+- [ ] T2 — Encabezado del panel, fecha/estado y filtro Hoy/7 días/30 días persistido en query params.
+- [ ] T3 — Estado del sistema con health checks, latencias/colas/conexiones y refresco en pantalla visible.
+- [ ] T4 — Indicadores por periodo que excluyen espacios de prueba y enlazan a sus filtros.
+- [ ] T5 — Atención prioritaria, invitaciones vencidas agrupadas, empresas al límite/suspendidas y errores 500 agrupados.
+- [ ] T6 — Resumen de los últimos 4 tickets de soporte, no leídos, estado y vínculo a bandeja.
+- [ ] T7 — Panel de empresas con búsqueda, estados, ocultar pruebas, uso del plan, acciones y paginación del listado completo.
+- [ ] T8 — Acceso de soporte con motivo/duración/solo lectura, sesión auditada, aviso al propietario, expiración y barra de salida.
+- [ ] T9 — EsPrueba, migración y clasificación de datos existentes; datos de E2E marcados; limpieza diaria y exclusión en vistas/conteos.
+- [ ] T10 — Gráfico mensual apilado real/prueba y aviso si predominan los espacios de prueba.
+- [ ] T11 — Tarjeta de auditoría con cinco eventos, fechas relativas e internacionalización central de roles.
+- [ ] T12 — Responsive y verificación/capturas finales Playwright a 1920×1000, 1366×768 y 390×844.
+
+## Diferencias observadas antes de cambiar
+- La maqueta indicada (`docs/maquetas/maqueta-plataforma.html`) no existe en este checkout. La captura usa la maqueta antigua `Prototipo/Nexo Gestión · Prototipo.html`; al reponer el archivo aprobado habrá que repetir la comparación.
+- Sidebar: la referencia muestra una identidad de plataforma sencilla y navegación breve; la app tenía accesos planos a control, planes, contraseñas y crear espacio. No tenía los grupos Operación/Sistema/Comercial ni contadores.
+- Header: la referencia antigua muestra controles mínimos; la app repetía «Nexo Gestión / Panel de plataforma» y no tenía búsqueda ni crear espacio en el header.
+- Contenido: la app mostraba una alerta roja de invitación vencida y 4 métricas; pide alertas accionables agrupadas y 5 métricas coloreadas con selector temporal.
+- Zona central: la app anteponía «Acceso a empresas» y «Cupos por revisar»; la referencia antigua solo mostraba gráfico de barras horizontales y auditoría. La maqueta nueva pide estado, soporte, directorio y gráfico mensual apilado.
+- Auditoría: la app queda vacía con los datos de referencia simulados; la maqueta antigua contiene acciones recientes.
+- La vista actual necesitaba scroll vertical en 1366×768; densidad y jerarquía no coinciden con la composición solicitada.
+
+## Decisiones
+- La referencia exacta falta en el checkout; se usó la maqueta antigua de `Prototipo/` solo como comparación parcial. No se inventó contenido para sustituir el diseño ausente.
+- El chip del entorno se infiere del hostname (`localhost` = Desarrollo, `*.vercel.app` = Pruebas, dominio personalizado = Producción), ya que el frontend estático no recibe `ASPNETCORE_ENVIRONMENT`.
+- Facturación queda como Próximamente porque no hay módulo ni proveedor de pagos conectado.
+
+## Notas para continuar
+- T1 dejó `PlatformStatusPage` temporal para conectarla en T3 al endpoint real. La búsqueda del header enruta por patrón a soporte, usuarios o empresas; no se creó un índice de búsqueda nuevo.
+- Desde `Front/`: `npm.cmd run build` y `npm.cmd run lint`. Ambos pasan tras T1. Angular avisa que el bundle inicial (840,12 kB) supera el presupuesto de 650 kB; también hay una advertencia preexistente de `platform.css` (10,27 kB frente a 10 kB).
+- API/DB no están ejecutándose en este equipo; las capturas iniciales interceptaron las llamadas de red con respuestas de ejemplo.
+- Repositorio: Nexo Gestión, frontend Angular bajo `Front/`, backend .NET bajo `Back/`. No incluir archivos ajenos ya sin seguimiento.
+- Revisar estado actual del árbol de Git antes de cada commit.
+- Las migraciones EF Core deben generarse, aplicarse y verificarse completas en la misma tarea/commit.

@@ -1,5 +1,5 @@
 ﻿import { inject } from '@angular/core';
-import { CanActivateFn, PRIMARY_OUTLET, RedirectCommand, Router, UrlTree } from '@angular/router';
+import { CanActivateFn, CanMatchFn, PRIMARY_OUTLET, RedirectCommand, Router, UrlTree } from '@angular/router';
 import type { Module, PermissionAction } from '../../interfaces/auth';
 import { AuthStore } from './auth-store';
 import { readProfileWork } from './work-preferences';
@@ -149,6 +149,15 @@ export const platformGuard: CanActivateFn = async () => {
   const auth = inject(AuthStore);
   const router = inject(Router);
   if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  if (auth.isPlatformAdmin()) return true;
+  return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
+};
+
+/** Evita cargar las rutas privadas de plataforma para sesiones que no son de superadministración. */
+export const platformCanMatchGuard: CanMatchFn = async () => {
+  const auth = inject(AuthStore);
+  const router = inject(Router);
+  if (!(await ensureSession(auth))) return router.parseUrl('/ingresar');
   if (auth.isPlatformAdmin()) return true;
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
 };

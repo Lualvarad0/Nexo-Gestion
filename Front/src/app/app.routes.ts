@@ -1,5 +1,5 @@
 ﻿import { Routes } from '@angular/router';
-import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, permissionGuard, platformGuard, serviceCustomersGuard, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
+import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
 import { confirmUnsavedChanges } from './shared/unsaved-changes.guard';
 
 const confirmProfileExit = confirmUnsavedChanges({
@@ -38,6 +38,7 @@ export const routes: Routes = [
   },
   {
     path: 'plataforma',
+    canMatch: [platformCanMatchGuard],
     canActivate: [authGuard, platformGuard],
     canActivateChild: [authGuard, platformGuard],
     loadComponent: () => import('./layout/platform/shell/platform-shell').then((m) => m.PlatformShell),
@@ -45,6 +46,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
+    canMatch: [platformCanMatchGuard],
     canActivate: [authGuard, platformGuard],
     canActivateChild: [authGuard, platformGuard],
     loadComponent: () => import('./layout/platform/shell/platform-shell').then((m) => m.PlatformShell),

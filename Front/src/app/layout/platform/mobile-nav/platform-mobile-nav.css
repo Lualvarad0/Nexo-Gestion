@@ -1,0 +1,10 @@
+﻿.mob-nav { background: #171329; border-color: #302a43; }
+.mob-nav a, .mob-nav button { color: #c4bfd3; }
+.mob-nav .on { color: #d8ccff; }
+.mob-nav .on svg { background: #2a2350; color: #c4b5fd; }
+.platform-mobile-sheet { grid-template-columns: 1fr; gap: 3px; max-height: min(78dvh, 620px); overflow-y: auto; background: #171329; color: #fff; }
+.platform-mobile-sheet h2 { margin: 10px 12px 3px; color: #aaa5b9; font-size: 10px; letter-spacing: .08em; }
+.platform-mobile-sheet .platform-sheet-title { padding: 8px 12px; font-weight: 700; }
+.platform-mobile-sheet a { min-height: 44px; color: #d5d1df; }
+.platform-mobile-sheet a.on { background: #2a2350; color: #fff; }
+.platform-mobile-sheet a svg { flex: none; color: #c4b5fd; }

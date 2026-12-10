@@ -17,7 +17,6 @@
   LucideMail,
   LucideMapPin,
   LucidePackage,
-  LucidePlus,
   LucideReceipt,
   LucideSettings,
   LucideShield,
@@ -160,13 +159,41 @@ export const COMPANY_NAV: NavModule[] = [
   { label: 'Configuración', path: 'configuracion', icon: LucideSettings.icon, modules: ['Settings'], sections: [] },
 ];
 
-export const PLATFORM_NAV = [
-  { label: 'Panel de plataforma', path: 'panel', icon: LucideLayoutDashboard.icon },
-  { label: 'Control del sistema', path: 'control', icon: LucideLayoutDashboard.icon },
-  { label: 'Empresas', path: 'empresas', icon: LucideBuildingComplex.icon },
-  { label: 'Planes', path: 'planes', icon: LucideLayoutDashboard.icon },
-  { label: 'Restablecer contraseñas', path: 'contrasenas', icon: LucideShield.icon },
-  { label: 'Crear espacio', path: 'crear', icon: LucidePlus.icon },
-  { label: 'Invitaciones', path: 'invitaciones', icon: LucideMail.icon },
-  { label: 'Historial y auditoría', path: 'historial', icon: LucideRotateCcwClock.icon },
+export interface PlatformNavItem {
+  label: string;
+  path: string;
+  route: string;
+  icon: LucideIconData;
+  badge?: 'pendingCompanies' | 'expiredInvitations' | 'openSupport';
+  badgeTone?: 'amber' | 'red';
+}
+
+export const PLATFORM_NAV_GROUPS: { label: string; items: PlatformNavItem[] }[] = [
+  {
+    label: 'OPERACIÓN',
+    items: [
+      { label: 'Panel', path: 'panel', route: '/plataforma/panel', icon: LucideLayoutDashboard.icon },
+      { label: 'Empresas', path: 'empresas', route: '/plataforma/empresas', icon: LucideBuildingComplex.icon, badge: 'pendingCompanies', badgeTone: 'amber' },
+      { label: 'Invitaciones', path: 'invitaciones', route: '/plataforma/invitaciones', icon: LucideMail.icon, badge: 'expiredInvitations', badgeTone: 'red' },
+      { label: 'Soporte', path: 'soporte', route: '/admin/soporte', icon: LucideInbox.icon, badge: 'openSupport', badgeTone: 'red' },
+    ],
+  },
+  {
+    label: 'SISTEMA',
+    items: [
+      { label: 'Estado del sistema', path: 'estado', route: '/plataforma/estado', icon: LucideCircleCheck.icon },
+      { label: 'Auditoría', path: 'historial', route: '/plataforma/historial', icon: LucideRotateCcwClock.icon },
+      { label: 'Usuarios', path: 'usuarios', route: '/plataforma/usuarios', icon: LucideUsers.icon },
+    ],
+  },
+  {
+    label: 'COMERCIAL',
+    items: [
+      { label: 'Planes y límites', path: 'planes', route: '/plataforma/planes', icon: LucideCircleDollarSign.icon },
+      { label: 'Facturación', path: 'facturacion', route: '/plataforma/facturacion', icon: LucideReceipt.icon },
+    ],
+  },
 ];
+
+/** Lista plana conservada para componentes de acceso rápido. */
+export const PLATFORM_NAV = PLATFORM_NAV_GROUPS.flatMap((group) => group.items);

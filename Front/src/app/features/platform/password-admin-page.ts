@@ -25,7 +25,7 @@ interface PasswordAccount {
   styleUrl: './platform.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nx-page-header title="Restablecer contraseñas" subtitle="Gestiona el acceso de los colaboradores por empresa" [icon]="icons.key" />
+    <nx-page-header title="Usuarios" subtitle="Cuentas de las empresas y administración de credenciales" [icon]="icons.users" />
     <section class="pt-panel mb-4">
       <div class="card-bd password-toolbar">
         <label class="field"><span>Empresa</span><select class="input" [ngModel]="selectedCompany()" (ngModelChange)="chooseCompany($event)">
