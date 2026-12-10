@@ -7,6 +7,7 @@ export type {
   CompanyItem,
   AuditEntry,
   PlatformDashboard,
+  PlatformSummary,
   EmailCheck,
   CreateCompany,
   SlugAvailability,

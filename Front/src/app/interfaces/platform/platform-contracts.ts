@@ -79,6 +79,19 @@ export interface PlatformDashboard {
   recentActions: AuditEntry[];
   expiredInvitations: CompanyItem[];
 }
+
+export interface PlatformSummary {
+  activeCompanies: number;
+  newCompaniesThisMonth: number;
+  companiesUsedThisWeek: number;
+  pendingCompanies: number;
+  expiredInvitations: number;
+  openTickets: number;
+  ticketsWithoutResponse24Hours: number;
+  activeUsers: number;
+  registeredUsers: number;
+  ordersCreated: number;
+}
 export interface EmailCheck {
   email: string;
   valid: boolean;

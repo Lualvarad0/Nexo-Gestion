@@ -134,6 +134,8 @@ public static class PlatformEndpoints
         g.MapPlatformTeam();
         g.MapPlatformSystem();
 
+        g.MapGet("/summary", (string? periodo, IHandler<GetPlatformSummaryQuery, PlatformSummary> h, CancellationToken ct) =>
+            h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));
         g.MapGet("/dashboard", (IHandler<GetPlatformDashboardQuery, PlatformDashboard> h, CancellationToken ct) =>
             h.Run(new GetPlatformDashboardQuery(), ct));
         g.MapGet("/companies", (string? search, CompanyStatus? status, DateOnly? createdFrom,

@@ -44,29 +44,30 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
           <a class="btn btn-sm btn-secondary" routerLink="/plataforma/invitaciones" [queryParams]="{ empresa: d.expiredInvitations[0].id }">Reenviar invitación</a>
         </div>
       }
-      <div class="pt-kpis">
-        <a class="pt-kpi" data-tone="green" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Active' }">
-          <span class="lbl"><span class="pt-ico ok"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg></span>Espacios activos</span>
-          <div class="val">{{ d.active }}</div>
-          <span class="hint">Ver empresas</span>
-        </a>
-        <a class="pt-kpi" data-tone="amber" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Pending' }">
-          <span class="lbl"><span class="pt-ico warn"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg></span>Pendientes de activación</span>
-          <div class="val">{{ d.pending }}</div>
-          <span class="hint">Ver empresas</span>
-        </a>
-        <a class="pt-kpi" data-tone="red" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Suspended' }">
-          <span class="lbl"><span class="pt-ico err"><svg [lucideIcon]="icons.ban" aria-hidden="true"></svg></span>Suspendidos</span>
-          <div class="val">{{ d.suspended }}</div>
-          <span class="hint">Ver empresas</span>
-        </a>
-        <div class="pt-kpi" data-tone="violet">
-          <span class="lbl"><span class="pt-ico"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg></span>Usuarios registrados</span>
-          <div class="val">{{ d.users }}</div>
-          <span class="hint">En todos los espacios</span>
+      @if (summary.value(); as s) {
+        <div class="pt-kpis pt-kpis-five">
+          <a class="pt-kpi" data-tone="green" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Active' }">
+            <span class="lbl"><span class="pt-ico ok"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg></span>Empresas activas</span>
+            <div class="val">{{ s.activeCompanies }}</div><span class="hint">+{{ s.newCompaniesThisMonth }} este mes · {{ s.companiesUsedThisWeek }} con uso esta semana</span>
+          </a>
+          <a class="pt-kpi" data-tone="amber" routerLink="/plataforma/empresas" [queryParams]="{ estado: 'Pending' }">
+            <span class="lbl"><span class="pt-ico warn"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg></span>Por activar</span>
+            <div class="val">{{ s.pendingCompanies }}</div><span class="hint">{{ s.expiredInvitations }} con invitación vencida</span>
+          </a>
+          <a class="pt-kpi" data-tone="red" routerLink="/plataforma/soporte">
+            <span class="lbl"><span class="pt-ico err"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg></span>Soporte abierto</span>
+            <div class="val">{{ s.openTickets }}</div><span class="hint">{{ s.ticketsWithoutResponse24Hours }} sin respuesta hace más de 24 h</span>
+          </a>
+          <a class="pt-kpi" data-tone="violet" routerLink="/plataforma/usuarios" [queryParams]="{ periodo: period() }">
+            <span class="lbl"><span class="pt-ico"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg></span>Usuarios activos</span>
+            <div class="val">{{ s.activeUsers }}</div><span class="hint">de {{ s.registeredUsers }} registrados</span>
+          </a>
+          <a class="pt-kpi" data-tone="blue" routerLink="/plataforma/empresas" [queryParams]="{ periodo: period(), actividad: 'ordenes' }">
+            <span class="lbl"><span class="pt-ico info"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg></span>Órdenes creadas</span>
+            <div class="val">{{ s.ordersCreated }}</div><span class="hint">En todas las empresas · {{ period() === '1d' ? 'hoy' : period() === '7d' ? '7 días' : '30 días' }}</span>
+          </a>
         </div>
-      </div>
-      <div class="platform-workspace-grid">
+      }      <div class="platform-workspace-grid">
         <section class="pt-panel">
           <header class="card-hd"><span class="pt-ico"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span><h3>Acceso a empresas</h3></header>
           <div class="card-bd">
@@ -164,6 +165,7 @@ export class PlatformDashboardPage {
   });
   protected readonly chart = LucideChartColumn.icon;
   protected readonly data = rxResource({ stream: () => this.api.dashboard() });
+  protected readonly summary = rxResource({ stream: () => this.api.summary(this.period()) });
   protected readonly systemStatus = rxResource({ stream: () => this.api.systemStatus() });
   protected readonly companies = rxResource({ stream: () => this.api.companies() });
   protected readonly query = signal('');
