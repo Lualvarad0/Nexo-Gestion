@@ -7,7 +7,7 @@
 
 ## Checklist
 - [x] T1 — Layout superadministrador. Archivos: `Front/src/app/core/navigation.ts`, `Front/src/app/core/auth/guards.ts`, `Front/src/app/app.routes.ts`, `Front/src/app/features/platform/platform.routes.ts`, `Front/src/app/features/platform/password-admin-page.ts`, `Front/src/app/features/platform/platform-status-page.ts` (nuevo), `Front/src/app/features/platform/platform-billing-page.ts` (nuevo), `Front/src/app/layout/platform/sidebar/platform-sidebar.{ts,html,css}`, `Front/src/app/layout/platform/header/platform-header.{ts,html,css}`, `Front/src/app/layout/platform/mobile-nav/platform-mobile-nav.{ts,html,css}`. Sidebar con identidad violeta, grupos y contadores; header limpio con búsqueda Ctrl+K, entorno, campana y Crear espacio; rutas antiguas redirigen; Facturación muestra Próximamente. El grupo de API `/api/v1/platform` ya exige policy `PlatformAdmin`; se añadió CanMatch además de CanActivate.
-- [ ] T2 — Encabezado del panel, fecha/estado y filtro Hoy/7 días/30 días persistido en query params.
+- [x] T2 — Encabezado del panel, fecha/hora local y filtro Hoy/7 días/30 días persistido en query params. Archivos: `Front/src/app/features/platform/dashboard-page.ts`, `Front/src/app/features/platform/platform.css`. Eliminados los botones repetidos; el periodo por defecto es 7 días y se sincroniza con `?periodo=`. El estado queda como “consultando…” hasta T3.
 - [ ] T3 — Estado del sistema con health checks, latencias/colas/conexiones y refresco en pantalla visible.
 - [ ] T4 — Indicadores por periodo que excluyen espacios de prueba y enlazan a sus filtros.
 - [ ] T5 — Atención prioritaria, invitaciones vencidas agrupadas, empresas al límite/suspendidas y errores 500 agrupados.
@@ -34,7 +34,7 @@
 - Facturación queda como Próximamente porque no hay módulo ni proveedor de pagos conectado.
 
 ## Notas para continuar
-- T1 dejó `PlatformStatusPage` temporal para conectarla en T3 al endpoint real. La búsqueda del header enruta por patrón a soporte, usuarios o empresas; no se creó un índice de búsqueda nuevo.
+- T1 dejó `PlatformStatusPage` temporal para conectarla en T3 al endpoint real. T2 sincroniza el selector Hoy/7 días/30 días con `?periodo=`, actualiza fecha/hora cada minuto en America/Guayaquil y deja el estado pendiente de T3. Build y lint pasan tras T2; `platform.css` alcanza 10,79 kB frente al presupuesto de 10 kB. La búsqueda del header enruta por patrón a soporte, usuarios o empresas; no se creó un índice de búsqueda nuevo.
 - Desde `Front/`: `npm.cmd run build` y `npm.cmd run lint`. Ambos pasan tras T1. Angular avisa que el bundle inicial (840,12 kB) supera el presupuesto de 650 kB; también hay una advertencia preexistente de `platform.css` (10,27 kB frente a 10 kB).
 - API/DB no están ejecutándose en este equipo; las capturas iniciales interceptaron las llamadas de red con respuestas de ejemplo.
 - Repositorio: Nexo Gestión, frontend Angular bajo `Front/`, backend .NET bajo `Back/`. No incluir archivos ajenos ya sin seguimiento.

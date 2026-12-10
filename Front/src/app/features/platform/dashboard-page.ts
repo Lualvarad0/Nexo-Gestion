@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map, timer } from 'rxjs';
 import { LucideChartColumn, LucideDynamicIcon } from '@lucide/angular';
 import { ICONS } from '../../shared/icons';
 import { LoadError, Loading, PageHeader } from '../../shared/ui';
@@ -15,10 +17,12 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
   styleUrl: './platform.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nx-page-header title="Panel de plataforma" subtitle="Estado de los espacios de trabajo de Nexo Gestión" [icon]="icons.grid">
-      <a class="btn btn-secondary" routerLink="/plataforma/control">Control del sistema</a>
-      <a class="btn btn-secondary" routerLink="/plataforma/historial"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg>Ver historial</a>
-      <a class="btn btn-primary" routerLink="/plataforma/crear"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Crear espacio para empresa</a>
+    <nx-page-header title="Panel de plataforma" [subtitle]="pageSummary()" [icon]="icons.grid">
+      <div class="pt-period" role="group" aria-label="Periodo del panel">
+        @for (option of periods; track option.value) {
+          <button type="button" [attr.aria-pressed]="period() === option.value" [class.active]="period() === option.value" (click)="setPeriod(option.value)">{{ option.label }}</button>
+        }
+      </div>
     </nx-page-header>
 
     @if (data.isLoading()) {
@@ -138,7 +142,20 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
 })
 export class PlatformDashboardPage {
   private readonly api = inject(PlatformApi);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+  private readonly now = toSignal(timer(0, 60_000).pipe(map(() => new Date())), { initialValue: new Date() });
   protected readonly icons = ICONS;
+  protected readonly periods = [{ value: '1d', label: 'Hoy' }, { value: '7d', label: '7 días' }, { value: '30d', label: '30 días' }] as const;
+  protected readonly period = computed(() => {
+    const value = this.queryParams()?.get('periodo');
+    return value === '1d' || value === '30d' ? value : '7d';
+  });
+  protected readonly pageSummary = computed(() => {
+    const date = new Intl.DateTimeFormat('es-EC', { dateStyle: 'full', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(this.now());
+    return `${date} · Estado del sistema: consultando…`;
+  });
   protected readonly chart = LucideChartColumn.icon;
   protected readonly data = rxResource({ stream: () => this.api.dashboard() });
   protected readonly companies = rxResource({ stream: () => this.api.companies() });
@@ -155,6 +172,10 @@ export class PlatformDashboardPage {
     .filter(item => item.remaining <= 2).sort((a, b) => a.remaining - b.remaining).slice(0, 5));
   protected readonly maxMonth = computed(() => Math.max(1, ...(this.data.value()?.createdPerMonth.map((m) => m.count) ?? [1])));
   protected readonly expiredNames = computed(() => this.data.value()?.expiredInvitations.map((c) => c.name).join(', ') ?? '');
+
+  protected setPeriod(period: '1d' | '7d' | '30d'): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { periodo: period }, queryParamsHandling: 'merge' });
+  }
 
   protected monthName(month: number): string {
     return MONTHS[month - 1];
