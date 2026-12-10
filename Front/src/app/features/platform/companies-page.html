@@ -15,11 +15,12 @@
         <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
         <input class="input" type="search" placeholder="Buscar por nombre, identificador o correo" [ngModel]="search()" (ngModelChange)="search.set($event)" />
       </label>
-      <div class="chips" role="group" aria-label="Estado">
+      <div class="chips platform-company-tabs" role="group" aria-label="Estado">
         @for (c of statusChips; track c.value) {
-          <button class="chip" [class.on]="status() === c.value" [attr.aria-pressed]="status() === c.value" (click)="status.set(c.value)">{{ c.label }}</button>
+          <button class="chip" [class.on]="status() === c.value" [attr.aria-pressed]="status() === c.value" (click)="status.set(c.value)">{{ c.label }} <span>{{ statusCount(c.value) }}</span></button>
         }
       </div>
+      <label class="platform-test-toggle"><input type="checkbox" [ngModel]="hideTestSpaces()" (ngModelChange)="hideTestSpaces.set($event)" /> Ocultar espacios de prueba</label>
       <label class="sr-only" for="from">Fecha de creación</label>
       <select id="from" class="input" [ngModel]="from()" (ngModelChange)="from.set($event)">
         @for (o of dateOptions; track o.value) {
@@ -57,6 +58,7 @@
             <div class="company-meta">
               <nx-status [look]="statusLook[c.status]" />
               <span class="mono">{{ c.slug }}</span>
+              @if (c.isTest) { <span class="platform-test-badge">Espacio de prueba</span> }
               <span>{{ c.activity ? activityLabels[c.activity] : 'Sin clasificar' }}</span>
             </div>
             <dl class="company-details">
@@ -69,6 +71,8 @@
               @if (!companyScope()) {
                 <a class="btn btn-sm btn-primary" [routerLink]="['/plataforma/empresas', c.id]">Administrar empresa</a>
                 <a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', c.id, 'equipo']">Equipo y permisos</a>
+                @if (c.status === 'Suspended') { <button class="btn btn-sm btn-secondary" (click)="reactivateDirect(c)">Reactivar</button> }
+                @if (c.invitation === 'Expired') { <button class="btn btn-sm btn-secondary" (click)="resendOwnerInvitation(c)">Reenviar invitación</button> }
               } @else if (c.status === 'Archived') {
                 <button class="btn btn-secondary" (click)="open('restore', c)">Restaurar empresa</button>
               } @else {

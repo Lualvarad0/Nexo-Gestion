@@ -5,6 +5,7 @@ import type {
   AuditCategory,
   AuditEntry,
   CompanyItem,
+  CompanyDirectoryPage,
   CompanyStatus,
   CreateCompany,
   EmailCheck,
@@ -37,6 +38,10 @@ export class PlatformApi {
 
   companies(search?: string, status?: CompanyStatus | '', createdFrom?: string, includeTestSpaces = false) {
     return this.api.get<CompanyItem[]>('/platform/companies', { search, status, createdFrom, includeTestSpaces });
+  }
+
+  companyDirectory(params: { search?: string; status?: CompanyStatus | ''; createdFrom?: string; includeTestSpaces: boolean; page: number; size: number; sort: string }) {
+    return this.api.get<CompanyDirectoryPage>('/platform/companies/directory', params);
   }
 
   company(id: string) {

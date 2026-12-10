@@ -5,6 +5,7 @@ export type {
   OwnerInvitationState,
   AuditCategory,
   CompanyItem,
+  CompanyDirectoryPage,
   AuditEntry,
   PlatformDashboard,
   PlatformSummary,

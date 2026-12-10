@@ -36,6 +36,11 @@ public sealed record GetPlatformDashboardQuery;
 
 public sealed record ListCompaniesQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom, bool IncludeTestSpaces = false);
 
+public sealed record PlatformCompanyDirectory(IReadOnlyList<CompanyListItem> Items, int Total, int Page, int Size,
+    IReadOnlyDictionary<string, int> StatusCounts);
+public sealed record ListCompanyDirectoryQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom,
+    bool IncludeTestSpaces, int Page, int Size, string Sort);
+
 public sealed record GetCompanyQuery(Guid Id);
 
 public sealed record SlugAvailabilityQuery(string Slug);
@@ -189,6 +194,40 @@ internal sealed class ListCompaniesHandler(ISystemDbContext db, TimeProvider clo
                                      c.Slug.Contains(term) || c.ContactEmail.Contains(term) || c.ContactName.ToLower().Contains(term));
         }
         return Result.Success(await PlatformShared.ListAsync(db, query, clock.GetUtcNow(), ct));
+    }
+}
+
+internal sealed class ListCompanyDirectoryHandler(ISystemDbContext db, TimeProvider clock)
+    : IHandler<ListCompanyDirectoryQuery, PlatformCompanyDirectory>
+{
+    public async Task<Result<PlatformCompanyDirectory>> Handle(ListCompanyDirectoryQuery q, CancellationToken ct)
+    {
+        var query = db.Companies.AsNoTracking().AsQueryable();
+        if (!q.IncludeTestSpaces) query = query.Where(company => !company.IsTest);
+        if (q.CreatedFrom is { } from)
+        {
+            var fromUtc = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            query = query.Where(company => company.CreatedAt >= fromUtc);
+        }
+        if (!string.IsNullOrWhiteSpace(q.Search))
+        {
+            var term = q.Search.Trim().ToLower();
+            query = query.Where(company => company.Name.ToLower().Contains(term) || company.LegalName.ToLower().Contains(term) ||
+                company.Slug.Contains(term) || company.ContactEmail.Contains(term) || company.ContactName.ToLower().Contains(term));
+        }
+        var statusCounts = await query.GroupBy(company => company.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Status.ToString(), group => group.Count, ct);
+        var filtered = q.Status is { } status ? query.Where(company => company.Status == status) : query.Where(company => company.Status != CompanyStatus.Archived);
+        var total = await filtered.CountAsync(ct);
+        var page = Math.Max(0, q.Page);
+        var size = Math.Clamp(q.Size, 10, 50);
+        filtered = q.Sort == "name" ? filtered.OrderBy(company => company.Name) : filtered.OrderByDescending(company => company.CreatedAt);
+        var selectedIds = await filtered.Skip(page * size).Take(size).Select(company => company.Id).ToListAsync(ct);
+        var mapped = await PlatformShared.ListAsync(db, db.Companies.Where(company => selectedIds.Contains(company.Id)), clock.GetUtcNow(), ct);
+        var byId = mapped.ToDictionary(company => company.Id);
+        var items = selectedIds.Where(byId.ContainsKey).Select(id => byId[id]).ToArray();
+        return new PlatformCompanyDirectory(items, total, page, size, statusCounts);
     }
 }
 

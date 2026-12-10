@@ -8,14 +8,15 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiError } from '../../api/core';
 import { AuthStore } from '../../core/auth/auth-store';
-import type { CompanyItem, CompanyPlan, CompanyStatus } from '../../interfaces/platform';
+import type { CompanyDirectoryPage, CompanyItem, CompanyPlan, CompanyStatus } from '../../interfaces/platform';
 import { BUSINESS_ACTIVITIES, type BusinessActivity } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
 import { COMPANY_STATUS, COUNTRIES, INVITATION_STATE, PLAN_LABEL } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge, Toaster } from '../../shared/ui';
-import { Pager, pageOf } from './pager';
+import { Pager } from './pager';
 import { PlatformApi } from '../../api/platform';
+import { ConfirmDialogService } from '../../shared/confirm-dialog';
 
 type Dialog =
   | { kind: 'edit'; company: CompanyItem }
@@ -29,13 +30,14 @@ type Dialog =
   imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './companies-page.html',
-  styleUrl: './platform.css',
+  styleUrls: ['./platform.css', './companies-page.css'],
 })
 export class CompaniesPage {
   private readonly api = inject(PlatformApi);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   protected readonly icons = ICONS;
   protected readonly statusLook = COMPANY_STATUS;
   protected readonly invitationLook = INVITATION_STATE;
@@ -43,11 +45,10 @@ export class CompaniesPage {
   protected readonly countries = COUNTRIES;
   protected readonly plans: CompanyPlan[] = ['Basic', 'Professional', 'Enterprise'];
   protected readonly statusChips: { value: CompanyStatus | ''; label: string }[] = [
-    { value: '', label: 'Todos' },
-    { value: 'Active', label: 'Activo' },
-    { value: 'Pending', label: 'Pendiente' },
-    { value: 'Suspended', label: 'Suspendido' },
-    { value: 'Archived', label: 'Archivado' },
+    { value: '', label: 'Todas' },
+    { value: 'Active', label: 'Activas' },
+    { value: 'Pending', label: 'Por activar' },
+    { value: 'Suspended', label: 'Suspendidas' },
   ];
   protected readonly dateOptions = this.buildDateOptions();
 
@@ -63,25 +64,20 @@ export class CompaniesPage {
   protected readonly status = linkedSignal<CompanyStatus | ''>(() => (this.estado() as CompanyStatus) ?? '');
   protected readonly from = signal('');
   protected readonly sort = signal<'name' | 'recent'>('name');
+  protected readonly hideTestSpaces = signal(true);
+  protected readonly pageSize = 10;
+  protected readonly page = linkedSignal({ source: () => [this.search(), this.status(), this.from(), this.sort(), this.activity(), this.hideTestSpaces()], computation: () => 0 });
 
   protected readonly companies = rxResource({
-    params: () => ({ search: this.search(), status: this.status(), from: this.from(), id: this.companyScope() }),
-    stream: ({ params }) => params.id ? this.api.company(params.id).pipe(map(company => [company])) : this.api.companies(params.search, params.status, params.from),
+    params: () => ({ search: this.search(), status: this.status(), from: this.from(), id: this.companyScope(), page: this.page(), sort: this.sort(), includeTestSpaces: !this.hideTestSpaces() }),
+    stream: ({ params }) => params.id
+      ? this.api.company(params.id).pipe(map(company => ({ items: [company], total: 1, page: 0, size: 10, statusCounts: {} } satisfies CompanyDirectoryPage)))
+      : this.api.companyDirectory({ search: params.search, status: params.status, createdFrom: params.from,
+        includeTestSpaces: params.includeTestSpaces, page: params.page, size: 10, sort: params.sort }),
   });
-  protected readonly pageSize = 10;
-  protected readonly page = linkedSignal({ source: () => [this.search(), this.status(), this.from(), this.sort(), this.activity()], computation: () => 0 });
-  private readonly filtered = computed(() => (this.companies.value() ?? []).filter(company =>
-    this.companyScope() || ((!this.status() ? company.status !== 'Archived' : company.status === this.status()) &&
-    (!this.activity() || (company.activity ?? 'Unspecified') === this.activity()))));
-  protected readonly total = computed(() => this.filtered().length);
-  protected readonly visible = computed(() => {
-    const companies = [...this.filtered()];
-    const sort = this.sort();
-    companies.sort((a, b) => sort === 'recent'
-      ? Date.parse(b.createdAt) - Date.parse(a.createdAt)
-      : a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
-    return pageOf(companies, this.page(), this.pageSize);
-  });
+  protected readonly total = computed(() => this.companies.value()?.total ?? 0);
+  protected readonly visible = computed(() => (this.companies.value()?.items ?? []).filter(company =>
+    !this.activity() || (company.activity ?? 'Unspecified') === this.activity()));
 
   protected readonly dialog = signal<Dialog | null>(null);
   protected readonly busy = signal(false);
@@ -115,6 +111,23 @@ export class CompaniesPage {
 
   protected async activate(company: CompanyItem): Promise<void> {
     await this.run(() => firstValueFrom(this.api.activate(company.id)), `${company.name} activado.`);
+  }
+
+  protected statusCount(status: CompanyStatus | ''): number {
+    const counts: Partial<Record<CompanyStatus, number>> = this.companies.value()?.statusCounts ?? {};
+    return status ? counts[status] ?? 0 : (counts.Active ?? 0) + (counts.Pending ?? 0) + (counts.Suspended ?? 0);
+  }
+
+  protected async reactivateDirect(company: CompanyItem): Promise<void> {
+    const choice = await this.confirmDialog.confirm({ title: `Reactivar ${company.name}`, message: 'Sus usuarios podrán volver a entrar con sus permisos actuales.', tone: 'success', confirmText: 'Reactivar empresa' });
+    if (choice === 'confirm') await this.run(() => firstValueFrom(this.api.reactivate(company.id, null)), `${company.name} está activa nuevamente.`);
+  }
+
+  protected async resendOwnerInvitation(company: CompanyItem): Promise<void> {
+    const choice = await this.confirmDialog.confirm({ title: `Reenviar invitación a ${company.name}`, message: `Se enviará una nueva invitación de propietario a ${company.ownerEmail}.`, tone: 'warning', confirmText: 'Reenviar invitación' });
+    if (choice === 'confirm') await this.run(() => firstValueFrom(this.api.sendInvitation(company.id, {
+      fullName: company.ownerName, email: company.ownerEmail, role: 'CompanyOwner', message: null,
+    })), `Invitación enviada a ${company.ownerEmail}.`);
   }
 
   protected async confirm(): Promise<void> {

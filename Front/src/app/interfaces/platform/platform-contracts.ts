@@ -45,6 +45,14 @@ export interface CompanyItem {
   inventoryMode: InventoryMode;
 }
 
+export interface CompanyDirectoryPage {
+  items: CompanyItem[];
+  total: number;
+  page: number;
+  size: number;
+  statusCounts: Partial<Record<CompanyStatus, number>>;
+}
+
 export interface CompanyInviter {
   inviterId: string | null;
   inviterName: string;
