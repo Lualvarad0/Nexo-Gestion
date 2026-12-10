@@ -16,7 +16,7 @@
 - [x] T8 — Verificado en la implementación existente. Archivos: `Front/src/app/features/platform/companies-page.html`, `Front/src/app/features/platform/companies-page.ts`, `Front/src/app/layout/company/shell/company-shell.html`, `Back/src/Nexo.Application/Identity/Auth.cs`, `Back/src/Nexo.Infrastructure/Identity/AuthHandlers.cs`, `Back/src/Nexo.Api/Modules/ModuleEndpoints.cs`, `Back/src/Nexo.Infrastructure/Identity/CurrentUser.cs`. El modal ya exige motivo, permite 30 min/1 h/2 h, es solo lectura; la API crea grant y auditoría, revoca la sesión plataforma, notifica por email al propietario, emite token de soporte y el shell muestra barra con salida/expiración. El dashboard abre el detalle de empresa donde se inicia el acceso.
 - [ ] T9 — EsPrueba y migración de espacios de prueba; filtro provisional de T4 usa slugs E2E y nombre que contenga E2E hasta que exista la marca persistida.
 - [ ] T10 — Gráfico mensual apilado real/prueba y aviso si predominan los espacios de prueba.
-- [ ] T11 — Tarjeta de auditoría con cinco eventos, fechas relativas e internacionalización central de roles.
+- [x] T11 — Tarjeta Auditoría con 5 acciones, ícono por categoría, actor, fechas relativas en Guayaquil, motivo en descripción y diccionario central de roles. Archivos: `Front/src/app/shared/platform-role-labels.ts` (nuevo), `Front/src/app/features/platform/audit-page.ts`, `Front/src/app/features/platform/dashboard-page.ts`, `Front/src/app/features/platform/platform.css`.
 - [ ] T12 — Responsive y verificación/capturas finales Playwright a 1920×1000, 1366×768 y 390×844.
 
 ## Diferencias observadas antes de cambiar

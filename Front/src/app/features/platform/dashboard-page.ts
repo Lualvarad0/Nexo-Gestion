@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,13 +13,14 @@ import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { Toaster } from '../../shared/ui';
 import { firstValueFrom } from 'rxjs';
 import { SupportApi, STATUS_LABELS, STATUS_TONES, TicketStatus } from '../support/support-api';
-import { COMPANY_STATUS, PLAN_LABEL } from '../../shared/labels';
+import { AUDIT_CATEGORY, COMPANY_STATUS, PLAN_LABEL } from '../../shared/labels';
+import { translatePlatformRoles } from '../../shared/platform-role-labels';
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 @Component({
   selector: 'nx-platform-dashboard',
-  imports: [PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, DatePipe, PlatformStatusStrip],
+  imports: [PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, PlatformStatusStrip],
   styleUrl: './platform.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -162,13 +162,14 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
           </div>
         </section>
         <section class="pt-panel">
-          <div class="card-hd"><span class="pt-ico"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg></span><h3>Acciones recientes</h3><span class="end"><a class="btn btn-sm btn-ghost" routerLink="/plataforma/historial">Ver todo</a></span></div>
+          <div class="card-hd"><span class="pt-ico"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg></span><h3>Auditoría</h3><span class="end"><a class="btn btn-sm btn-ghost" routerLink="/plataforma/historial">Ver todo</a></span></div>
           <div class="card-bd">
-            <ul class="timeline">
+            <ul class="platform-audit-list">
               @for (a of d.recentActions; track a.id) {
-                <li>
-                  <div>{{ a.description }}</div>
-                  <div class="when">{{ a.at | date: 'dd/MM/yyyy HH:mm' }} · {{ a.userName }} · {{ a.companyName ?? a.companySlug ?? 'Plataforma' }}</div>
+                <li class="platform-audit-row">
+                  <span class="pt-ico audit-tone"><svg [lucideIcon]="auditLook[a.category].icon" aria-hidden="true"></svg></span>
+                  <div class="platform-audit-copy"><strong>{{ translateRoles(a.description) }}</strong><small>{{ a.userName }} · {{ a.companyName ?? a.companySlug ?? 'Plataforma' }}</small></div>
+                  <time>{{ relativeAuditTime(a.at) }}</time>
                 </li>
               } @empty {
                 <li><div class="muted">Aún no hay acciones registradas.</div></li>
@@ -208,6 +209,7 @@ export class PlatformDashboardPage {
   protected readonly chart = LucideChartColumn.icon;
   protected readonly planLabel = PLAN_LABEL;
   protected readonly companyStatus = COMPANY_STATUS;
+  protected readonly auditLook = AUDIT_CATEGORY;
   protected readonly data = rxResource({ stream: () => this.api.dashboard() });
   protected readonly summary = rxResource({ stream: () => this.api.summary(this.period()) });
   protected readonly systemStatus = rxResource({ stream: () => this.api.systemStatus() });
@@ -273,5 +275,15 @@ export class PlatformDashboardPage {
     if (minutes < 60) return 'hace ' + minutes + ' min';
     if (minutes < 1440) return 'hace ' + Math.floor(minutes / 60) + ' h';
     return 'hace ' + Math.floor(minutes / 1440) + ' d';
+  }
+  protected translateRoles(value: string): string { return translatePlatformRoles(value); }
+  protected relativeAuditTime(value: string): string {
+    const date = new Date(value);
+    const today = new Date();
+    const todayKey = today.toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });
+    const dateKey = date.toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });
+    const yesterday = new Date(today.getTime() - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });
+    const time = new Intl.DateTimeFormat('es-EC', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Guayaquil' }).format(date);
+    return dateKey === todayKey ? 'hoy ' + time : dateKey === yesterday ? 'ayer ' + time : new Intl.DateTimeFormat('es-EC', { day: 'numeric', month: 'short', timeZone: 'America/Guayaquil' }).format(date) + ' ' + time;
   }
 }

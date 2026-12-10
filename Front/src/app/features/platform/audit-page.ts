@@ -10,6 +10,7 @@ import { AUDIT_CATEGORY } from '../../shared/labels';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
 import { PlatformApi } from '../../api/platform';
 import { Pager, pageOf } from './pager';
+import { translatePlatformRoles } from '../../shared/platform-role-labels';
 
 @Component({
   selector: 'nx-audit-page',
@@ -65,7 +66,7 @@ import { Pager, pageOf } from './pager';
                     <nx-status [look]="look[a.category]" />
                     <time [attr.datetime]="a.at">{{ a.at | date: 'dd/MM/yyyy · HH:mm' }}</time>
                   </header>
-                  <p>{{ a.description }}</p>
+                  <p>{{ translateRoles(a.description) }}</p>
                   <span class="audit-actor"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg>{{ a.userName }}</span>
                 </article>
               </li>
@@ -92,6 +93,7 @@ export class AuditPage {
   private readonly api = inject(PlatformApi);
   protected readonly icons = ICONS;
   protected readonly look = AUDIT_CATEGORY;
+  protected translateRoles(value: string): string { return translatePlatformRoles(value); }
   protected readonly chips: { value: AuditCategory | ''; label: string }[] = [
     { value: '', label: 'Todas' },
     { value: 'Administrative', label: 'Altas e invitaciones' },
