@@ -1,18 +1,18 @@
 .pt-system { margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface); }
 .pt-system-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-size: 13px; }
 .pt-system-head a { color: var(--color-brand-700, #1d4ed8); font-weight: 600; text-decoration: none; }
-.pt-system-items { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
-.pt-system-item { min-width: 0; display: grid; grid-template-columns: 8px auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; padding: 8px 9px; border-radius: 8px; font-size: 12px; }
+.pt-system-items { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.pt-system-item { min-width: 0; display: flex; align-items: center; gap: 7px; padding: 7px 9px; border-radius: 8px; font-size: 11px; }
 .pt-system-item.degraded { background: #fff6e9; }
 .pt-system-item.down { background: #fff1f3; }
 .pt-system-item strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pt-system-item > span:last-child { grid-column: 2; color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pt-system-dot { width: 8px; height: 8px; border-radius: 50%; background: #059669; grid-row: 1 / 3; }
+.pt-system-item > span:last-child { color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-system-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #059669; }
 .pt-system-dot[data-state="degradado"] { background: #d97706; }
 .pt-system-dot[data-state="caído"] { background: #e11d48; }
 .pt-system-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #881337; }
 @media (max-width: 767px) {
-  .pt-system-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pt-system-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pt-system-head { align-items: flex-start; }
   .pt-system-item { padding: 7px; }
 }
