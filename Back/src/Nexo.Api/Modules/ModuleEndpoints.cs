@@ -133,6 +133,7 @@ public static class PlatformEndpoints
         var g = api.MapGroup("/platform").WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);
         g.MapPlatformTeam();
         g.MapPlatformSystem();
+        g.MapPlatformAttention();
 
         g.MapGet("/summary", (string? periodo, IHandler<GetPlatformSummaryQuery, PlatformSummary> h, CancellationToken ct) =>
             h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));

@@ -99,6 +99,7 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<TicketMensaje> TicketMensajes => Set<TicketMensaje>();
     public DbSet<TicketAdjunto> TicketAdjuntos => Set<TicketAdjunto>();
     public DbSet<TicketEvento> TicketEventos => Set<TicketEvento>();
+    public DbSet<ServerError> ServerErrors => Set<ServerError>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {

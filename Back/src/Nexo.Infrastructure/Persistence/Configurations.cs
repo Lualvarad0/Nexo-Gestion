@@ -333,6 +333,18 @@ internal sealed class SupportAccessGrantConfiguration : IEntityTypeConfiguration
     }
 }
 
+internal sealed class ServerErrorConfiguration : IEntityTypeConfiguration<ServerError>
+{
+    public void Configure(EntityTypeBuilder<ServerError> b)
+    {
+        b.ToTable("server_errors");
+        b.HasIndex(x => x.OccurredAt);
+        b.HasIndex(x => new { x.Endpoint, x.OccurredAt });
+        b.Property(x => x.Endpoint).HasMaxLength(300);
+        b.Property(x => x.Message).HasMaxLength(1000);
+    }
+}
+
 internal sealed class StockLevelConfiguration : IEntityTypeConfiguration<StockLevel>
 {
     public void Configure(EntityTypeBuilder<StockLevel> b)

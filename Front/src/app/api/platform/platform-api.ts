@@ -31,6 +31,10 @@ export class PlatformApi {
     return this.api.get<PlatformSystemService[]>('/platform/status');
   }
 
+  attention() {
+    return this.api.get<PlatformAttention[]>('/platform/attention');
+  }
+
   companies(search?: string, status?: CompanyStatus | '', createdFrom?: string, includeTestSpaces = false) {
     return this.api.get<CompanyItem[]>('/platform/companies', { search, status, createdFrom, includeTestSpaces });
   }
@@ -96,4 +100,14 @@ export interface PlatformSystemService {
   name: string;
   status: 'ok' | 'degradado' | 'caído';
   metric: string;
+}
+
+export interface PlatformAttention {
+  type: 'support' | 'invitations' | 'capacity' | 'suspended' | 'server-error';
+  title: string;
+  detail: string;
+  severity: 'high' | 'medium' | 'low';
+  action: string;
+  targetId: string | null;
+  count: number;
 }

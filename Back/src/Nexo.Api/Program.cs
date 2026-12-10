@@ -107,6 +107,7 @@ forwarded.KnownProxies.Clear();
 app.UseForwardedHeaders(forwarded);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseMiddleware<ServerErrorLoggingMiddleware>();
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing") && app.Configuration.GetValue("Https:Redirect", true))
 {
     app.UseHsts();

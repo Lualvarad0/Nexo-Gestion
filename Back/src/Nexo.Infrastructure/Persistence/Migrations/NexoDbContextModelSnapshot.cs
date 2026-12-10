@@ -2565,6 +2565,52 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("locations", (string)null);
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Platform.ServerError", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Code")
+                        .HasColumnType("integer")
+                        .HasColumnName("code");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("endpoint");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("message");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_server_errors");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_server_errors_occurred_at");
+
+                    b.HasIndex("Endpoint", "OccurredAt")
+                        .HasDatabaseName("ix_server_errors_endpoint_occurred_at");
+
+                    b.ToTable("server_errors", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Purchasing.PurchaseOrder", b =>
                 {
                     b.Property<Guid>("Id")

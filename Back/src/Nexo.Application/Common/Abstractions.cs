@@ -10,10 +10,10 @@ using Nexo.Domain.Visits;
 using Nexo.Domain.Calendar;
 using Nexo.Domain.Team;
 using Nexo.Domain.Purchasing;
-using Nexo.Domain.Platform;
 using Nexo.Domain.Service;
 using Nexo.Domain.Tools;
 using Nexo.Domain.Support;
+using Nexo.Domain.Platform;
 
 namespace Nexo.Application.Common;
 
@@ -92,6 +92,7 @@ public interface IAppDbContext
     DbSet<TicketMensaje> TicketMensajes { get; }
     DbSet<TicketAdjunto> TicketAdjuntos { get; }
     DbSet<TicketEvento> TicketEventos { get; }
+    DbSet<ServerError> ServerErrors { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
