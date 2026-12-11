@@ -26,6 +26,17 @@
       }
     }
   </nx-page-header>
+  @if (llamar() === 'true') {
+    <div class="card mb-4 px-5 py-4">
+      @if (callNumber()) {
+        <a class="btn btn-secondary" [href]="'tel:' + callNumber()">
+          <svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar a {{ o.customer.name }} · {{ o.customer.phone }}
+        </a>
+      } @else {
+        <p>El cliente no tiene un teléfono registrado.</p>
+      }
+    </div>
+  }
 
   @if (auth.can('Service', 'VerSecretosEquipo') && o.status !== 'Delivered') {
     <section class="card mb-4 px-5 py-4">

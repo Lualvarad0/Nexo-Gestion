@@ -98,4 +98,7 @@
 
 @if (!details) {
   <nx-owner-home-sections [branch]="branch()" [period]="period().key" />
+  @if (company()?.role === 'CompanyOwner') {
+    <div class="owner-lower"><nx-owner-decisions [branch]="branch()" /></div>
+  }
 }

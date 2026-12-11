@@ -8,7 +8,7 @@
 - [x] T4 · Encabezado, periodo y sucursal.
 - [x] T5 · Indicadores y API de resumen.
 - [x] T6 · Ingresos, meta mensual y taller.
-- [ ] T7 · Necesita tu decisión.
+- [x] T7 · Necesita tu decisión.
 - [ ] T8 · Equipo y caja.
 - [ ] T9 · Responsive, API real y regresión del técnico.
 
@@ -63,8 +63,14 @@ Playwright abrió la maqueta local y la aplicación publicada en localhost:8080 
 - Se usa una llave para Servicio técnico. Los importes principales se muestran redondeados y la antigüedad empieza en «actualizado hace un momento». El minigráfico se oculta cuando hay menos de dos intervalos con movimiento. Playwright comprobó el tooltip sobre la parte vacía de una columna sin datos y de otra con una barra pequeña.
 - Compiló la web en Docker y pasó lint. Capturas en `Front/.angular/propietario/revision-768.png` y `Front/.angular/propietario/revision-640.png`.
 
+## Verificación de T7
+
+- Solo el propietario puede consultar `GET /api/inicio/propietario/decisiones`. Se implementaron las cuatro reglas con datos reales. La aprobación de descuentos queda fuera de alcance.
+- Para reposición, se guarda un borrador por el flujo de Compras. Si proveedor y bodega son inequívocos, se guarda al pulsar Pedir. Si falta algún dato, se abre el formulario con producto y cantidad precargados para que el propietario elija. Ampliar prepara una consulta de soporte con el cupo de usuarios configurado por empresa.
+- Compilaron Front y Back y pasó lint. Playwright comprobó el caso de stock de TecnoSur, guardó y canceló el borrador de prueba, y verificó 403 con el administrador. Los datos de TecnoSur de esta prueba no ejercitaron las otras tres acciones. Captura en `Front/.angular/propietario/t7-propietario-1366x768.png`.
+
+
 ## Estado para retomar
 
-- T7 · La búsqueda en Front y Back no encontró un flujo existente de aprobación de descuentos por límite del vendedor. Aprobación de descuentos · fuera de alcance. No se muestra esa fila. Faltan presupuestos sin respuesta, productos bajo el mínimo, equipos sin retirar y uso del plan, con sus acciones.
-- T8 · Faltan equipo y caja.
+- T8 · Retomar en `Back/src/Nexo.Api/Modules/OwnerHomeEndpoints.cs` y el contenedor `.owner-lower` de `Front/src/app/features/home/owner-home-page.html`. El siguiente cambio es `GET /equipo`, agregando por membresía activa las órdenes del técnico, las entregas y ventas de la semana y las visitas de la fecha local, con capacidad 12. Para `GET /caja` se confirmó que existen cobros de ventas pero no hay entidad de apertura, gastos ni flujo de arqueo. Falta diseñar y probar esa persistencia y su destino de Arqueo en el mismo commit de T8. No se inició una migración.
 - T9 · Faltan el responsive y la comparación con la maqueta a las cuatro resoluciones. Agregar un usuario al seed exclusivo de Development, Propietario en una empresa y Técnico en otra. Verificar con Playwright, en una sola sesión, el cambio de panel al alternar entre ambas empresas y volver, sin recargar. El Compose base declara Production. Para esa prueba, habilitar Development mediante un override local, sin modificar el entorno base. Tras cerrar T9, agregar el checklist T10 con el análisis de los 10 módulos más pesados y el objetivo de bajar de 840 kB y resolver las advertencias, con medición antes y después.

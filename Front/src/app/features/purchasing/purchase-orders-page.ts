@@ -1,6 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { Observable, firstValueFrom } from 'rxjs';
@@ -143,7 +144,8 @@ function messageOf(e: unknown): string {
             <div class="field">
               <label for="no2">Ubicación de destino <span class="req">*</span></label>
               <select id="no2" class="input" [(ngModel)]="draft.locationId">
-                @for (l of opt.locations; track l.id) {
+                <option value="">Elige una ubicación</option>
+                @for (l of draftLocations(); track l.id) {
                   <option [value]="l.id">{{ l.name }} · {{ l.branchName }}</option>
                 }
               </select>
@@ -187,8 +189,10 @@ function messageOf(e: unknown): string {
         }
         <ng-container footer>
           <button class="btn btn-secondary" (click)="creating.set(false)">Cancelar</button>
-          <button class="btn btn-secondary" [disabled]="busy() || !draft.supplierId" (click)="create(false)">Guardar borrador</button>
-          <button class="btn btn-primary" [disabled]="busy() || !draft.supplierId" (click)="create(true)"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Crear y enviar</button>
+          <button class="btn btn-secondary" [disabled]="busy() || !draft.supplierId || (!!producto() && !draft.locationId)" (click)="create(false)">Guardar borrador</button>
+          @if (!producto()) {
+            <button class="btn btn-primary" [disabled]="busy() || !draft.supplierId" (click)="create(true)"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Crear y enviar</button>
+          }
         </ng-container>
       </nx-modal>
     }
@@ -253,6 +257,7 @@ export class PurchaseOrdersPage implements OnInit {
   protected readonly auth = inject(AuthStore);
   protected readonly api = inject(PurchasingApi);
   private readonly inventory = inject(StockApi);
+  private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
   protected readonly statuses = PURCHASE_STATUS;
@@ -260,6 +265,18 @@ export class PurchaseOrdersPage implements OnInit {
 
   /** ?nueva=<proveedor> abre el formulario de creación (desde Proveedores o el resumen). */
   readonly nueva = input<string>();
+  readonly producto = input<string>();
+  readonly cantidad = input<string>();
+  readonly sucursalId = input<string>();
+  readonly borrador = input<string>();
+
+  protected readonly draftLocations = computed(() => {
+    const locations = this.lookups.hasValue() ? this.lookups.value().locations : [];
+    if (!this.producto()) return locations;
+    return locations.filter(location =>
+      (!this.sucursalId() || location.branchId === this.sucursalId()) &&
+      (location.type === 'Warehouse' || location.type === 'Store' || location.type === 'Premises' || location.type === 'Other'));
+  });
 
   protected readonly status = signal('');
   protected readonly supplierId = signal('');
@@ -283,8 +300,20 @@ export class PurchaseOrdersPage implements OnInit {
   protected receiveDocument = '';
 
   ngOnInit(): void {
+    if (this.borrador()) {
+      this.status.set('Draft');
+      this.expanded.set(this.borrador() ?? null);
+    }
     const n = this.nueva();
-    if (n && this.auth.can('Purchases', 'Create')) this.openCreate(n === '1' ? '' : n);
+    if (!n || !this.auth.can('Purchases', 'Create')) return;
+    this.openCreate(n === '1' ? '' : n);
+    const productId = this.producto();
+    if (productId) {
+      const requested = Number(this.cantidad());
+      const quantity = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
+      this.draftLines.set([{ productId, quantity, unitCost: null }]);
+      this.draft.notes = 'Reposición por stock bajo';
+    }
   }
 
   protected toggle(id: string): void {
@@ -293,7 +322,7 @@ export class PurchaseOrdersPage implements OnInit {
 
   protected openCreate(supplierId: string): void {
     this.error.set(null);
-    this.draft = { supplierId, locationId: this.lookups.value()?.locations[0]?.id ?? '', expectedOn: '', notes: '' };
+    this.draft = { supplierId, locationId: this.producto() ? '' : this.draftLocations()[0]?.id ?? '', expectedOn: '', notes: '' };
     this.draftLines.set([{ productId: '', quantity: 1, unitCost: null }]);
     this.creating.set(true);
   }
@@ -329,10 +358,10 @@ export class PurchaseOrdersPage implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     try {
-      await firstValueFrom(
+      const id = await firstValueFrom(
         this.api.createOrder({
           supplierId: this.draft.supplierId,
-          locationId: this.draft.locationId || (this.lookups.value()?.locations[0]?.id ?? ''),
+          locationId: this.draft.locationId || (this.producto() ? '' : this.draftLocations()[0]?.id ?? ''),
           expectedOn: this.draft.expectedOn || null,
           notes: this.draft.notes.trim() || null,
           send,
@@ -341,6 +370,11 @@ export class PurchaseOrdersPage implements OnInit {
       );
       this.toaster.show(send ? 'Orden creada y enviada al proveedor.' : 'Orden guardada como borrador.');
       this.creating.set(false);
+      if (this.producto()) {
+        this.status.set('Draft');
+        this.expanded.set(id);
+        await this.router.navigate(['/app/compras/ordenes'], { queryParams: { borrador: id }, replaceUrl: true });
+      }
       this.orders.reload();
       this.suppliers.reload();
     } catch (e) {

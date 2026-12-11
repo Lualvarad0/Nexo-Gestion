@@ -9,6 +9,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { ICONS } from '../../shared/icons';
 import { homeGreeting } from './home-greeting';
 import { HomeMetric } from './home-metric';
+import { OwnerDecisions } from './owner-decisions';
 import { OwnerHomeSections } from './owner-home-sections';
 
 const PERIODS = [
@@ -45,7 +46,7 @@ interface OwnerSummary {
 
 @Component({
   selector: 'nx-inicio-propietario',
-  imports: [CurrencyPipe, DecimalPipe, HomeMetric, OwnerHomeSections, RouterLink],
+  imports: [CurrencyPipe, DecimalPipe, HomeMetric, OwnerDecisions, OwnerHomeSections, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './owner-home-page.html',
   styleUrl: './owner-home-page.css',

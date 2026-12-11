@@ -51,6 +51,11 @@ export class OrderDetailPage {
   readonly imprimir = input<string>();
   readonly recordar = input<string>();
   readonly presupuesto = input<string>();
+  readonly llamar = input<string>();
+  protected readonly callNumber = computed(() => {
+    const phone = this.order.hasValue() ? this.order.value().customer.phone : null;
+    return phone?.replace(/[^+\d]/g, '') || '';
+  });
   protected readonly approvalReminder = linkedSignal(() => this.presupuesto() === 'true' && this.auth.can('Service', 'Edit'));
   protected readonly reminderOpen = linkedSignal(() => this.recordar() === 'true' && this.auth.can('Service', 'Edit'));
   protected readonly ticketOpen = linkedSignal(() => this.imprimir() === '1');
