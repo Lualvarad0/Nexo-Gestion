@@ -30,9 +30,9 @@
   <section aria-label="Panel comercial">
     @if (sales.value(); as summary) {
       <div class="home-kpis">
-        <a class="home-kpi" data-tone="blue" routerLink="/app/ventas/facturas"><span><strong class="home-value">{{ summary.monthCount }}</strong><b class="block">Mis ventas del mes</b></span></a>
-        <a class="home-kpi" data-tone="green" routerLink="/app/ventas/resumen"><span><strong class="home-value">{{ summary.monthTotal | currency:'USD' }}</strong><b class="block">Facturado este mes</b></span></a>
-        <a class="home-kpi" data-tone="amber" routerLink="/app/ventas/pagos"><span><strong class="home-value">{{ summary.balance | currency:'USD' }}</strong><b class="block">Saldo por cobrar</b></span></a>
+        <nx-home-metric data-tone="blue" link="/app/ventas/facturas" label="Mis ventas del mes" [value]="summary.monthCount" />
+        <nx-home-metric data-tone="green" link="/app/ventas/resumen" label="Facturado este mes" [value]="(summary.monthTotal | currency:'USD') ?? ''" />
+        <nx-home-metric data-tone="amber" link="/app/ventas/pagos" label="Saldo por cobrar" [value]="(summary.balance | currency:'USD') ?? ''" />
       </div>
       <section class="card home-card" data-tone="blue">
         <header class="home-card-head"><span class="home-icon"><svg [lucideIcon]="icons.clipboard" aria-hidden="true"></svg></span><h2>Mis ventas recientes</h2></header>
@@ -61,11 +61,8 @@
 
 <div class="home-kpis">
   @for (kpi of kpis(); track kpi.label) {
-    <a class="home-kpi" [attr.data-tone]="kpi.tone" [routerLink]="kpi.link">
-      <span class="home-icon"><svg [lucideIcon]="kpi.icon" aria-hidden="true"></svg></span>
-      <span><strong class="home-value">{{ kpi.value }}</strong><b class="block">{{ kpi.label }}</b>
-        <span class="home-hint">{{ kpi.hint }}</span></span>
-    </a>
+    <nx-home-metric [attr.data-tone]="kpi.tone" [link]="kpi.link"
+      [label]="kpi.label" [value]="kpi.value" [icon]="kpi.icon" [hint]="kpi.hint" />
   }
 </div>
 

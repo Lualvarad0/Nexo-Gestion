@@ -17,6 +17,8 @@ import { SERVICE_STATUS, TOOL_STATUS } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState } from '../../shared/ui';
 import { CompleteRows } from '../../shared/ui/complete-rows';
+import { HomeMetric } from './home-metric';
+import { homeGreeting } from './home-greeting';
 import { SidebarData } from '../../layout/company/sidebar/sidebar-data';
 
 interface Alert {
@@ -42,7 +44,7 @@ function waitingDays(item: CalendarItem, today: Date): number {
 
 @Component({
   selector: 'nx-home-page',
-  imports: [EmptyState, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CompleteRows, InventoryAlert],
+  imports: [EmptyState, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CompleteRows, InventoryAlert, HomeMetric],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home-page.html',
   styleUrl: './home-page.css',
@@ -93,12 +95,8 @@ export class HomePage {
     stream: () => this.calendarApi.items({ from: this.today(), to: this.dateAfter(14) }),
   });
 
-  protected readonly greeting = computed(() => {
-    const hour = Number(new Intl.DateTimeFormat('en', { hour: 'numeric', hourCycle: 'h23', timeZone: this.zone() }).format(this.now));
-    const salutation = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
-    const first = this.auth.user()?.fullName.trim().split(/\s+/)[0];
-    return first ? `${salutation}, ${first}` : salutation;
-  });
+  protected readonly greeting = computed(() =>
+    homeGreeting(this.now, this.zone(), this.auth.user()?.fullName));
   protected readonly subtitle = computed(() => {
     const month = new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric', timeZone: this.zone() }).format(this.now);
     return `${this.auth.workspace()?.name ?? ''} · ${month.charAt(0).toUpperCase()}${month.slice(1)}`;

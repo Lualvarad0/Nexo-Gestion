@@ -12,8 +12,17 @@
           "/index.html",
           "/manifest.webmanifest",
           "/*.css",
-          "/*.js"
+          "/*.js",
+          "!/chunk-*.js"
         ]
+      }
+    },
+    {
+      "name": "route-chunks",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": ["/chunk-*.js"]
       }
     },
     {

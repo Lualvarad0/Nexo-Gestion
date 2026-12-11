@@ -85,6 +85,13 @@ async function ensureSession(auth: AuthStore): Promise<boolean> {
   return auth.status() === 'authenticated';
 }
 
+export const ownerHomeGuard: CanMatchFn = async () => {
+  const auth = inject(AuthStore);
+  if (!(await ensureSession(auth))) return false;
+  const role = auth.workspace()?.role;
+  return role === 'CompanyOwner' || role === 'CompanyAdmin';
+};
+
 export const authGuard: CanActivateFn = async (_, state) => {
   const auth = inject(AuthStore);
   const router = inject(Router);

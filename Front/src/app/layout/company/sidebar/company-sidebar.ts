@@ -122,7 +122,7 @@ export class CompanySidebar {
     this.switching.set(true);
     try {
       const session = await this.auth.switchCompany(companyId);
-      await this.router.navigateByUrl('/app/inicio');
+      await this.router.navigateByUrl('/app/inicio', { onSameUrlNavigation: 'reload' });
       this.toaster.show(`Ahora trabajas en ${session.workspace?.name}.`);
     } catch (error) {
       this.toaster.show((error as Error).message, 'err');

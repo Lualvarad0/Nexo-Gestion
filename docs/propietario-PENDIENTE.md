@@ -4,7 +4,7 @@
 
 - [x] T1 · Sidebar por grupos, permisos, selector y contadores.
 - [x] T2 · Ayuda, cuenta, Mi día y altura compacta.
-- [ ] T3 · Inicio según el rol.
+- [x] T3 · Inicio según el rol.
 - [ ] T4 · Encabezado, periodo y sucursal.
 - [ ] T5 · Indicadores y API de resumen.
 - [ ] T6 · Ingresos, meta mensual y taller.
@@ -28,11 +28,18 @@ Playwright abrió la maqueta local y la aplicación publicada en localhost:8080 
 - TecnoSur mostró Guayaquil, tres sucursales activas y 42 órdenes abiertas con sus datos reales. La diferencia de cantidad de sucursales respecto a la maqueta viene de los datos de TecnoSur.
 - El propietario y el administrador no mostraron Mi día. El técnico conservó Mi día y Mis órdenes de trabajo.
 
+## Verificación de T3
+
+- Angular en Windows pasó de **840,72 kB** a **841,03 kB** de paquete inicial (+0,31 kB), y de 138,77 kB a 138,83 kB de transferencia estimada. En Docker pasó de 843,12 kB a 843,43 kB. Permanece la advertencia del presupuesto inicial.
+- La ruta selecciona el panel por rol antes de cargarlo. Los dos paneles comparten tarjeta y saludo. Los chunks de ruta del service worker pasan a descargarse bajo demanda para evitar la precarga del panel del propietario.
+- Playwright contra localhost:8080 confirmó que propietario y administrador ven el panel, que el técnico conserva Mi día y su inicio, y que el navegador del técnico no pidió el chunk del propietario. Capturas en `Front/.angular/propietario/t3-propietario-1366x768.png` y `Front/.angular/propietario/t3-tecnico-1366x768.png`.
+- La sesión real de Carla cambió de TecnoSur (Gerente general) a Climatec Andina (Supervisor) conservando la página y la URL. Los datos existentes no tienen una membresía activa multicompañía que cruce entre el panel de propietario y el panel anterior. Ambos destinos se verificaron con sesiones reales separadas.
+- Compilaron Front y Back y pasó lint. EF desde localhost:5433 confirmó las 30 migraciones aplicadas hasta `20261210070000_GrantServerErrorAccess` y el modelo coincide con la última migración.
+
 ## Estado para retomar
 
-- T3 · El punto de entrada es `Front/src/app/app.routes.ts`, ruta hija `inicio`. El panel y sus tarjetas están en `Front/src/app/features/home/home-page.{ts,html,css}`. El siguiente paso es extraer la tarjeta reutilizable y elegir el nuevo componente con el rol activo, incluidos los cambios de empresa que conservan la ruta.
 - T4–T5 · Falta conectar filtros de periodo y sucursal en la URL a consultas por empresa y zona horaria. Los módulos de ventas y servicio ya tienen consultas separadas en `Back/src/Nexo.Application/Sales/Sales.cs` y `Back/src/Nexo.Application/Service/ServiceOrders.cs`.
 - T6 · Falta ingresos, taller y meta. La migración de `Empresa.MetaMensual` queda pendiente junto con su aplicación y prueba.
-- T7 · La búsqueda en Front y Back no encontró un flujo existente de aprobación de descuentos por límite del vendedor. Mantener esa regla como pendiente hasta que exista un flujo de aprobación. Faltan las demás decisiones y sus acciones.
+- T7 · La búsqueda en Front y Back no encontró un flujo existente de aprobación de descuentos por límite del vendedor. Aprobación de descuentos · fuera de alcance. No se muestra esa fila. Faltan presupuestos sin respuesta, productos bajo el mínimo, equipos sin retirar y uso del plan, con sus acciones.
 - T8 · Faltan equipo y caja.
 - T9 · Faltan el responsive del tablero nuevo y la comparación con la maqueta a las cuatro resoluciones.

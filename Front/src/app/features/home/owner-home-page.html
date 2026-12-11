@@ -1,0 +1,26 @@
+<header>
+  <h1>{{ greeting() }}</h1>
+  <p class="muted">Así va {{ company()?.name }} este mes</p>
+</header>
+
+<section class="owner-metrics" aria-label="Indicadores de la empresa">
+  @if (sales.hasValue()) {
+    <nx-home-metric data-tone="blue" link="/app/ventas/resumen" label="Ventas del mes"
+      [value]="(sales.value().monthTotal | currency:'USD') ?? ''" [icon]="icons.receipt" />
+    <nx-home-metric data-tone="amber" link="/app/ventas/pagos" label="Ventas por cobrar"
+      [value]="(sales.value().balance | currency:'USD') ?? ''" [icon]="icons.clock" />
+  }
+  @if (service.hasValue()) {
+    <nx-home-metric data-tone="violet" link="/app/servicio" label="Órdenes en curso"
+      [value]="service.value().inProcess" [icon]="icons.wrench"
+      [hint]="service.value().readyForDelivery + (service.value().readyForDelivery === 1 ? ' lista para entregar' : ' listas para entregar')" />
+  }
+</section>
+@if (sales.isLoading() || service.isLoading()) {
+  <p role="status">Cargando indicadores…</p>
+}
+@if (sales.error() || service.error()) {
+  <p role="alert">No pudimos cargar todos los indicadores.
+    <button class="btn btn-secondary" type="button" (click)="sales.reload(); service.reload()">Reintentar</button>
+  </p>
+}

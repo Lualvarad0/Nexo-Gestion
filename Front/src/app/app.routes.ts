@@ -1,5 +1,5 @@
 ﻿import { Routes } from '@angular/router';
-import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
+import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
 import { confirmUnsavedChanges } from './shared/unsaved-changes.guard';
 
 const confirmProfileExit = confirmUnsavedChanges({
@@ -82,6 +82,13 @@ export const routes: Routes = [
         path: 'soporte/:id',
         title: 'Conversación de soporte · Nexo Gestión',
         loadComponent: () => import('./features/support/support-page').then((m) => m.SupportPage),
+      },
+      {
+        path: 'inicio',
+        title: 'Inicio · Nexo Gestión',
+        canMatch: [ownerHomeGuard],
+        canActivate: [permissionGuard('Home')],
+        loadComponent: () => import('./features/home/owner-home-page').then((m) => m.InicioPropietarioComponent),
       },
       {
         path: 'inicio',
