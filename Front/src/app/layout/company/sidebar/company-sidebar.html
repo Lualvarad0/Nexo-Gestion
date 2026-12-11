@@ -34,71 +34,75 @@
       </button>
     }
   </div>
-  <nav class="nav" aria-label="Navegación principal">
-    @for (group of groups(); track group.label) {
-      <div class="nav-group">
-        @if (!collapsed() && group.label) {
-          <p class="group-label">{{ group.label }}</p>
-        }
-        @for (item of group.items; track item.path) {
-          @let countValue = count(item.path);
-          <a
-            [routerLink]="['/app', item.path]"
-            routerLinkActive="on"
-            ariaCurrentWhenActive="page"
-            [attr.aria-label]="collapsed() ? item.label + (countValue ? ' (' + countValue + ')' : '') : null"
-            (click)="onLinkClick($event)"
-          >
-            <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>
-            @if (collapsed()) {
-              <span class="rail-tooltip" aria-hidden="true">{{ item.label }}</span>
-            } @else {
-              <span class="truncate">{{ item.label }}</span>
+  <div class="nav-viewport" [class.has-more]="moreNavigation()">
+    <nav #navigation class="nav" aria-label="Navegación principal" (scroll)="updateNavigationShadow()">
+      <div #navigationContent>
+        @for (group of groups(); track group.label) {
+          <div class="nav-group">
+            @if (!collapsed() && group.label) {
+              <p class="group-label">{{ group.label }}</p>
             }
-            @if (countValue) { <span class="nav-count" [class.low-stock]="item.path === 'stock'">{{ countValue }}</span> }
-          </a>
-        }
-      </div>
-    }
-    <div class="side-flex">
-      @if (technical() && collapsed()) {
-        <a class="day-rail side-button" routerLink="/app/inicio" aria-label="Mi día">
-          <svg [lucideIcon]="sun" aria-hidden="true"></svg>
-          @if (data.pickups(); as pickups) { <span class="nav-count">{{ pickups }}</span> }
-          <span class="rail-tooltip" aria-hidden="true">Mi día</span>
-        </a>
-      } @else if (technical()) {
-        <section class="day-card" aria-label="Mi día">
-          <p class="day-title"><svg [lucideIcon]="sun" aria-hidden="true"></svg>Mi día</p>
-          <p class="secondary truncate">{{ data.dateLabel() }}</p>
-          <p class="day-next">
-            {{ data.todaysVisits().length === 0 ? 'Sin visitas hoy' : data.todaysVisits().length === 1 ? '1 visita' : data.todaysVisits().length + ' visitas' }}
-          </p>
-          @if (data.nextVisit(); as visit) {
-            <p class="truncate" [title]="visit.cliente">{{ visit.hora.slice(0, 5) }} · {{ visit.cliente }}</p>
-            <p class="secondary truncate" [title]="visit.descripcion">{{ visit.descripcion }}</p>
-          }
-          <div class="day-counters">
-            @if (data.ready() !== undefined) { <span><strong>{{ data.ready() }}</strong> Listos para entregar</span> }
-            @if (data.pickups() !== undefined) { <span><strong>{{ data.pickups() }}</strong> Por retirar</span> }
-          </div>
-        </section>
-      }
-      @if (!collapsed()) {
-        @if (showRecents() && data.recent().length) {
-          <section class="recent" nxCompleteRows aria-label="Recientes">
-            <p class="group-label">Recientes</p>
-            @for (item of data.recent(); track item.route) {
-              <a data-fit-row [routerLink]="item.route" [title]="item.label" (click)="onLinkClick($event)">
-                <svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>
-                <span class="truncate">{{ item.label }}</span>
+            @for (item of group.items; track item.path) {
+              @let countValue = count(item.path);
+              <a
+                [routerLink]="['/app', item.path]"
+                routerLinkActive="on"
+                ariaCurrentWhenActive="page"
+                [attr.aria-label]="collapsed() ? item.label + (countValue ? ' (' + countValue + ')' : '') : null"
+                (click)="onLinkClick($event)"
+              >
+                <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>
+                @if (collapsed()) {
+                  <span class="rail-tooltip" aria-hidden="true">{{ item.label }}</span>
+                } @else {
+                  <span class="truncate">{{ item.label }}</span>
+                }
+                @if (countValue) { <span class="nav-count" [class.low-stock]="item.path === 'stock'">{{ countValue }}</span> }
               </a>
             }
-          </section>
+          </div>
         }
-      }
-    </div>
-  </nav>
+        <div class="side-flex">
+          @if (technical() && collapsed()) {
+            <a class="day-rail side-button" routerLink="/app/inicio" aria-label="Mi día">
+              <svg [lucideIcon]="sun" aria-hidden="true"></svg>
+              @if (data.pickups(); as pickups) { <span class="nav-count">{{ pickups }}</span> }
+              <span class="rail-tooltip" aria-hidden="true">Mi día</span>
+            </a>
+          } @else if (technical()) {
+            <section class="day-card" aria-label="Mi día">
+              <p class="day-title"><svg [lucideIcon]="sun" aria-hidden="true"></svg>Mi día</p>
+              <p class="secondary truncate">{{ data.dateLabel() }}</p>
+              <p class="day-next">
+                {{ data.todaysVisits().length === 0 ? 'Sin visitas hoy' : data.todaysVisits().length === 1 ? '1 visita' : data.todaysVisits().length + ' visitas' }}
+              </p>
+              @if (data.nextVisit(); as visit) {
+                <p class="truncate" [title]="visit.cliente">{{ visit.hora.slice(0, 5) }} · {{ visit.cliente }}</p>
+                <p class="secondary truncate" [title]="visit.descripcion">{{ visit.descripcion }}</p>
+              }
+              <div class="day-counters">
+                @if (data.ready() !== undefined) { <span><strong>{{ data.ready() }}</strong> Listos para entregar</span> }
+                @if (data.pickups() !== undefined) { <span><strong>{{ data.pickups() }}</strong> Por retirar</span> }
+              </div>
+            </section>
+          }
+          @if (!collapsed()) {
+            @if (showRecents() && data.recent().length) {
+              <section class="recent" nxCompleteRows aria-label="Recientes">
+                <p class="group-label">Recientes</p>
+                @for (item of data.recent(); track item.route) {
+                  <a data-fit-row [routerLink]="item.route" [title]="item.label" (click)="onLinkClick($event)">
+                    <svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>
+                    <span class="truncate">{{ item.label }}</span>
+                  </a>
+                }
+              </section>
+            }
+          }
+        </div>
+      </div>
+    </nav>
+  </div>
   @if (support.available()) {
     <div class="support-links">
       <button type="button" class="side-button help-trigger" aria-label="Ayuda y soporte"

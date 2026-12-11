@@ -120,7 +120,7 @@ export const COMPANY_NAV: NavModule[] = [
   {
     label: 'Servicio técnico',
     path: 'servicio',
-    icon: LucideSmartphone.icon,
+    icon: LucideWrench.icon,
     modules: ['Service'],
     sections: [],
   },

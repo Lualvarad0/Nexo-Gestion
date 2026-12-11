@@ -4,7 +4,7 @@ import { ConfirmDialogService } from '../../../shared/confirm-dialog';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideDynamicIcon, LucideSun } from '@lucide/angular';
 import { CompanyLogo } from '../../shared/brand';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '../../../core/auth/auth-store';
 import { ProfileWorkPreferences } from '../../../core/auth/work-preferences';
@@ -74,6 +74,25 @@ export class CompanySidebar {
   readonly toggleRequested = output<void>();
   readonly closeRequested = output<void>();
   protected readonly switching = signal(false);
+  protected readonly moreNavigation = signal(false);
+  private readonly navigation = viewChild.required<ElementRef<HTMLElement>>('navigation');
+  private readonly navigationContent = viewChild.required<ElementRef<HTMLElement>>('navigationContent');
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const observer = new ResizeObserver(() => this.updateNavigationShadow());
+      observer.observe(this.navigation().nativeElement);
+      observer.observe(this.navigationContent().nativeElement);
+      destroy.onDestroy(() => observer.disconnect());
+      this.updateNavigationShadow();
+    });
+  }
+
+  protected updateNavigationShadow(): void {
+    const nav = this.navigation().nativeElement;
+    this.moreNavigation.set(nav.scrollHeight - nav.scrollTop - nav.clientHeight > 1);
+  }
 
   protected readonly groups = computed(() => GROUPS.map(({ label, routes }) => ({
     label,

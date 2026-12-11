@@ -57,6 +57,12 @@ Playwright abrió la maqueta local y la aplicación publicada en localhost:8080 
 - Playwright verificó los datos de ingresos, los seis filtros y el filtro de atrasadas, el guardado y la lectura de la meta, y restauró el valor original. Se publicó con Docker Compose. Capturas de 1366×768 en `Front/.angular/propietario/t6-propietario-1366x768.png` y `Front/.angular/propietario/t6-maqueta-1366x768.png`.
 - Angular en Windows mide 848,38 kB iniciales después de T6. Las advertencias de presupuesto permanecen para el análisis posterior a T9.
 
+## Ajustes de revisión de T5–T6
+
+- Playwright contra localhost:8080 confirmó los 11 enlaces completos sin scroll a 1366×768 y 1366×640. A menor altura, aparece un degradado mientras quedan enlaces por debajo y se retira al llegar al final.
+- Se usa una llave para Servicio técnico. Los importes principales se muestran redondeados y la antigüedad empieza en «actualizado hace un momento». El minigráfico se oculta cuando hay menos de dos intervalos con movimiento. Playwright comprobó el tooltip sobre la parte vacía de una columna sin datos y de otra con una barra pequeña.
+- Compiló la web en Docker y pasó lint. Capturas en `Front/.angular/propietario/revision-768.png` y `Front/.angular/propietario/revision-640.png`.
+
 ## Estado para retomar
 
 - T7 · La búsqueda en Front y Back no encontró un flujo existente de aprobación de descuentos por límite del vendedor. Aprobación de descuentos · fuera de alcance. No se muestra esa fila. Faltan presupuestos sin respuesta, productos bajo el mínimo, equipos sin retirar y uso del plan, con sus acciones.

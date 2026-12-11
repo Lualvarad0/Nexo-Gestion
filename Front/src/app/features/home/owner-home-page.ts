@@ -83,6 +83,10 @@ export class InicioPropietarioComponent {
   });
 
   protected readonly filters = computed(() => ({ periodo: this.period().key, sucursalId: this.branch() || null }));
+  protected showSpark(values: number[]): boolean {
+    return values.filter(value => value !== 0).length >= 2;
+  }
+
   protected sparkHeight(amount: number, values: number[]): number {
     const peak = Math.max(0, ...values);
     return peak > 0 ? 100 * amount / peak : 0;
@@ -91,7 +95,9 @@ export class InicioPropietarioComponent {
   protected readonly updated = computed(() => {
     if (!this.summary.hasValue()) return '';
     const minutes = Math.max(0, Math.floor((this.now() - Date.parse(this.summary.value().updatedAt)) / 60_000));
-    return 'actualizado hace ' + minutes + ' min';
+    if (minutes === 0) return 'actualizado hace un momento';
+    if (minutes < 60) return 'actualizado hace ' + minutes + ' min';
+    return 'actualizado hace ' + Math.floor(minutes / 60) + ' h';
   });
 
   protected setPeriod(period: Period): void {

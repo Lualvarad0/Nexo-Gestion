@@ -48,8 +48,7 @@
   cursor: default;
 }
 
-.side-button,
-.nav-group a {
+.side-button {
   color: var(--color-nav-text);
   min-height: calc(var(--spacing) * 10);
 }
@@ -92,9 +91,26 @@
   font-size: var(--text-xs);
 }
 
-.nav {
-  min-height: 0;
+.nav-viewport {
+  position: relative;
+  display: flex;
   flex: 1 1 auto;
+  min-height: 0;
+}
+
+.nav-viewport.has-more::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 18px;
+  background: linear-gradient(transparent, rgb(7 14 42 / 65%));
+  content: '';
+  pointer-events: none;
+  z-index: 1;
+}
+
+.nav {
+  flex: 1;
+  min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -104,11 +120,11 @@
 
 .nav-group {
   display: grid;
-  gap: var(--spacing);
+  gap: 1px;
 }
 
 .nav-group + .nav-group {
-  margin-top: calc(var(--spacing) * 3);
+  margin-top: 6px;
 }
 
 .group-label {
@@ -125,7 +141,10 @@
   display: flex;
   align-items: center;
   gap: calc(var(--spacing) * 3);
-  padding-inline: calc(var(--spacing) * 3);
+  min-height: 34px;
+  padding: 7px calc(var(--spacing) * 3);
+  line-height: 20px;
+  color: var(--color-nav-text);
   border-radius: var(--radius-sm);
   text-decoration: none;
   font-weight: 500;
@@ -286,7 +305,7 @@
 .rail .help-trigger { justify-content: center; padding-inline: 0; }
 .rail .support-links { padding-inline: 8px; }
 
-@media (height < 760px) {
+@media (height < 700px) {
   .side .nav-group a { padding-block: 5px; min-height: 30px; line-height: 20px; }
   .nav { padding-block: 4px; }
   .nav-group { gap: 2px; }

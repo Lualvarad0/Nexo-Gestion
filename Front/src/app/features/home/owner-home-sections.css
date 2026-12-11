@@ -20,7 +20,7 @@
 .income-column i { display: block; }
 .income-column i:first-child { border-radius: 3px 3px 0 0; }
 .income-column .marker { height: 2px; background: #d6dce8; }
-.chart-tooltip { display: none; position: absolute; bottom: 100%; z-index: 2; left: 50%; transform: translateX(-50%); padding: 3px 7px; border-radius: 5px; background: #141a2b; color: white; font-size: 11px; white-space: nowrap; }
+.chart-tooltip { pointer-events: none; display: none; position: absolute; bottom: 100%; z-index: 2; left: 50%; transform: translateX(-50%); padding: 3px 7px; border-radius: 5px; background: #141a2b; color: white; font-size: 11px; white-space: nowrap; }
 .income-column:first-child .chart-tooltip { left: 0; transform: none; }
 .income-column:nth-last-child(-n+2) .chart-tooltip { right: 0; left: auto; transform: none; }
 .income-column:is(:hover, :focus-visible) .chart-tooltip { display: block; }

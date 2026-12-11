@@ -39,18 +39,20 @@
     <section class="owner-metrics" aria-label="Indicadores de la empresa">
       @if (data.income !== null) {
         <nx-home-metric class="owner-metric" [owner]="true" data-tone="blue" link="/app/reportes" [query]="filters()"
-          label="Ingresos del periodo" [value]="(data.income | currency:'USD') ?? ''" [icon]="icons.receipt">
+          label="Ingresos del periodo" [value]="(data.income | currency:'USD':'symbol':'1.0-0') ?? ''" [icon]="icons.receipt">
           @if (data.incomeChange !== null) {
             <span class="metric-detail"><b [class.negative]="data.incomeChange < 0" [class.positive]="data.incomeChange >= 0">
               {{ data.incomeChange < 0 ? '▼' : '▲' }} {{ (data.incomeChange < 0 ? -data.incomeChange : data.incomeChange) | number:'1.0-1' }} %
             </b> vs. periodo anterior a esta fecha</span>
           } @else { <span class="metric-detail">Sin ingresos en el periodo anterior a esta fecha</span> }
-          <span class="spark" aria-hidden="true">
-            @for (bar of data.spark; track $index) { <i [style.height.%]="sparkHeight(bar, data.spark)"></i> }
-          </span>
+          @if (showSpark(data.spark)) {
+            <span class="spark" aria-hidden="true">
+              @for (bar of data.spark; track $index) { <i [style.height.%]="sparkHeight(bar, data.spark)"></i> }
+            </span>
+          }
         </nx-home-metric>
         <nx-home-metric class="owner-metric" [owner]="true" data-tone="amber" link="/app/inicio/por-cobrar" [query]="filters()"
-          label="Por cobrar" [value]="(data.receivable | currency:'USD') ?? ''" [icon]="icons.clock">
+          label="Por cobrar" [value]="(data.receivable | currency:'USD':'symbol':'1.0-0') ?? ''" [icon]="icons.clock">
           <span class="metric-detail">{{ data.deliveredWithBalance }} {{ data.deliveredWithBalance === 1 ? 'orden entregada' : 'órdenes entregadas' }} con saldo</span>
         </nx-home-metric>
       }
