@@ -5,7 +5,7 @@
 - [x] T1 · Sidebar por grupos, permisos, selector y contadores.
 - [x] T2 · Ayuda, cuenta, Mi día y altura compacta.
 - [x] T3 · Inicio según el rol.
-- [ ] T4 · Encabezado, periodo y sucursal.
+- [x] T4 · Encabezado, periodo y sucursal.
 - [ ] T5 · Indicadores y API de resumen.
 - [ ] T6 · Ingresos, meta mensual y taller.
 - [ ] T7 · Necesita tu decisión.
@@ -36,9 +36,15 @@ Playwright abrió la maqueta local y la aplicación publicada en localhost:8080 
 - La sesión real de Carla cambió de TecnoSur (Gerente general) a Climatec Andina (Supervisor) conservando la página y la URL. Los datos existentes no tienen una membresía activa multicompañía que cruce entre el panel de propietario y el panel anterior. Ambos destinos se verificaron con sesiones reales separadas.
 - Compilaron Front y Back y pasó lint. EF desde localhost:5433 confirmó las 30 migraciones aplicadas hasta `20261210070000_GrantServerErrorAccess` y el modelo coincide con la última migración.
 
+## Verificación de T4
+
+- El inicio del propietario muestra el saludo en la zona horaria de su empresa, la antigüedad del resumen y los filtros Hoy, Semana y Mes (predeterminado), con un selector de sucursal. El filtro de fecha aplica al movimiento del periodo y el recuento de órdenes abiertas representa el estado actual de la sucursal.
+- Playwright verificó el estado inicial, el cambio de periodo y sucursal con solicitudes reales, y la persistencia al recargar la URL. La API respondió 400 para una sucursal fuera de la lista activa y 403 para una sesión técnica. Se verificó el botón Nuevo en el header y la ausencia de accesos duplicados en la portada.
+- Compilaron API y web con Docker Compose, compiló Back en Windows y pasó lint. Capturas T4 en `Front/.angular/propietario/t4-propietario-1366x768.png` y `Front/.angular/propietario/t4-maqueta-1366x768.png`.
+
 ## Estado para retomar
 
-- T4–T5 · Falta conectar filtros de periodo y sucursal en la URL a consultas por empresa y zona horaria. Los módulos de ventas y servicio ya tienen consultas separadas en `Back/src/Nexo.Application/Sales/Sales.cs` y `Back/src/Nexo.Application/Service/ServiceOrders.cs`.
+- T5 · Continuar en `Back/src/Nexo.Application/Home/OwnerHome.cs` con `OwnerHomeHandler` y el endpoint de `Back/src/Nexo.Api/Modules/OwnerHomeEndpoints.cs`. El resumen actual solo devuelve ventas del periodo, saldo de esas ventas y órdenes abiertas/listas. Completar el contrato con los cinco KPI, la comparación al mismo punto del periodo anterior y la policy `PropietarioOAdministrador`. Los datos de ventas, órdenes e ingresos se cruzan por la empresa del token y, cuando corresponde, por sucursal. Extender `Front/src/app/features/home/owner-home-page.html` con las cinco tarjetas y sus destinos filtrados.
 - T6 · Falta ingresos, taller y meta. La migración de `Empresa.MetaMensual` queda pendiente junto con su aplicación y prueba.
 - T7 · La búsqueda en Front y Back no encontró un flujo existente de aprobación de descuentos por límite del vendedor. Aprobación de descuentos · fuera de alcance. No se muestra esa fila. Faltan presupuestos sin respuesta, productos bajo el mínimo, equipos sin retirar y uso del plan, con sus acciones.
 - T8 · Faltan equipo y caja.

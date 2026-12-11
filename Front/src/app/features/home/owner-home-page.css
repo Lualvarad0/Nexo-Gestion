@@ -1,0 +1,11 @@
+:host { display: flex; flex: 1; flex-direction: column; gap: 16px; min-width: 0; }
+.owner-heading { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 12px; }
+h1 { margin: 0; font: 600 22px var(--font-display); }
+header p { margin: 2px 0 0; font-size: 13px; }
+.owner-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.owner-period, .owner-branch { border: 1px solid var(--color-line); border-radius: 9px; background: white; }
+.owner-period { display: inline-flex; gap: 2px; padding: 2px; }
+.owner-period button { padding: 5px 10px; border-radius: 7px; color: var(--color-ink-2); font-size: 12px; }
+.owner-period button[aria-pressed='true'] { background: var(--tone-bg); color: var(--tone-text); font-weight: 600; }
+.owner-branch { min-height: 34px; max-width: 100%; padding-inline: 10px; font-size: 13px; }
+.owner-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }

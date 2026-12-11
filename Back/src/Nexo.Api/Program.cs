@@ -166,6 +166,7 @@ app.MapEquipmentIntake();
 app.MapFieldVisits();
 app.MapInventario();
 app.MapServiceBoard();
+app.MapOwnerHome();
 
 await DatabaseInitializer.InitializeAsync(app.Services);
 
