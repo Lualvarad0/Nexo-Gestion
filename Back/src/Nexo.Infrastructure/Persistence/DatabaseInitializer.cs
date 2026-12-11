@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Nexo.Application.Common;
 using Nexo.Infrastructure.Seeding;
@@ -48,7 +49,7 @@ public static class DatabaseInitializer
 
         await BootstrapPlatformAdminAsync(scope.ServiceProvider, db, logger, cancellationToken);
         var seeder = scope.ServiceProvider.GetRequiredService<DevSeeder>();
-        await seeder.SeedAsync(cancellationToken);
+        await seeder.SeedAsync(cancellationToken, services.GetRequiredService<IHostEnvironment>().IsDevelopment());
     }
 
     private static async Task BootstrapPlatformAdminAsync(IServiceProvider services, NexoDbContext db, ILogger logger, CancellationToken ct)

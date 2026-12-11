@@ -37,7 +37,7 @@ public sealed partial class DevSeeder(
     private readonly NexoDbContext _db = (NexoDbContext)systemDb;
     private readonly Dictionary<string, AppUser> _users = new(StringComparer.OrdinalIgnoreCase);
 
-    public async Task SeedAsync(CancellationToken ct)
+    public async Task SeedAsync(CancellationToken ct, bool development)
     {
         if (!options.Value.Enabled) return;
         if (await _db.Companies.AnyAsync(ct))
@@ -51,6 +51,7 @@ public sealed partial class DevSeeder(
             await SeedMissingTeamsAsync(ct);
             await SeedMissingSettingsAsync(ct);
             await SeedMissingInventoryAsync(ct);
+            if (development) await SeedCrossRoleHomeAsync(ct);
             return;
         }
         if (string.IsNullOrWhiteSpace(options.Value.Password))
@@ -90,6 +91,7 @@ public sealed partial class DevSeeder(
         await _db.SaveChangesAsync(ct);
         await SeedMissingSettingsAsync(ct);
         await SeedMissingInventoryAsync(ct);
+        if (development) await SeedCrossRoleHomeAsync(ct);
         LogSeeded(_users.Count);
     }
 

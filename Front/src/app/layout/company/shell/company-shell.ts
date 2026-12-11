@@ -42,7 +42,7 @@ export class CompanyShell {
   protected readonly icons = ICONS;
 
   protected readonly mobile = toSignal(
-    inject(BreakpointObserver).observe('(width < 768px)').pipe(map((state) => state.matches)),
+    inject(BreakpointObserver).observe('(width < 900px)').pipe(map((state) => state.matches)),
     { initialValue: false },
   );
   protected readonly drawerOpen = linkedSignal({ source: this.mobile, computation: () => false });

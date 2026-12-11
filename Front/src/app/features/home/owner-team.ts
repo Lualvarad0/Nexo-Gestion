@@ -72,7 +72,7 @@ interface Member {
     header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--color-line); }
     h2 { margin: 0; font-size: 15px; font-weight: 600; }
     header a { margin-inline-start: auto; font-size: 13px; }
-    ul { list-style: none; padding: 6px 16px; margin: 0; }
+    ul { max-height: 300px; overflow-y: auto; scrollbar-width: thin; list-style: none; padding: 6px 16px; margin: 0; }
     li { display: flex; align-items: center; gap: 9px; padding: 8px 0; }
     li + li { border-top: 1px solid var(--color-line); }
     .symbol, .avatar { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--tone-bg); color: var(--tone-solid); }

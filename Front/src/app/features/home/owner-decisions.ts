@@ -76,7 +76,7 @@ const ACTIONS = {
     section { height: 100%; border-radius: 12px; }
     header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--color-line); }
     h2 { margin: 0; font-size: 15px; font-weight: 600; }
-    ul { margin: 0; padding: 6px 8px; list-style: none; }
+    ul { max-height: 300px; overflow-y: auto; scrollbar-width: thin; margin: 0; padding: 6px 8px; list-style: none; }
     li { display: flex; align-items: center; gap: 8px; padding: 9px 8px; }
     li + li { border-top: 1px solid var(--color-line); }
     .symbol { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--tone-bg); color: var(--tone-solid); }

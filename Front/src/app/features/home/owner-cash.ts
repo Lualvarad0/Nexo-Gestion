@@ -29,7 +29,7 @@ const API = '/api/inicio/propietario/caja';
       <header>
         <span class="symbol" data-tone="green"><svg [lucideIcon]="icons.receipt" aria-hidden="true"></svg></span>
         <h2 id="owner-cash-title">{{ editing ? 'Arqueo de caja' : 'Caja de hoy' }}</h2>
-        @if (editing) { <a routerLink="/app/inicio" [queryParams]="{ sucursalId: branch() || null }">Volver al inicio</a> }
+        @if (editing) { <a routerLink="/app/inicio" [queryParams]="{ sucursalId: selectedBranch() || null }">Volver al inicio</a> }
         @else { <a routerLink="/app/inicio/arqueo" [queryParams]="{ sucursalId: branch() || null }">Arqueo</a> }
       </header>
       @if (data.hasValue()) {

@@ -10,7 +10,8 @@
 - [x] T6 · Ingresos, meta mensual y taller.
 - [x] T7 · Necesita tu decisión.
 - [x] T8 · Equipo y caja.
-- [ ] T9 · Responsive, API real y regresión del técnico.
+- [x] T9 · Responsive, API real y regresión del técnico.
+- [ ] T10 · Optimizar el paquete inicial. Medir antes y después, diferir lo ajeno al primer render, bajar de 840 kB y resolver las advertencias de presupuesto.
 
 ## Línea base · 1366×768
 
@@ -77,6 +78,26 @@ Playwright abrió la maqueta local y la aplicación publicada en localhost:8080 
 - Compilaron Front y Back, pasó lint y EF aplicó desde localhost:5433 la migración `20261211172933_OwnerCashRegister`. El modelo quedó sin cambios pendientes. Playwright verificó equipo, filtro de sucursal y el recorrido de apertura con $100,25, gasto de $7,19 y cierre con $93,06.
 - Capturas en `Front/.angular/propietario/t8-equipo-1366x768.png` y `Front/.angular/propietario/t8-caja-1366x768.png`.
 
-## Estado para retomar
+## Verificación de T9
 
-- T9 · Faltan el responsive y la comparación con la maqueta a las cuatro resoluciones. Agregar un usuario al seed exclusivo de Development, Propietario en una empresa y Técnico en otra. Verificar con Playwright, en una sola sesión, el cambio de panel al alternar entre ambas empresas y volver, sin recargar. El Compose base declara Production. Para esa prueba, habilitar Development mediante un override local, sin modificar el entorno base. Tras cerrar T9, agregar el checklist T10 con el análisis de los 10 módulos más pesados y el objetivo de bajar de 840 kB y resolver las advertencias, con medición antes y después.
+- Playwright contra la API real capturó la aplicación y la maqueta en 1920×1000, 1366×768, 1366×640 y 390×844. Los ocho archivos están en `Front/.angular/propietario/` con prefijos `t9-app-` y `t9-maqueta-`.
+- Se confirmó la navegación completa a ambas alturas de escritorio y el menú móvil a 390 px. Se ajustaron el punto de corte a 900 px, la altura de indicadores y las listas inferiores. Los importes, las actividades diarias, la meta sin definir y la caja cerrada corresponden al estado real de TecnoSur.
+- En Development, `roles.inicio@nexogestion.test` es Propietario en TecnoSur y Técnico en Climatec Andina. Playwright cambió de panel en ambos sentidos, mantuvo la URL de inicio y confirmó que seguía en el mismo documento. El técnico conservó Mi día y Mis órdenes de trabajo. Docker volvió a la configuración base de Production tras el recorrido.
+- Compilaron API y web y pasó lint.
+
+## Línea base para T10
+
+Angular en Windows con `ng build --stats-json` mide **851,87 kB** iniciales y **139,28 kB** de transferencia estimada. Docker mide **854,27 kB** iniciales. Los presupuestos que avisan son 650 kB para el total inicial y 10 kB para el CSS de plataforma. El diagnóstico ordena los archivos de mayor contribución por `bytesInOutput` dentro del JavaScript inicial.
+
+1. `@lucide/angular/fesm2022/lucide-angular.mjs` · 445.335 bytes
+2. `@angular/core/fesm2022/_debug_node-chunk.mjs` · 140.132 bytes
+3. `@angular/router/fesm2022/_router-chunk.mjs` · 89.831 bytes
+4. `@angular/cdk/fesm2022/_overlay-module-chunk.mjs` · 44.669 bytes
+5. `@angular/core/fesm2022/_pending_tasks-chunk.mjs` · 37.136 bytes
+6. `@angular/common/fesm2022/_module-chunk.mjs` · 26.163 bytes
+7. `@angular/common/fesm2022/_common_module-chunk.mjs` · 24.282 bytes
+8. `@angular/router/fesm2022/_router_module-chunk.mjs` · 13.534 bytes
+9. `@angular/cdk/fesm2022/dialog.mjs` · 13.148 bytes
+10. `@angular/platform-browser/fesm2022/_dom_renderer-chunk.mjs` · 11.434 bytes
+
+El siguiente paso de T10 es verificar y eliminar la inclusión del catálogo completo de Lucide en el primer render. Las rutas de plataforma y el inicio del propietario ya tienen carga diferida. También falta resolver el presupuesto de `platform.css` y publicar la comparación medida después de los cambios.

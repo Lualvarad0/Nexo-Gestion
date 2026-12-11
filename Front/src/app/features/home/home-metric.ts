@@ -55,7 +55,7 @@ import { LucideDynamicIcon, type LucideIconData } from '@lucide/angular';
     }
     :host(.owner-metric) .metric-icon { width: 26px; height: 26px; }
     :host(.owner-metric) .metric-icon svg { width: 15px; height: 15px; }
-    :host(.owner-metric) .metric-value { font-size: 28px; color: var(--color-ink); }
+    :host(.owner-metric) .metric-value { font-size: 26px; line-height: 1.15; font-weight: 600; color: var(--color-ink); }
     .metric-icon {
       display: grid;
       flex: none;
