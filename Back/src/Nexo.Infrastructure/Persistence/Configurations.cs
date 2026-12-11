@@ -64,6 +64,7 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         b.Property(x => x.LogoBackground).HasMaxLength(9);
         b.Property(x => x.PrimaryColor).HasMaxLength(40);
         b.Property(x => x.CardSurchargePercent).HasPrecision(5, 2);
+        b.Property(x => x.MetaMensual).HasPrecision(11, 2);
     }
 }
 

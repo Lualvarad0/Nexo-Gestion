@@ -57,6 +57,9 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
 
     private async Task<Company> Company(Guid id, CancellationToken ct) => await db.Companies.SingleAsync(c => c.Id == id, ct);
 
+    private DateOnly PromisedToday(Company company) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(clock.GetUtcNow(), company.TimeZone).DateTime);
+
     private static BoardSettings Settings(Company company)
     {
         var prefs = company.ReadTechnicalPreferences();
@@ -107,9 +110,15 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         };
     }
 
-    private IQueryable<Row> Filter(string? q, Guid? technician, string? priority, BoardSettings settings)
+    private IQueryable<Row> Filter(string? q, Guid? technician, string? priority, BoardSettings settings, Guid? branch, DateOnly promisedToday)
     {
         var query = Query();
+        if (branch is { } branchId) query = query.Where(x => x.Order.BranchId == branchId);
+        if (priority == "repuesto") query = query.Where(x => x.Order.WaitingForParts && x.Order.Status != ServiceOrderStatus.Delivered);
+        if (priority == "sin-espera") query = query.Where(x => !x.Order.WaitingForParts);
+        if (priority == "fecha-prometida")
+            query = query.Where(x => x.Order.Status != ServiceOrderStatus.Delivered &&
+                db.ServiceIntakes.Any(i => i.OrderId == x.Order.Id && i.EstimatedDelivery < promisedToday));
         if (technician is { } id) query = query.Where(x => x.Order.TechnicianUserId == id);
         if (priority == "urgente") query = query.Where(x => x.Urgent);
         if (priority == "atrasada")
@@ -143,12 +152,13 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         }).ToArray();
     }
 
-    public async Task<Result<BoardView>> Board(string? q, Guid? technician, string? priority, CancellationToken ct)
+    public async Task<Result<BoardView>> Board(string? q, Guid? technician, string? priority, CancellationToken ct, Guid? branch = null)
     {
         if (tenant.CompanyId is not { } id) return Guard.NoCompany;
-        var settings = Settings(await Company(id, ct));
+        var company = await Company(id, ct);
+        var settings = Settings(company);
         var cutoff = StartDay(Today.AddDays(-6));
-        var rows = await Filter(q, technician, priority, settings).Where(x => x.Order.Status != ServiceOrderStatus.Delivered ||
+        var rows = await Filter(q, technician, priority, settings, branch, PromisedToday(company)).Where(x => x.Order.Status != ServiceOrderStatus.Delivered ||
             x.Order.StateSince >= cutoff).OrderByDescending(x => x.Urgent).ThenBy(x => x.Order.StateSince).ToListAsync(ct);
         var items = await Items(rows, ct);
         var techIds = await db.Memberships.Where(x => x.Status == MembershipStatus.Active &&
@@ -166,11 +176,12 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
     }
 
     public async Task<Result<BoardPage>> List(ServiceOrderStatus? status, string? q, Guid? technician, string? priority,
-        string? sort, int page, int size, CancellationToken ct)
+        string? sort, int page, int size, CancellationToken ct, Guid? branch = null)
     {
         if (tenant.CompanyId is not { } id) return Guard.NoCompany;
-        var settings = Settings(await Company(id, ct));
-        var query = Filter(q, technician, priority, settings);
+        var company = await Company(id, ct);
+        var settings = Settings(company);
+        var query = Filter(q, technician, priority, settings, branch, PromisedToday(company));
         query = status is { } value ? query.Where(x => x.Order.Status == value) : query.Where(x => x.Order.Status != ServiceOrderStatus.Delivered);
         var total = await query.CountAsync(ct);
         size = Math.Clamp(size, 1, 100);

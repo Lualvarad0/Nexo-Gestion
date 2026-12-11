@@ -1,0 +1,104 @@
+<section class="card">
+  <header class="panel-heading">
+    <span class="panel-icon" data-tone="blue"><svg [lucideIcon]="icons.chart" aria-hidden="true"></svg></span>
+    <h2>{{ incomeTitle() }}</h2>
+    <a routerLink="/app/reportes" [queryParams]="{ periodo: period(), sucursalId: branch() || null }">Ver reporte</a>
+  </header>
+
+  @if (income.hasValue()) {
+    @let data = income.value();
+    <div class="income-totals">
+      <div>
+        <span><i class="swatch sales"></i>Ventas de mostrador</span>
+        <strong>{{ data.sales | currency:'USD' }}</strong>
+      </div>
+      <div>
+        <span><i class="swatch service"></i>Servicio técnico</span>
+        <strong>{{ data.service | currency:'USD' }}</strong>
+      </div>
+      <div>
+        @if (data.goal !== null) {
+          <button type="button" class="goal-link" (click)="openGoal()">Meta del mes</button>
+          <strong>{{ data.goal | currency:'USD' }}</strong>
+          <span class="goal-progress">{{ data.goalProgress | number:'1.0-0' }} %</span>
+        } @else {
+          <button type="button" class="goal-link" (click)="openGoal()">Definir meta</button>
+        }
+      </div>
+    </div>
+
+    <div class="daily-chart" role="group" aria-label="Ingresos por día">
+      <div class="bars">
+        @for (day of chart(); track day.date) {
+          <div class="income-column" [class.future]="day.future" tabindex="0" [attr.aria-label]="day.detail">
+            @if (day.future) { <i class="marker"></i> }
+            @else {
+              @if (day.service > 0) { <i class="service" [style.height.%]="day.serviceHeight"></i> }
+              @if (day.sales > 0) { <i class="sales" [style.height.%]="day.salesHeight"></i> }
+            }
+            <span class="chart-tooltip" aria-hidden="true">{{ day.detail }}</span>
+          </div>
+        }
+      </div>
+      <div class="day-labels" aria-hidden="true">
+        @for (day of chart(); track day.date) { <span>{{ day.label }}</span> }
+      </div>
+    </div>
+  } @else if (income.isLoading()) {
+    <p class="status" role="status">Cargando ingresos…</p>
+  } @else if (income.error()) {
+    <p class="status" role="alert">No pudimos cargar los ingresos. <button type="button" class="goal-link" (click)="income.reload()">Reintentar</button></p>
+  }
+</section>
+
+<section class="card">
+  <header class="panel-heading">
+    <span class="panel-icon" data-tone="violet"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg></span>
+    <h2>Taller ahora</h2>
+    @if (workshop.hasValue()) {
+      @let count = workshop.value().total;
+      <span class="workshop-count">{{ count }} {{ count === 1 ? 'orden' : 'órdenes' }}</span>
+    }
+    <a routerLink="/app/servicio-tecnico" [queryParams]="workshopQuery()">Abrir tablero</a>
+  </header>
+
+  @if (workshop.hasValue()) {
+    @let data = workshop.value();
+    <div class="stages">
+      @for (stage of data.stages; track stage.key) {
+        <a class="stage" routerLink="/app/servicio-tecnico"
+          [queryParams]="{ sucursalId: branch() || null, vista: 'lista', estado: stage.key === 'WaitingForParts' ? null : stage.key,
+            prioridad: stage.key === 'WaitingForParts' ? 'repuesto' : 'sin-espera' }">
+          <span>{{ stages[stage.key].label }}</span>
+          <span class="stage-track" aria-hidden="true"><i [style.background]="stages[stage.key].color" [style.width.%]="100 * stage.total / workshopMax()"></i></span>
+          <strong>{{ stage.total }}</strong>
+        </a>
+      }
+    </div>
+    @if (data.late > 0) {
+      <div class="late" data-tone="red">
+        <svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>
+        <span>{{ data.late }} {{ data.late === 1 ? 'orden pasó' : 'órdenes pasaron' }} la fecha prometida al cliente</span>
+        <a routerLink="/app/servicio-tecnico" [queryParams]="{ sucursalId: branch() || null, vista: 'lista', prioridad: 'fecha-prometida' }">Ver</a>
+      </div>
+    }
+  } @else if (workshop.isLoading()) {
+    <p class="status" role="status">Cargando taller…</p>
+  } @else if (workshop.error()) {
+    <p class="status" role="alert">No pudimos cargar el taller. <button class="goal-link" type="button" (click)="workshop.reload()">Reintentar</button></p>
+  } @else {
+    <p class="status muted">Taller no disponible</p>
+  }
+</section>
+
+@if (goalOpen() && income.hasValue()) {
+  <nx-modal title="Meta mensual" (closed)="goalOpen.set(false)">
+    <form id="monthly-goal" (submit)="$event.preventDefault(); saveGoal(goal.value)">
+      <label for="monthly-goal-value">Monto en dólares</label>
+      <input #goal id="monthly-goal-value" class="input block w-full" type="number" min="0.01" max="999999999.99" step="0.01"
+        [value]="income.value().goal ?? ''" cdkFocusInitial />
+      @if (goalError()) { <p class="negative" role="alert">{{ goalError() }}</p> }
+    </form>
+    <button footer class="btn btn-secondary" type="submit" form="monthly-goal" [disabled]="goalSaving()">Guardar meta</button>
+  </nx-modal>
+}

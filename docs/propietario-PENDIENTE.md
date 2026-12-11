@@ -7,7 +7,7 @@
 - [x] T3 · Inicio según el rol.
 - [x] T4 · Encabezado, periodo y sucursal.
 - [x] T5 · Indicadores y API de resumen.
-- [ ] T6 · Ingresos, meta mensual y taller.
+- [x] T6 · Ingresos, meta mensual y taller.
 - [ ] T7 · Necesita tu decisión.
 - [ ] T8 · Equipo y caja.
 - [ ] T9 · Responsive, API real y regresión del técnico.
@@ -49,9 +49,16 @@ Playwright abrió la maqueta local y la aplicación publicada en localhost:8080 
 - Ingresos y margen enlazan a Reportes, cuyo módulo sigue siendo la página existente de próxima disponibilidad. No se agrega un módulo de reportes en este cambio.
 - Antes de T5, EF comprobó desde localhost:5433 las 30 migraciones aplicadas y el modelo al día. El paquete inicial de Docker con T5 mide 850,72 kB. El análisis del presupuesto se hará después de T9.
 
+## Verificación de T6
+
+- Los ingresos muestran ventas y servicio por día en la zona horaria de la empresa. El selector permite ver el mes, la semana o el día. Taller ahora muestra los cinco estados abiertos y separa las órdenes esperando repuesto mediante la marca de inventario existente.
+- El enlace de cada estado aplica el filtro de taller y conserva la sucursal. El aviso de atraso usa la fecha prometida de recepción. La meta se guarda en la empresa; la cifra de avance con sucursal seleccionada representa la contribución de esa sucursal a la meta de empresa.
+- EF creó y aplicó desde Windows por localhost:5433 la migración `20261211130129_CompanyMonthlyGoal`. Se comprobó la columna nullable `companies.meta_mensual` y el modelo quedó sin pendientes. Compilaron Front y Back y pasó lint.
+- Playwright verificó los datos de ingresos, los seis filtros y el filtro de atrasadas, el guardado y la lectura de la meta, y restauró el valor original. Se publicó con Docker Compose. Capturas de 1366×768 en `Front/.angular/propietario/t6-propietario-1366x768.png` y `Front/.angular/propietario/t6-maqueta-1366x768.png`.
+- Angular en Windows mide 848,38 kB iniciales después de T6. Las advertencias de presupuesto permanecen para el análisis posterior a T9.
+
 ## Estado para retomar
 
-- T6 · Falta ingresos, taller y meta. La migración de `Empresa.MetaMensual` queda pendiente junto con su aplicación y prueba.
 - T7 · La búsqueda en Front y Back no encontró un flujo existente de aprobación de descuentos por límite del vendedor. Aprobación de descuentos · fuera de alcance. No se muestra esa fila. Faltan presupuestos sin respuesta, productos bajo el mínimo, equipos sin retirar y uso del plan, con sus acciones.
 - T8 · Faltan equipo y caja.
 - T9 · Faltan el responsive y la comparación con la maqueta a las cuatro resoluciones. Agregar un usuario al seed exclusivo de Development, Propietario en una empresa y Técnico en otra. Verificar con Playwright, en una sola sesión, el cambio de panel al alternar entre ambas empresas y volver, sin recargar. El Compose base declara Production. Para esa prueba, habilitar Development mediante un override local, sin modificar el entorno base. Tras cerrar T9, agregar el checklist T10 con el análisis de los 10 módulos más pesados y el objetivo de bajar de 840 kB y resolver las advertencias, con medición antes y después.

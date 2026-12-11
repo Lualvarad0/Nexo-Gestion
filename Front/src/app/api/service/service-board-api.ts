@@ -19,7 +19,7 @@ export interface BoardHistory { items: BoardOrder[]; garantiaVigenteHasta: strin
 export type Requirement = 'presupuesto' | 'informe' | 'entrega';
 export interface Transition { hacia: ServiceStatus; requiere: Requirement | null }
 export interface BoardMoved { eventoId: string; orden: BoardOrder }
-export interface BoardFilters { q: string; tecnicoId: string; prioridad: string }
+export interface BoardFilters { q: string; tecnicoId: string; prioridad: string; sucursalId?: string }
 export interface BoardMovement {
   hacia: ServiceStatus; rowVersion: number;
   presupuesto?: { monto: number; detalle: string };

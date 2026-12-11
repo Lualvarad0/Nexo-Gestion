@@ -17,6 +17,12 @@ public sealed record OwnerHomeSummary(DateTimeOffset UpdatedAt, IReadOnlyList<Ow
 
 internal static class OwnerHomeData
 {
+    public static Error InvalidBranch => Error.Validation("inicio.sucursal", "Elige una sucursal activa de esta empresa.");
+
+    public static Task<bool> HasBranch(IAppDbContext db, Guid company, Guid? branch, CancellationToken ct) =>
+        branch is null ? Task.FromResult(true) :
+            db.Branches.AnyAsync(b => b.CompanyId == company && b.Id == branch && b.IsActive, ct);
+
     public static DateTimeOffset Utc(DateTime local, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeToUtc(local, zone);
 
     public static IQueryable<Sale> Sales(IAppDbContext db, Guid company, Guid? branch) =>
@@ -82,7 +88,7 @@ internal sealed class OwnerHomeHandler(IAppDbContext db, ITenantContext tenant, 
         var branches = await db.Branches.Where(b => b.CompanyId == company && b.IsActive)
             .OrderBy(b => b.Name).Select(b => new OwnerHomeBranch(b.Id, b.Name)).ToListAsync(ct);
         if (query.BranchId is { } branch && branches.All(b => b.Id != branch))
-            return Error.Validation("inicio.sucursal", "Elige una sucursal activa de esta empresa.");
+            return OwnerHomeData.InvalidBranch;
 
         var canSell = user.HasPermission(Module.Sales, PermissionAction.View);
         var canService = user.HasPermission(Module.Service, PermissionAction.View);

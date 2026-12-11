@@ -66,13 +66,13 @@ export class OrdersPage {
   protected readonly statusFilter = computed(() => this.params().get('estado') ?? this.route.snapshot.data['estado'] ?? '');
   protected readonly filterLabel = computed(() => SERVICE_STATUS[this.statusFilter() as ServiceStatus]?.label ?? 'Estado');
   protected readonly view = computed<View>(() => {
-    if (this.mobile()) return 'bandeja';
     const input = this.params().get('vista');
+    if (this.mobile()) return input === 'lista' ? 'lista' : 'bandeja';
     if (VIEWS.includes(input as View)) return input as View;
     if (this.statusFilter()) return 'lista';
     try { return localStorage.getItem('nexo.servicio.vista') === 'lista' ? 'lista' : 'bandeja'; } catch { return 'bandeja'; }
   });
-  private readonly filters = computed(() => ({ q: this.params().get('q') ?? '', tecnicoId: this.technician(), prioridad: this.priority() }));
+  private readonly filters = computed(() => ({ q: this.params().get('q') ?? '', tecnicoId: this.technician(), prioridad: this.priority(), sucursalId: this.params().get('sucursalId') ?? '' }));
   protected readonly board = rxResource({ params: this.filters, stream: ({ params }) => this.api.board(params) });
   protected readonly list = rxResource({
     params: () => this.view() === 'lista' ? { filters: this.filters(), status: this.statusFilter(), sort: this.sort(),

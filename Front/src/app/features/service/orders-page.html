@@ -25,6 +25,9 @@
     </select>
     <select class="input" aria-label="Prioridad" [ngModel]="priority()" (ngModelChange)="setQuery({ prioridad: $event || null, pagina: null })">
       <option value="">Toda prioridad</option><option value="urgente">Solo urgentes</option><option value="atrasada">Solo atrasadas</option>
+      <option value="fecha-prometida">Fecha prometida vencida</option>
+      <option value="repuesto">Esperando repuesto</option>
+      <option value="sin-espera">Sin espera de repuesto</option>
     </select>
     <div class="service-segment" role="group" aria-label="Vista de órdenes">
       <button type="button" [attr.aria-pressed]="view() === 'bandeja'" (click)="setView('bandeja')">Bandeja</button>

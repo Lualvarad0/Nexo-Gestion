@@ -34,6 +34,7 @@ public sealed partial class Company : AuditableEntity
     public string? StatusReason { get; private set; }
     public InventoryMode InventoryMode { get; private set; } = InventoryMode.OwnLocations;
     public decimal CardSurchargePercent { get; private set; } = DefaultCardSurchargePercent;
+    public decimal? MetaMensual { get; private set; }
     public string TimeZone { get; private set; } = "America/Guayaquil";
     public string Currency { get; private set; } = "USD";
     public string LogoInitials { get; private set; } = "";
@@ -107,6 +108,14 @@ public sealed partial class Company : AuditableEntity
         if (percent is < 0 or > 100)
             return Error.Validation("company.card_surcharge_invalid", "El recargo por tarjeta debe estar entre 0 % y 100 %.");
         CardSurchargePercent = percent;
+        return Result.Success();
+    }
+
+    public Result SetMonthlyGoal(decimal? amount)
+    {
+        if (amount is { } value && (value <= 0 || value > 999_999_999.99m || decimal.Round(value, 2) != value))
+            return Error.Validation("company.monthly_goal", "Ingresa una meta mayor que cero con hasta dos decimales.");
+        MetaMensual = amount;
         return Result.Success();
     }
 

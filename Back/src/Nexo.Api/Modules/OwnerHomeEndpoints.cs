@@ -13,5 +13,11 @@ internal static class OwnerHomeEndpoints
             .RequireAuthorization(NexoPolicies.OwnerOrAdministrator);
         home.MapGet("/resumen", (string? periodo, Guid? sucursalId, bool? detalle, IHandler<OwnerHomeQuery, OwnerHomeSummary> handler,
             CancellationToken ct) => handler.Run(new OwnerHomeQuery(periodo, sucursalId, detalle ?? false), ct));
+        home.MapGet("/ingresos", (string? mes, Guid? sucursalId, string? periodo, IHandler<OwnerIncomeQuery, OwnerIncome> handler,
+            CancellationToken ct) => handler.Run(new OwnerIncomeQuery(mes, sucursalId, periodo), ct));
+        home.MapGet("/taller", (Guid? sucursalId, IHandler<OwnerWorkshopQuery, OwnerWorkshop> handler,
+            CancellationToken ct) => handler.Run(new OwnerWorkshopQuery(sucursalId), ct));
+        home.MapPut("/meta", (SaveOwnerGoal body, IHandler<SaveOwnerGoal, Done> handler,
+            CancellationToken ct) => handler.Run(body, ct));
     }
 }

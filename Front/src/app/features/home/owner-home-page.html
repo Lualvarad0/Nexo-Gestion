@@ -93,3 +93,7 @@
     @if (branch()) { <button class="btn btn-secondary" type="button" (click)="setBranch('')">Ver todas las sucursales</button> }
   </p>
 }
+
+@if (!details) {
+  <nx-owner-home-sections [branch]="branch()" [period]="period().key" />
+}
