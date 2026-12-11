@@ -97,6 +97,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
       },
       {
+        path: 'inicio/por-cobrar',
+        title: 'Por cobrar · Nexo Gestión',
+        canMatch: [ownerHomeGuard],
+        canActivate: [permissionGuard('Home')],
+        data: { receivables: true },
+        loadComponent: () => import('./features/home/owner-home-page').then((m) => m.InicioPropietarioComponent),
+      },
+      {
         path: 'inventario',
         canActivate: [permissionGuard('Inventory', 'Tools')],
         loadChildren: () => import('./features/inventory/inventory.routes').then((m) => m.INVENTORY_ROUTES),

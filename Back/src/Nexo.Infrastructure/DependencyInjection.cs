@@ -169,6 +169,9 @@ public static class DependencyInjection
             .AddPolicy(NexoPolicies.CompanyMember, p => p.RequireAuthenticatedUser().RequireClaim(NexoClaims.CompanyId))
             .AddPolicy(NexoPolicies.CompanyAdministrator, p => p.RequireAuthenticatedUser().RequireClaim(NexoClaims.CompanyId)
                 .RequireClaim(NexoClaims.Role, nameof(Nexo.Domain.Identity.CompanyRole.CompanyOwner), nameof(Nexo.Domain.Identity.CompanyRole.CompanyAdmin))
+                .RequireAssertion(ctx => !ctx.User.HasClaim(c => c.Type == NexoClaims.SupportGrant)))
+            .AddPolicy(NexoPolicies.OwnerOrAdministrator, p => p.RequireAuthenticatedUser().RequireClaim(NexoClaims.CompanyId)
+                .RequireClaim(NexoClaims.Role, nameof(Nexo.Domain.Identity.CompanyRole.CompanyOwner), nameof(Nexo.Domain.Identity.CompanyRole.CompanyAdmin))
                 .RequireAssertion(ctx => !ctx.User.HasClaim(c => c.Type == NexoClaims.SupportGrant)));
         services.AddMemoryCache();
         services.AddSingleton<CompanyModules>();

@@ -1,23 +1,35 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon, type LucideIconData } from '@lucide/angular';
 
 @Component({
   selector: 'nx-home-metric',
-  imports: [LucideDynamicIcon, RouterLink],
+  imports: [LucideDynamicIcon, NgTemplateOutlet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a [routerLink]="link()">
+    <a [routerLink]="link()" [queryParams]="query()">
+      @if (owner()) {
+        <span class="metric-heading">
+          <ng-container [ngTemplateOutlet]="metricIcon" />
+          {{ label() }}
+        </span>
+        <strong class="metric-value">{{ value() }}</strong>
+      } @else {
+        <ng-container [ngTemplateOutlet]="metricIcon" />
+        <span>
+          <strong class="metric-value">{{ value() }}</strong>
+          <b class="block">{{ label() }}</b>
+          @if (hint()) { <span class="metric-hint">{{ hint() }}</span> }
+        </span>
+      }
+      <ng-content />
+    </a>
+    <ng-template #metricIcon>
       @if (icon(); as glyph) {
         <span class="metric-icon"><svg [lucideIcon]="glyph" aria-hidden="true"></svg></span>
       }
-      <span>
-        <strong class="metric-value">{{ value() }}</strong>
-        <b class="block">{{ label() }}</b>
-        @if (hint()) { <span class="metric-hint">{{ hint() }}</span> }
-        <ng-content />
-      </span>
-    </a>
+    </ng-template>
   `,
   styles: `
     :host { display: flex; min-width: 0; }
@@ -32,6 +44,18 @@ import { LucideDynamicIcon, type LucideIconData } from '@lucide/angular';
       background: var(--tone-bg);
       color: var(--tone-text);
     }
+    :host(.owner-metric) a { position: relative; display: block; padding: 14px; }
+    :host(.owner-metric) .metric-heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    :host(.owner-metric) .metric-icon { width: 26px; height: 26px; }
+    :host(.owner-metric) .metric-icon svg { width: 15px; height: 15px; }
+    :host(.owner-metric) .metric-value { font-size: 28px; color: var(--color-ink); }
     .metric-icon {
       display: grid;
       flex: none;
@@ -49,7 +73,9 @@ import { LucideDynamicIcon, type LucideIconData } from '@lucide/angular';
   `,
 })
 export class HomeMetric {
+  readonly owner = input(false);
   readonly link = input.required<string>();
+  readonly query = input<Record<string, string | null>>();
   readonly label = input.required<string>();
   readonly value = input.required<string | number>();
   readonly icon = input<LucideIconData>();

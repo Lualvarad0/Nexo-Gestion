@@ -22,21 +22,69 @@
 
 @if (summary.hasValue()) {
   @let data = summary.value();
-  <section class="owner-metrics" aria-label="Indicadores de la empresa">
-    @if (data.salesTotal !== null) {
-      <nx-home-metric data-tone="blue" link="/app/ventas/resumen" label="Ventas del periodo"
-        [value]="(data.salesTotal | currency:'USD') ?? ''" [icon]="icons.receipt" />
-    }
-    @if (data.salesBalance !== null) {
-      <nx-home-metric data-tone="amber" link="/app/ventas/pagos" label="Ventas por cobrar"
-        [value]="(data.salesBalance | currency:'USD') ?? ''" [icon]="icons.clock" />
-    }
-    @if (data.openOrders !== null && data.readyOrders !== null) {
-      <nx-home-metric data-tone="violet" link="/app/servicio" label="Órdenes en curso"
-        [value]="data.openOrders" [icon]="icons.wrench"
-        [hint]="data.readyOrders + (data.readyOrders === 1 ? ' lista para entregar' : ' listas para entregar')" />
-    }
-  </section>
+  @if (details) {
+    <section class="card receivables">
+      <header><h2>Por cobrar</h2><a routerLink="/app/inicio" [queryParams]="filters()">Volver al inicio</a></header>
+      <ul>
+        @for (row of data.debts; track row.id) {
+          <li>
+            <a [routerLink]="row.service ? ['/app/servicio/ordenes', row.id] : ['/app/ventas/pagos']">{{ row.reference }}</a>
+            <span>{{ row.customer }}</span>
+            <strong>{{ row.balance | currency:'USD' }}</strong>
+          </li>
+        } @empty { <li>Sin saldos pendientes en la sucursal seleccionada.</li> }
+      </ul>
+    </section>
+  } @else {
+    <section class="owner-metrics" aria-label="Indicadores de la empresa">
+      @if (data.income !== null) {
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="blue" link="/app/reportes" [query]="filters()"
+          label="Ingresos del periodo" [value]="(data.income | currency:'USD') ?? ''" [icon]="icons.receipt">
+          @if (data.incomeChange !== null) {
+            <span class="metric-detail"><b [class.negative]="data.incomeChange < 0" [class.positive]="data.incomeChange >= 0">
+              {{ data.incomeChange < 0 ? '▼' : '▲' }} {{ (data.incomeChange < 0 ? -data.incomeChange : data.incomeChange) | number:'1.0-1' }} %
+            </b> vs. periodo anterior a esta fecha</span>
+          } @else { <span class="metric-detail">Sin ingresos en el periodo anterior a esta fecha</span> }
+          <span class="spark" aria-hidden="true">
+            @for (bar of data.spark; track $index) { <i [style.height.%]="sparkHeight(bar, data.spark)"></i> }
+          </span>
+        </nx-home-metric>
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="amber" link="/app/inicio/por-cobrar" [query]="filters()"
+          label="Por cobrar" [value]="(data.receivable | currency:'USD') ?? ''" [icon]="icons.clock">
+          <span class="metric-detail">{{ data.deliveredWithBalance }} {{ data.deliveredWithBalance === 1 ? 'orden entregada' : 'órdenes entregadas' }} con saldo</span>
+        </nx-home-metric>
+      }
+      @if (data.openOrders !== null && data.readyOrders !== null) {
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="violet" link="/app/servicio-tecnico"
+          label="Órdenes en curso" [value]="data.openOrders" [icon]="icons.wrench">
+          <span class="metric-detail"><span [class.negative]="data.lateOrders > 0">{{ data.lateOrders }} {{ data.lateOrders === 1 ? 'atrasada' : 'atrasadas' }}</span>
+            · {{ data.readyOrders }} {{ data.readyOrders === 1 ? 'lista' : 'listas' }} para entregar</span>
+        </nx-home-metric>
+      }
+      @if (data.averageTicket !== null || data.missingCosts > 0 || data.income !== null) {
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="green" link="/app/reportes" [query]="filters()"
+          label="Margen bruto" [value]="data.grossMargin === null ? '—' : (data.grossMargin | number:'1.0-1') + ' %'" [icon]="icons.chartPie">
+          <span class="metric-detail">
+            @if (data.marginChange !== null) {
+              <b [class.negative]="data.marginChange < 0" [class.positive]="data.marginChange >= 0">
+                {{ data.marginChange < 0 ? '▼' : '▲' }} {{ (data.marginChange < 0 ? -data.marginChange : data.marginChange) | number:'1.0-1' }} pts
+              </b>
+            }
+            @if (data.averageTicket !== null) { Ticket promedio {{ data.averageTicket | currency:'USD' }} }
+          </span>
+          @if (data.missingCosts) {
+            <span class="metric-detail">Sin costo en {{ data.missingCosts }} {{ data.missingCosts === 1 ? 'producto' : 'productos' }}</span>
+          }
+        </nx-home-metric>
+      }
+      @if (data.newCustomers !== null) {
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="red" link="/app/clientes"
+          label="Clientes nuevos" [value]="data.newCustomers" [icon]="icons.userPlus">
+          <span class="metric-detail">{{ data.repeatCustomers === null ? 'Sin datos de recompra' : (data.repeatCustomers | number:'1.0-1') + ' % vuelve a comprar' }}</span>
+        </nx-home-metric>
+      }
+    </section>
+  }
 } @else if (summary.isLoading()) {
   <p role="status">Cargando indicadores…</p>
 } @else if (summary.error()) {

@@ -71,5 +71,6 @@ public static class NexoPolicies
 
     /// <summary>Cualquier miembro con empresa activa (por ejemplo, para ver y cerrar las visitas que tiene asignadas).</summary>
     public const string CompanyMember = "CompanyMember";
+    public const string OwnerOrAdministrator = "PropietarioOAdministrador";
     public const string CompanyAdministrator = "AdministradorEmpresa";
 }

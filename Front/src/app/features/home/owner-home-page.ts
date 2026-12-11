@@ -1,8 +1,9 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { LucideChartPie, LucideUserPlus } from '@lucide/angular';
 import { interval, map } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ICONS } from '../../shared/icons';
@@ -24,15 +25,26 @@ interface Branch {
 interface OwnerSummary {
   updatedAt: string;
   branches: Branch[];
-  salesTotal: number | null;
-  salesBalance: number | null;
+  income: number | null;
+  incomeChange: number | null;
+  spark: number[];
+  receivable: number | null;
+  deliveredWithBalance: number;
   openOrders: number | null;
   readyOrders: number | null;
+  lateOrders: number;
+  grossMargin: number | null;
+  marginChange: number | null;
+  averageTicket: number | null;
+  missingCosts: number;
+  newCustomers: number | null;
+  repeatCustomers: number | null;
+  debts: { id: string; reference: string; customer: string; balance: number; service: boolean }[] | null;
 }
 
 @Component({
   selector: 'nx-inicio-propietario',
-  imports: [CurrencyPipe, HomeMetric],
+  imports: [CurrencyPipe, DecimalPipe, HomeMetric, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './owner-home-page.html',
   styleUrl: './owner-home-page.css',
@@ -45,7 +57,8 @@ export class InicioPropietarioComponent {
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   private readonly now = toSignal(interval(60_000).pipe(map(() => Date.now())), { initialValue: Date.now() });
   protected readonly company = this.auth.workspace;
-  protected readonly icons = ICONS;
+  protected readonly icons = { ...ICONS, chartPie: LucideChartPie.icon, userPlus: LucideUserPlus.icon };
+  protected readonly details = this.route.snapshot.data['receivables'] === true;
   protected readonly periods = PERIODS;
   protected readonly period = computed(() => PERIODS.find(p => p.key === this.query().get('periodo')) ?? PERIODS[2]);
   protected readonly branch = computed(() => this.query().get('sucursalId') ?? '');
@@ -56,6 +69,7 @@ export class InicioPropietarioComponent {
     params: () => this.company() ? { companyId: this.company()!.id, period: this.period().key, branch: this.branch() } : undefined,
     stream: ({ params }) => {
       let query = new HttpParams().set('periodo', params.period);
+      if (this.details) query = query.set('detalle', true);
       if (params.branch) query = query.set('sucursalId', params.branch);
       return this.http.get<OwnerSummary>('/api/inicio/propietario/resumen', { params: query });
     },
@@ -66,6 +80,12 @@ export class InicioPropietarioComponent {
     computation: ({ companyId, summary }, previous): Branch[] =>
       summary?.branches ?? (previous?.source.companyId === companyId ? previous?.value ?? [] : []),
   });
+
+  protected readonly filters = computed(() => ({ periodo: this.period().key, sucursalId: this.branch() || null }));
+  protected sparkHeight(amount: number, values: number[]): number {
+    const peak = Math.max(0, ...values);
+    return peak > 0 ? 100 * amount / peak : 0;
+  }
 
   protected readonly updated = computed(() => {
     if (!this.summary.hasValue()) return '';
