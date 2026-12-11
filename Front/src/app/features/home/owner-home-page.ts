@@ -9,6 +9,8 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { ICONS } from '../../shared/icons';
 import { homeGreeting } from './home-greeting';
 import { HomeMetric } from './home-metric';
+import { OwnerCashPanel } from './owner-cash';
+import { OwnerTeam } from './owner-team';
 import { OwnerDecisions } from './owner-decisions';
 import { OwnerHomeSections } from './owner-home-sections';
 
@@ -46,7 +48,7 @@ interface OwnerSummary {
 
 @Component({
   selector: 'nx-inicio-propietario',
-  imports: [CurrencyPipe, DecimalPipe, HomeMetric, OwnerDecisions, OwnerHomeSections, RouterLink],
+  imports: [CurrencyPipe, DecimalPipe, HomeMetric, OwnerDecisions, OwnerHomeSections, OwnerTeam, OwnerCashPanel, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './owner-home-page.html',
   styleUrl: './owner-home-page.css',
@@ -58,6 +60,8 @@ export class InicioPropietarioComponent {
   private readonly router = inject(Router);
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   private readonly now = toSignal(interval(60_000).pipe(map(() => Date.now())), { initialValue: Date.now() });
+  protected readonly canSeeCash = computed(() => this.auth.can('Sales'));
+  protected readonly canSeeTeam = computed(() => this.auth.can('Team'));
   protected readonly company = this.auth.workspace;
   protected readonly icons = { ...ICONS, chartPie: LucideChartPie.icon, userPlus: LucideUserPlus.icon };
   protected readonly details = this.route.snapshot.data['receivables'] === true;

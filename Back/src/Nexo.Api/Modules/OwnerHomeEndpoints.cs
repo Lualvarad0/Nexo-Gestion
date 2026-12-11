@@ -19,6 +19,16 @@ internal static class OwnerHomeEndpoints
             CancellationToken ct) => handler.Run(new OwnerWorkshopQuery(sucursalId), ct));
         home.MapGet("/decisiones", (Guid? sucursalId, IHandler<OwnerDecisionsQuery, IReadOnlyList<OwnerDecision>> handler,
             CancellationToken ct) => handler.Run(new OwnerDecisionsQuery(sucursalId), ct));
+        home.MapGet("/equipo", (Guid? sucursalId, IHandler<OwnerTeamQuery, IReadOnlyList<OwnerTeamMember>> handler,
+            CancellationToken ct) => handler.Run(new OwnerTeamQuery(sucursalId), ct));
+        home.MapGet("/caja", (Guid? sucursalId, IHandler<OwnerCashQuery, OwnerCash> handler, CancellationToken ct) =>
+            handler.Run(new OwnerCashQuery(sucursalId), ct));
+        home.MapPost("/caja/apertura", (CashEntry entry, IHandler<CashAction, Done> handler, CancellationToken ct) =>
+            handler.Run(new CashAction("open", entry), ct));
+        home.MapPost("/caja/gastos", (CashEntry entry, IHandler<CashAction, Done> handler, CancellationToken ct) =>
+            handler.Run(new CashAction("expense", entry), ct));
+        home.MapPost("/caja/arqueo", (CashEntry entry, IHandler<CashAction, Done> handler, CancellationToken ct) =>
+            handler.Run(new CashAction("close", entry), ct));
         home.MapPut("/meta", (SaveOwnerGoal body, IHandler<SaveOwnerGoal, Done> handler,
             CancellationToken ct) => handler.Run(body, ct));
     }

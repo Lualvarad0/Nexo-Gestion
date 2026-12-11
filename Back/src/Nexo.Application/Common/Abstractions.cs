@@ -85,6 +85,7 @@ public interface IAppDbContext
     DbSet<Reception> Receptions { get; }
     DbSet<CustomerOrder> CustomerOrders { get; }
     DbSet<Sale> Sales { get; }
+    DbSet<CashRegister> CashRegisters { get; }
     DbSet<Visit> Visits { get; }
     DbSet<CalendarEvent> CalendarEvents { get; }
     DbSet<WorkTeam> Teams { get; }

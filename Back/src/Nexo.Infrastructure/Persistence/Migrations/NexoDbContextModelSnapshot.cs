@@ -2941,6 +2941,104 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("suppliers", (string)null);
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Sales.CashRegister", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<decimal?>("CountedCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("counted_cash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<decimal?>("ExpectedCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("expected_cash");
+
+                    b.Property<string>("ExpensesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("expenses_json");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opened_by");
+
+                    b.Property<decimal>("OpeningCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("opening_cash");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cash_registers");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_cash_registers_branch_id");
+
+                    b.HasIndex("CompanyId", "BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cash_registers_company_id_branch_id")
+                        .HasFilter("closed_at IS NULL AND NOT is_deleted");
+
+                    b.ToTable("cash_registers", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Sales.Sale", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6050,6 +6148,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ReceptionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_reception_lines_receptions_reception_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Sales.CashRegister", b =>
+                {
+                    b.HasOne("Nexo.Domain.Platform.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_registers_branches_branch_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Sales.Sale", b =>

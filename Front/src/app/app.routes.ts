@@ -1,4 +1,4 @@
-﻿import { Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
 import { confirmUnsavedChanges } from './shared/unsaved-changes.guard';
 
@@ -95,6 +95,14 @@ export const routes: Routes = [
         title: 'Inicio · Nexo Gestión',
         canActivate: [permissionGuard('Home')],
         loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+      },
+      {
+        path: 'inicio/arqueo',
+        title: 'Arqueo de caja · Nexo Gestión',
+        canMatch: [ownerHomeGuard],
+        canActivate: [permissionGuard('Sales')],
+        data: { cashRegister: true },
+        loadComponent: () => import('./features/home/owner-cash').then(m => m.OwnerCashPanel),
       },
       {
         path: 'inicio/por-cobrar',

@@ -92,6 +92,7 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<Reception> Receptions => Set<Reception>();
     public DbSet<CustomerOrder> CustomerOrders => Set<CustomerOrder>();
     public DbSet<Sale> Sales => Set<Sale>();
+    public DbSet<CashRegister> CashRegisters => Set<CashRegister>();
     public DbSet<Visit> Visits => Set<Visit>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
     public DbSet<WorkTeam> Teams => Set<WorkTeam>();

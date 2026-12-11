@@ -9,7 +9,7 @@
 - [x] T5 · Indicadores y API de resumen.
 - [x] T6 · Ingresos, meta mensual y taller.
 - [x] T7 · Necesita tu decisión.
-- [ ] T8 · Equipo y caja.
+- [x] T8 · Equipo y caja.
 - [ ] T9 · Responsive, API real y regresión del técnico.
 
 ## Línea base · 1366×768
@@ -70,7 +70,13 @@ Playwright abrió la maqueta local y la aplicación publicada en localhost:8080 
 - Compilaron Front y Back y pasó lint. Playwright comprobó el caso de stock de TecnoSur, guardó y canceló el borrador de prueba, y verificó 403 con el administrador. Los datos de TecnoSur de esta prueba no ejercitaron las otras tres acciones. Captura en `Front/.angular/propietario/t7-propietario-1366x768.png`.
 
 
+## Verificación de T8
+
+- Equipo agrega entregas, ventas, visitas y órdenes por miembro activo, con capacidad inicial de 12. Las visitas sin sucursal propia se atribuyen por membresía del colaborador cuando se filtra por sucursal.
+- Caja de hoy usa cobros registrados en Ventas de las sucursales con caja abierta. El flujo de Arqueo registra apertura, gastos, efectivo esperado y efectivo contado al cerrar. Los registros de servicio sin un cobro de ventas asociado quedan fuera de ese total.
+- Compilaron Front y Back, pasó lint y EF aplicó desde localhost:5433 la migración `20261211172933_OwnerCashRegister`. El modelo quedó sin cambios pendientes. Playwright verificó equipo, filtro de sucursal y el recorrido de apertura con $100,25, gasto de $7,19 y cierre con $93,06.
+- Capturas en `Front/.angular/propietario/t8-equipo-1366x768.png` y `Front/.angular/propietario/t8-caja-1366x768.png`.
+
 ## Estado para retomar
 
-- T8 · Retomar en `Back/src/Nexo.Api/Modules/OwnerHomeEndpoints.cs` y el contenedor `.owner-lower` de `Front/src/app/features/home/owner-home-page.html`. El siguiente cambio es `GET /equipo`, agregando por membresía activa las órdenes del técnico, las entregas y ventas de la semana y las visitas de la fecha local, con capacidad 12. Para `GET /caja` se confirmó que existen cobros de ventas pero no hay entidad de apertura, gastos ni flujo de arqueo. Falta diseñar y probar esa persistencia y su destino de Arqueo en el mismo commit de T8. No se inició una migración.
 - T9 · Faltan el responsive y la comparación con la maqueta a las cuatro resoluciones. Agregar un usuario al seed exclusivo de Development, Propietario en una empresa y Técnico en otra. Verificar con Playwright, en una sola sesión, el cambio de panel al alternar entre ambas empresas y volver, sin recargar. El Compose base declara Production. Para esa prueba, habilitar Development mediante un override local, sin modificar el entorno base. Tras cerrar T9, agregar el checklist T10 con el análisis de los 10 módulos más pesados y el objetivo de bajar de 840 kB y resolver las advertencias, con medición antes y después.

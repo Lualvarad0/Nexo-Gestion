@@ -98,7 +98,9 @@
 
 @if (!details) {
   <nx-owner-home-sections [branch]="branch()" [period]="period().key" />
-  @if (company()?.role === 'CompanyOwner') {
-    <div class="owner-lower"><nx-owner-decisions [branch]="branch()" /></div>
-  }
+  <div class="owner-lower">
+    @if (company()?.role === 'CompanyOwner') { <nx-owner-decisions [branch]="branch()" /> }
+    @if (canSeeTeam()) { <nx-owner-team [branch]="branch()" /> }
+    @if (canSeeCash()) { <nx-owner-cash [branch]="branch()" /> }
+  </div>
 }
