@@ -49,7 +49,7 @@
 }
 
 .side-button,
-.nav a {
+.nav-group a {
   color: var(--color-nav-text);
   min-height: calc(var(--spacing) * 10);
 }
@@ -69,7 +69,7 @@
 
 .ws-btn:hover:enabled,
 .side-button:hover,
-.nav a:hover {
+.nav-group a:hover {
   background: rgb(255 255 255 / 5%);
   color: white;
 }
@@ -94,7 +94,7 @@
 
 .nav {
   min-height: 0;
-  max-height: min(58dvh, max(96px, calc(100dvh - 385px)));
+  flex: 1 1 auto;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -120,7 +120,7 @@
   letter-spacing: .04em;
 }
 
-.nav a {
+.nav-group a {
   position: relative;
   display: flex;
   align-items: center;
@@ -131,7 +131,7 @@
   font-weight: 500;
 }
 
-.nav a.on {
+.nav-group a.on {
   box-shadow: inset 0 0 0 1px white;
   background: var(--color-nav-hover);
   color: white;
@@ -139,13 +139,12 @@
 
 
 
-.nav a.on svg {
+.nav-group a.on svg {
   color: var(--color-brand-100);
 }
 
 .side-foot {
-  margin-top: auto;
-  border-top: 1px solid rgb(255 255 255 / 12%);
+  padding-top: 6px;
 }
 
 .user-avatar {
@@ -161,20 +160,7 @@
   font-weight: 600;
 }
 
-.side-flex {
-  display: flex;
-  flex-direction: column;
-  flex: 1 0 0;
-  min-height: 0;
-  overflow: hidden;
-  padding-inline: calc(var(--spacing) * 3);
-}
-
-.rail .side-flex {
-  min-height: 44px;
-  overflow: visible;
-  padding-inline: calc(var(--spacing) * 2);
-}
+.side-flex:not(:empty) { margin-top: 12px; }
 
 .rail-handle {
   position: absolute;
@@ -287,35 +273,30 @@
   background: var(--color-nav-hover);
 }
 
-.support-links {
-  display: grid;
-  gap: var(--spacing);
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
-  border-top: 1px solid rgb(255 255 255 / 12%);
-}
-.support-links a {
+.support-links { padding: 6px 12px 0; }
+.help-trigger {
   position: relative;
   justify-content: flex-start;
-  padding-inline: calc(var(--spacing) * 3);
-  text-decoration: none;
-  font-size: var(--text-sm);
+  width: 100%;
+  padding-inline: 12px;
+  background: var(--color-nav-hover);
 }
-.support-links .report-link { color: #fecdd6; }
-.support-links .on { background: var(--color-nav-hover); color: white; }
-.support-links .support-count { background: var(--color-brand-hover); color: white; }
-.rail .support-links a { justify-content: center; padding-inline: 0; }
+.help-trigger .support-count { background: var(--color-brand-hover); color: white; }
+.help-count { margin-inline-start: auto; color: var(--color-ink-2); font-size: var(--text-xs); }
+.rail .help-trigger { justify-content: center; padding-inline: 0; }
+.rail .support-links { padding-inline: 8px; }
 
-@media (max-height: 760px) {
+@media (height < 760px) {
+  .side .nav-group a { padding-block: 5px; min-height: 30px; line-height: 20px; }
+  .nav { padding-block: 4px; }
+  .nav-group { gap: 2px; }
+  .nav-group + .nav-group { margin-top: 3px; }
+
   .day-counters {
     display: none;
   }
 }
 
-@media (max-height: 660px) {
-  .day-card {
-    display: none;
-  }
-}
 
 .rail .side-brand,
 .rail .nav,
@@ -324,12 +305,12 @@
 }
 
 .rail .ws-btn,
-.rail .nav a {
+.rail .nav-group a {
   justify-content: center;
   padding: 11px;
 }
 
-.rail .nav a svg,
+.rail .nav-group a svg,
 .day-rail svg {
   width: 21px;
   height: 21px;
@@ -359,19 +340,19 @@
   pointer-events: none;
 }
 
-.rail a:is(:hover, :focus-visible) .rail-tooltip {
+.rail :is(a, button):is(:hover, :focus-visible) .rail-tooltip {
   display: block;
 }
 
 @media (width < 768px) {
   .side-button,
-  .nav a,
+  .nav-group a,
   .recent a {
     min-height: 44px;
   }
 }
 
-.account-trigger { width:100%; text-align:left; border-radius:.6rem; }
+.account-trigger { background:var(--color-nav-hover); padding:6px; width:100%; text-align:left; border-radius:.6rem; }
 .account-trigger:hover, .account-trigger[aria-expanded='true'] { background:rgb(255 255 255 / 10%); }
 .account-trigger .identity { flex:1; min-width:0; }
 .account-chevron { width:16px; height:16px; flex:none; }

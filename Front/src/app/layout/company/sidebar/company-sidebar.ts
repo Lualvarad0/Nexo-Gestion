@@ -49,6 +49,14 @@ export class CompanySidebar {
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
   private readonly dialogs = inject(ConfirmDialogService);
+  protected readonly technical = computed(() => {
+    const role = this.auth.workspace()?.role;
+    return role === 'Technician' || role === 'FieldStaff';
+  });
+  protected readonly accountRole = computed(() => {
+    const ws = this.auth.workspace();
+    return ws?.role === 'CompanyOwner' ? 'Propietario' : ws?.roleName;
+  });
   protected readonly companyAdmin = computed(() => canManageTechnicalSettings(this.auth));
   protected readonly administratorRoles = ['CompanyOwner', 'CompanyAdmin'] as const;
   protected readonly accountPosition = computed<ConnectedPosition[]>(() => this.collapsed()
