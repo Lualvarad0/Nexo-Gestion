@@ -21,7 +21,7 @@
         @if (!collapsed()) {
           <span class="identity">
             <span class="truncate font-semibold">{{ ws.name }}</span>
-            <span class="secondary truncate">{{ ws.roleName }}</span>
+            <span class="secondary truncate">{{ workspaceLocation() }}</span>
           </span>
           <svg [lucideIcon]="icons.chevronDown" class="size-4 text-nav-text" aria-hidden="true"></svg>
         }
@@ -36,13 +36,13 @@
   <nav class="nav" aria-label="Navegación principal">
     @for (group of groups(); track group.label) {
       <div class="nav-group">
-        @if (!collapsed()) {
+        @if (!collapsed() && group.label) {
           <p class="group-label">{{ group.label }}</p>
         }
-        @for (item of group.items; track item.route) {
-          @let countValue = count(item.route);
+        @for (item of group.items; track item.path) {
+          @let countValue = count(item.path);
           <a
-            [routerLink]="['/app', item.route]"
+            [routerLink]="['/app', item.path]"
             routerLinkActive="on"
             ariaCurrentWhenActive="page"
             [attr.aria-label]="collapsed() ? item.label + (countValue ? ' (' + countValue + ')' : '') : null"
@@ -54,7 +54,7 @@
             } @else {
               <span class="truncate">{{ item.label }}</span>
             }
-            @if (countValue) { <span class="nav-count">{{ countValue }}</span> }
+            @if (countValue) { <span class="nav-count" [class.low-stock]="item.path === 'stock'">{{ countValue }}</span> }
           </a>
         }
       </div>

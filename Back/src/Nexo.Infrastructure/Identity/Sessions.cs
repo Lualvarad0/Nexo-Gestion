@@ -70,19 +70,20 @@ internal sealed class SessionIssuer(
         IReadOnlyList<string> permissions = [];
         if (session.CompanyId is { } companyId && companies.TryGetValue(companyId, out var company))
         {
+            var branchCount = await db.Branches.CountAsync(branch => branch.CompanyId == companyId && branch.IsActive, ct);
             if (session.SupportGrantId is { } grantId)
             {
                 var grant = await db.SupportGrants.AsNoTracking().FirstAsync(g => g.Id == grantId, ct);
                 support = new SupportInfo(grant.Id, grant.Reason, grant.Ticket, grant.ExpiresAt);
                 permissions = [.. RolePermissions.FlattenSupport().Where(p => !company.DisabledModules.Contains(p.Split('.')[0]))];
                 current = new CurrentWorkspace(company.Id, company.Name, company.Slug, company.LogoInitials, company.LogoBackground, null,
-                    "Soporte auditado (solo lectura)", company.CardSurchargePercent, company.TimeZone, company.Currency);
+                    "Soporte auditado (solo lectura)", company.CardSurchargePercent, company.TimeZone, company.Currency, company.City, branchCount);
             }
             else if (memberships.FirstOrDefault(m => m.CompanyId == companyId) is { } membership)
             {
                 permissions = [.. RolePermissions.Effective(membership.Role, company.ReadTechnicalPreferences().MemberPermissionOverrides?.GetValueOrDefault(user.Id)).Where(p => !company.DisabledModules.Contains(p.Split('.')[0]))];
                 current = new CurrentWorkspace(company.Id, company.Name, company.Slug, company.LogoInitials, company.LogoBackground,
-                    membership.Role, RoleNames.Spanish(membership.Role), company.CardSurchargePercent, company.TimeZone, company.Currency);
+                    membership.Role, RoleNames.Spanish(membership.Role), company.CardSurchargePercent, company.TimeZone, company.Currency, company.City, branchCount);
             }
         }
 

@@ -62,7 +62,7 @@ public sealed record WorkspaceDto(
 
 public sealed record CurrentWorkspace(
     Guid Id, string Name, string Slug, string LogoInitials, string LogoBackground, CompanyRole? Role, string RoleName,
-    decimal CardSurchargePercent, string TimeZone, string Currency);
+    decimal CardSurchargePercent, string TimeZone, string Currency, string? City, int BranchCount);
 
 public sealed record SupportInfo(Guid GrantId, string Reason, string? Ticket, DateTimeOffset ExpiresAt);
 

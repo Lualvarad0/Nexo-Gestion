@@ -3,7 +3,6 @@ import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { ConfirmDialogService } from '../../../shared/confirm-dialog';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideDynamicIcon, LucideSun } from '@lucide/angular';
-import type { LucideIconData } from '@lucide/angular';
 import { CompanyLogo } from '../../shared/brand';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -12,26 +11,19 @@ import { ProfileWorkPreferences } from '../../../core/auth/work-preferences';
 import { IfRole } from '../../../core/auth/if-role';
 import { canManageTechnicalSettings } from '../../../core/auth/guards';
 import type { NavModule } from '../../../core/navigation';
-import type { CompanyRole } from '../../../interfaces/auth';
 import { ICONS } from '../../../shared/icons';
 import { Toaster } from '../../../shared/ui';
 import { CompleteRows } from '../../../shared/ui/complete-rows';
 import { SidebarData } from './sidebar-data';
 import { SupportLive } from '../../../features/support/support-live';
 
-const GROUPS = ['General', 'Operación'] as const;
-
-interface NavItem {
-  label: string;
-  icon: LucideIconData;
-  route: string;
-  group: (typeof GROUPS)[number];
-  roles?: readonly CompanyRole[];
-}
-
-const PRIMARY_ROUTES = [
-  'inicio', 'calendario', 'clientes', 'clientes-servicio', 'servicio', 'inventario', 'visitas',
-] as const;
+const GROUPS = [
+  { label: '', routes: ['inicio'] },
+  { label: 'Clientes y ventas', routes: ['clientes', 'clientes-servicio', 'ventas'] },
+  { label: 'Taller', routes: ['servicio', 'visitas', 'calendario'] },
+  { label: 'Inventario', routes: ['stock', 'inventario', 'compras'] },
+  { label: 'Negocio', routes: ['reportes', 'equipo'] },
+];
 
 @Component({
   selector: 'nx-company-sidebar',
@@ -75,21 +67,16 @@ export class CompanySidebar {
   readonly closeRequested = output<void>();
   protected readonly switching = signal(false);
 
-  protected readonly groups = computed(() => {
-    const items: NavItem[] = this.modules().filter(module => module.path !== 'configuracion').map(({ label, icon, path, role }) => ({
-      label,
-      icon,
-      route: path,
-      group: path === 'inicio' || path === 'calendario' ? 'General' : 'Operación',
-      roles: role ? [role] : undefined,
-    }));
-    const rank = (route: string) => {
-      const index = PRIMARY_ROUTES.findIndex((path) => path === route);
-      return index < 0 ? PRIMARY_ROUTES.length : index;
-    };
-    items.sort((a, b) => rank(a.route) - rank(b.route));
-    return GROUPS.map((label) => ({ label, items: items.filter((item) => item.group === label) }))
-      .filter((group) => group.items.length > 0);
+  protected readonly groups = computed(() => GROUPS.map(({ label, routes }) => ({
+    label,
+    items: routes.flatMap(route => this.modules().filter(module => module.path === route)),
+  })).filter(group => group.items.length > 0));
+
+  protected readonly workspaceLocation = computed(() => {
+    const ws = this.auth.workspace();
+    if (!ws || ws.branchCount === undefined) return ws?.city ?? '';
+    const branches = ws.branchCount === 1 ? '1 sucursal' : ws.branchCount + ' sucursales';
+    return [ws.city, branches].filter(Boolean).join(' · ');
   });
 
   protected onLinkClick(event: MouseEvent): void {
@@ -100,7 +87,7 @@ export class CompanySidebar {
 
   protected count(route: string): number | undefined {
     if (route === 'servicio') return this.data.openOrders();
-    if (route === 'mis-visitas' || route === 'visitas') return this.data.pendingVisits();
+    if (route === 'stock') return this.data.lowStock();
     return undefined;
   }
 

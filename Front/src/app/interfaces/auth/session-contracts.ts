@@ -60,6 +60,8 @@ export interface CurrentWorkspace {
   cardSurchargePercent: number;
   timeZone: string;
   currency: string;
+  city?: string | null;
+  branchCount?: number;
 }
 
 export interface SupportInfo {

@@ -16,7 +16,6 @@
   LucideLayoutDashboard,
   LucideMail,
   LucideMapPin,
-  LucidePackage,
   LucideReceipt,
   LucideSettings,
   LucideShield,
@@ -55,9 +54,9 @@ export const COMPANY_NAV: NavModule[] = [
   { label: 'Inicio', path: 'inicio', icon: LucideHouse.icon, modules: ['Home'], sections: [] },
   { label: 'Calendario', path: 'calendario', icon: LucideCalendarDays.icon, modules: ['Calendar'], sections: [] },
   {
-    label: 'Inventario',
+    label: 'Herramientas y kits',
     path: 'inventario',
-    icon: LucideBox.icon,
+    icon: LucideWrench.icon,
     modules: ['Inventory', 'Tools'],
     sections: [
       { label: 'Repuestos y herramientas', path: 'repuestos', icon: LucideWrench.icon, module: 'Tools', also: ['herramientas', 'mi-kit', 'movimientos'] },
@@ -66,9 +65,9 @@ export const COMPANY_NAV: NavModule[] = [
     ],
   },
   {
-    label: 'Stock',
+    label: 'Productos y stock',
     path: 'stock',
-    icon: LucidePackage.icon,
+    icon: LucideBox.icon,
     modules: ['Inventory'],
     sections: [
       { label: 'Resumen de stock', path: 'resumen', icon: LucideChartColumn.icon },
@@ -121,7 +120,7 @@ export const COMPANY_NAV: NavModule[] = [
   {
     label: 'Servicio técnico',
     path: 'servicio',
-    icon: LucideWrench.icon,
+    icon: LucideSmartphone.icon,
     modules: ['Service'],
     sections: [],
   },
