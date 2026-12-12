@@ -4,7 +4,7 @@
 
 - [x] E1 · Endpoint de lista, métricas, filtros y contadores.
 - [x] E2 · Listado responsive, filtros y vistas.
-- [ ] E3 · Selección múltiple, reenvío y exportación.
+- [x] E3 · Selección múltiple, reenvío y exportación.
 
 ## Parte 2 · Ficha de la empresa
 
@@ -29,7 +29,7 @@
 
 ## Punto para retomar
 
-- E3 · Implementar la selección múltiple en companies-page.ts, companies-page.html y company-directory.css. Reutilizar ConfirmDialogService y el envío de invitaciones.
+- Parte 1 publicada en http://localhost:8080. Al retomar, empezar por E4 en Front/src/app/features/platform/platform-company-page.ts. Revisar el contrato actual de la ficha y agregar GET /api/plataforma/empresas/{id}/resumen antes de adaptar el encabezado y la navegación.
 
 ## Verificación de E1
 
@@ -39,3 +39,9 @@
 
 - Docker reconstruyó y publicó el front y el back. Angular pasó lint. Playwright comprobó búsqueda por identificador, vista lista en la URL, ausencia de empresas duplicadas, apertura del diálogo de soporte sin navegar y acceso a la ficha desde la tarjeta. El listado no presenta desbordamiento horizontal a 1366×768 ni a 390×844.
 
+## Verificación de E3 y cierre de la Parte 1
+
+- El front y el back compilaron y se publicaron con Docker Compose. Angular pasó lint. No se agregaron migraciones en la Parte 1.
+- Con la sesión de superadministrador y la API real, Playwright comprobó la selección de empresas con estados distintos, el conteo de invitaciones elegibles, la confirmación antes del reenvío, la descarga CSV y la limpieza de la selección. Se canceló la confirmación de reenvío para conservar el enlace vigente de la empresa real.
+- Se envió un aviso a un espacio de prueba mediante Mailpit. Playwright verificó la recepción en la bandeja local, el registro en auditoría, el rechazo de solicitudes anónimas y la validación de campos obligatorios.
+- Capturas de la aplicación y la maqueta a 1366×768 y 390×844 en Front/.angular/empresas/comparativa-1366x768.png y Front/.angular/empresas/comparativa-390x844.png. El entorno local muestra 9 espacios reales y 33 pruebas ocultas. La maqueta usa datos de ejemplo y un marco de plataforma de dimensiones distintas. La aplicación conserva el layout de plataforma, incluido su menú inferior en móvil.

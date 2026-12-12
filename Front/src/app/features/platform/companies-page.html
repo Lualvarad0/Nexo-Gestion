@@ -1,5 +1,5 @@
 @if (!companyScope()) {
-  <div class="directory">
+  <div class="directory" [class.selecting]="selection().size > 0">
     <header class="directory-heading">
       <h1>Empresas</h1>
       @if (companies.hasValue()) {
@@ -75,13 +75,24 @@
         }
       </section>
     }
+    @if (selection().size) {
+      <div class="directory-bulk" role="region" aria-label="Acciones de selección">
+        <strong aria-live="polite">{{ selection().size }} {{ selection().size === 1 ? 'seleccionada' : 'seleccionadas' }}</strong>
+        <button type="button" [disabled]="!pendingSelection().length" (click)="openBulk('resend')">Reenviar invitaciones</button>
+        <button type="button" (click)="openBulk('notice')">Enviar aviso</button>
+        <button type="button" (click)="exportSelection()">Exportar</button>
+        <button type="button" aria-label="Quitar selección" (click)="clearSelection()"><svg [lucideIcon]="icons.close" aria-hidden="true"></svg></button>
+      </div>
+    }
   </div>
 }
 <ng-template #directoryItems let-items="items" let-last="last">
   <div [class]="listView() ? 'directory-list' : 'directory-grid'">
     @for (c of items; track c.id) {
-      <article class="directory-company" [class.suspended]="c.status === 'Suspended'" [class.attention]="!!c.atencion"
+      <article class="directory-company" [class.suspended]="c.status === 'Suspended'" [class.attention]="!!c.atencion" [class.selected]="selection().has(c.id)"
         [style.--company-color]="c.logoBackground || 'var(--color-brand-600)'">
+        <input type="checkbox" class="directory-selection" [attr.aria-label]="'Seleccionar ' + c.name"
+          [checked]="selection().has(c.id)" (change)="toggleSelection(c)" />
         <div class="company-intro">
           <span class="company-logo">{{ c.logoInitials || initials(c.name) }}</span>
           <div class="company-identity">
@@ -143,6 +154,25 @@
     }
   </div>
 </ng-template>
+
+@if (bulkAction(); as action) {
+  <nx-modal [title]="action === 'resend' ? 'Reenviar invitaciones' : 'Enviar aviso'" (closed)="!bulkBusy() && bulkAction.set(null)">
+    <p>{{ action === 'resend' ? companyCount(pendingSelection().length) + ' por activar' : companyCount(selection().size) }}</p>
+    @if (action === 'notice') {
+      <label class="field">Asunto<input class="input" [(ngModel)]="bulkForm.subject" maxlength="120" /></label>
+      <label class="field">Mensaje<textarea class="input" [(ngModel)]="bulkForm.message" maxlength="2000" rows="4"></textarea></label>
+    }
+    <label class="field">Motivo<textarea class="input" [(ngModel)]="bulkForm.reason" maxlength="300" rows="2"></textarea></label>
+    @if (bulkError()) { <p role="alert">{{ bulkError() }}</p> }
+    <div footer class="directory-modal-actions">
+      <button type="button" class="btn btn-secondary" [disabled]="bulkBusy()" (click)="bulkAction.set(null)">Cancelar</button>
+      <button type="button" class="btn btn-primary" (click)="submitBulk()"
+        [disabled]="bulkBusy() || bulkForm.reason.trim().length < 8 || (action === 'notice' && (!bulkForm.subject.trim() || !bulkForm.message.trim()))">
+        {{ action === 'notice' ? 'Enviar aviso' : 'Continuar' }}
+      </button>
+    </div>
+  </nx-modal>
+}
 
 @if (companyScope()) {
 @if (companies.error()) {

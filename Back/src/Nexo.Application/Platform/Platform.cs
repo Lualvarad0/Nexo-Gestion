@@ -98,7 +98,7 @@ public sealed record ReactivateCompanyCommand(string? Note)
 
 public sealed record ActivateCompanyCommand(Guid Id);
 
-public sealed record SendOwnerInvitationCommand(string FullName, string Email, CompanyRole Role, string? Message, bool CopyOnly = false, string? Reason = null)
+public sealed record SendOwnerInvitationCommand(string FullName, string Email, CompanyRole Role, string? Message, bool CopyOnly = false, string? Reason = null, bool PendingOnly = false)
 {
     public Guid CompanyId { get; init; }
 }
@@ -523,10 +523,10 @@ internal sealed class SendOwnerInvitationHandler(
         if (company is null) return PlatformShared.CompanyNotFound;
         if (company.Status == CompanyStatus.Archived) return Error.Conflict("company.archived", "Restaura la empresa antes de enviar invitaciones.");
         var reason = c.Reason?.Trim();
-        if (c.CopyOnly && (company.Status != CompanyStatus.Pending || c.Role != CompanyRole.CompanyOwner ||
+        if ((c.CopyOnly || c.PendingOnly) && (company.Status != CompanyStatus.Pending || c.Role != CompanyRole.CompanyOwner ||
             !string.Equals(c.Email, company.ContactEmail, StringComparison.OrdinalIgnoreCase) ||
             reason is not { Length: >= 8 and <= 300 }))
-            return Error.Validation("invitation.copy", "Indica un motivo válido para generar el enlace del propietario pendiente.");
+            return Error.Validation("invitation.pending", "La empresa debe estar por activar y la acción requiere un motivo válido.");
         var now = clock.GetUtcNow();
         var previous = await db.Invitations.Where(i => i.CompanyId == company.Id && i.Kind == InvitationKind.Owner).ToListAsync(ct);
         if (previous.Any(i => i.Status == InvitationStatus.Accepted))
@@ -542,7 +542,8 @@ internal sealed class SendOwnerInvitationHandler(
         company.SetOwnerContact(c.FullName, c.Email);
         db.Audit(user, now, AuditCategory.Administrative, company.Id, c.CopyOnly ? "invitation.link_created" : "invitation.sent",
             c.CopyOnly ? $"Generó un enlace de invitación de propietario para {company.Slug}. Motivo: {reason}" :
-            $"{(previous.Count == 0 ? "Envió" : "Reenvió")} invitación de propietario a {invitation.Email} para {company.Slug}");
+            $"{(previous.Count == 0 ? "Envió" : "Reenvió")} invitación de propietario a {invitation.Email} para {company.Slug}" +
+            (c.PendingOnly ? $". Motivo: {reason}" : ""));
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
 

@@ -91,6 +91,101 @@ export class CompaniesPage {
   protected readonly remaining = computed(() => this.attention().length ? this.visible().filter(c => !c.atencion) : this.visible());
   protected readonly lastPage = computed(() => Math.max(0, Math.ceil(this.total() / this.pageSize) - 1));
   protected readonly invitationLink = signal('');
+  protected readonly selection = signal<ReadonlyMap<string, CompanyItem>>(new Map());
+  protected readonly pendingSelection = computed(() => [...this.selection().values()].filter(c => c.status === 'Pending'));
+  protected readonly bulkAction = signal<'resend' | 'notice' | null>(null);
+  protected readonly bulkBusy = signal(false);
+  protected readonly bulkError = signal('');
+  protected bulkForm = { subject: '', message: '', reason: '' };
+
+  protected toggleSelection(company: CompanyItem): void {
+    this.selection.update(selection => {
+      const next = new Map(selection);
+      if (next.has(company.id)) next.delete(company.id);
+      else next.set(company.id, company);
+      return next;
+    });
+  }
+
+  protected clearSelection(): void {
+    this.selection.set(new Map());
+  }
+
+  protected openBulk(action: 'resend' | 'notice'): void {
+    this.bulkForm = { subject: '', message: '', reason: '' };
+    this.bulkError.set('');
+    this.bulkAction.set(action);
+  }
+
+  protected async submitBulk(): Promise<void> {
+    const action = this.bulkAction();
+    const reason = this.bulkForm.reason.trim();
+    if (!action || this.bulkBusy() || reason.length < 8) return;
+    this.bulkError.set('');
+    this.bulkBusy.set(true);
+    try {
+      if (action === 'notice') {
+        const result = await firstValueFrom(this.http.post<{ sent: number; failedIds: string[] }>('/api/plataforma/empresas/avisos', {
+          companyIds: [...this.selection().keys()], subject: this.bulkForm.subject.trim(),
+          message: this.bulkForm.message.trim(), reason,
+        }));
+        this.finishBulk(result.sent, result.failedIds);
+      } else {
+        const pending = this.pendingSelection();
+        if (!pending.length) return;
+        const confirmed = await this.confirmDialog.confirm({
+          title: 'Reenviar invitaciones', message: `Se reenviará la invitación a ${this.companyCount(pending.length)} por activar.`,
+          confirmText: 'Reenviar invitaciones', tone: 'warning',
+        });
+        if (confirmed !== 'confirm') return;
+        const failed: string[] = [];
+        for (const c of pending) {
+          try {
+            await firstValueFrom(this.api.sendInvitation(c.id, {
+              fullName: c.ownerName, email: c.ownerEmail, role: 'CompanyOwner', message: null, reason, pendingOnly: true,
+            }));
+          } catch {
+            failed.push(c.id);
+          }
+        }
+        this.finishBulk(pending.length - failed.length, failed);
+        this.companies.reload();
+      }
+    } catch (error) {
+      this.bulkError.set((error as Error).message);
+    } finally {
+      this.bulkBusy.set(false);
+    }
+  }
+
+  private finishBulk(sent: number, failed: string[]): void {
+    this.bulkAction.set(null);
+    this.selection.update(selected => new Map([...selected].filter(([id]) => failed.includes(id))));
+    this.toaster.show(
+      failed.length ? `Envío a ${this.companyCount(sent)}. Falló para ${this.companyCount(failed.length)}.` : `Envío a ${this.companyCount(sent)}.`,
+      failed.length ? 'err' : 'info',
+    );
+  }
+
+  protected exportSelection(): void {
+    const header = ['Empresa', 'RUC', 'Identificador', 'Rubro', 'Ciudad', 'Propietario', 'Correo', 'Plan', 'Estado',
+      'Usuarios', 'Límite', 'Órdenes 30 d', 'Último acceso', 'Paso de activación', 'Atención'];
+    const rows = [...this.selection().values()].map(c => [
+      c.name, c.taxId, c.slug, this.companyActivity(c), c.city, c.ownerName, c.ownerEmail, this.companyPlan(c),
+      this.stateParam(c.status), c.users, c.userLimit, c.orders30Days, c.lastActivity, c.activationStep, c.atencion,
+    ]);
+    const csv = [header, ...rows].map(row => row.map(value => {
+      const cell = String(value ?? '');
+      const safe = /^[\s]*[=+\-@]|^[\t\r\n]/.test(cell) ? "'" + cell : cell;
+      return '"' + safe.replaceAll('"', '""') + '"';
+    }).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'empresas.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   protected filter(params: Record<string, string | number | null>, resetPage = true, replaceUrl = false): void {
     void this.router.navigate([], { relativeTo: this.route, replaceUrl, queryParamsHandling: 'merge',

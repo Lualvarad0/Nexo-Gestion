@@ -28,5 +28,9 @@ internal static class CompanyDirectoryEndpoints
             return await handler.Run(new ListCompanyDirectoryQuery(q, status, null, incluirPruebas ?? false,
                 pagina ?? 0, tamano ?? 24, sort, plan, actividad, IncludeMetrics: true), ct);
         }).WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);
+
+        app.MapPost("/api/plataforma/empresas/avisos", (SendCompanyNotice notice,
+            IHandler<SendCompanyNotice, CompanyNoticeResult> handler, CancellationToken ct) => handler.Run(notice, ct))
+            .WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);
     }
 }

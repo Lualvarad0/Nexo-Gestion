@@ -71,8 +71,22 @@
 .directory-list .company-measures { padding: 8px; border: 0; margin: 0; }
 .directory-list .company-intro, .directory-list .company-bottom { margin: 0; padding-block: 10px; }
 .directory-list .company-spark { display: none; }
+.directory-selection { position: absolute; z-index: 1; inset: 12px 12px auto auto; width: 17px; height: 17px; opacity: 0; cursor: pointer; accent-color: var(--color-brand-600); }
+.directory-list .directory-selection { inset: 5px 5px auto auto; }
+.directory-company:hover .directory-selection, .directory-selection:focus-visible, .selecting .directory-selection { opacity: 1; }
+.directory-company.selected { border-color: var(--color-brand-600); background: var(--color-brand-50); }
+.directory-company .company-identity { padding-inline-end: 14px; }
+.directory.selecting { padding-block-end: 64px; }
+.directory-bulk { position: fixed; z-index: 20; inset: auto auto 18px 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 20px); padding: 8px; overflow-x: auto; background: #151329; color: white; border-radius: 12px; box-shadow: var(--shadow-card); }
+.directory-bulk strong { flex: none; margin-inline: 5px; font-size: 13px; }
+.directory-bulk button { flex: none; padding: 6px 8px; border: 1px solid #ffffff40; border-radius: 8px; color: inherit; font-size: 12px; }
+.directory-bulk button:disabled { opacity: .45; }
+.directory-bulk svg { width: 15px; height: 15px; vertical-align: middle; }
+.directory-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-block-start: 12px; }
+@media (hover: none) { .directory-selection { opacity: 1; } }
 @media (width < 1100px) { .directory-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (width < 900px) {
+  .directory-bulk { inset-block-end: 74px; }
   .directory-search { max-width: none; flex-basis: 100%; }
   .directory-list .directory-company { grid-template-columns: minmax(0, 1fr); }
   .directory-list .company-attention { grid-row: auto; }

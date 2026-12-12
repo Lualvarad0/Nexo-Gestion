@@ -152,6 +152,7 @@ export interface UpdateCompany {
 
 export interface SendOwnerInvitation {
   copyOnly?: boolean;
+  pendingOnly?: boolean;
   reason?: string;
   fullName: string;
   email: string;
