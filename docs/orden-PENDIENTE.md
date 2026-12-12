@@ -11,7 +11,7 @@
 - [x] O6 Equipo, cliente y documentos.
 
 ## Parte 3 · Automatización y cierre
-- [ ] O7 Avisos y recordatorio único.
+- [x] O7 Avisos y recordatorio único.
 - [ ] O8 Permisos de técnico, caja y propietario.
 - [ ] O9 Plurales, fechas y moneda.
 - [ ] O10 Responsive y recorrido completo con comparación visual.
@@ -64,5 +64,9 @@ La columna derecha queda sin importes. Presupuesto incorpora etiquetas de tipo, 
 
 Título limitado a dos líneas, enlace Definir fecha, antigüedad del envío y motivos en botones. Compose arranca en Production. Con una anulación temporal Development y Seed habilitado se creó ST-1082 con PIN aleatorio cifrado. Se reutiliza el usuario demo de inicio en arranques repetidos. Playwright verificó con Marco Vélez y Hernán Mendoza Definir fecha, Mostrar/Ocultar y el aumento de eventos «vio la clave», sin el PIN en pantalla al ocultarlo. La auditoría solo registra actor y orden.
 
+## avisos de servicio y recordatorio único por presupuesto
+
+EF aplicó 20261212113715_ServiceOrderNotices en localhost:5433. Cola transaccional con aislamiento por empresa, clave única por orden, versión y tipo, vencimiento a 24 h, validación de estado y reintentos. Solo se programan nuevos envíos con enlace. WhatsApp:ServiceOrders utiliza el transporte de perfiles con SenderId, GraphVersion, AccessToken, Language y Template de cuatro campos (empresa, orden, mensaje, enlace). Sin configuración se usa correo. Tras reconstruir Docker, Playwright verificó en Mailpit los dos enlaces de ST-1083 y su actividad. Se adelantó únicamente el vencimiento de prueba tras comprobar las 24 h. Un solo recordatorio incluso tras reiniciar. Como en cualquier envío externo, un corte después de la aceptación y antes de guardar la respuesta puede provocar un reintento.
+
 ## Retomar
-O7. Parte 3.
+O8. Parte 3.

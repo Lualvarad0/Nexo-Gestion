@@ -98,6 +98,8 @@ builder.Services.AddOpenTelemetry()
         if (!string.IsNullOrWhiteSpace(otlp)) m.AddOtlpExporter(e => e.Endpoint = new Uri(otlp));
     });
 
+builder.Services.AddHttpClient<Nexo.Api.Identity.OrderWhatsApp>(http => http.Timeout = TimeSpan.FromSeconds(12));
+builder.Services.AddHostedService<OrderNoticeWorker>();
 var app = builder.Build();
 
 // Detrás de nginx: respeta X-Forwarded-For/Proto para la IP real (límite de intentos) y el esquema HTTPS.

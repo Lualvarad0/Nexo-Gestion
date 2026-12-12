@@ -26,6 +26,8 @@ internal static class OrderActivity
             };
             events.Add(new(change.At, "Etapa", label, names.Name(change.ByUserId)));
         }
+        var notices = await db.OrderNotices.AsNoTracking().Where(n => n.OrderId == o.Id && n.Completed != null && n.Outcome != null).ToListAsync(ct);
+        events.AddRange(notices.Select(n => new OrderEvent(n.Completed!.Value, n.Outcome!, n.Kind, "")));
         foreach (var note in o.Notes)
         {
             var kind = note.Channel ?? (note.Text is "Recordatorio de retiro enviado por correo." or

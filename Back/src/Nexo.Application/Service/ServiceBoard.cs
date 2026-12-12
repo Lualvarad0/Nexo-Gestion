@@ -33,7 +33,7 @@ public sealed record BoardQuoteDecision(bool Aprobado, uint RowVersion);
 public sealed record BoardMoved(Guid EventoId, BoardItem Orden);
 
 public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory directory, TimeProvider clock,
-    IHandler<SendApprovalReminderCommand, Done> approvals, IHandler<SendServicePickupReminderCommand, Done> pickups,
+    IHandler<SendServicePickupReminderCommand, Done> pickups,
     Inventory.MaterialsService materials)
 {
     private static readonly TimeZoneInfo Ecuador = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil");
@@ -268,9 +268,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         var ev = o.MoveOnBoard(request.Hacia, before, actor, now);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }
-        if (settings.NotificarPorCorreo && request.Hacia == ServiceOrderStatus.PendingApproval)
-            await approvals.Handle(new SendApprovalReminderCommand(id), ct);
-        if (settings.NotificarPorCorreo && request.Hacia == ServiceOrderStatus.ReadyForDelivery)
+        if (!o.QuoteToken.HasValue && settings.NotificarPorCorreo && request.Hacia == ServiceOrderStatus.ReadyForDelivery)
             await pickups.Handle(new SendServicePickupReminderCommand(id), ct);
         return new BoardMoved(ev.Id, (await Items(await Query().Where(x => x.Order.Id == id).ToListAsync(ct), ct)).Single());
     }

@@ -3945,6 +3945,63 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Service.OrderNotice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("Claim")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claim");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset?>("Completed")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed");
+
+                    b.Property<DateTimeOffset>("Due")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("text")
+                        .HasColumnName("outcome");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_notices");
+
+                    b.HasIndex("Due")
+                        .HasDatabaseName("ix_order_notices_due")
+                        .HasFilter("completed IS NULL");
+
+                    b.HasIndex("OrderId", "Version", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_notices_order_id_version_kind");
+
+                    b.ToTable("order_notices", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Service.ServiceEquipmentSecret", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6264,6 +6321,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_service_equipment_fields_equipment_types_equipment_type_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Service.OrderNotice", b =>
+                {
+                    b.HasOne("Nexo.Domain.Service.ServiceOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_notices_service_orders_order_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Service.ServiceEquipmentSecret", b =>

@@ -62,6 +62,7 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<OrderNotice> OrderNotices => Set<OrderNotice>();
     public DbSet<ServiceOrder> ServiceOrders => Set<ServiceOrder>();
     public DbSet<EquipmentType> EquipmentTypes => Set<EquipmentType>();
     public DbSet<EquipmentField> EquipmentFields => Set<EquipmentField>();
@@ -115,6 +116,13 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<OrderNotice>(b =>
+        {
+            b.ToTable("order_notices");
+            b.HasIndex(n => new { n.OrderId, n.Version, n.Kind }).IsUnique();
+            b.HasIndex(n => n.Due).HasFilter("completed IS NULL");
+            b.HasOne<ServiceOrder>().WithMany().HasForeignKey(n => n.OrderId);
+        });
         builder.ApplyConfigurationsFromAssembly(typeof(NexoDbContext).Assembly);
         IdentityTables.Configure(builder);
         builder.HasSequence<long>("support_ticket_number");

@@ -55,6 +55,7 @@ public interface IAppDbContext
     DbSet<Invitation> Invitations { get; }
     DbSet<Product> Products { get; }
     DbSet<Customer> Customers { get; }
+    DbSet<OrderNotice> OrderNotices { get; }
     DbSet<ServiceOrder> ServiceOrders { get; }
     DbSet<EquipmentType> EquipmentTypes { get; }
     DbSet<EquipmentField> EquipmentFields { get; }

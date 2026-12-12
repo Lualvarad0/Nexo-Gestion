@@ -1,3 +1,4 @@
+using Nexo.Domain.Service;
 using System.Data.Common;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -77,6 +78,22 @@ internal sealed class AuditSaveChangesInterceptor(ITenantContext tenant, ICurren
             if (!db.BypassTenant && entry.Entity is ITenantEntity owned && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
                 && owned.CompanyId != tenant.CompanyId)
                 throw new InvalidOperationException("No se pueden modificar datos de otra empresa.");
+
+            if (!db.BypassTenant && entry.State == EntityState.Modified && entry.Entity is ServiceOrder order && order.QuoteToken.HasValue)
+            {
+                if (entry.Property(nameof(order.QuoteToken)).IsModified && order.QuoteState == "Enviado")
+                {
+                    db.OrderNotices.Add(OrderNotice.Schedule(order, "Presupuesto", now));
+                    db.OrderNotices.Add(OrderNotice.Schedule(order, "Recordatorio", now.AddHours(24)));
+                }
+                if (entry.Property(nameof(order.Status)).IsModified)
+                {
+                    if (order.Status == ServiceOrderStatus.ReadyForDelivery)
+                        db.OrderNotices.Add(OrderNotice.Schedule(order, "Listo", now));
+                    if (order.Status == ServiceOrderStatus.Delivered)
+                        db.OrderNotices.Add(OrderNotice.Schedule(order, "Entrega", now));
+                }
+            }
 
             if (entry.Entity is not AuditableEntity auditable) continue;
             switch (entry.State)
