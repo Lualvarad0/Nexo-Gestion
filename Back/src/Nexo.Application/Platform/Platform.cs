@@ -20,7 +20,36 @@ public sealed record CompanyListItem(
     string OwnerName, string OwnerEmail, DateTimeOffset CreatedAt, int Users, OwnerInvitationState Invitation,
     DateTimeOffset? InvitationSentAt, DateTimeOffset? InvitationExpiresAt, InventoryMode InventoryMode, int? UserLimit = null,
     int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null,
-    string? City = null, DateTimeOffset? LastActivity = null, bool IsTest = false);
+    string? City = null, DateTimeOffset? LastActivity = null, bool IsTest = false)
+{
+    public string Estado => Status switch
+    {
+        CompanyStatus.Active => "activa",
+        CompanyStatus.Pending => "por_activar",
+        CompanyStatus.Suspended => "suspendida",
+        _ => "archivada",
+    };
+    public string? TaxId { get; init; }
+    public string? LogoBackground { get; init; }
+    public string? LogoInitials { get; init; }
+    public int Orders30Days { get; init; }
+    public IReadOnlyList<int> Orders14Days { get; init; } = [];
+    public int ActivationStep => Status != CompanyStatus.Pending ? 4 : Invitation switch
+    {
+        OwnerInvitationState.Accepted => 3,
+        OwnerInvitationState.Pending or OwnerInvitationState.Expired => 2,
+        _ => 1,
+    };
+    public bool InvitationExpired => Invitation == OwnerInvitationState.Expired;
+    public string? Atencion => Status switch
+    {
+        CompanyStatus.Suspended => string.IsNullOrWhiteSpace(StatusReason) ? "Suspendida" : $"Suspendida: {StatusReason}",
+        CompanyStatus.Pending when InvitationExpired => "Invitación vencida",
+        CompanyStatus.Active when UserLimit is > 0 && Users * 100m / UserLimit.Value >= 85 =>
+            $"Usa el {Math.Round(Users * 100m / UserLimit.Value)} % de sus usuarios",
+        _ => null,
+    };
+}
 
 public sealed record MonthCount(int Year, int Month, int Count, int RealCount, int TestCount);
 
@@ -37,9 +66,9 @@ public sealed record GetPlatformDashboardQuery;
 public sealed record ListCompaniesQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom, bool IncludeTestSpaces = false);
 
 public sealed record PlatformCompanyDirectory(IReadOnlyList<CompanyListItem> Items, int Total, int Page, int Size,
-    IReadOnlyDictionary<string, int> StatusCounts);
+    IReadOnlyDictionary<string, int> StatusCounts, int HiddenTestCount = 0);
 public sealed record ListCompanyDirectoryQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom,
-    bool IncludeTestSpaces, int Page, int Size, string Sort);
+    bool IncludeTestSpaces, int Page, int Size, string Sort, CompanyPlan? Plan = null, string? Activity = null, bool IncludeMetrics = false);
 
 public sealed record GetCompanyQuery(Guid Id);
 
@@ -128,7 +157,8 @@ internal static class PlatformShared
                 _ => OwnerInvitationState.Pending,
             };
             return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.Plan, c.Status, c.StatusReason, c.ContactName,
-                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.ReadTechnicalPreferences().InvitationUserLimit, reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt, c.City, activity.GetValueOrDefault(c.Id), c.IsTest);
+                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.ReadTechnicalPreferences().InvitationUserLimit, reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt, c.City, activity.GetValueOrDefault(c.Id), c.IsTest)
+            { TaxId = c.TaxId, LogoBackground = c.LogoBackground, LogoInitials = c.LogoInitials };
         })];
     }
 
@@ -197,13 +227,16 @@ internal sealed class ListCompaniesHandler(ISystemDbContext db, TimeProvider clo
     }
 }
 
-internal sealed class ListCompanyDirectoryHandler(ISystemDbContext db, TimeProvider clock)
+internal sealed class ListCompanyDirectoryHandler(ISystemDbContext db, TimeProvider clock, IUserDirectory directory)
     : IHandler<ListCompanyDirectoryQuery, PlatformCompanyDirectory>
 {
     public async Task<Result<PlatformCompanyDirectory>> Handle(ListCompanyDirectoryQuery q, CancellationToken ct)
     {
-        var query = db.Companies.AsNoTracking().AsQueryable();
+        var now = clock.GetUtcNow();
+        var query = db.Companies.AsNoTracking();
+        var hidden = q.IncludeMetrics && !q.IncludeTestSpaces ? await query.CountAsync(c => c.IsTest, ct) : 0;
         if (!q.IncludeTestSpaces) query = query.Where(company => !company.IsTest);
+        if (q.Plan is { } plan) query = query.Where(company => company.Plan == plan);
         if (q.CreatedFrom is { } from)
         {
             var fromUtc = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -211,23 +244,71 @@ internal sealed class ListCompanyDirectoryHandler(ISystemDbContext db, TimeProvi
         }
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
-            var term = q.Search.Trim().ToLower();
+            var term = q.Search.Trim().ToLowerInvariant();
             query = query.Where(company => company.Name.ToLower().Contains(term) || company.LegalName.ToLower().Contains(term) ||
-                company.Slug.Contains(term) || company.ContactEmail.Contains(term) || company.ContactName.ToLower().Contains(term));
+                company.Slug.Contains(term) || company.ContactEmail.ToLower().Contains(term) || company.ContactName.ToLower().Contains(term) ||
+                (company.TaxId != null && company.TaxId.Contains(term)));
         }
-        var statusCounts = await query.GroupBy(company => company.Status)
+        if (q.Activity is { Length: > 0 } activity)
+        {
+            if (activity != "Unspecified" && (!Enum.TryParse<BusinessActivity>(activity, true, out var parsed) || !Enum.IsDefined(parsed)))
+                return Error.Validation("empresa.actividad", "Selecciona un rubro válido.");
+            var candidates = await query.ToListAsync(ct);
+            var ids = candidates.Where(c => string.Equals(c.ReadTechnicalPreferences().Activity?.ToString() ?? "Unspecified",
+                activity, StringComparison.OrdinalIgnoreCase)).Select(c => c.Id).ToArray();
+            query = query.Where(c => ids.Contains(c.Id));
+        }
+        var counts = await query.GroupBy(company => company.Status)
             .Select(group => new { Status = group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Status.ToString(), group => group.Count, ct);
         var filtered = q.Status is { } status ? query.Where(company => company.Status == status) : query.Where(company => company.Status != CompanyStatus.Archived);
         var total = await filtered.CountAsync(ct);
-        var page = Math.Max(0, q.Page);
         var size = Math.Clamp(q.Size, 10, 50);
-        filtered = q.Sort == "name" ? filtered.OrderBy(company => company.Name) : filtered.OrderByDescending(company => company.CreatedAt);
-        var selectedIds = await filtered.Skip(page * size).Take(size).Select(company => company.Id).ToListAsync(ct);
-        var mapped = await PlatformShared.ListAsync(db, db.Companies.Where(company => selectedIds.Contains(company.Id)), clock.GetUtcNow(), ct);
+        var page = Math.Clamp(q.Page, 0, Math.Max(0, (total - 1) / size));
+        var since = now.AddDays(-30);
+        var orders = db.ServiceOrders.AsNoTracking().Where(o => o.ReceivedAt >= since && o.ReceivedAt <= now);
+        var sorted = q.Sort switch
+        {
+            "name" => filtered.OrderBy(company => company.Name),
+            "activity" => filtered.OrderByDescending(company => orders.Count(o => o.CompanyId == company.Id)).ThenBy(company => company.Name),
+            _ => filtered.OrderByDescending(company => company.CreatedAt),
+        };
+        var selectedIds = await sorted.ThenBy(c => c.Id).Skip(page * size).Take(size).Select(c => c.Id).ToListAsync(ct);
+        var selected = db.Companies.Where(company => selectedIds.Contains(company.Id));
+        var mapped = await PlatformShared.ListAsync(db, selected, now, ct);
+        if (q.IncludeMetrics) mapped = await WithMetrics(mapped, selected, orders, now, ct);
         var byId = mapped.ToDictionary(company => company.Id);
-        var items = selectedIds.Where(byId.ContainsKey).Select(id => byId[id]).ToArray();
-        return new PlatformCompanyDirectory(items, total, page, size, statusCounts);
+        return new PlatformCompanyDirectory(selectedIds.Where(byId.ContainsKey).Select(id => byId[id]).ToArray(), total, page, size, counts, hidden);
+    }
+
+    private async Task<IReadOnlyList<CompanyListItem>> WithMetrics(IReadOnlyList<CompanyListItem> items, IQueryable<Company> selected,
+        IQueryable<ServiceOrder> orders, DateTimeOffset now, CancellationToken ct)
+    {
+        var ids = items.Select(c => c.Id).ToArray();
+        var metrics = orders.Where(o => ids.Contains(o.CompanyId));
+        var counts = await metrics.GroupBy(o => o.CompanyId).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        var owners = (await db.Memberships.Where(m => ids.Contains(m.CompanyId) && m.Status == MembershipStatus.Active &&
+                m.Role == CompanyRole.CompanyOwner).OrderBy(m => m.CreatedAt).Select(m => new { m.CompanyId, m.UserId }).ToListAsync(ct))
+            .GroupBy(m => m.CompanyId).ToDictionary(g => g.Key, g => g.First().UserId);
+        var names = await directory.GetAsync(owners.Values, ct);
+        var zones = await selected.ToDictionaryAsync(c => c.Id, c => c.TimeZone, ct);
+        var recent = now.AddDays(-15);
+        var dates = (await metrics.Where(o => o.ReceivedAt >= recent).Select(o => new { o.CompanyId, o.ReceivedAt }).ToListAsync(ct))
+            .ToLookup(o => o.CompanyId);
+        return [.. items.Select(item =>
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(zones[item.Id]);
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+            var daily = dates[item.Id].GroupBy(o => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(o.ReceivedAt, zone).DateTime))
+                .ToDictionary(g => g.Key, g => g.Count());
+            return item with
+            {
+                OwnerName = owners.TryGetValue(item.Id, out var owner) && names.TryGetValue(owner, out var person) ? person.FullName : item.OwnerName,
+                Orders30Days = counts.GetValueOrDefault(item.Id),
+                Orders14Days = Enumerable.Range(0, 14).Select(i => daily.GetValueOrDefault(today.AddDays(i - 13))).ToArray(),
+            };
+        })];
     }
 }
 

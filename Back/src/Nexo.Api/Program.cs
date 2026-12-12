@@ -147,6 +147,7 @@ api.MapAuth();
 api.MapProfile();
 app.MapGroup("/api/perfil").WithTags("Mi perfil").RequireAuthorization().MapProfileExtras();
 api.MapPlatform();
+app.MapCompanyDirectory();
 api.MapCatalog();
 api.MapService();
 api.MapTools();
