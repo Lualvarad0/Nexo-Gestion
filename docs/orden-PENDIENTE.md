@@ -3,7 +3,7 @@
 ## Parte 1 · Datos únicos
 - [x] O1 Unificar líneas y descontar inventario una sola vez.
 - [x] O2 Totales, versiones y aprobación pública.
-- [ ] O3 Actividad única y visibilidad de notas.
+- [x] O3 Actividad única y visibilidad de notas.
 
 ## Parte 2 · Pantalla
 - [ ] O4 Cabecera y stepper informativo.
@@ -36,5 +36,11 @@ EF aplicó 20261212051009_UnifiedOrderLines en localhost:5433. Antes 17 + 2, des
 
 EF aplicó 20261212051847_ServiceQuoteVersions. IVA configurable en tarifas de revisión, 15 % inicial. Los 19 ejemplos sin importe recibieron línea de revisión (tarifa o $25) con Seed habilitado en TecnoSur. Cero pendientes sin importe. Docker, 25 pruebas de dominio y Playwright con Marco y Hernán. Se creó ST-1081 en la base local. Rechazo de envío vacío, aprobación pública de #1, modificación que invalida enlace previo y rechazo de #2. $113,00 + $16,95 − $20,00 = $109,95. Enlace /presupuesto#token, API con cabecera X-Quote-Token. Avisos automáticos quedan para O7.
 
+## O3 · reunir actividad y controlar la visibilidad de notas
+
+EF aplicó 20261212053040_ServiceNoteVisibility sin diferencias pendientes. POST /api/v1/service/orders/{id}/notes admite visibility Interna (predeterminada) o VisibleAlCliente. La vista pública solo muestra las visibles. Actividad reúne etapas, notas, versiones, recordatorios enviados por correo, movimientos, cobros y auditoría de claves. No se simulan mensajes de WhatsApp ni lecturas inexistentes. Se amplió el selector a artículos activos que no sean herramientas.
+
+Docker Compose publicó API y web. Playwright con Marco Vélez y Hernán Mendoza comprobó la lectura, el bloqueo de aprobación vacía y una sola cronología. En ST-1081 se verificaron visibilidad, aprobación pública de #3, reparación, consumo de un GEN-CHG-90W (8 → 7) y rechazo de repetición. PostgreSQL confirmó una salida ServiceUse. Subtotal $135,00, IVA $20,25, total $155,25, abono $20,00 y saldo $135,25. La orden de prueba queda en reparación. Capturas en Front/.angular/orden/Presupuesto-mvelez.png y Presupuesto-hmendoza.png a 1366 × 768. Compilación .NET, 25 pruebas de dominio y lint correctos. Pendientes para O5 y O10 las casillas del flujo definitivo y el recorrido hasta entrega. Para EF en Windows definir en la sesión tanto ConnectionStrings__Nexo como NEXO_DESIGN_CONNECTION con la misma conexión a localhost:5433.
+
 ## Retomar
-O3. Continuar la Parte 1.
+O4. Parte 1 publicada. Esperar revisión antes de la cabecera y el stepper.

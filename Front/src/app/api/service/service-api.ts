@@ -44,8 +44,8 @@ export class ServiceApi {
     return this.api.post<void>(`/service/orders/${id}/advance`, { status });
   }
 
-  addNote(id: string, text: string) {
-    return this.api.post<void>(`/service/orders/${id}/notes`, { text });
+  addNote(id: string, text: string, visibility: 'Interna' | 'VisibleAlCliente') {
+    return this.api.post<void>(`/service/orders/${id}/notes`, { text, visibility });
   }
 
   addPart(id: string, line: { productId?: string | null; quantity: number; description?: string; unitPrice?: number | null; labor?: boolean; step?: string; remove?: string }) {

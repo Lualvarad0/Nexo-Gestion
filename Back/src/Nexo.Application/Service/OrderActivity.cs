@@ -1,0 +1,79 @@
+using Microsoft.EntityFrameworkCore;
+using Nexo.Application.Common;
+using Nexo.Domain.Inventory;
+using Nexo.Domain.Service;
+
+namespace Nexo.Application.Service;
+
+public sealed record OrderEvent(DateTimeOffset At, string Kind, string Text, string By, bool Visible = false);
+
+internal static class OrderActivity
+{
+    public static async Task<OrderEvent[]> Read(IAppDbContext db, ServiceOrder o, Dictionary<Guid, string> names,
+        QuoteTotals totals, IReadOnlyList<PartDto> lines, CancellationToken ct)
+    {
+        var events = new List<OrderEvent>();
+        foreach (var change in o.StatusChanges)
+        {
+            var label = change.Status switch
+            {
+                ServiceOrderStatus.Received => "Recibido",
+                ServiceOrderStatus.Diagnosing => "En diagnóstico",
+                ServiceOrderStatus.PendingApproval => "Esperando aprobación",
+                ServiceOrderStatus.Repairing => "En reparación",
+                ServiceOrderStatus.ReadyForDelivery => "Listo para entregar",
+                _ => "Entregado"
+            };
+            events.Add(new(change.At, "Etapa", label, names.Name(change.ByUserId)));
+        }
+        foreach (var note in o.Notes)
+        {
+            var kind = note.Channel ?? (note.Text is "Recordatorio de retiro enviado por correo." or
+                "Recordatorio de aprobación enviado por correo." ? "Correo · enviado" : "Nota");
+            events.Add(new(note.At, kind, note.Text, names.Name(note.ByUserId), note.VisibleToCustomer));
+        }
+
+        foreach (var version in o.Versions())
+        {
+            events.Add(new(version.SentAt, "Presupuesto", $"Presupuesto #{version.Number} enviado", ""));
+            if (version.AnsweredAt is { } answer)
+                events.Add(new(answer, "Presupuesto", $"Presupuesto #{version.Number} · {version.State}", ""));
+        }
+
+        var movements = await (from m in db.StockMovements
+            join p in db.Products.IgnoreQueryFilters(["SoftDelete"]) on m.ProductId equals p.Id
+            where m.CompanyId == o.CompanyId && m.ServiceOrderId == o.Id
+            select new { m.At, m.Type, m.Quantity, m.ByUserId, p.Name, m.Reason }).ToListAsync(ct);
+        foreach (var move in movements)
+        {
+            var action = move.Type switch
+            {
+                MovementType.ServiceUse or MovementType.SupplyUse => "Se descontó del stock",
+                MovementType.Reserve => "Se reservó",
+                MovementType.ReleaseReservation => "Se liberó la reserva",
+                _ => move.Reason
+            };
+            events.Add(new(move.At, "Inventario", $"{action} · {move.Quantity:0.###} × {move.Name}",
+                move.ByUserId is { } by ? names.Name(by) : ""));
+        }
+        foreach (var legacy in o.Parts.Where(p => p.ImportedPart && p.ConfirmedAt.HasValue))
+        {
+            var name = lines.Single(x => x.Id == legacy.Id).Name;
+            events.Add(new(legacy.ConfirmedAt!.Value, "Inventario", $"Repuesto registrado · {legacy.Quantity:0.###} × {name ?? "Repuesto"}",
+                legacy.ConfirmedByUserId is { } actor ? names.Name(actor) : ""));
+        }
+        var key = o.Id.ToString();
+        var access = await db.AuditLogs.Where(a => a.CompanyId == o.CompanyId && a.EntityType == "ServiceOrder" &&
+            a.EntityId == key && a.Action == "service.secrets_viewed")
+            .Select(a => new { a.OccurredAt, a.UserName }).ToListAsync(ct);
+        events.AddRange(access.Select(a => new OrderEvent(a.OccurredAt, "Acceso", $"{a.UserName} vio la clave", "")));
+
+        static string Money(decimal amount) => "$" + amount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-EC"));
+        if (o.AdvancePaid > 0)
+            events.Add(new(o.ReceivedAt, "Cobro", $"Abono de {Money(o.AdvancePaid)} · {o.AdvanceMethod}", names.Name(o.ReceivedByUserId)));
+        if (o.DeliveredAt is { } at && totals.Paid > o.AdvancePaid)
+            events.Add(new(at, "Cobro", $"Pago de {Money(totals.Paid - o.AdvancePaid)} · {o.BoardPaymentMethod ?? "Caja"}",
+                o.DeliveredByUserId is { } who ? names.Name(who) : ""));
+        return events.OrderByDescending(x => x.At).ToArray();
+    }
+}

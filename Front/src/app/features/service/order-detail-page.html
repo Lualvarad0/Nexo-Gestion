@@ -177,18 +177,27 @@
       </section>
       <section class="card">
         <div class="card-hd">
-          <h3>Notas cronológicas</h3>
-          <span class="end small muted"><svg [lucideIcon]="icons.lock" class="size-3.5" aria-hidden="true"></svg>Las observaciones previas no se pueden borrar</span>
+          <h3>Actividad</h3>
+          <span class="end small muted">{{ o.activity.length }} {{ o.activity.length === 1 ? 'evento' : 'eventos' }}</span>
         </div>
         <div class="card-bd">
-          <ul class="timeline">
-            @for (n of o.notes; track $index) {
-              <li><div>{{ n.text }}</div><div class="when">{{ n.at | date: 'dd/MM/yyyy HH:mm' }} · {{ n.by }}</div></li>
-            } @empty {
-              <li><div class="muted">Aún no hay notas.</div></li>
+          <ul class="timeline order-activity">
+            @for (event of o.activity; track $index) {
+              <li>
+                <strong>{{ event.kind }}</strong>
+                @if (event.kind === 'Nota') { <small> · {{ event.visible ? 'Visible al cliente' : 'Interna' }}</small> }
+                <div class="whitespace-pre-wrap">{{ event.text }}</div>
+                <div class="when">{{ event.at | date:'dd/MM/yyyy HH:mm' }} @if (event.by) { · {{ event.by }} }</div>
+              </li>
             }
           </ul>
           @if (!closed() && canEdit()) {
+            <label class="field">Visibilidad de la nota
+              <select class="input mb-2" [(ngModel)]="visibility">
+                <option value="Interna">Interna</option>
+                <option value="VisibleAlCliente">Visible al cliente</option>
+              </select>
+            </label>
             <label class="sr-only" for="o-note">Nueva observación</label>
             <textarea id="o-note" class="input" placeholder="Agregar observación" [(ngModel)]="note"></textarea>
             <button class="btn btn-secondary mt-2" [disabled]="busy() || !note.trim()" (click)="addNote()">Agregar nota</button>
@@ -258,19 +267,7 @@
           }
         </div>
       </section>
-      <section class="service-form-card" data-tone="blue">
-          <header class="service-form-header">
-            <span class="service-form-icon"><svg [lucideIcon]="icons.clipboard" aria-hidden="true"></svg></span>
-            <h3>Registro de cambios de estado</h3>
-          </header>
-          <div class="service-form-body">
-          <ul class="timeline">
-            @for (s of statusLog(); track $index) {
-              <li><nx-status [look]="status[s.status]" /><div class="when mt-1">{{ s.at | date: 'dd/MM/yyyy HH:mm' }} · {{ s.by }}</div></li>
-            }
-          </ul>
-        </div>
-      </section>
+
     </div>
   </div>
 

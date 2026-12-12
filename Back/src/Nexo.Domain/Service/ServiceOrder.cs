@@ -164,11 +164,11 @@ public sealed partial class ServiceOrder : TenantEntity
         return Result.Success();
     }
 
-    public Result AddNote(string text, Guid by, DateTimeOffset now)
+    public Result AddNote(string text, Guid by, DateTimeOffset now, bool visible = false, string? channel = null)
     {
         if (IsClosed) return Closed();
         if (string.IsNullOrWhiteSpace(text)) return Error.Validation("service.note_required", "Escribe la observación.");
-        _notes.Add(new ServiceOrderNote(CompanyId, text.Trim(), now, by));
+        _notes.Add(new ServiceOrderNote(CompanyId, text.Trim(), now, by, visible, channel));
         return Result.Success();
     }
 
@@ -232,8 +232,13 @@ public sealed class ServiceOrderNote : Entity, ITenantEntity
 {
     private ServiceOrderNote() { }
 
-    internal ServiceOrderNote(Guid companyId, string text, DateTimeOffset at, Guid by)
+    public bool VisibleToCustomer { get; private set; }
+    public string? Channel { get; private set; }
+
+    internal ServiceOrderNote(Guid companyId, string text, DateTimeOffset at, Guid by, bool visible = false, string? channel = null)
     {
+        VisibleToCustomer = visible;
+        Channel = channel;
         CompanyId = companyId;
         Text = text;
         At = at;

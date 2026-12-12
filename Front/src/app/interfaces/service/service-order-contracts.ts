@@ -58,6 +58,7 @@ export interface QuoteVersion {
   lines: { description: string; quantity: number; unitPrice: number; amount: number; labor: boolean }[];
 }
 export interface ServiceOrderDetail {
+  activity: { at: string; kind: string; text: string; by: string; visible: boolean }[];
   totals: QuoteTotals;
   quoteState: string;
   quoteToken: string | null;

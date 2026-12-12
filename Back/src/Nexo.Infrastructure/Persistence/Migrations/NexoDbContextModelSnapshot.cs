@@ -4545,6 +4545,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("by_user_id");
 
+                    b.Property<string>("Channel")
+                        .HasColumnType("text")
+                        .HasColumnName("channel");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -4558,6 +4562,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("text");
+
+                    b.Property<bool>("VisibleToCustomer")
+                        .HasColumnType("boolean")
+                        .HasColumnName("visible_to_customer");
 
                     b.HasKey("Id")
                         .HasName("pk_service_order_notes");

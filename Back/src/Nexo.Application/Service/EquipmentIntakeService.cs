@@ -374,10 +374,11 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
             join o in system.ServiceOrders.AsNoTracking() on r.OrderId equals o.Id
             join c in system.Companies.AsNoTracking() on r.CompanyId equals c.Id
             where r.TrackingToken == token && c.Status == CompanyStatus.Active
-            select new PublicIntakeStatus(o.Number, o.Status, o.StateSince, r.EstimatedDelivery)).SingleOrDefaultAsync(ct);
+            select new PublicIntakeStatus(o.Number, o.Status, o.StateSince, r.EstimatedDelivery,
+                o.Notes.Where(n => n.VisibleToCustomer).OrderBy(n => n.At).Select(n => n.Text).ToArray())).SingleOrDefaultAsync(ct);
         if (status is null) return Missing;
         return status;
     }
 }
-public sealed record PublicIntakeStatus(int Number, ServiceOrderStatus Status, DateTimeOffset Updated, DateOnly Delivery);
+public sealed record PublicIntakeStatus(int Number, ServiceOrderStatus Status, DateTimeOffset Updated, DateOnly Delivery, string[] Notes);
 

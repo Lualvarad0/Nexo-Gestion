@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { CurrencyPipe } from '@angular/common';
 import type { QuoteVersion } from '../../interfaces/service/service-order-contracts';
 
-interface CustomerQuote { company: string; code: string; quote: QuoteVersion }
+interface CustomerQuote { company: string; code: string; quote: QuoteVersion; notes: string[] }
 
 @Component({
   selector: 'nx-public-quote',
@@ -15,6 +15,7 @@ interface CustomerQuote { company: string; code: string; quote: QuoteVersion }
         <p class="muted">{{ view.company }} · {{ view.code }}</p>
         <h1 class="text-xl font-semibold">Presupuesto #{{ q.number }}</h1>
         <p>{{ q.proposal }}</p>
+        @for (note of view.notes; track $index) { <p class="my-2">{{ note }}</p> }
         @for (line of q.lines; track $index) {
           <p class="flex justify-between gap-3 py-2"><span>{{ line.quantity }} × {{ line.description }}</span><strong>{{ line.amount | currency:'USD':'symbol':'1.2-2' }}</strong></p>
         }

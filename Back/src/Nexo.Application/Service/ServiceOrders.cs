@@ -1,4 +1,5 @@
 using Nexo.Domain.Inventory;
+using Nexo.Domain.Catalog;
 using Nexo.Domain.Purchasing;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,7 @@ public sealed record ServiceOrderDetail(
     DeliveryPayment? Payment, string? DeliveryNote, IReadOnlyList<NoteDto> Notes, IReadOnlyList<StatusChangeDto> StatusChanges,
     IReadOnlyList<PartDto> Parts, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<RequirementDto> Requirements,
     decimal? EstimatedCost, decimal AdvancePaid, string? AdvanceMethod, string? Observations, decimal ServiceValue, decimal Balance, decimal? ReviewFee, bool CanEditLines,
-    QuoteTotals Totals, string QuoteState, QuoteVersion[] Versions, Guid? QuoteToken);
+    QuoteTotals Totals, string QuoteState, QuoteVersion[] Versions, Guid? QuoteToken, OrderEvent[] Activity);
 
 public sealed record ListServiceOrdersQuery(string? Search, ServiceOrderStatus? Status, Guid? TechnicianId, bool Mine, string? Serial);
 
@@ -66,7 +67,9 @@ public sealed record AdvanceServiceOrderCommand(ServiceOrderStatus Status)
     public Guid OrderId { get; init; }
 }
 
-public sealed record AddServiceNoteCommand(string Text)
+public enum NoteVisibility { Interna, VisibleAlCliente }
+
+public sealed record AddServiceNoteCommand(string Text, NoteVisibility Visibility = NoteVisibility.Interna)
 {
     public Guid OrderId { get; init; }
 }
@@ -114,7 +117,7 @@ internal sealed class SendServicePickupReminderHandler(IAppDbContext db, ITenant
         {
             return Error.Conflict("service.reminder_failed", "No pudimos enviar el recordatorio por correo.");
         }
-        var note = order.AddNote("Recordatorio de retiro enviado por correo.", actor, clock.GetUtcNow());
+        var note = order.AddNote("Recordatorio de retiro enviado por correo.", actor, clock.GetUtcNow(), channel: "Correo · enviado");
         return await ServiceShared.SaveAsync(db, note, ct);
     }
 }
@@ -262,7 +265,11 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
         var productIds = o.Parts.Select(p => p.ProductId).ToList();
         var products = await db.Products.IgnoreQueryFilters(["SoftDelete"]).Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, p => (p.Code, p.Name), ct);
-        var levels = await db.StockLevels.Where(l => productIds.Contains(l.ProductId)).ToListAsync(ct);
+        var levels = await (from level in db.StockLevels
+            join location in db.Locations on level.LocationId equals location.Id
+            where productIds.Contains(level.ProductId) && location.IsActive &&
+                (location.Type != Nexo.Domain.Platform.LocationType.TechnicianKit || db.OrderMaterials.Any(m => m.ServiceOrderId == o.Id && m.LocationId == location.Id))
+            select level).ToListAsync(ct);
         var reservations = await db.StockReservations.Where(r => r.ServiceOrderId == o.Id && r.Status == ReservationStatus.Active).ToListAsync(ct);
         var arrivals = await db.PurchaseOrders.Where(p => p.Status == PurchaseOrderStatus.Sent || p.Status == PurchaseOrderStatus.PartiallyReceived)
             .SelectMany(p => p.Lines.Where(l => productIds.Contains(l.ProductId) && l.Received < l.Quantity),
@@ -285,6 +292,7 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
         var names = await ServiceShared.NamesAsync(users, people, ct);
         PersonRef Ref(Guid id) => new(id, names.Name(id));
 
+        var lines = o.Parts.OrderBy(p => p.Id).Select(Line).ToArray();
         var versions = o.Versions();
         var totals = o.CalculateQuote(versions.LastOrDefault()?.Totals.Rate ?? await ServiceShared.Rate(db, o, ct));
         var canEdit = !o.IsClosed && access.CanUseMaterials && (access.CanUseAnyOrder || o.TechnicianUserId == access.UserId);
@@ -295,11 +303,12 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
             o.Payment, o.DeliveryNote,
             [.. o.Notes.OrderBy(n => n.At).Select(n => new NoteDto(n.Text, n.At, names.Name(n.ByUserId)))],
             [.. o.StatusChanges.OrderBy(s => s.At).Select(s => new StatusChangeDto(s.Status, s.At, names.Name(s.ByUserId)))],
-            [.. o.Parts.OrderBy(p => p.Id).Select(Line)],
+            lines,
             [.. o.Attachments.OrderBy(a => a.At).Select(a => new AttachmentDto(a.Id, a.FileName, a.At, names.Name(a.ByUserId)))],
             [.. requirements.Select(r => new RequirementDto(r.Key, r.Title, r.Description, o.Checks.Any(c => c.Key == r.Key)))],
             o.EstimatedCost, o.AdvancePaid, o.AdvanceMethod, o.Observations, totals.Total, totals.Balance, o.ReviewFee, canEdit,
-            totals, o.QuoteState ?? "Borrador", versions, canEdit && o.QuoteState == "Enviado" ? o.QuoteToken : null);
+            totals, o.QuoteState ?? "Borrador", versions, canEdit && o.QuoteState == "Enviado" ? o.QuoteToken : null,
+            await OrderActivity.Read(db, o, names, totals, lines, ct));
     }
 }
 
@@ -307,7 +316,6 @@ internal sealed class ServiceFormOptionsHandler(IAppDbContext db, ITenantContext
     : IHandler<ServiceFormOptionsQuery, ServiceFormOptions>
 {
     private static readonly CompanyRole[] TechnicianRoles = [CompanyRole.Technician, CompanyRole.Supervisor];
-    private static readonly string[] PartCategories = ["Repuestos", "Refrigerantes"];
 
     public async Task<Result<ServiceFormOptions>> Handle(ServiceFormOptionsQuery q, CancellationToken ct)
     {
@@ -317,7 +325,8 @@ internal sealed class ServiceFormOptionsHandler(IAppDbContext db, ITenantContext
             .Select(m => m.UserId).ToListAsync(ct);
         var techs = (await users.GetAsync(techIds, ct)).Values.OrderBy(u => u.FullName).Select(u => new PersonRef(u.Id, u.FullName));
         var customers = await db.Customers.Where(c => c.Segment != CustomerSegment.Inactive).OrderBy(c => c.Name).ToListAsync(ct);
-        var parts = await db.Products.Where(p => PartCategories.Contains(p.Category)).OrderBy(p => p.Name)
+        var parts = await db.Products.Where(p => p.IsActive && p.Kind != ItemKind.Tool)
+            .OrderBy(p => p.Kind == ItemKind.SaleProduct ? 1 : 0).ThenBy(p => p.Name)
             .Select(p => new PartOption(p.Id, p.Code, p.Name, p.Category)).ToListAsync(ct);
         var requirements = await db.DeliveryRequirements.OrderBy(r => r.SortOrder)
             .Select(r => new RequirementDto(r.Key, r.Title, r.Description, false)).ToListAsync(ct);
@@ -442,8 +451,11 @@ internal sealed class AdvanceServiceOrderHandler(IAppDbContext db, ICurrentUser 
 
 internal sealed class AddServiceNoteValidator : AbstractValidator<AddServiceNoteCommand>
 {
-    public AddServiceNoteValidator() =>
+    public AddServiceNoteValidator()
+    {
+        RuleFor(x => x.Visibility).IsInEnum();
         RuleFor(x => x.Text).NotEmpty().WithMessage("Escribe la observación.").MaximumLength(2000);
+    }
 }
 
 internal sealed class AddServiceNoteHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock) : IHandler<AddServiceNoteCommand, Done>
@@ -452,7 +464,7 @@ internal sealed class AddServiceNoteHandler(IAppDbContext db, ICurrentUser user,
     {
         var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
         if (order.IsFailure) return order.Error!;
-        return await ServiceShared.SaveAsync(db, order.Value.AddNote(c.Text, user.UserId!.Value, clock.GetUtcNow()), ct);
+        return await ServiceShared.SaveAsync(db, order.Value.AddNote(c.Text, user.UserId!.Value, clock.GetUtcNow(), c.Visibility == NoteVisibility.VisibleAlCliente), ct);
     }
 }
 
@@ -485,9 +497,9 @@ internal sealed class AddServicePartHandler(IAppDbContext db, Inventory.Inventor
         {
             var product = c.ProductId.HasValue ? await db.Products.FirstOrDefaultAsync(p => p.Id == c.ProductId, ct) : null;
             var name = string.IsNullOrWhiteSpace(c.Description) ? product?.Name : c.Description.Trim();
-            var price = c.UnitPrice ?? product?.CashPrice ?? 0;
+            var price = product is { IsBillable: false } ? 0 : c.UnitPrice ?? product?.CashPrice ?? 0;
             if (name?.Length is not (>= 1 and <= 240) || c.Quantity is <= 0 or > 999999 || price is < 0 or > 999999 ||
-                c.ProductId.HasValue && (product is null || c.Labor) || decimal.Round(c.Quantity, 3) != c.Quantity ||
+                c.ProductId.HasValue && (product is null || !product.IsActive || product.Kind == ItemKind.Tool || c.Labor) || decimal.Round(c.Quantity, 3) != c.Quantity ||
                 product is { AllowsDecimals: false } && decimal.Truncate(c.Quantity) != c.Quantity)
                 return Error.Validation("order.line", "Revisa el producto, la descripción, la cantidad y el precio.");
             o.AddBudgetLine(OrderMaterial.BudgetLine(o.CompanyId, o.Id, c.Labor, name, c.Quantity, price, c.ProductId));

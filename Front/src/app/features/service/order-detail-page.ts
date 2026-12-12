@@ -13,7 +13,7 @@ import type { DeliveryPayment, ServiceOrderDetail } from '../../interfaces/servi
 import { ICONS } from '../../shared/icons';
 import { NEXT_STEP_LABEL, PAYMENT_LABEL, SERVICE_FLOW, SERVICE_STATUS } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
-import { LoadError, Loading, PageHeader, StatusBadge, Steps, Toaster } from '../../shared/ui';
+import { LoadError, Loading, PageHeader, Steps, Toaster } from '../../shared/ui';
 import { ServiceTicket } from './service-ticket';
 import { PickupReminderPreview, pickupReminderPresets, renderPickupReminder } from './pickup-reminder';
 import { SettingsApi } from '../../api/settings';
@@ -23,7 +23,7 @@ const DAY = 86_400_000;
 
 @Component({
   selector: 'nx-order-detail-page',
-  imports: [PageHeader, StatusBadge, Steps, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe, ServiceTicket, PickupReminderPreview],
+  imports: [PageHeader, Steps, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe, ServiceTicket, PickupReminderPreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
   styleUrls: ['./service-form.css', './order-budget.css'],
@@ -67,6 +67,9 @@ export class OrderDetailPage {
   constructor() {
     const sidebar = inject(SidebarData);
     effect(() => {
+      if (this.secrets.hasValue()) untracked(() => this.order.reload());
+    });
+    effect(() => {
       if (!this.order.hasValue()) return;
       const item = this.order.value();
       const route = '/app/servicio/ordenes/' + this.id();
@@ -105,7 +108,7 @@ export class OrderDetailPage {
     const end = o.deliveredAt ? new Date(o.deliveredAt).getTime() : Date.now();
     return Math.max(0, Math.round((end - new Date(o.receivedAt).getTime()) / DAY));
   });
-  protected readonly statusLog = computed(() => [...(this.order.value()?.statusChanges ?? [])].reverse());
+  protected visibility: 'Interna' | 'VisibleAlCliente' = 'Interna';
 
   /** Borrador editable del diagnóstico; se reinicia cuando llega una versión nueva de la orden. */
   protected readonly work = linkedSignal(() => {
@@ -147,7 +150,10 @@ export class OrderDetailPage {
 
   protected async addNote(): Promise<void> {
     if (!this.note.trim()) return;
-    if (await this.act(() => this.api.addNote(this.order.value()!.id, this.note), 'Nota agregada.')) this.note = '';
+    if (await this.act(() => this.api.addNote(this.order.value()!.id, this.note, this.visibility), 'Nota agregada.')) {
+      this.note = '';
+      this.visibility = 'Interna';
+    }
   }
 
   protected async addPart(): Promise<void> {

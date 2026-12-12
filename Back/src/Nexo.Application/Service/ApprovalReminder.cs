@@ -41,7 +41,7 @@ internal sealed class SendApprovalReminderHandler(IAppDbContext db, ITenantConte
             return Error.Conflict("service.reminder_failed", "No pudimos enviar el recordatorio por correo.");
         }
         return await ServiceShared.SaveAsync(db, order.AddNote("Recordatorio de aprobación enviado por correo.", actor,
-            clock.GetUtcNow()), ct);
+            clock.GetUtcNow(), channel: "Correo · enviado"), ct);
     }
 }
 

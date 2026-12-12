@@ -157,7 +157,8 @@ public static class EquipmentIntakeEndpoints
         return Results.Content($"""
             <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
             <title>Seguimiento · Nexo Gestión</title></head><body><main><h1>Orden {ServiceOrder.FormatCode(order.Number)}</h1>
-            <p>Estado: <strong>{WebUtility.HtmlEncode(status)}</strong></p><p>Entrega estimada: {order.Delivery:dd/MM/yyyy}</p></main></body></html>
+            <p>Estado: <strong>{WebUtility.HtmlEncode(status)}</strong></p><p>Entrega estimada: {order.Delivery:dd/MM/yyyy}</p>
+            {string.Concat(order.Notes.Select(note => $"<p>{WebUtility.HtmlEncode(note)}</p>"))}</main></body></html>
             """, "text/html; charset=utf-8");
     }
 
