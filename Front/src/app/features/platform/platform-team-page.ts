@@ -1,4 +1,4 @@
-﻿import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -55,7 +55,7 @@ type TeamAction = 'invite' | 'status' | 'assignment' | 'permissions';
     @if (!embedded()) { <a routerLink="/plataforma/empresas" class="btn btn-sm btn-ghost mb-2"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Empresas</a> }
     @if (team.hasValue()) {
       @let data = team.value();
-      <nx-page-header title="Equipo y permisos" [subtitle]="data.company.name" [icon]="icons.users">
+      <nx-page-header [title]="embedded() ? 'Usuarios y accesos' : 'Equipo y permisos'" [subtitle]="data.company.name" [icon]="icons.users">
         <nx-company-logo [initials]="data.company.logoInitials" [background]="data.company.logoBackground" />
         <button class="btn btn-secondary" [disabled]="data.company.status !== 'Active'" (click)="openAction('invite')"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Invitar persona</button>
       </nx-page-header>
@@ -64,21 +64,29 @@ type TeamAction = 'invite' | 'status' | 'assignment' | 'permissions';
         <article data-tone="amber"><strong>{{ data.invitations.length }}</strong> Invitaciones pendientes</article>
         <article data-tone="red"><strong>{{ data.members.length - activeCount() }}</strong> Accesos retirados</article>
       </section>
+      @if (!embedded()) {
       <section class="card access-card mb-4" aria-label="Administración de la empresa">
         <header class="card-hd"><span class="access-icon" data-tone="blue"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span><h2>Administración de la empresa</h2></header>
         <div class="card-bd member-actions">
           <button class="btn btn-secondary" [disabled]="data.company.status === 'Archived'" (click)="openModules(data.modules)"><svg [lucideIcon]="icons.grid" aria-hidden="true"></svg>Configurar módulos</button>
         </div>
       </section>
+      }
       <section class="card access-card">
         <header class="card-hd"><span class="access-icon" data-tone="blue"><svg [lucideIcon]="icons.shield" aria-hidden="true"></svg></span>
-          <h2>Personas de la empresa</h2>
+          <h2>Personas de la empresa · {{ filtered().length }}</h2>
+          <a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', company()]" [queryParams]="{ seccion: 'invitaciones' }">Invitaciones</a>
         </header>
         <div class="card-bd">
+          <label class="field"><span>Estado del acceso</span>
+            <select class="input" [ngModel]="accessFilter()" (ngModelChange)="accessFilter.set($event)">
+              <option value="">Todos</option><option value="Active">Activos</option><option value="Inactive">Retirados</option>
+            </select>
+          </label>
           <label class="field"><span>Buscar personas</span><input class="input" type="search" placeholder="Nombre, correo o rol" [ngModel]="query()" (ngModelChange)="query.set($event)" /></label>
           @if (data.company.status !== 'Active') { <p class="text-err">La empresa debe estar activa para cambiar roles.</p> }
         </div>
-        <div class="member-grid">
+        <div class="member-grid" [class.rows]="embedded()">
         @for (member of filtered(); track member.userId) {
           <article class="access-member">
             <span class="access-avatar" aria-hidden="true">{{ initials(member.fullName) }}</span>
@@ -247,6 +255,10 @@ type TeamAction = 'invite' | 'status' | 'assignment' | 'permissions';
     .access-exceptions { display: grid; gap: 6px; }
     .access-exceptions label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, 40%); align-items: center; gap: 8px; padding: 6px 9px; border: 1px solid var(--color-line); border-radius: 8px; }
     .access-exceptions small { display: block; color: var(--color-ink-2); }
+    .member-grid.rows { grid-template-columns: minmax(0,1fr); }
+    .rows .access-person { overflow-wrap:anywhere; }
+    .rows .member-actions { flex-wrap:wrap; }
+    .access-card .card-hd { flex-wrap:wrap; }
     .member-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 345px), 1fr)); gap: 12px; padding: 0 16px 16px; }
     .member-grid .access-member { flex-wrap: wrap; align-content: start; border: 1px solid var(--color-line); border-radius: 12px; }
     .member-grid .member-actions { flex-basis: 100%; border-top: 1px solid var(--color-line); padding-top: 10px; }
@@ -276,6 +288,8 @@ export class PlatformTeamPage {
   private readonly toast = inject(Toaster);
   readonly company = input.required<string>();
   readonly embedded = input(false);
+  readonly changed = output();
+  protected readonly accessFilter = signal('');
   protected readonly icons = ICONS;
   protected readonly team = rxResource({ params: this.company, stream: ({ params }) =>
     this.api.get<TeamAccess>('/platform/companies/' + params + '/team'),
@@ -289,6 +303,7 @@ export class PlatformTeamPage {
     const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
     const query = normalize(this.query().trim());
     return (this.team.value()?.members ?? []).filter(member =>
+      (!this.accessFilter() || member.status === this.accessFilter()) &&
       normalize([member.fullName, member.email, member.roleName, member.jobTitle].join(' ')).includes(query));
   });
   protected readonly action = signal<TeamAction | null>(null);
@@ -359,6 +374,7 @@ export class PlatformTeamPage {
       }));
       this.moduleConfig.set(null);
       this.team.reload();
+      this.changed.emit();
       this.toast.show('Módulos de la empresa actualizados.');
     } catch (error) {
       this.error.set(apiMessage(error));
@@ -431,6 +447,7 @@ export class PlatformTeamPage {
       }
       this.closeAction();
       this.team.reload();
+      this.changed.emit();
       this.toast.show(kind === 'invite' ? 'Invitación enviada.' :
         kind === 'permissions' ? 'Excepciones guardadas.' :
         kind === 'assignment' ? 'Asignación actualizada.' : 'Acceso actualizado.');
@@ -452,6 +469,7 @@ export class PlatformTeamPage {
       }));
       this.editing.set(null);
       this.team.reload();
+      this.changed.emit();
       this.toast.show('Rol operativo actualizado.');
     } catch (error) {
       this.error.set(apiMessage(error));

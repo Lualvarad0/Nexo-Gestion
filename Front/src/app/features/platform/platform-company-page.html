@@ -57,7 +57,7 @@
     </nav>
     <div class="detail-pane">
       @switch (section()) {
-        @case ('usuarios') { <nx-platform-team [company]="company()" [embedded]="true" /> }
+        @case ('usuarios') { <nx-platform-team (changed)="data.reload()" [company]="company()" [embedded]="true" /> }
         @case ('modulos') { <nx-platform-team [company]="company()" [embedded]="true" /> }
         @case ('invitaciones') { <nx-invitations-page [empresa]="company()" [embedded]="true" /> }
         @case ('historial') { <nx-audit-page [empresa]="company()" [nombre]="workspace.name" [embedded]="true" /> }

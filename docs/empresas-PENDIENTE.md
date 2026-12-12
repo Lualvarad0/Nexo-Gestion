@@ -14,7 +14,7 @@
 
 ## Parte 3 · Secciones y zona de riesgo
 
-- [ ] E7 · Usuarios y accesos.
+- [x] E7 · Usuarios y accesos.
 - [ ] E8 · Módulos, plan y facturación.
 - [ ] E9 · Datos, configuración técnica e historial.
 - [ ] E10 · Zona de riesgo y verificación final.
@@ -72,3 +72,7 @@
 - EF aplicó 20261212042602_CompanySupportAccessModes desde Windows por localhost:5433. La lista de migraciones quedó aplicada y no hay diferencias pendientes en el modelo. Front y back compilaron, Docker Compose publicó ambos servicios y Angular pasó lint.
 - Playwright verificó con la API real el motivo, ambos modos en solo lectura, el rechazo de escrituras con 403, el aislamiento de la sesión de plataforma, el camino con edición hasta la validación de datos, el aviso en Mailpit y la auditoría de entrada y salida. También verificó el acceso rápido a restablecimiento de contraseña con la empresa preseleccionada.
 - Capturas de la ficha de TecnoSur junto a la maqueta en Front/.angular/empresas/ficha-comparativa-1366x768.png y ficha-comparativa-390x844.png. Se conserva el layout de plataforma. Los datos de ejemplo de la maqueta difieren de los del entorno local y el próximo cobro queda sin programar hasta disponer de una fuente de facturación.
+
+## E7 · usuarios y accesos
+
+Filtro de estado, búsqueda y acciones auditadas del equipo. TecnoSur mostró 16 accesos activos y uno retirado. Docker Compose y Playwright en localhost:8080 con API real. Sin cambios de esquema.
