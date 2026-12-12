@@ -58,8 +58,9 @@
     <div class="detail-pane">
       @switch (section()) {
         @case ('usuarios') { <nx-platform-team (changed)="data.reload()" [company]="company()" [embedded]="true" /> }
-        @case ('modulos') { <nx-platform-team [company]="company()" [embedded]="true" /> }
-        @case ('invitaciones') { <nx-invitations-page [empresa]="company()" [embedded]="true" /> }
+        @case ('plan') { <nx-companies-page mode="plan" [companyScope]="company()" (changed)="data.reload()" /> }
+        @case ('modulos') { <nx-platform-team [modulesOnly]="true" [company]="company()" [embedded]="true" /> }
+        @case ('invitaciones') { <nx-invitations-page (changed)="data.reload()" [empresa]="company()" [embedded]="true" /> }
         @case ('historial') { <nx-audit-page [empresa]="company()" [nombre]="workspace.name" [embedded]="true" /> }
         @case ('resumen') {
           <nx-company-control-summary [name]="workspace.name" [active]="workspace.status === 'Active'"

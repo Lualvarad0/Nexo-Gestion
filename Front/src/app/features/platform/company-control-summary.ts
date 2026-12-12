@@ -12,7 +12,7 @@ const groups = [
     ['transfer', 'Transferir propiedad'], ['password', 'Restablecer contraseña de un usuario'],
   ] },
   { name: 'Plan y cobros', hint: 'Plan y límites contratados', icon: ICONS.package, tone: 'green', actions: [
-    ['tecnica', 'Cambiar plan'], ['invitaciones', 'Ajustar límite de usuarios'],
+    ['plan', 'Cambiar plan'], ['invitaciones', 'Ajustar límite de usuarios'],
     ['discount', 'Dar días gratis o descuento'], ['payments', 'Ver facturas y pagos'],
   ] },
   { name: 'Módulos', hint: 'Funciones del espacio', icon: ICONS.box, tone: 'cyan', actions: [
@@ -66,7 +66,7 @@ export class CompanyControlSummary {
 
   protected available(id: string): boolean {
     return (['support', 'owner'].includes(id) && this.active()) ||
-      ['usuarios', 'invitaciones', 'tecnica', 'modulos', 'suspend', 'archive', 'password'].includes(id);
+      ['usuarios', 'invitaciones', 'tecnica', 'plan', 'modulos', 'suspend', 'archive', 'password'].includes(id);
   }
 
   protected select(id: string): void {

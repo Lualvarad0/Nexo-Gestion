@@ -15,7 +15,7 @@
 ## Parte 3 · Secciones y zona de riesgo
 
 - [x] E7 · Usuarios y accesos.
-- [ ] E8 · Módulos, plan y facturación.
+- [x] E8 · Módulos, plan y facturación.
 - [ ] E9 · Datos, configuración técnica e historial.
 - [ ] E10 · Zona de riesgo y verificación final.
 
@@ -76,3 +76,7 @@
 ## E7 · usuarios y accesos
 
 Filtro de estado, búsqueda y acciones auditadas del equipo. TecnoSur mostró 16 accesos activos y uno retirado. Docker Compose y Playwright en localhost:8080 con API real. Sin cambios de esquema.
+
+## E8 · módulos y plan de la empresa
+
+Módulos y plan separados, con acceso a edición y cupos. Facturación pendiente del proveedor de pagos. Docker Compose y Playwright en localhost:8080 con API real. Sin cambios de esquema.

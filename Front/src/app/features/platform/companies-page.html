@@ -185,6 +185,23 @@
     } @else if (total()) {
       <div class="company-grid">
         @for (c of visible(); track c.id) {
+          @if (mode() === 'plan') {
+            <article class="company-card plan-info">
+              <header class="company-heading"><h2>Plan y facturación</h2></header>
+              <dl class="company-details">
+                <div><dt>Plan actual</dt><dd>{{ planLabel[c.plan] }}</dd></div>
+                <div><dt>Asignado el</dt><dd>{{ (c.planAssignedAt | date:'dd/MM/yyyy') ?? 'Sin registro' }}</dd></div>
+                <div><dt>Usuarios activos</dt><dd>{{ c.users }} de {{ c.userLimit ?? '∞' }}</dd></div>
+                <div><dt>Invitaciones vigentes</dt><dd>{{ c.pendingInvitations }}</dd></div>
+              </dl>
+              <footer class="company-actions">
+                <button class="btn btn-primary" (click)="open('edit', c)">Cambiar plan</button>
+                <a class="btn btn-secondary" [routerLink]="['/plataforma/empresas', c.id]" [queryParams]="{ seccion: 'invitaciones' }">Ajustar límite</a>
+              </footer>
+              <h3>Facturación</h3>
+              <p class="sub">No hay un servicio de facturación conectado para consultar cobros, facturas o pagos.</p>
+            </article>
+          } @else {
           <article class="company-card">
             <header class="company-heading">
               <span class="pt-ico company-icon"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span>
@@ -225,6 +242,7 @@
               <button class="btn btn-sm btn-ghost" (click)="open('edit', c)">Editar</button>
             </footer>
           </article>
+          }
         }
       </div>
       @if (total() > pageSize) {

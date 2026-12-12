@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -139,10 +139,10 @@ type InvitationFilter = CompanyItem['invitation'] | '';
                   <p class="small text-err">La empresa alcanzó su límite de invitaciones.</p>
                 }
                 <label class="field"><span>Límite de personas</span>
-                  <input class="input" type="number" min="1" max="100000" step="1" placeholder="Sin límite"
+                  <input class="input" type="number" min="1" max="100000" step="1" placeholder="Cupo del plan"
                     [ngModel]="quotaLimit()" (ngModelChange)="quotaLimit.set($event)" />
                 </label>
-                <p class="small muted">Incluye las personas activas y las invitaciones vigentes. Deja el campo vacío para quitar el límite.</p>
+                <p class="small muted">Incluye las personas activas y las invitaciones vigentes. Deja el campo vacío para recuperar el cupo del plan.</p>
                 @if (quotaError()) { <p class="small text-err" role="alert">{{ quotaError() }}</p> }
                 <button type="button" class="btn btn-sm btn-secondary" [disabled]="quotaBusy() || quotaLimit() === (c.userLimit ?? null)" (click)="saveQuota(c)">Guardar límite</button>
                 <a class="btn btn-sm btn-ghost" [routerLink]="['/plataforma/empresas', c.id, 'equipo']">Ver equipo</a>
@@ -228,6 +228,7 @@ export class InvitationsPage {
 
   readonly empresa = input<string>();
   readonly embedded = input(false);
+  readonly changed = output();
   protected readonly companies = rxResource({ params: () => ({ id: this.embedded() ? this.empresa() : undefined }),
     stream: ({ params }) => params.id ? this.api.company(params.id).pipe(map(company => [company])) : this.api.companies() });
   protected readonly search = signal('');
@@ -304,6 +305,7 @@ export class InvitationsPage {
       await firstValueFrom(this.api.setInvitationQuota(company.id, limit));
       this.toaster.show('Límite de la empresa actualizado.');
       this.companies.reload();
+      this.changed.emit();
     } catch (e) {
       if (this.selected()?.id === company.id) this.quotaError.set((e as ApiError).message);
     } finally {
@@ -320,6 +322,7 @@ export class InvitationsPage {
       this.history.reload();
       this.toaster.show(`Invitación enviada a ${this.form().email}.`);
       this.companies.reload();
+      this.changed.emit();
     } catch (e) {
       const error = e as ApiError;
       this.error.set([error.message, ...Object.values(error.errors ?? {}).flat()].join(' '));
@@ -336,6 +339,7 @@ export class InvitationsPage {
       this.confirmRevoke.set(false);
       this.toaster.show('Invitación revocada.');
       this.companies.reload();
+      this.changed.emit();
     } catch (e) {
       this.toaster.show((e as ApiError).message, 'err');
     } finally {

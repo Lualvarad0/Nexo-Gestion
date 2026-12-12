@@ -55,6 +55,19 @@ type TeamAction = 'invite' | 'status' | 'assignment' | 'permissions';
     @if (!embedded()) { <a routerLink="/plataforma/empresas" class="btn btn-sm btn-ghost mb-2"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Empresas</a> }
     @if (team.hasValue()) {
       @let data = team.value();
+      @if (modulesOnly()) {
+        <section class="card module-list">
+          <header class="card-hd"><h2>Módulos y funciones</h2>
+            <button class="btn btn-secondary" [disabled]="data.company.status === 'Archived'" (click)="openModules(data.modules)">Configurar módulos</button>
+          </header>
+          @for (item of data.modules; track item.module) {
+            <article class="access-member">
+              <div class="access-person"><strong>{{ item.label }}</strong><small>{{ item.description }}</small></div>
+              <span class="access-role" [attr.data-tone]="item.enabled ? 'green' : 'amber'">{{ item.core ? 'Esencial' : item.enabled ? 'Activo' : 'Desactivado' }}</span>
+            </article>
+          }
+        </section>
+      } @else {
       <nx-page-header [title]="embedded() ? 'Usuarios y accesos' : 'Equipo y permisos'" [subtitle]="data.company.name" [icon]="icons.users">
         <nx-company-logo [initials]="data.company.logoInitials" [background]="data.company.logoBackground" />
         <button class="btn btn-secondary" [disabled]="data.company.status !== 'Active'" (click)="openAction('invite')"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Invitar persona</button>
@@ -125,6 +138,7 @@ type TeamAction = 'invite' | 'status' | 'assignment' | 'permissions';
             </article>
           }
         </section>
+      }
       }
     } @else if (team.error()) {
       <nx-load-error message="No pudimos cargar los roles de la empresa."><button class="btn btn-secondary" (click)="team.reload()">Reintentar</button></nx-load-error>
@@ -288,6 +302,7 @@ export class PlatformTeamPage {
   private readonly toast = inject(Toaster);
   readonly company = input.required<string>();
   readonly embedded = input(false);
+  readonly modulesOnly = input(false);
   readonly changed = output();
   protected readonly accessFilter = signal('');
   protected readonly icons = ICONS;

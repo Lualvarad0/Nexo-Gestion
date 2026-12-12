@@ -55,6 +55,7 @@ export class CompaniesPage {
     { value: 'Suspended', label: 'Suspendidas' },
   ];
   readonly companyScope = input<string>();
+  readonly mode = input<'plan' | 'tecnica' | 'riesgo'>('tecnica');
   readonly changed = output();
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly activityLabels = BUSINESS_ACTIVITIES;
