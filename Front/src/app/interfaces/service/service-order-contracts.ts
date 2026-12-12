@@ -70,6 +70,10 @@ export interface ServiceOrderDetail {
   method: string | null;
   receivedAmount: number | null;
   hasSignature: boolean;
+  customerSince: string;
+  previous: { id: string; code: string; receivedAt: string; paymentState: string }[];
+  photos: { id: string; label: string }[];
+  hasSecret: boolean;
   activity: { at: string; kind: string; text: string; by: string; visible: boolean }[];
   totals: QuoteTotals;
   quoteState: string;

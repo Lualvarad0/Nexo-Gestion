@@ -91,6 +91,9 @@ export class IntakeApi {
   share(id: string) {
     return this.http.post<{ url: string }>(`${this.base}/ordenes/${id}/enviar-comprobante`, { canal: 'whatsapp' });
   }
+  photo(id: string, file: string) {
+    return this.http.get(`${this.base}/ordenes/${id}/archivos/${file}`, { responseType: 'blob' });
+  }
   secrets(id: string) {
     return this.http.get<Record<string, string>>(`${this.base}/ordenes/${id}/secretos`);
   }

@@ -34,6 +34,8 @@ public sealed record RequirementDto(string Key, string Title, string Description
 
 public sealed record CustomerDto(Guid Id, string Name, string IdNumber, string? Phone, string? Email, string? City);
 
+public sealed record PreviousService(Guid Id, string Code, DateTimeOffset ReceivedAt, string PaymentState);
+public sealed record IntakePhoto(Guid Id, string Label);
 public sealed record ServiceOrderDetail(
     Guid Id, string Code, ServiceOrderStatus Status, ServiceOrderStatus? NextStatus, CustomerDto Customer,
     string DeviceType, string Brand, string Model, string SerialNumber, string Accessories, string Condition, string ReportedIssue,
@@ -45,7 +47,8 @@ public sealed record ServiceOrderDetail(
     QuoteTotals Totals, string QuoteState, QuoteVersion[] Versions, Guid? QuoteToken, OrderEvent[] Activity,
     DateOnly? Promised, IntakePriority Priority, string? CancellationReason, bool WaitingForParts, uint Revision,
     DateTimeOffset? OpenedAt, DateOnly? WarrantyUntil, string[] Steps, IReadOnlyList<string> PaymentMethods,
-    string? Method, decimal? ReceivedAmount, bool HasSignature);
+    string? Method, decimal? ReceivedAmount, bool HasSignature,
+    DateTimeOffset CustomerSince, PreviousService[] Previous, IntakePhoto[] Photos, bool HasSecret);
 
 public sealed record ListServiceOrdersQuery(string? Search, ServiceOrderStatus? Status, Guid? TechnicianId, bool Mine, string? Serial);
 
@@ -298,6 +301,17 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
         PersonRef Ref(Guid id) => new(id, names.Name(id));
 
         var intake = await db.ServiceIntakes.SingleOrDefaultAsync(x => x.OrderId == o.Id, ct);
+        var earlier = await db.ServiceOrders.AsNoTracking().Where(x => x.CustomerId == o.CustomerId && x.ReceivedAt < o.ReceivedAt &&
+            x.CancellationReason == null).OrderByDescending(x => x.ReceivedAt)
+            .Select(x => new { x.Id, x.Number, x.ReceivedAt, x.Payment, x.AdvancePaid, x.ServiceCost, x.MaterialsCharged }).ToListAsync(ct);
+        var previous = earlier.Select(x => new PreviousService(x.Id, ServiceOrder.FormatCode(x.Number), x.ReceivedAt,
+            x.Payment == DeliveryPayment.Warranty ? "Garantía" : x.Payment == DeliveryPayment.PaidAtCashier ||
+            x.AdvancePaid > 0 && x.AdvancePaid >= x.ServiceCost + x.MaterialsCharged ? "Pagada" :
+            x.AdvancePaid > 0 ? "Abonada" : "Sin pago registrado")).ToArray();
+        var photos = await db.ServiceIntakeImages.AsNoTracking().Where(x => x.OrderId == o.Id && !x.IsSignature)
+            .OrderBy(x => x.Sort).Select(x => new IntakePhoto(x.Id, x.Label)).ToArrayAsync(ct);
+        var hasSecret = !o.IsClosed && await db.ServiceEquipmentSecrets.AnyAsync(x => x.OrderId == o.Id &&
+            x.ErasedAt == null && x.Ciphertext != null, ct);
         var lines = o.Parts.OrderBy(p => p.Id).Select(Line).ToArray();
         var versions = o.Versions();
         var totals = o.CalculateQuote(versions.LastOrDefault()?.Totals.Rate ?? await ServiceShared.Rate(db, o, ct));
@@ -318,7 +332,7 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
             intake?.EstimatedDelivery ?? o.LegacyPromise, intake?.Priority ?? o.LegacyPriority, o.CancellationReason, o.WaitingForParts, o.RowVersion,
             o.QuoteOpenedAt, o.WarrantyUntil, [.. o.Checks.Select(x => x.Key)],
             (await db.Companies.SingleAsync(x => x.Id == o.CompanyId, ct)).ReadTechnicalPreferences().EffectivePaymentMethods(),
-            o.BoardPaymentMethod, o.ReceivedAmount, o.DeliverySignature != null);
+            o.BoardPaymentMethod, o.ReceivedAmount, o.DeliverySignature != null, customer.CreatedAt, previous, photos, hasSecret);
     }
 }
 

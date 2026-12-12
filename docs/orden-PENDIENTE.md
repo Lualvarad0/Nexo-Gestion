@@ -8,7 +8,7 @@
 ## Parte 2 · Pantalla
 - [x] O4 Cabecera y stepper informativo.
 - [x] O5 Acciones por etapa y prueba final.
-- [ ] O6 Equipo, cliente y documentos.
+- [x] O6 Equipo, cliente y documentos.
 
 ## Parte 3 · Automatización y cierre
 - [ ] O7 Avisos y recordatorio único.
@@ -56,5 +56,9 @@ EF aplicó 20261212110644_OrderScheduling. La recepción conserva fecha y priori
 
 EF aplicó 20261212111309_OrderHandover. Docker publicó API y web. Playwright recorrió las seis tarjetas como Marco y Hernán, comprobó el bloqueo sin importe, marcó y desmarcó la prueba final en ST-1081 y trazó y borró una firma sin entregar ST-1033. Se conserva la validación de requisitos y receptor en el diálogo de entrega. El envío genera el enlace público. La automatización y los avisos se conectarán en O7. Se conserva la garantía de cada empresa y se usan 90 días por defecto.
 
+## O6 · equipo, cliente, documentos e historial de presupuestos
+
+La columna derecha queda sin importes. Presupuesto incorpora etiquetas de tipo, disponibilidad y versiones desplegables. Docker Compose publicó API y web en localhost:8080. Playwright recorrió las seis etapas con Marco Vélez y Hernán Mendoza, abrió versiones y probó el visor CDK con flechas y Esc en ST-1065. Sin claves activas para comprobar la revelación en TecnoSur. Capturas de diagnóstico, aprobación y reparación en Front/.angular/orden/O6-hmendoza-{1,2,3}.png a 1366 × 768. Lint y 25 pruebas de dominio correctas, EF sin cambios pendientes.
+
 ## Retomar
-O6. Continuar la Parte 2.
+O7. Parte 2 publicada. Detenerse antes de automatizar los avisos.

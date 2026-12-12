@@ -1,7 +1,9 @@
 ﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { IntakeApi } from '../../api/service/intake-api';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import { TemplateRef } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, viewChild, effect, untracked, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SidebarData } from '../../layout/company/sidebar/sidebar-data';
@@ -25,7 +27,7 @@ const DAY = 86_400_000;
 
 @Component({
   selector: 'nx-order-detail-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe, ServiceTicket, PickupReminderPreview],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
   styleUrls: ['./service-form.css', './order-budget.css', './order-detail.css'],
@@ -41,7 +43,7 @@ export class OrderDetailPage {
   protected readonly editor = signal('');
   protected editValue = '';
   protected initials(name: string): string { return name.split(' ').slice(0,2).map(x => x[0]).join('').toUpperCase(); }
-  protected shortIssue(text: string): string { return text.length > 65 ? text.slice(0,62) + '…' : text; }
+  protected shortIssue(text: string): string { return text.length > 44 ? text.slice(0,41) + '…' : text; }
   protected stepDate(o: ServiceOrderDetail, index: number): string | null {
     return o.statusChanges.filter(x => x.status === SERVICE_FLOW[index]).at(-1)?.at ?? null;
   }
@@ -117,7 +119,67 @@ export class OrderDetailPage {
   });
   readonly id = input.required<string>();
   protected readonly order = rxResource({ params: () => this.id(), stream: ({ params }) => this.api.order(params) });
+  private readonly dialog = inject(Dialog);
+  private readonly viewer = viewChild<TemplateRef<unknown>>('viewer');
+  private photoDialog?: DialogRef<unknown>;
+  protected readonly images = signal<Record<string,string>>({});
+  protected readonly photoIndex = signal(0);
+  protected readonly historyOpen = signal(false);
+  protected readonly expanded = signal(0);
+  protected paymentSummary(o: ServiceOrderDetail): string {
+    const paid = o.previous.filter(x => x.paymentState === 'Pagada').length;
+    return paid === o.previous.length ? (paid === 1 ? 'pagada' : 'todas pagadas') : paid + (paid === 1 ? ' pagada' : ' pagadas');
+  }
+  protected openVersion(number: number): void {
+    this.expanded.set(number);
+    requestAnimationFrame(() => document.getElementById('version-'+number)?.scrollIntoView({block:'center'}));
+  }
+  protected slide(delta: number): void {
+    const length = this.order.value()?.photos.length ?? 0;
+    if (length) this.photoIndex.update(i => (i + delta + length) % length);
+  }
+  protected closePhoto(): void { this.photoDialog?.close(); }
+  protected showPhoto(index: number): void {
+    const tpl = this.viewer();
+    if (!tpl) return;
+    this.photoIndex.set(index);
+    this.photoDialog = this.dialog.open(tpl, { ariaLabel:'Fotos de recepción', maxWidth:'96vw', maxHeight:'94vh' });
+    this.photoDialog.keydownEvents.subscribe(e => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.slide(e.key === 'ArrowLeft' ? -1 : 1);
+      }
+    });
+  }
   constructor() {
+    effect(() => {
+      this.id();
+      this.secretsOrder.set('');
+      this.expanded.set(0);
+      this.historyOpen.set(false);
+      this.adding.set(false);
+      this.rejecting.set(false);
+      this.note = '';
+    });
+    effect(cleanup => {
+      const o = this.order.value();
+      this.images.set({});
+      if (!o) return;
+      const urls: string[] = [];
+      const requests = o.photos.map(photo => this.intake.photo(o.id,photo.id).subscribe({
+        next: blob => {
+          const url = URL.createObjectURL(blob);
+          urls.push(url);
+          this.images.update(images => ({...images,[photo.id]:url}));
+        },
+        error: () => this.toaster.show('No se pudo abrir la foto de recepción.', 'err'),
+      }));
+      cleanup(() => {
+        this.closePhoto();
+        requests.forEach(request => request.unsubscribe());
+        urls.forEach(url => URL.revokeObjectURL(url));
+      });
+    });
     effect(() => {
       const el = this.rail()?.nativeElement;
       const index = this.stepIndex();
@@ -173,9 +235,12 @@ export class OrderDetailPage {
   protected visibility: 'Interna' | 'VisibleAlCliente' = 'Interna';
 
   /** Borrador editable del diagnóstico; se reinicia cuando llega una versión nueva de la orden. */
-  protected readonly work = linkedSignal(() => {
-    const o = this.order.value();
-    return { diagnosis: o?.diagnosis ?? '', workPerformed: o?.workPerformed ?? '', serviceCost: o?.serviceCost ?? 0 };
+  protected readonly work = linkedSignal<ServiceOrderDetail | undefined, { diagnosis: string; workPerformed: string; serviceCost: number }>({
+    source: () => this.order.value(),
+    computation: (o, previous) => {
+      const draft = previous?.source?.id === o?.id && previous?.source?.status === o?.status ? previous?.value : null;
+      return { diagnosis: draft?.diagnosis ?? o?.diagnosis ?? '', workPerformed: draft?.workPerformed ?? o?.workPerformed ?? '', serviceCost: o?.serviceCost ?? 0 };
+    },
   });
   protected note = '';
   protected readonly adding = signal(false);
@@ -198,7 +263,7 @@ export class OrderDetailPage {
 
   protected async saveWork(silent = false): Promise<boolean> {
     const o = this.order.value()!;
-    return this.act(() => this.api.saveWork (o.id, this.work()), silent ? null : 'Diagnóstico y trabajo guardados.');
+    return this.act(() => this.api.saveWork(o.id, this.work()), silent ? null : 'Diagnóstico y trabajo guardados.');
   }
 
   protected readonly stageTitles = ['Equipo recibido','Diagnóstico','Esperando que el cliente apruebe','En reparación','Listo para entregar','Entregado'];

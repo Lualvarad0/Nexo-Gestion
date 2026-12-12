@@ -54,3 +54,31 @@
 .stage canvas{display:block;width:100%;height:100px;border:1px dashed var(--color-line);border-radius:10px;background:white;touch-action:none}
 .danger-action{color:var(--color-err)}
 @media(max-width:600px){.stage-fields{grid-template-columns:1fr}}
+
+.info-card{background:white;border:1px solid var(--color-line);border-radius:14px;font-size:13px;padding:14px 16px;min-width:0;overflow-wrap:anywhere}
+.info-card header,.key-row,.client-row,.client-links,.doc-row{display:flex;align-items:center;gap:8px}
+.info-card header{margin-bottom:12px}
+.info-card header span{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;color:#2563eb;background:#eff6ff}
+.info-card h2{font-size:15px;font-weight:650}
+.info-card header :is(a,label),.past-toggle{color:#2563eb;font-size:12px;margin-left:auto}
+.info-card dl{display:grid;grid-template-columns:110px 1fr;gap:7px}
+.info-card dt,.info-card small,.photo-count{display:block;color:#64748b;font-size:12px}
+.info-card dd{font-weight:500}
+.issue{padding:10px 12px;background:#f6f8fb;border-radius:10px;margin:12px 0}
+.issue small{margin-bottom:4px}
+.key-row button,.doc-row small{margin-left:auto}
+.photo-count{margin:12px 0 6px}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.photo-dialog{background:white;padding:14px;border-radius:15px}
+.photo-dialog svg{width:18px}
+.photo-dialog img{max-height:75vh;max-width:calc(94vw - 148px)}
+.client-card header span{background:#ecfdf5;color:#059669}
+.client-row .av5{width:38px;height:38px;flex:none}
+.past-toggle svg{display:inline;width:14px}
+.client-links{margin-top:12px}
+.client-links a{flex:1}
+.client-links a:last-child{color:#047857}
+.docs header span{background:#fffbeb;color:#b45309}
+.doc-row{padding:9px 0;border-top:1px solid #edf1f6;width:100%;text-align:left}
+.doc-row:hover{color:#2563eb}
