@@ -1,13 +1,12 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { CurrencyPipe } from '@angular/common';
+import { orderMoney } from './order-format';
 import type { QuoteVersion } from '../../interfaces/service/service-order-contracts';
 
 interface CustomerQuote { company: string; code: string; quote: QuoteVersion; notes: string[] }
 
 @Component({
   selector: 'nx-public-quote',
-  imports: [CurrencyPipe],
   template: `
     <main class="card mx-auto my-8 max-w-2xl p-6">
       @if (data(); as view) {
@@ -17,10 +16,10 @@ interface CustomerQuote { company: string; code: string; quote: QuoteVersion; no
         <p>{{ q.proposal }}</p>
         @for (note of view.notes; track $index) { <p class="my-2">{{ note }}</p> }
         @for (line of q.lines; track $index) {
-          <p class="flex justify-between gap-3 py-2"><span>{{ line.quantity }} × {{ line.description }}</span><strong>{{ line.amount | currency:'USD':'symbol':'1.2-2' }}</strong></p>
+          <p class="flex justify-between gap-3 py-2"><span>{{ line.quantity }} × {{ line.description }}</span><strong>{{ money(line.amount) }}</strong></p>
         }
-        <p>Subtotal {{ q.totals.subtotal | currency }} · IVA {{ q.totals.rate }} % · {{ q.totals.tax | currency }}</p>
-        <p class="my-3 font-semibold">Total {{ q.totals.total | currency }} · Saldo {{ q.totals.balance | currency }}</p>
+        <p>Subtotal {{ money(q.totals.subtotal) }} · IVA {{ q.totals.rate }} % · {{ money(q.totals.tax) }}</p>
+        <p class="my-3 font-semibold">Total {{ money(q.totals.total) }} · Saldo {{ money(q.totals.balance) }}</p>
         @if (q.state === 'Enviado') {
           <button class="btn btn-primary" [disabled]="busy()" (click)="request(true)">Aprobar</button>
           <button class="btn btn-secondary" [disabled]="busy()" (click)="request(false)">Rechazar</button>
@@ -31,6 +30,7 @@ interface CustomerQuote { company: string; code: string; quote: QuoteVersion; no
   `,
 })
 export class PublicQuote {
+  protected readonly money = orderMoney;
   private readonly http = inject(HttpClient);
   protected readonly busy = signal(false);
   protected readonly data = signal<CustomerQuote | null>(null);

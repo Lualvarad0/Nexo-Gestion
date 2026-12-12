@@ -174,14 +174,14 @@
               <div class="stage-actions">
                 <button class="btn btn-primary" [attr.title]="(busy() || !canEdit() || !ready(o)) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !o.steps.includes('final-test') ? 'Marca la prueba final' : o.waitingForParts ? 'Reanuda la reparación' : 'Instala los repuestos') : null" [disabled]="busy() || !canEdit() || !ready(o)" (click)="advance(o)"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>Marcar como listo</button>
                 <button class="btn btn-secondary" [attr.title]="(busy() || !canEdit()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : 'Envía el presupuesto') : null" [disabled]="busy() || !canEdit()" (click)="waiting(o)"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>{{ o.waitingForParts ? 'Reanudar reparación' : 'Esperando repuesto' }}</button>
-                <small>{{ completed(o) }} de {{ o.parts.length+1 }} pasos</small>
+                <small>{{ completed(o) }} de {{ o.parts.length+1 }} {{ o.parts.length ? 'pasos' : 'paso' }}</small>
               </div>
             }
             @case ('ReadyForDelivery') {
               @if (canDeliver()) {
               <div class="stage-fields">
                 <label>Forma de pago<select class="input" [ngModel]="method()" (ngModelChange)="method.set($event)">@for (m of o.paymentMethods; track m) { <option>{{ m }}</option> }</select></label>
-                <label>Monto recibido<input type="number" class="input" min="0" step="0.01" [ngModel]="amount()" (ngModelChange)="amount.set($event)" /></label>
+                <label>Monto recibido<input #cash class="input" inputmode="decimal" [value]="displayAmount(o.totals.balance)" (focus)="cash.select()" (input)="amount.set(readAmount(cash.value))" (blur)="cash.value=displayAmount(amount())" /></label>
               </div>
               <div>Firma de quien retira <button class="btn btn-sm btn-ghost" (click)="clearSignature(pad)">Borrar</button>
                 <canvas #pad width="1050" height="180" aria-label="Firma de quien retira" (pointerdown)="sign(pad,$event,true)" (pointermove)="sign(pad,$event,false)" (pointerup)="pad.releasePointerCapture($event.pointerId)"></canvas>
@@ -306,7 +306,7 @@
                 <strong>{{ event.kind }}</strong>
                 @if (event.kind === 'Nota') { <small> · {{ event.visible ? 'Visible al cliente' : 'Interna' }}</small> }
                 <div class="whitespace-pre-wrap">{{ event.text }}</div>
-                <div class="when">{{ event.at | date:'dd/MM/yyyy HH:mm' }} @if (event.by) { · {{ event.by }} }</div>
+                <div class="when"><time [attr.datetime]="event.at" [title]="(event.at | date:'dd/MM/yyyy HH:mm') || ''">{{ age(event.at) < 7 ? ago(event.at) : (event.at | date:'d MMM yyyy, HH:mm') }}</time> @if (event.by) { · {{ event.by }} }</div>
               </li>
             }
           </ul>
@@ -349,7 +349,7 @@
             } @else { <p>Cargando…</p> }
           }
         }
-        <p class="photo-count">Fotos de recepción · {{ o.photos.length }}</p>
+        <p class="photo-count">{{ o.photos.length === 1 ? 'Foto de recepción' : 'Fotos de recepción' }} · {{ o.photos.length }}</p>
         @if (o.photos.length) {
           <div class="photos">
             @for (photo of o.photos; track photo.id; let index = $index) {
@@ -448,7 +448,7 @@
       <dl class="dl">
         <dt>Entrega</dt><dd>{{ auth.user()?.fullName }}</dd>
         <dt>Retira</dt><dd>{{ delivery.receiverName }} · {{ delivery.receiverIdNumber }}</dd>
-        <dt>Pago</dt><dd>{{ paymentLabel[delivery.payment] }}</dd>
+        <dt>Pago</dt><dd>{{ paymentLabel[delivery.payment] }} · {{ money(delivery.payment === 'PaidAtCashier' ? amount() : 0) }}</dd>
         @if (delivery.note) {
           <dt>Observación</dt><dd>{{ delivery.note }}</dd>
         }

@@ -13,7 +13,7 @@
 ## Parte 3 · Automatización y cierre
 - [x] O7 Avisos y recordatorio único.
 - [x] O8 Permisos de técnico, caja y propietario.
-- [ ] O9 Plurales, fechas y moneda.
+- [x] O9 Plurales, fechas y moneda.
 - [ ] O10 Responsive y recorrido completo con comparación visual.
 
 ## Inventario antes de modificar la aplicación
@@ -72,5 +72,9 @@ EF aplicó 20261212113715_ServiceOrderNotices en localhost:5433. Cola transaccio
 
 Docker y Playwright con Marco Vélez, Kevin Jaramillo (Ventas) y Hernán Mendoza. Caja y propietario ven la firma. Técnico ve el motivo del bloqueo. API devolvió 403 para entrega, edición de líneas enviadas y cancelación por el técnico y para cambios de diagnóstico por Ventas. Se distingue el permiso Deliver de Edit y se valida también en el tablero.
 
+## fechas relativas, plurales y moneda en presupuesto y caja
+
+Tras publicar, Playwright comprobó que caja admite 1234,56 y 1.234,56 y muestra $1.234,56. El enlace público de ST-1083 muestra $28,75. Actividad muestra tiempos relativos recientes con fecha completa disponible.
+
 ## Retomar
-O9. Parte 3.
+O10. Parte 3.

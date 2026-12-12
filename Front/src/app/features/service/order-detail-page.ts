@@ -1,3 +1,4 @@
+import { orderMoney, readAmount } from './order-format';
 ﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { IntakeApi } from '../../api/service/intake-api';
@@ -46,7 +47,12 @@ export class OrderDetailPage {
   protected age(at: string): number { return (Date.now() - Date.parse(at)) / DAY; }
   protected ago(at: string): string {
     const days = Math.floor(this.age(at));
-    return days < 1 ? 'hoy' : days === 1 ? 'hace 1 día' : 'hace ' + days + ' días';
+    if (days > 0) return days === 1 ? 'hace 1 día' : 'hace ' + days + ' días';
+    const minutes = Math.floor(this.age(at) * 1440);
+    if (minutes < 1) return 'ahora';
+    if (minutes < 60) return minutes === 1 ? 'hace 1 minuto' : 'hace ' + minutes + ' minutos';
+    const hours = Math.floor(minutes / 60);
+    return hours === 1 ? 'hace 1 hora' : 'hace ' + hours + ' horas';
   }
   protected stepDate(o: ServiceOrderDetail, index: number): string | null {
     return o.statusChanges.filter(x => x.status === SERVICE_FLOW[index]).at(-1)?.at ?? null;
@@ -253,7 +259,9 @@ export class OrderDetailPage {
   });
   protected note = '';
   protected readonly adding = signal(false);
-  protected readonly money = (value: number) => '$' + value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  protected readonly money = orderMoney;
+  protected readonly readAmount = readAmount;
+  protected displayAmount(value: number): string { return Number.isFinite(value) ? orderMoney(value) : ''; }
   protected partType = 'stock';
   protected description = '';
   protected price: number | null = null;
