@@ -139,7 +139,7 @@
             }
             @case ('PendingApproval') {
               <div class="stage-info"><svg [lucideIcon]="chat" aria-hidden="true"></svg>
-                @if (o.quoteState === 'Enviado') { <div><strong>Si no responde</strong> · Se envía un solo recordatorio automático a las 24 horas.</div> }
+                @if (o.quoteState === 'Enviado') { <div><strong>Si no responde</strong> · Si no abre el seguimiento en 24 horas podrás llamarle.</div> }
                 @else { {{ o.quoteState }} }
               </div>
               <div class="stage-actions">

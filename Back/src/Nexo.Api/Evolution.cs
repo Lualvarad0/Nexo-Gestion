@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Nexo.Domain.Service;
 using System.Net;
 using System.Text.Json.Nodes;
 using Nexo.Application.Common;
@@ -55,6 +57,22 @@ internal sealed class Evolution(HttpClient client, IConfiguration config)
 
     public static void Map(RouteGroupBuilder api)
     {
+        api.MapPost("/whatsapp/templates", async (Dictionary<string,string>? body, IAppDbContext db,
+            ITenantContext tenant, ICurrentUser user, CancellationToken ct) =>
+        {
+            if (!Admin(user) || tenant.CompanyId is not { } id) return Results.Forbid();
+            var company = await db.Companies.SingleAsync(c => c.Id == id, ct);
+            var prefs = company.ReadTechnicalPreferences();
+            if (body is { Count: > 0 })
+            {
+                if (!OrderMessages.Valid(body)) return Results.BadRequest();
+                company.SetTechnicalPreferences(prefs with { OrderTemplates = body });
+                await db.SaveChangesAsync(ct);
+                return Results.Ok(body);
+            }
+            return Results.Ok(prefs.OrderTemplates ?? OrderMessages.Defaults);
+        }).RequireAuthorization();
+
         api.MapPost("/whatsapp/{action}", async (string action, Evolution evo, ITenantContext tenant,
             ICurrentUser user, HttpContext context, CancellationToken ct) =>
         {

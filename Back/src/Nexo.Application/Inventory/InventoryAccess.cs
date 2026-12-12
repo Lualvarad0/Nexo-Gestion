@@ -34,7 +34,7 @@ public sealed class InventoryAccess(ITenantContext tenant, ICurrentUser user)
     public bool CanManageTools => Writable && (Has(Module.Inventory, PermissionAction.Edit) || Has(Module.Tools, PermissionAction.Approve));
     public bool CanUseTools => Writable && Has(Module.Tools, PermissionAction.Edit);
     public bool CanPrice(Nexo.Domain.Service.ServiceOrder order) =>
-        user.Role != CompanyRole.Technician || order.QuoteState is null or "Borrador" && order.QuoteToken == null;
+        user.Role != CompanyRole.Technician || order.QuoteState is null or "Borrador";
 
     public bool CanUseMaterials => Writable && (Has(Module.Service, PermissionAction.Edit) || Has(Module.Visits, PermissionAction.Edit));
     /// <summary>Puede registrar materiales en órdenes ajenas (no solo en las suyas).</summary>

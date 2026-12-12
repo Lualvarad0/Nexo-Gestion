@@ -79,12 +79,17 @@ internal sealed class AuditSaveChangesInterceptor(ITenantContext tenant, ICurren
                 && owned.CompanyId != tenant.CompanyId)
                 throw new InvalidOperationException("No se pueden modificar datos de otra empresa.");
 
-            if (!db.BypassTenant && entry.State == EntityState.Modified && entry.Entity is ServiceOrder order && order.QuoteToken.HasValue)
+            if (!db.BypassTenant && entry.Entity is ServiceOrder created && entry.State == EntityState.Added)
             {
-                if (entry.Property(nameof(order.QuoteToken)).IsModified && order.QuoteState == "Enviado")
+                created.EnableTracking();
+                db.OrderNotices.Add(OrderNotice.Schedule(created, "Recibido", now));
+            }
+            if (!db.BypassTenant && entry.State == EntityState.Modified && entry.Entity is ServiceOrder order && order.CancellationReason == null)
+            {
+                order.EnableTracking();
+                if (entry.Property(nameof(order.QuoteHistoryJson)).IsModified && order.QuoteState == "Enviado")
                 {
                     db.OrderNotices.Add(OrderNotice.Schedule(order, "Presupuesto", now));
-                    db.OrderNotices.Add(OrderNotice.Schedule(order, "Recordatorio", now.AddHours(24)));
                 }
                 if (entry.Property(nameof(order.Status)).IsModified)
                 {

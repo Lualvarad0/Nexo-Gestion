@@ -12,6 +12,8 @@ public sealed record QuoteVersion(int Number, DateTimeOffset SentAt, string Stat
 public sealed partial class ServiceOrder
 {
     public string? QuoteHistoryJson { get; private set; }
+    public void EnableTracking() => QuoteToken ??= Guid.NewGuid();
+
     public Guid? QuoteToken { get; private set; }
 
     public QuoteVersion[] Versions() => QuoteHistoryJson is null ? [] :
@@ -37,7 +39,7 @@ public sealed partial class ServiceOrder
             p.Labor, p.Quantity, p.UnitPrice, p.TotalPrice)).ToArray();
         var version = new QuoteVersion(history.Length + 1, now, "Enviado", null, lines, totals, proposal);
         QuoteHistoryJson = JsonSerializer.Serialize(history.Append(version));
-        QuoteToken = Guid.NewGuid();
+        if (history.Length > 0 || QuoteToken == null) QuoteToken = Guid.NewGuid();
         SetBoardQuote(totals.Total, proposal, now);
         return Result.Success();
     }

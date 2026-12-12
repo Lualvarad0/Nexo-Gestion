@@ -8,9 +8,9 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10), clock);
-        while (await timer.WaitForNextTickAsync(ct))
+        while (!ct.IsCancellationRequested)
         {
+            await Task.Delay(TimeSpan.FromSeconds(Random.Shared.Next(5, 16)), clock, ct);
             try { await Process(ct); }
             catch (Exception ex) when (!ct.IsCancellationRequested) { log.LogError(ex, "Error al procesar avisos de servicio"); }
         }
@@ -23,7 +23,10 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
         var db = services.GetRequiredService<ISystemDbContext>();
         var now = clock.GetUtcNow();
         var pending = db.OrderNotices.Where(n => n.Completed == null && n.Due <= now && (n.Claim == null || n.Claim < now.AddMinutes(-5)));
-        var ids = await pending.OrderBy(n => n.Due).Select(n => n.Id).Take(40).ToArrayAsync(ct);
+        // Una cabeza de cola por empresa. Ninguna ráfaga al recuperar una instancia.
+        var ids = await pending.Where(n => !db.OrderNotices.Any(x => x.CompanyId == n.CompanyId &&
+                x.Completed == null && (x.Due < n.Due || x.Due == n.Due && x.Id.CompareTo(n.Id) < 0)))
+            .OrderBy(n => n.Due).Select(n => n.Id).Take(40).ToArrayAsync(ct);
         foreach (var id in ids)
         {
             if (await pending.Where(n => n.Id == id).ExecuteUpdateAsync(s => s
@@ -48,7 +51,7 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
                          join company in db.Companies on order.CompanyId equals company.Id
                          where order.Id == n.OrderId && order.CompanyId == n.CompanyId && customer.CompanyId == n.CompanyId &&
                                company.Status == CompanyStatus.Active
-                         select new { Order = order, customer.Email, customer.Phone, Company = company.Name }).SingleOrDefaultAsync(ct);
+                         select new { Order = order, customer.Email, customer.Phone, Customer = customer.Name, Company = company.Name, Settings = company }).SingleOrDefaultAsync(ct);
         if (row == null || !n.Applicable(row.Order)) return null;
         var title = n.Kind switch
         {
@@ -56,10 +59,27 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
             "Listo" when row.Order.Status == ServiceOrderStatus.Delivered => "Tu equipo quedó listo y ya se entregó",
             "Listo" => "Tu equipo está listo para retirar",
             "Entrega" => "Entregamos tu equipo",
-            "Recordatorio" => "Tu presupuesto sigue pendiente de aprobación",
+            "Recibido" => "Recibimos tu equipo",
             _ => "Revisa y aprueba tu presupuesto"
         };
-        var url = config["App:PublicUrl"]!.TrimEnd('/') + "/presupuesto#" + n.Version;
+        var url = config["App:PublicUrl"]!.TrimEnd('/') + "/seguimiento/" + row.Order.Number + "#" + n.Version;
+        var template = row.Settings.ReadTechnicalPreferences().OrderTemplates?.GetValueOrDefault(n.Kind) ?? OrderMessages.Defaults[n.Kind];
+        var text = OrderMessages.Render(template, row.Order, row.Customer, row.Company, url);
+        var evo = sp.GetRequiredService<Evolution>();
+        try
+        {
+            var state = await evo.State(n.CompanyId, "state", ct);
+            if (OrderChannels.Select(state.Connected, row.Phone, row.Email) == MessageChannel.Evolution)
+            {
+                var sent = await evo.Request(HttpMethod.Post, "message/sendText/" + Evolution.Name(n.CompanyId),
+                    new { number = OrderChannels.Phone(row.Phone), text, linkPreview = false }, ct);
+                if (sent?["key"]?["id"] != null) return "WhatsApp · enviado";
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogWarning("Evolution no disponible para el aviso {Id}: {Type}", n.Id, ex.GetType().Name);
+        }
         var channel = OrderChannels.Select(false, row.Phone, row.Email);
         if (channel == MessageChannel.Manual) return "WhatsApp · envío manual pendiente";
         if (channel == MessageChannel.Unavailable || string.IsNullOrWhiteSpace(row.Email))
@@ -68,8 +88,8 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
             return "Sin canal disponible";
         }
         await sp.GetRequiredService<IEmailSender>().SendAsync(new EmailMessage(row.Email, title + " · " + row.Order.Code,
-            title, [row.Company + " · Orden " + row.Order.Code])
-            { ActionText = "Ver presupuesto", ActionUrl = url, PropagateFailure = true }, ct);
+            title, [text])
+            { ActionText = "Ver seguimiento", ActionUrl = url, PropagateFailure = true }, ct);
         return "Correo · enviado";
     }
 }

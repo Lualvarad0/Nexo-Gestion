@@ -3,7 +3,7 @@
 - [x] M2 Desactivar Meta
 - [x] M3 Canales gratuitos por empresa
 - [x] M4 Evolution privado, QR y configuración
-- [ ] M5 Eventos, plantillas y cola
+- [x] M5 Eventos, plantillas y cola
 - [ ] M6 Seguimiento público
 - [ ] M7 Webhook y estados
 - [ ] M8 Respaldo y alerta administrativa
@@ -25,3 +25,7 @@ Se prioriza la instancia conectada de la empresa. Alternativas gratuitas con cor
 ## M4 · vincular una instancia privada de Evolution por empresa
 
 Integración basada en Evolution API. Imagen oficial evoapicloud/evolution-api:v2.3.8 fijada también por digest. [Licencia de 2.3.8](https://github.com/evolution-foundation/evolution-api/blob/2.3.8/LICENSE) Apache 2.0 con atribución adicional visible en Configuración. [Versiones](https://github.com/evolution-foundation/evolution-api/releases) 2.4.0-rc1 introduce activación. En 2.3.8 se comprobó inicio, creación y generación del QR sin licencia ni clave de la Foundation. Variables privadas EVOLUTION_API_KEY y EVOLUTION_DB_PASSWORD en .env local (generar 32 bytes aleatorios hexadecimales independientes). Base y volumen propios. Sin puerto publicado. Solo Nexo en la red de mensajería además de Evolution. No compartir capturas del QR.
+
+## M5 · avisos transaccionales y plantillas de la empresa
+
+Solo Recibido, Presupuesto, Listo y Entrega. Se retira el recordatorio automático anterior a favor de la acción Llamar. Cola persistente con una cabeza por empresa, espera aleatoria de 5 a 15 segundos entre rondas. Plantillas en preferencias de la empresa, con validación de variables. Se reutiliza el índice único y el token de presupuesto.
