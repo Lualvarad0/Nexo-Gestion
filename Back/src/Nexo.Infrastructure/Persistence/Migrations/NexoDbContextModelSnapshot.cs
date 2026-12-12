@@ -1161,6 +1161,14 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AllowWrites")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_writes");
+
+                    b.Property<bool>("AsOwner")
+                        .HasColumnType("boolean")
+                        .HasColumnName("as_owner");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");

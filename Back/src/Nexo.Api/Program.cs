@@ -130,6 +130,7 @@ app.Use(async (context, next) =>
 app.UseSerilogRequestLogging();
 app.UseCors();
 app.UseAuthentication();
+app.UseMiddleware<Nexo.Api.Identity.SupportReadOnlyAccess>();
 app.UseMiddleware<Nexo.Api.Modules.InventoryCountAccess>();
 app.UseAuthorization();
 app.UseRateLimiter();

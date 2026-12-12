@@ -81,14 +81,19 @@
 } @else { <nx-loading /> }
 
 @if (action(); as current) {
-  <nx-modal [title]="current === 'notice' ? 'Enviar aviso' : 'Acceso de soporte auditado'" (closed)="!busy() && action.set(null)">
+  <nx-modal [title]="current === 'notice' ? 'Enviar aviso' : 'Entrar a la empresa'" (closed)="!busy() && action.set(null)">
     @if (current === 'notice') {
       <label class="field">Asunto<input class="input" [(ngModel)]="form.subject" maxlength="120" /></label>
       <label class="field">Mensaje<textarea class="input" [(ngModel)]="form.message" maxlength="2000" rows="4"></textarea></label>
     } @else {
+      <label class="field">Entrar como<select class="input" [(ngModel)]="form.asOwner">
+        <option [ngValue]="false">Soporte</option><option [ngValue]="true">Propietario</option>
+      </select></label>
       <label class="field">Duración<select class="input" [(ngModel)]="form.duration">
         <option [ngValue]="30">30 minutos</option><option [ngValue]="60">1 hora</option><option [ngValue]="120">2 horas</option>
       </select></label>
+      <label class="detail-read-only"><input type="checkbox" [(ngModel)]="form.readOnly" /> Solo lectura</label>
+      <p>Se avisará al propietario y se registrará el acceso en el historial.</p>
     }
     <label class="field">Motivo<textarea class="input" [(ngModel)]="form.reason" maxlength="300" rows="2"></textarea></label>
     @if (error()) { <p role="alert">{{ error() }}</p> }

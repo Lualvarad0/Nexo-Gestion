@@ -78,9 +78,10 @@ export class AuthStore {
     reason: string,
     durationMinutes: number,
     ticket: string | null,
+    mode = { asOwner: false, readOnly: true },
   ): Promise<Session> {
     return this.updateSession(
-      this.api.startSupport(companyId, reason, durationMinutes, ticket, this.accessToken),
+      this.api.startSupport(companyId, reason, durationMinutes, ticket, this.accessToken, mode),
     );
   }
 

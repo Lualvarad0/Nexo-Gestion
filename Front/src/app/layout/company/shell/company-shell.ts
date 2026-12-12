@@ -1,7 +1,6 @@
 import { RouterOutlet } from '@angular/router';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { DatePipe } from '@angular/common';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { CompanySidebar } from '../sidebar/company-sidebar';
 import { CompanyHeader } from '../header/company-header';
@@ -10,7 +9,7 @@ import { SidebarService } from '../sidebar/sidebar.service';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, Injector, linkedSignal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { filter, map, timer } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth-store';
 import { COMPANY_NAV, type NavModule } from '../../../core/navigation';
 import { ICONS } from '../../../shared/icons';
@@ -21,7 +20,6 @@ import { Toaster } from '../../../shared/ui';
   imports: [
     RouterOutlet,
     CdkTrapFocus,
-    DatePipe,
     LucideDynamicIcon,
     CompanySidebar,
     CompanyHeader,
@@ -40,6 +38,11 @@ export class CompanyShell {
   private readonly header = viewChild(CompanyHeader);
   protected readonly sidebar = inject(SidebarService);
   protected readonly icons = ICONS;
+  private readonly now = toSignal(timer(0, 1000).pipe(map(() => Date.now())), { initialValue: Date.now() });
+  protected readonly minutesLeft = computed(() => {
+    const support = this.auth.support();
+    return support ? Math.max(0, Math.ceil((Date.parse(support.expiresAt) - this.now()) / 60_000)) : 0;
+  });
 
   protected readonly mobile = toSignal(
     inject(BreakpointObserver).observe('(width < 900px)').pipe(map((state) => state.matches)),

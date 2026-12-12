@@ -65,6 +65,8 @@ public sealed class SupportAccessGrant : Entity
     public Guid PlatformUserId { get; private set; }
     public string Reason { get; private set; } = "";
     public string? Ticket { get; private set; }
+    public bool AsOwner { get; private set; }
+    public bool AllowWrites { get; private set; }
     public DateTimeOffset StartedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? EndedAt { get; private set; }
@@ -72,7 +74,7 @@ public sealed class SupportAccessGrant : Entity
     public static readonly TimeSpan[] AllowedDurations = [TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(2)];
 
     public static Result<SupportAccessGrant> Start(Guid companyId, Guid platformUserId, string reason, string? ticket,
-        TimeSpan duration, DateTimeOffset now)
+        TimeSpan duration, DateTimeOffset now, bool asOwner = false, bool allowWrites = false)
     {
         if (string.IsNullOrWhiteSpace(reason))
             return Error.Validation("support.reason_required", "El motivo es obligatorio para acceder.");
@@ -83,6 +85,8 @@ public sealed class SupportAccessGrant : Entity
             CompanyId = companyId,
             PlatformUserId = platformUserId,
             Reason = reason.Trim(),
+            AsOwner = asOwner,
+            AllowWrites = allowWrites,
             Ticket = string.IsNullOrWhiteSpace(ticket) ? null : ticket.Trim(),
             StartedAt = now,
             ExpiresAt = now + duration,

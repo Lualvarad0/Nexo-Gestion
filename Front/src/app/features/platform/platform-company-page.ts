@@ -73,7 +73,7 @@ export class PlatformCompanyPage {
   protected readonly action = signal<'notice' | 'support' | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected form = { subject: '', message: '', reason: '', duration: 30 };
+  protected form = { subject: '', message: '', reason: '', duration: 30, asOwner: false, readOnly: true };
 
   protected status(company: CompanyItem) {
     const labels = { Active: 'Activa', Pending: 'Por activar', Suspended: 'Suspendida', Archived: 'Archivada' };
@@ -90,16 +90,20 @@ export class PlatformCompanyPage {
   }
 
   protected runControl(id: string): void {
-    if (id === 'support') {
-      this.open('support');
+    if (id === 'support' || id === 'owner') {
+      this.open('support', id === 'owner');
+      return;
+    }
+    if (id === 'password') {
+      void this.router.navigate(['/plataforma/usuarios'], { queryParams: { empresa: this.company() } });
       return;
     }
     const seccion = id === 'suspend' || id === 'archive' ? 'riesgo' : id;
     void this.router.navigate(['/plataforma/empresas', this.company()], { queryParams: { seccion } });
   }
 
-  protected open(action: 'notice' | 'support'): void {
-    this.form = { subject: '', message: '', reason: '', duration: 30 };
+  protected open(action: 'notice' | 'support', asOwner = false): void {
+    this.form = { subject: '', message: '', reason: '', duration: 30, asOwner, readOnly: true };
     this.error.set('');
     this.action.set(action);
   }
@@ -112,7 +116,9 @@ export class PlatformCompanyPage {
     this.error.set('');
     try {
       if (action === 'support') {
-        await this.auth.startSupport(this.company(), reason, Number(this.form.duration), null);
+        await this.auth.startSupport(this.company(), reason, Number(this.form.duration), null, {
+          asOwner: this.form.asOwner, readOnly: this.form.readOnly,
+        });
         await this.router.navigateByUrl('/app/inicio');
       } else {
         const result = await firstValueFrom(this.http.post<{ sent: number }>('/api/plataforma/empresas/avisos', {

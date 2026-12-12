@@ -10,7 +10,7 @@
 
 - [x] E4 · Resumen, encabezado y navegación.
 - [x] E5 · Buscador y grupos de acciones.
-- [ ] E6 · Acceso auditado a la empresa.
+- [x] E6 · Acceso auditado a la empresa.
 
 ## Parte 3 · Secciones y zona de riesgo
 
@@ -29,7 +29,7 @@
 
 ## Punto para retomar
 
-- E6 · Retomar en Back/src/Nexo.Infrastructure/Identity/AuthHandlers.cs y Front/src/app/features/platform/platform-company-page.html. Ampliar el acceso auditado existente con el modo Propietario y validar lectura, aviso y salida de sesión.
+- Parte 2 publicada en http://localhost:8080. Al retomar, empezar por E7 en Front/src/app/features/platform/platform-company-page.html, sección usuarios. Revisar PlatformTeamPage y PlatformTeamEndpoints antes de extender la tabla y las acciones auditadas.
 
 ## Verificación de E1
 
@@ -64,4 +64,11 @@
 ## Verificación de E5
 
 - Publicado con Docker Compose. Playwright verificó el atajo /, búsqueda sin tildes ni mayúsculas, navegación con flechas y Enter, seis grupos, 14 barras de órdenes reales y salud de la cuenta.
-- Quedan como Próximamente los controles de cierre general de sesiones y 2FA, transferencia y restablecimiento desde esta ficha, descuentos, facturas y pagos, funciones en prueba, WhatsApp, exportación e importación desde plataforma, respaldos y eliminación definitiva. El acceso como propietario se conecta en E6. Las acciones de edición, módulos, cupos, invitaciones y estado reutilizan las pantallas existentes.
+- Quedan como Próximamente los controles de cierre general de sesiones y 2FA, transferencia, descuentos, facturas y pagos, funciones en prueba, WhatsApp, exportación e importación desde plataforma, respaldos y eliminación definitiva. El acceso como propietario se conecta en E6. Las acciones de edición, módulos, cupos, invitaciones y estado reutilizan las pantallas existentes.
+
+## Verificación de E6 y cierre de la Parte 2
+
+- Se amplió SupportAccessGrant con modos Soporte y Propietario y control de escritura. El selector inicia en solo lectura. Las sesiones conservan la identidad del superadministrador, tienen vencimiento, muestran una barra de acceso y registran la entrada y la salida.
+- EF aplicó 20261212042602_CompanySupportAccessModes desde Windows por localhost:5433. La lista de migraciones quedó aplicada y no hay diferencias pendientes en el modelo. Front y back compilaron, Docker Compose publicó ambos servicios y Angular pasó lint.
+- Playwright verificó con la API real el motivo, ambos modos en solo lectura, el rechazo de escrituras con 403, el aislamiento de la sesión de plataforma, el camino con edición hasta la validación de datos, el aviso en Mailpit y la auditoría de entrada y salida. También verificó el acceso rápido a restablecimiento de contraseña con la empresa preseleccionada.
+- Capturas de la ficha de TecnoSur junto a la maqueta en Front/.angular/empresas/ficha-comparativa-1366x768.png y ficha-comparativa-390x844.png. Se conserva el layout de plataforma. Los datos de ejemplo de la maqueta difieren de los del entorno local y el próximo cobro queda sin programar hasta disponer de una fuente de facturación.

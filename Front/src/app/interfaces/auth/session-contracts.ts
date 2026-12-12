@@ -65,6 +65,8 @@ export interface CurrentWorkspace {
 }
 
 export interface SupportInfo {
+  asOwner: boolean;
+  readOnly: boolean;
   grantId: string;
   reason: string;
   ticket: string | null;

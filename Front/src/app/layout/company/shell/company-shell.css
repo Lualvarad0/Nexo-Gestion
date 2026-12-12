@@ -49,3 +49,5 @@
     transition: none;
   }
 }
+
+.support-bar { position: sticky; top: 0; z-index: 45; background: #ede9fe; color: #4c1d95; border-color: #ddd6fe; }

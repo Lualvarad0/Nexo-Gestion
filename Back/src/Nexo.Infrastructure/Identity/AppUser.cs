@@ -60,6 +60,7 @@ public static class NexoClaims
     public const string Role = "role";
     public const string PlatformAdmin = "platform_admin";
     public const string SupportGrant = "support_grant";
+    public const string SupportReadOnly = "support_read_only";
     public const string Name = "name";
     public const string Email = "email";
 }

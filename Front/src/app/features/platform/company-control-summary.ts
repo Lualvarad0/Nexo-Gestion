@@ -65,8 +65,8 @@ export class CompanyControlSummary {
   protected readonly max = computed(() => Math.max(1, ...this.daily()));
 
   protected available(id: string): boolean {
-    return (id === 'support' && this.active()) ||
-      ['usuarios', 'invitaciones', 'tecnica', 'modulos', 'suspend', 'archive'].includes(id);
+    return (['support', 'owner'].includes(id) && this.active()) ||
+      ['usuarios', 'invitaciones', 'tecnica', 'modulos', 'suspend', 'archive', 'password'].includes(id);
   }
 
   protected select(id: string): void {
