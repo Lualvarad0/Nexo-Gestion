@@ -60,7 +60,9 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
             _ => "Revisa y aprueba tu presupuesto"
         };
         var url = config["App:PublicUrl"]!.TrimEnd('/') + "/presupuesto#" + n.Version;
-        if (string.IsNullOrWhiteSpace(row.Email))
+        var channel = OrderChannels.Select(false, row.Phone, row.Email);
+        if (channel == MessageChannel.Manual) return "WhatsApp · envío manual pendiente";
+        if (channel == MessageChannel.Unavailable || string.IsNullOrWhiteSpace(row.Email))
         {
             log.LogWarning("Sin canal disponible para {Code} · {Kind}", row.Order.Code, n.Kind);
             return "Sin canal disponible";

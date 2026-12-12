@@ -400,6 +400,7 @@
           <div class="client-links"><a class="btn btn-secondary" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone"></svg>Llamar</a>
             <a class="btn btn-secondary" [href]="contact(o)" target="_blank" rel="noopener noreferrer"><svg [lucideIcon]="chat"></svg>WhatsApp</a></div>
         }
+        @if (o.customer.email) { <a class="doc-row" [href]="'mailto:'+o.customer.email">Correo · {{ o.customer.email }}</a> }
       </section>
       <section class="info-card docs">
         <header><span><svg [lucideIcon]="icons.file" aria-hidden="true"></svg></span><h2>Documentos</h2>
