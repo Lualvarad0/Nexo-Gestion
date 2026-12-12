@@ -34,6 +34,12 @@ public sealed partial class ServiceOrder
     {
         QuoteState = approved ? "Aprobado" : "Rechazado";
         QuoteAnsweredAt = now;
+        var history = Versions();
+        if (history.Length > 0)
+        {
+            history[^1] = history[^1] with { State = QuoteState, AnsweredAt = now };
+            QuoteHistoryJson = JsonSerializer.Serialize(history);
+        }
     }
 
     public void SetBoardReport(string work, int days, DateOnly? warranty)

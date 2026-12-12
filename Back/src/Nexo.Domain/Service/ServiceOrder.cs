@@ -64,7 +64,7 @@ public sealed partial class ServiceOrder : TenantEntity
     public decimal ServiceValue => ServiceCost > 0 ? ServiceCost : EstimatedCost ?? 0;
 
     /// <summary>Saldo: servicio + materiales cobrados confirmados − abonos.</summary>
-    public decimal Balance => Math.Max(0, ServiceValue + MaterialsCharged - AdvancePaid);
+    public decimal Balance => IsClosed && Payment == DeliveryPayment.PaidAtCashier ? 0 : Math.Max(0, ServiceValue + MaterialsCharged - AdvancePaid);
 
     public IReadOnlyList<ServiceOrderNote> Notes => _notes;
     public IReadOnlyList<ServiceOrderStatusChange> StatusChanges => _statusChanges;

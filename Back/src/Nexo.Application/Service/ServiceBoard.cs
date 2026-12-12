@@ -233,7 +233,9 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         {
             if (request.Presupuesto is not { Monto: >= 0 and <= 100000000 } quote || quote.Detalle?.Trim().Length is not (>= 4 and <= 2000))
                 return Error.Validation("service.quote", "Ingresa el monto y el detalle del presupuesto.");
-            o.SetBoardQuote(quote.Monto, quote.Detalle.Trim(), now);
+            var sent = o.SendQuote(await ServiceShared.Rate(db, o, ct), quote.Detalle.Trim(), now);
+            if (sent.IsFailure) return sent.Error!;
+            await materials.ReleaseReservationsAsync(o, ct);
         }
         if (transition.Requiere == "informe")
         {
@@ -254,6 +256,8 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
             var secrets = await db.ServiceEquipmentSecrets.Where(s => s.OrderId == id && s.ErasedAt == null).ToListAsync(ct);
             foreach (var secret in secrets) secret.Erase(now);
         }
+        if (request.Hacia == ServiceOrderStatus.Repairing && o.QuoteState == "Aprobado")
+            await materials.ReserveForApprovedQuoteAsync(o, ct);
         var ev = o.MoveOnBoard(request.Hacia, before, actor, now);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }
@@ -283,6 +287,8 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         if (last is null || (request.EventoId != Guid.Empty || !supervisorOverride) && last.Id != request.EventoId || last.BoardBefore is null || last.Status != order.Status ||
             !(supervisorOverride && supervisor) && (last.ByUserId != actor || clock.GetUtcNow() - last.At > TimeSpan.FromMinutes(5)))
             return Error.Conflict("service.undo", "Solo puedes deshacer el último movimiento propio durante cinco minutos.");
+        if (last.Status == ServiceOrderStatus.PendingApproval && order.QuoteToken.HasValue)
+            return Error.Conflict("service.sent", "El presupuesto ya tiene un enlace emitido. Crea una nueva versión.");
         order.UndoBoardMove(last, actor, clock.GetUtcNow());
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }

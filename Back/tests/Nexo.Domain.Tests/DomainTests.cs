@@ -117,6 +117,31 @@ public sealed class ServiceOrderTests
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 14, 0, 0, TimeSpan.Zero);
     private static readonly Guid Tech = Guid.NewGuid();
 
+    [Fact]
+    public void Quote_keeps_approved_snapshot_and_rotates_link_on_revision()
+    {
+        var order = NewOrder();
+        Assert.True(order.SendQuote(15, "", Now).IsFailure);
+        order.AddBudgetLine(Nexo.Domain.Inventory.OrderMaterial.BudgetLine(order.CompanyId, order.Id, true, "Revisión", 1, 0));
+        Assert.True(order.SendQuote(15, "", Now).IsFailure);
+        order.AddBudgetLine(Nexo.Domain.Inventory.OrderMaterial.BudgetLine(order.CompanyId, order.Id, false, "Conector", 2, 5.55m));
+        order.SetReceptionTerms(20, 3, "Efectivo", null);
+        Assert.True(order.SendQuote(15, "", Now).IsSuccess);
+        var token = order.QuoteToken;
+        order.DecideBoardQuote(true, Now);
+        order.AddBudgetLine(Nexo.Domain.Inventory.OrderMaterial.BudgetLine(order.CompanyId, order.Id, true, "Trabajo", 1, 10));
+        Assert.True(order.SendQuote(0, "", Now.AddHours(1)).IsSuccess);
+        Assert.NotEqual(token, order.QuoteToken);
+        var history = order.Versions();
+        Assert.Equal("Aprobado", history[0].State);
+        Assert.Equal(1.67m, history[0].Totals.Tax);
+        Assert.Equal(9.77m, history[0].Totals.Balance);
+        Assert.Equal(21.10m, history[1].Totals.Total);
+        Assert.Equal("Enviado", history[1].State);
+        order.DecideBoardQuote(false, Now.AddHours(2));
+        Assert.Equal("Rechazado", order.Versions()[1].State);
+    }
+
     private static ServiceOrder NewOrder() => ServiceOrder.Receive(Guid.NewGuid(), 1043, Guid.NewGuid(), null, "Laptop", "Asus", "X1504",
         "R9N0", "", "Golpe", "Se reinicia", Guid.NewGuid(), Tech, Now);
 

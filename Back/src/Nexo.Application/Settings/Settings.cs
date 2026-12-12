@@ -38,6 +38,7 @@ internal sealed class SetTechnicalSettingsValidator : AbstractValidator<SetTechn
         RuleFor(x => x.Technical).NotNull();
         When(x => x.Technical is not null, () =>
         {
+            RuleFor(x => x.Technical.ServiceVat).InclusiveBetween(0m, 100m);
             RuleFor(x => x.Technical.GeneralReviewFee).InclusiveBetween(0m, 999999.99m);
             RuleFor(x => x.Technical.DeviceFees).NotNull().Must(fees => fees is { Count: <= 50 });
             RuleForEach(x => x.Technical.DeviceFees).NotNull().ChildRules(fee =>
@@ -81,6 +82,7 @@ internal sealed class SetTechnicalSettingsHandler(IAppDbContext db, ITenantConte
             return Error.Validation("technical.workshop_focus", "Elige un enfoque de taller válido.");
         company.SetTechnicalPreferences(current with
         {
+            ServiceVat = c.Technical.ServiceVat is { } vat ? Math.Round(vat, 2) : current.ServiceVat,
             GeneralReviewFee = c.Technical.GeneralReviewFee is { } general ? Math.Round(general, 2) : null,
             DeviceFees = fees, TicketLogo = c.Technical.TicketLogo,
             WorkshopFocus = c.Technical.WorkshopFocus ?? current.WorkshopFocus,

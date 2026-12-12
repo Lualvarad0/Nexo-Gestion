@@ -23,6 +23,14 @@ public static class EquipmentIntakeEndpoints
     public static void MapEquipmentIntake(this WebApplication app)
     {
         var group = app.MapGroup("/api/servicio").WithTags("Recepción de equipos");
+        var quotes = group.MapGroup("/presupuesto").AllowAnonymous();
+        quotes.MapGet("", async ([FromHeader(Name = "X-Quote-Token")] Guid token, PublicQuote service, HttpResponse response, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            return (await service.Read(token, null, ct)).ToHttp();
+        });
+        quotes.MapPost("", async ([FromHeader(Name = "X-Quote-Token")] Guid token, QuoteDecision decision, PublicQuote service, CancellationToken ct) =>
+            (await service.Read(token, decision, ct)).ToHttp());
         var secured = group.MapGroup("").RequirePermission(Module.Service, PermissionAction.View);
         secured.MapGet("/tipos-equipo", async (EquipmentIntakeService service, CancellationToken ct) => (await service.Catalog(ct)).ToHttp());
         secured.MapPost("/tipos-equipo", async (IntakeCatalogUpdate body, EquipmentIntakeService service, CancellationToken ct) =>

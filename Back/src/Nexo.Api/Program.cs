@@ -29,6 +29,7 @@ builder.Services.AddHttpClient<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.I
     http.Timeout = TimeSpan.FromSeconds(12));
 builder.Services.AddScoped<Nexo.Application.Service.EquipmentIntakeService>();
 builder.Services.AddScoped<Nexo.Application.Visits.FieldVisits>();
+builder.Services.AddScoped<Nexo.Application.Service.PublicQuote>();
 builder.Services.AddScoped<Nexo.Application.Service.ServiceBoard>();
 builder.Services.AddScoped<Nexo.Application.Service.IntakeReceipts>();
 builder.Services.AddScoped<Nexo.Application.Service.IIntakeTransaction, IntakeTransaction>();

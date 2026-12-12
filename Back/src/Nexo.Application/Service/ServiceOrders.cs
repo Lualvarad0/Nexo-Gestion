@@ -40,7 +40,8 @@ public sealed record ServiceOrderDetail(
     DateTimeOffset? ReadyAt, DateTimeOffset? DeliveredAt, PersonRef? DeliveredBy, string? ReceiverName, string? ReceiverIdNumber,
     DeliveryPayment? Payment, string? DeliveryNote, IReadOnlyList<NoteDto> Notes, IReadOnlyList<StatusChangeDto> StatusChanges,
     IReadOnlyList<PartDto> Parts, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<RequirementDto> Requirements,
-    decimal? EstimatedCost, decimal AdvancePaid, string? AdvanceMethod, string? Observations, decimal ServiceValue, decimal Balance, decimal? ReviewFee, bool CanEditLines);
+    decimal? EstimatedCost, decimal AdvancePaid, string? AdvanceMethod, string? Observations, decimal ServiceValue, decimal Balance, decimal? ReviewFee, bool CanEditLines,
+    QuoteTotals Totals, string QuoteState, QuoteVersion[] Versions, Guid? QuoteToken);
 
 public sealed record ListServiceOrdersQuery(string? Search, ServiceOrderStatus? Status, Guid? TechnicianId, bool Mine, string? Serial);
 
@@ -150,6 +151,9 @@ public sealed record PartOption(Guid Id, string Code, string Name, string Catego
 
 internal static class ServiceShared
 {
+    public static async Task<decimal> Rate(IAppDbContext db, ServiceOrder order, CancellationToken ct) =>
+        (await db.Companies.SingleAsync(c => c.Id == order.CompanyId, ct)).ReadTechnicalPreferences().ServiceVat ?? 15m;
+
     public static Error NotFound => Error.NotFound("service.not_found", "No encontramos la orden de servicio.");
 
     public static async Task<Result<ServiceOrder>> LoadAsync(IAppDbContext db, Guid id, CancellationToken ct)
@@ -281,6 +285,9 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
         var names = await ServiceShared.NamesAsync(users, people, ct);
         PersonRef Ref(Guid id) => new(id, names.Name(id));
 
+        var versions = o.Versions();
+        var totals = o.CalculateQuote(versions.LastOrDefault()?.Totals.Rate ?? await ServiceShared.Rate(db, o, ct));
+        var canEdit = !o.IsClosed && access.CanUseMaterials && (access.CanUseAnyOrder || o.TechnicianUserId == access.UserId);
         return new ServiceOrderDetail(
             o.Id, o.Code, o.Status, o.NextStatus, customer.ToDto(), o.DeviceType, o.Brand, o.Model, o.SerialNumber, o.Accessories,
             o.Condition, o.ReportedIssue, o.ReceivedAt, Ref(o.ReceivedByUserId), Ref(o.TechnicianUserId), o.Diagnosis, o.WorkPerformed,
@@ -291,7 +298,8 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
             [.. o.Parts.OrderBy(p => p.Id).Select(Line)],
             [.. o.Attachments.OrderBy(a => a.At).Select(a => new AttachmentDto(a.Id, a.FileName, a.At, names.Name(a.ByUserId)))],
             [.. requirements.Select(r => new RequirementDto(r.Key, r.Title, r.Description, o.Checks.Any(c => c.Key == r.Key)))],
-            o.EstimatedCost, o.AdvancePaid, o.AdvanceMethod, o.Observations, o.ServiceValue, o.Balance, o.ReviewFee, !o.IsClosed && access.CanUseMaterials && (access.CanUseAnyOrder || o.TechnicianUserId == access.UserId));
+            o.EstimatedCost, o.AdvancePaid, o.AdvanceMethod, o.Observations, totals.Total, totals.Balance, o.ReviewFee, canEdit,
+            totals, o.QuoteState ?? "Borrador", versions, canEdit && o.QuoteState == "Enviado" ? o.QuoteToken : null);
     }
 }
 
@@ -404,18 +412,31 @@ internal sealed class UpdateServiceWorkHandler(IAppDbContext db) : IHandler<Upda
     {
         var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
         if (order.IsFailure) return order.Error!;
-        return await ServiceShared.SaveAsync(db, order.Value.UpdateWork(c.Diagnosis, c.WorkPerformed, c.ServiceCost), ct);
+        return await ServiceShared.SaveAsync(db, order.Value.UpdateWork(c.Diagnosis, c.WorkPerformed, order.Value.ServiceCost), ct);
     }
 }
 
-internal sealed class AdvanceServiceOrderHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock)
+internal sealed class AdvanceServiceOrderHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock, Inventory.MaterialsService materials)
     : IHandler<AdvanceServiceOrderCommand, Done>
 {
     public async Task<Result<Done>> Handle(AdvanceServiceOrderCommand c, CancellationToken ct)
     {
         var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
         if (order.IsFailure) return order.Error!;
-        return await ServiceShared.SaveAsync(db, order.Value.Advance(c.Status, user.UserId!.Value, clock.GetUtcNow()), ct);
+        var o = order.Value;
+        var now = clock.GetUtcNow();
+        if (o.Status == ServiceOrderStatus.PendingApproval && c.Status == ServiceOrderStatus.Repairing && o.QuoteState != "Aprobado")
+            return Error.Conflict("service.approval_required", "El cliente aún no aprobó el presupuesto.");
+        var transition = o.Advance(c.Status, user.UserId!.Value, now);
+        if (transition.IsFailure) return transition.Error!;
+        if (c.Status == ServiceOrderStatus.PendingApproval)
+        {
+            var sent = o.SendQuote(await ServiceShared.Rate(db, o, ct), o.WorkPerformed, now);
+            if (sent.IsFailure) return sent.Error!;
+        }
+        if (c.Status == ServiceOrderStatus.Repairing)
+            await materials.ReserveForApprovedQuoteAsync(o, ct);
+        return await ServiceShared.SaveAsync(db, transition, ct);
     }
 }
 
@@ -436,7 +457,7 @@ internal sealed class AddServiceNoteHandler(IAppDbContext db, ICurrentUser user,
 }
 
 /// <summary>Registra un repuesto en la orden y lo descuenta del inventario (salida «Repuesto para servicio técnico»).</summary>
-internal sealed class AddServicePartHandler(IAppDbContext db, Inventory.InventoryAccess access, Inventory.MaterialsService materials)
+internal sealed class AddServicePartHandler(IAppDbContext db, Inventory.InventoryAccess access, Inventory.MaterialsService materials, TimeProvider clock)
     : IHandler<AddServicePartCommand, Done>
 {
     public async Task<Result<Done>> Handle(AddServicePartCommand c, CancellationToken ct)
@@ -446,6 +467,7 @@ internal sealed class AddServicePartHandler(IAppDbContext db, Inventory.Inventor
         var o = loaded.Value;
         if (o.IsClosed || !access.CanUseMaterials || !access.CanUseAnyOrder && o.TechnicianUserId != access.UserId)
             return Error.Forbidden("order.lines", "No puedes modificar esta orden.");
+        var before = o.CaptureBoardState();
         if (c.Step.HasValue)
         {
             if (o.Status != ServiceOrderStatus.Repairing) return Error.Conflict("order.stage", "La orden debe estar en reparación.");
@@ -456,6 +478,7 @@ internal sealed class AddServicePartHandler(IAppDbContext db, Inventory.Inventor
         {
             var line = o.Parts.SingleOrDefault(p => p.Id == c.Remove && !p.Confirmed && p.VisitId == null);
             if (line is null) return Error.Conflict("order.line", "No se puede quitar esta línea.");
+            o.RemoveBudgetLine(line);
             db.OrderMaterials.Remove(line);
         }
         else
@@ -467,7 +490,21 @@ internal sealed class AddServicePartHandler(IAppDbContext db, Inventory.Inventor
                 c.ProductId.HasValue && (product is null || c.Labor) || decimal.Round(c.Quantity, 3) != c.Quantity ||
                 product is { AllowsDecimals: false } && decimal.Truncate(c.Quantity) != c.Quantity)
                 return Error.Validation("order.line", "Revisa el producto, la descripción, la cantidad y el precio.");
-            db.OrderMaterials.Add(OrderMaterial.BudgetLine(o.CompanyId, o.Id, c.Labor, name, c.Quantity, price, c.ProductId));
+            o.AddBudgetLine(OrderMaterial.BudgetLine(o.CompanyId, o.Id, c.Labor, name, c.Quantity, price, c.ProductId));
+        }
+        if (!c.Step.HasValue)
+        {
+            var rate = await ServiceShared.Rate(db, o, ct);
+            o.RefreshDraft(rate);
+            if (o.QuoteState != null || o.Status == ServiceOrderStatus.PendingApproval)
+            {
+                var now = clock.GetUtcNow();
+                var sent = o.SendQuote(rate, o.QuoteDetail ?? "", now);
+                if (sent.IsFailure) return sent.Error!;
+                await materials.ReleaseReservationsAsync(o, ct);
+                if (o.Status != ServiceOrderStatus.PendingApproval)
+                    o.MoveOnBoard(ServiceOrderStatus.PendingApproval, before, access.UserId!.Value, now);
+            }
         }
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Error.Conflict("order.changed", "La orden cambió. Actualiza la pantalla."); }

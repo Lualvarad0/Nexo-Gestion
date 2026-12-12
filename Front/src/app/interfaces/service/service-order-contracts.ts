@@ -50,7 +50,18 @@ export interface CustomerRef {
   city: string | null;
 }
 
+export interface QuoteTotals {
+  subtotal: number; rate: number; tax: number; total: number; paid: number; balance: number;
+}
+export interface QuoteVersion {
+  number: number; state: string; sentAt: string; proposal: string; totals: QuoteTotals;
+  lines: { description: string; quantity: number; unitPrice: number; amount: number; labor: boolean }[];
+}
 export interface ServiceOrderDetail {
+  totals: QuoteTotals;
+  quoteState: string;
+  quoteToken: string | null;
+  versions: QuoteVersion[];
   id: string;
   code: string;
   status: ServiceStatus;

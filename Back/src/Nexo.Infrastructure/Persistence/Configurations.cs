@@ -178,6 +178,7 @@ internal sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<Servi
         b.ToTable("service_orders");
         b.Property(x => x.RowVersion).IsRowVersion();
         b.HasIndex(x => new { x.CompanyId, x.Status, x.StateSince });
+        b.HasIndex(x => x.QuoteToken).IsUnique();
         b.Property(x => x.QuoteDetail).HasMaxLength(2000);
         b.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
         b.HasIndex(x => new { x.CompanyId, x.SerialNumber });

@@ -4303,6 +4303,14 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("quote_detail");
 
+                    b.Property<string>("QuoteHistoryJson")
+                        .HasColumnType("text")
+                        .HasColumnName("quote_history_json");
+
+                    b.Property<int>("QuoteRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("quote_revision");
+
                     b.Property<DateTimeOffset?>("QuoteSentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("quote_sent_at");
@@ -4310,6 +4318,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<string>("QuoteState")
                         .HasColumnType("text")
                         .HasColumnName("quote_state");
+
+                    b.Property<Guid?>("QuoteToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_token");
 
                     b.Property<DateTimeOffset?>("ReadyAt")
                         .HasColumnType("timestamp with time zone")
@@ -4412,6 +4424,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("ix_service_orders_customer_id");
+
+                    b.HasIndex("QuoteToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_orders_quote_token");
 
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique()

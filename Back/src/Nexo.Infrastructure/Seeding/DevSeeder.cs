@@ -52,6 +52,7 @@ public sealed partial class DevSeeder(
             await SeedMissingSettingsAsync(development, ct);
             await SeedMissingInventoryAsync(ct);
             if (development) await SeedCrossRoleHomeAsync(ct);
+            await CompleteDemoQuotes(ct);
             return;
         }
         if (string.IsNullOrWhiteSpace(options.Value.Password))
@@ -92,10 +93,30 @@ public sealed partial class DevSeeder(
         await SeedMissingSettingsAsync(development, ct);
         await SeedMissingInventoryAsync(ct);
         if (development) await SeedCrossRoleHomeAsync(ct);
+        await CompleteDemoQuotes(ct);
         LogSeeded(_users.Count);
     }
 
     // ---------------------------------------------------------------- TecnoSur
+
+    private async Task CompleteDemoQuotes(CancellationToken ct)
+    {
+        var company = await _db.Companies.SingleOrDefaultAsync(c => c.Slug == "ws-tecnosur", ct);
+        if (company is null) return;
+        var orders = await _db.ServiceOrders.Include(o => o.Parts).Where(o => o.CompanyId == company.Id &&
+            o.Status == ServiceOrderStatus.PendingApproval && o.QuoteHistoryJson == null).ToListAsync(ct);
+        foreach (var order in orders)
+        {
+            if (order.Parts.Count == 0)
+                order.AddBudgetLine(Nexo.Domain.Inventory.OrderMaterial.BudgetLine(company.Id, order.Id, true,
+                    "Diagnóstico y revisión técnica", 1, order.ServiceCost > 0 ? order.ServiceCost : order.ReviewFee is > 0 ? order.ReviewFee.Value : 25m));
+            var before = order.CaptureBoardState();
+            order.SendQuote(company.ReadTechnicalPreferences().ServiceVat ?? 15m, before.QuoteDetail ?? "", before.QuoteSentAt ?? order.StateSince);
+            if (before.QuoteState is "Aprobado" or "Rechazado")
+                order.DecideBoardQuote(before.QuoteState == "Aprobado", before.QuoteAnsweredAt ?? order.StateSince);
+        }
+        await _db.SaveChangesAsync(ct);
+    }
 
     private async Task<Company> TecnoSurAsync(CancellationToken ct)
     {

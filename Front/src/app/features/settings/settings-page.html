@@ -515,6 +515,10 @@
                   por confirmar.</small
                 >
               </div>
+              <label class="field">IVA del servicio (%)
+                <input class="input" type="number" min="0" max="100" step="0.01" [disabled]="busy() || !canManageService()"
+                  [ngModel]="preferences().serviceVat ?? 15" (ngModelChange)="setVat($event)" />
+              </label>
               <datalist id="technical-device-types">
                 @for (device of deviceTypes; track device) {
                   <option [value]="device">{{ device }}</option>

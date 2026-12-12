@@ -174,12 +174,17 @@ export class SettingsPage {
     const types = deviceFees.map((fee) => fee.deviceType.trim().toLowerCase());
     const valid = (amount: number) => Number.isFinite(amount) && amount >= 0 && amount <= 999999.99;
     return (
+      (this.preferences().serviceVat ?? 15) >= 0 && (this.preferences().serviceVat ?? 15) <= 100 &&
       (generalReviewFee === null || valid(generalReviewFee)) &&
       types.every(Boolean) &&
       new Set(types).size === types.length &&
       deviceFees.every((fee) => valid(fee.amount))
     );
   });
+
+  protected setVat(rate: number | null): void {
+    this.preferences.update(value => ({ ...value, serviceVat: rate ?? 15 }));
+  }
 
   protected setGeneralFee(amount: number | null): void {
     this.preferences.update((value) => ({ ...value, generalReviewFee: amount }));
@@ -265,7 +270,7 @@ export class SettingsPage {
     void this.run(async () => {
       const current = await firstValueFrom(this.api.printProfile());
       const saved = await firstValueFrom(this.api.saveTechnical(current.serviceTicket, {
-        generalReviewFee, deviceFees, ticketLogo: current.technical?.ticketLogo ?? null,
+        serviceVat: this.preferences().serviceVat ?? 15, generalReviewFee, deviceFees, ticketLogo: current.technical?.ticketLogo ?? null,
       }));
       const technical = saved.technical;
       if (!technical) throw new Error('No pudimos confirmar las tarifas guardadas.');

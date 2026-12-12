@@ -17,7 +17,7 @@
     }
     @if (canEdit() && !closed()) {
       @if (o.nextStatus && nextLabel[o.nextStatus]) {
-        <button class="btn btn-secondary" [disabled]="busy()" (click)="advance(o)"><svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>{{ nextLabel[o.nextStatus] }}</button>
+        <button class="btn btn-secondary" [disabled]="busy() || (o.status === 'Diagnosing' && !o.totals.total) || (o.status === 'PendingApproval' && o.quoteState !== 'Aprobado')" (click)="advance(o)"><svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>{{ nextLabel[o.nextStatus] }}</button>
       }
       @if (o.status === 'ReadyForDelivery') {
         <button class="btn btn-primary" [disabled]="busy()" (click)="openDelivery(o)">
@@ -74,9 +74,7 @@
                 <textarea id="o-diag" class="input" placeholder="Describe la falla encontrada" [ngModel]="w.diagnosis" (ngModelChange)="updateWork('diagnosis', $event)"></textarea>
               </div>
               <div class="flex flex-wrap items-end justify-between gap-2.5">
-                <div class="service-form-field w-48"><label for="o-cost">Valor del servicio (USD)</label>
-                  <input id="o-cost" class="input num" type="number" min="0" step="0.01" [ngModel]="w.serviceCost" (ngModelChange)="updateWork('serviceCost', $event)" />
-                </div>
+                <span class="muted">Total del presupuesto · {{ money(o.totals.total) }}</span>
                 <button class="btn service-form-action" [disabled]="busy()" (click)="saveWork()">Guardar diagnóstico</button>
               </div>
             } @else {
@@ -98,9 +96,7 @@
                 <textarea id="o-work" class="input" placeholder="Qué se hizo y qué pruebas se realizaron" [ngModel]="w.workPerformed" (ngModelChange)="updateWork('workPerformed', $event)"></textarea>
               </div>
               <div class="flex flex-wrap items-end justify-between gap-2.5">
-                <div class="service-form-field w-48"><label for="o-repair-cost">Valor del servicio (USD)</label>
-                  <input id="o-repair-cost" class="input num" type="number" min="0" step="0.01" [ngModel]="w.serviceCost" (ngModelChange)="updateWork('serviceCost', $event)" />
-                </div>
+                <span class="muted">Total del presupuesto · {{ money(o.totals.total) }}</span>
                 <button class="btn service-form-action" [disabled]="busy()" (click)="saveWork()">Guardar trabajo realizado</button>
               </div>
             } @else {
@@ -113,10 +109,14 @@
         <header class="card-hd">
           <svg [lucideIcon]="icons.receipt" class="size-5" aria-hidden="true"></svg>
           <h3>Presupuesto y cobro</h3>
+          <small class="muted">{{ o.versions.length ? 'Presupuesto #' + o.versions.length + ' · ' : '' }}{{ o.quoteState }}</small>
           @if (o.canEditLines) {
             <button class="btn btn-sm btn-secondary end" (click)="adding.set(!adding())">{{ adding() ? 'Cancelar' : '+ Agregar línea' }}</button>
           }
         </header>
+        @if (o.quoteState === 'Aprobado' && !closed()) {
+          <p class="px-4 py-2 muted">Presupuesto aprobado. Si modificas las líneas se enviará una nueva versión para aprobación.</p>
+        }
         @if (adding() && o.canEditLines) {
           <form class="budget-editor" (ngSubmit)="addPart()">
             <label>Tipo<select class="input" name="type" [(ngModel)]="partType">
@@ -156,6 +156,24 @@
             } @empty { <tr><td colspan="5" class="muted">Agrega repuestos o mano de obra para preparar el presupuesto.</td></tr> }
           </tbody>
         </table></div>
+        <dl class="budget-totals">
+          <dt>Subtotal</dt><dd>{{ money(o.totals.subtotal) }}</dd>
+          <dt>IVA ({{ o.totals.rate }} %)</dt><dd>{{ money(o.totals.tax) }}</dd>
+          <dt class="total">Total</dt><dd class="total">{{ money(o.totals.total) }}</dd>
+          <dt>Abonos</dt><dd>{{ money(o.totals.paid) }}</dd>
+          <dt class="balance">Saldo</dt><dd class="balance">{{ money(o.totals.balance) }}</dd>
+        </dl>
+        @if (o.status === 'Diagnosing' && !o.totals.total) {
+          <p class="px-4 pb-3 muted">Para solicitar aprobación agrega al menos una línea con importe positivo.</p>
+        }
+        @if (o.quoteToken) {
+          <a class="btn btn-secondary mx-4 mb-3" target="_blank" rel="noopener noreferrer" [href]="'/presupuesto#' + o.quoteToken">Abrir presupuesto del cliente</a>
+        }
+        @for (v of o.versions; track v.number) {
+          <details class="px-4 pb-3"><summary>Presupuesto #{{ v.number }} · {{ v.state }} · {{ money(v.totals.total) }}</summary>
+            @for (line of v.lines; track $index) { <div>{{ line.quantity }} × {{ line.description }} · {{ money(line.amount) }}</div> }
+          </details>
+        }
       </section>
       <section class="card">
         <div class="card-hd">
@@ -202,7 +220,7 @@
               <dt>Estimado al ingreso</dt><dd>{{ o.estimatedCost | currency }}</dd>
             }
             @if (o.status !== 'Received' && o.serviceCost > 0) {
-              <dt>Valor del servicio</dt><dd>{{ o.serviceCost | currency }}</dd>
+              <dt>Valor del servicio</dt><dd>{{ money(o.totals.total) }}</dd>
             }
             @if (o.advancePaid > 0) {
               <dt>Anticipo</dt><dd>{{ o.advancePaid | currency }}{{ o.advanceMethod ? ' · ' + o.advanceMethod : '' }}</dd>
@@ -279,7 +297,7 @@
           <label for="dv3">Pago</label>
           <select id="dv3" class="input" [(ngModel)]="delivery.payment">
             @for (p of payments; track p) {
-              <option [value]="p">{{ paymentLabel[p] }}{{ p === 'PaidAtCashier' ? ' · ' + (o.serviceCost | currency) : '' }}</option>
+              <option [value]="p">{{ paymentLabel[p] }}{{ p === 'PaidAtCashier' ? ' · ' + money(o.totals.balance) : '' }}</option>
             }
           </select>
         </div>

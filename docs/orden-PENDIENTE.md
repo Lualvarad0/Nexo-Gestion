@@ -2,7 +2,7 @@
 
 ## Parte 1 · Datos únicos
 - [x] O1 Unificar líneas y descontar inventario una sola vez.
-- [ ] O2 Totales, versiones y aprobación pública.
+- [x] O2 Totales, versiones y aprobación pública.
 - [ ] O3 Actividad única y visibilidad de notas.
 
 ## Parte 2 · Pantalla
@@ -32,5 +32,9 @@ La maqueta usa stepper de radio 12, padding 6 y separación 4, etapas pasadas ve
 
 EF aplicó 20261212051009_UnifiedOrderLines en localhost:5433. Antes 17 + 2, después 27 = 17 originales (6 de visitas) + 2 históricos marcados descontados + 8 importes de mano de obra. Las compras pendientes se consultan por producto y ubicación disponible. Confirmed controla concurrencia. Instalado usa StockLedger y la entrega consume pendientes en ambos flujos. Docker y 24 pruebas de dominio correctas. Playwright con Marco y Hernán comprobó 1039, 1033 y las 2 líneas de 1036 sin error. Marco no puede editar las dos ajenas.
 
+## O2 · versionar presupuestos, calcular IVA y habilitar decisión pública
+
+EF aplicó 20261212051847_ServiceQuoteVersions. IVA configurable en tarifas de revisión, 15 % inicial. Los 19 ejemplos sin importe recibieron línea de revisión (tarifa o $25) con Seed habilitado en TecnoSur. Cero pendientes sin importe. Docker, 25 pruebas de dominio y Playwright con Marco y Hernán. Se creó ST-1081 en la base local. Rechazo de envío vacío, aprobación pública de #1, modificación que invalida enlace previo y rechazo de #2. $113,00 + $16,95 − $20,00 = $109,95. Enlace /presupuesto#token, API con cabecera X-Quote-Token. Avisos automáticos quedan para O7.
+
 ## Retomar
-O2. Continuar la Parte 1.
+O3. Continuar la Parte 1.

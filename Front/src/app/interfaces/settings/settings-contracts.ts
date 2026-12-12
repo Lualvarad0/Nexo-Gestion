@@ -22,6 +22,7 @@ export interface PickupReminder {
 
 export interface TechnicalPreferences {
   workshopFocus?: 'General' | 'Mobile' | 'Computing' | null;
+  serviceVat?: number | null;
   generalReviewFee: number | null;
   deviceFees: ReviewFee[];
   ticketLogo: string | null;
