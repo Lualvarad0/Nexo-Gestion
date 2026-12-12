@@ -11,6 +11,7 @@ const confirmProfileExit = confirmUnsavedChanges({
 });
 
 export const routes: Routes = [
+  { path: 'seguimiento/:numero', loadComponent: () => import('./features/service/public-quote').then(m => m.PublicQuote) },
   { path: 'presupuesto', loadComponent: () => import('./features/service/public-quote').then(m => m.PublicQuote) },
   { path: 'servicio-tecnico/:id', redirectTo: 'app/servicio/ordenes/:id' },
   { path: '', pathMatch: 'full', redirectTo: 'app' },

@@ -185,6 +185,9 @@ public sealed partial class ServiceOrder : TenantEntity
         return Result.Success();
     }
 
+    public void RecordContact(string text, string channel, DateTimeOffset now, Guid actor = default)
+        => _notes.Add(new ServiceOrderNote(CompanyId, text, now, actor, false, channel));
+
     public Result AddNote(string text, Guid by, DateTimeOffset now, bool visible = false, string? channel = null)
     {
         if (IsClosed) return Closed();

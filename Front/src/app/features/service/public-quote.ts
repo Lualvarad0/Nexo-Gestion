@@ -1,17 +1,34 @@
+import { DatePipe } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { orderMoney } from './order-format';
 import type { QuoteVersion } from '../../interfaces/service/service-order-contracts';
 
-interface CustomerQuote { company: string; code: string; quote: QuoteVersion; notes: string[] }
+interface CustomerQuote { company: string; code: string; stage: number; equipment: string; promised: string|null; phone: string|null; quote: QuoteVersion|null; notes: string[] }
 
 @Component({
   selector: 'nx-public-quote',
+  imports: [DatePipe],
+  styles: [`
+    ol{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}
+    li{background:#f1f5f9;color:#475569;font-size:13px;border-radius:8px;padding:8px}
+    .past{color:#047857;background:#ecfdf5}li[aria-current]{background:#2563eb;color:white}
+    h1{margin:20px 0 10px}
+  `],
   template: `
     <main class="card mx-auto my-8 max-w-2xl p-6">
       @if (data(); as view) {
-        @let q = view.quote;
         <p class="muted">{{ view.company }} · {{ view.code }}</p>
+        <h2 class="mt-2 text-xl font-semibold">{{ view.equipment }}</h2>
+        <ol aria-label="Etapas">
+          @for (label of steps; track label; let i = $index) {
+            <li [class.past]="i < view.stage" [attr.aria-current]="i === view.stage ? 'step' : null">{{ i < view.stage ? '✓' : i+1 }} {{ label }}</li>
+          }
+        </ol>
+        @if (view.promised) { <p>Fecha prometida · {{ view.promised | date:'longDate' }}</p> }
+        @if (view.phone) { <a class="btn btn-secondary my-3" [href]="'tel:+'+view.phone">Llamar al taller · +{{ view.phone }}</a> }
+        @if (view.quote; as q) {
         <h1 class="text-xl font-semibold">Presupuesto #{{ q.number }}</h1>
         <p>{{ q.proposal }}</p>
         @for (note of view.notes; track $index) { <p class="my-2">{{ note }}</p> }
@@ -24,12 +41,15 @@ interface CustomerQuote { company: string; code: string; quote: QuoteVersion; no
           <button class="btn btn-primary" [disabled]="busy()" (click)="request(true)">Aprobar</button>
           <button class="btn btn-secondary" [disabled]="busy()" (click)="request(false)">Rechazar</button>
         } @else { <p role="status">{{ q.state }}</p> }
+        } @else { <p>El taller aún no ha enviado el presupuesto.</p> }
       } @else if (busy()) { <p>Cargando presupuesto…</p> }
       @if (error()) { <p role="alert">{{ error() }}</p> }
     </main>
   `,
 })
 export class PublicQuote {
+  protected readonly steps = ['Recibido','Diagnóstico','Aprobación','Reparación','Listo','Entregado'];
+  private readonly number = inject(ActivatedRoute).snapshot.paramMap.get('numero');
   protected readonly money = orderMoney;
   private readonly http = inject(HttpClient);
   protected readonly busy = signal(false);
@@ -45,7 +65,7 @@ export class PublicQuote {
     const path = '/api/servicio/presupuesto';
     this.busy.set(true);
     this.error.set('');
-    const response = approved === undefined ? this.http.get<CustomerQuote>(path, { headers }) :
+    const response = approved === undefined ? this.http.get<CustomerQuote>(this.number ? path + "/" + encodeURIComponent(this.number) : path, { headers }) :
       this.http.post<CustomerQuote>(path, { approved }, { headers });
     response.subscribe({
       next: value => { this.data.set(value); this.busy.set(false); },

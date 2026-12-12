@@ -32,7 +32,7 @@ internal static class OrderActivity
         {
             var kind = note.Channel ?? (note.Text is "Recordatorio de retiro enviado por correo." or
                 "Recordatorio de aprobación enviado por correo." ? "Correo · enviado" : "Nota");
-            events.Add(new(note.At, kind, note.Text, names.Name(note.ByUserId), note.VisibleToCustomer));
+            events.Add(new(note.At, kind, note.Text, note.ByUserId == Guid.Empty ? "" : names.Name(note.ByUserId), note.VisibleToCustomer));
         }
 
         foreach (var version in o.Versions())

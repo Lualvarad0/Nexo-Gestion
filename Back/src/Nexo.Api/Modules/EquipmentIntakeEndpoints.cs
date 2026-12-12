@@ -24,6 +24,11 @@ public static class EquipmentIntakeEndpoints
     {
         var group = app.MapGroup("/api/servicio").WithTags("Recepción de equipos");
         var quotes = group.MapGroup("/presupuesto").AllowAnonymous();
+        quotes.MapGet("/{number:int}", async (int number, [FromHeader(Name = "X-Quote-Token")] Guid token, PublicQuote service, HttpResponse response, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            return (await service.Read(token, null, ct, number)).ToHttp();
+        });
         quotes.MapGet("", async ([FromHeader(Name = "X-Quote-Token")] Guid token, PublicQuote service, HttpResponse response, CancellationToken ct) =>
         {
             response.Headers.CacheControl = "no-store";

@@ -4,7 +4,7 @@
 - [x] M3 Canales gratuitos por empresa
 - [x] M4 Evolution privado, QR y configuración
 - [x] M5 Eventos, plantillas y cola
-- [ ] M6 Seguimiento público
+- [x] M6 Seguimiento público
 - [ ] M7 Webhook y estados
 - [ ] M8 Respaldo y alerta administrativa
 - [ ] M9 Resultado de llamadas
@@ -29,3 +29,7 @@ Integración basada en Evolution API. Imagen oficial evoapicloud/evolution-api:v
 ## M5 · avisos transaccionales y plantillas de la empresa
 
 Solo Recibido, Presupuesto, Listo y Entrega. Se retira el recordatorio automático anterior a favor de la acción Llamar. Cola persistente con una cabeza por empresa, espera aleatoria de 5 a 15 segundos entre rondas. Plantillas en preferencias de la empresa, con validación de variables. Se reutiliza el índice único y el token de presupuesto.
+
+## M6 · seguimiento público de la orden
+
+Ruta /seguimiento/{numero}#token. Reutiliza la vista, las respuestas y el token del presupuesto. Dos aperturas verificadas con Playwright en ST-1083 y dos eventos internos. El mismo token para otro número devuelve 404.
