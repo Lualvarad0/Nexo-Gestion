@@ -31,7 +31,7 @@ public sealed class SeedOptions
 /// Solo corre si <c>Seed:Enabled</c> es true y la base no tiene empresas.
 /// </summary>
 public sealed partial class DevSeeder(
-    ISystemDbContext systemDb, UserManager<AppUser> userManager, IOptions<SeedOptions> options, ILogger<DevSeeder> logger)
+    ISystemDbContext systemDb, UserManager<AppUser> userManager, IOptions<SeedOptions> options, ILogger<DevSeeder> logger, Nexo.Application.Service.IIntakeCryptography crypto)
 {
     private static readonly TimeSpan Ecuador = TimeSpan.FromHours(-5);
     private readonly NexoDbContext _db = (NexoDbContext)systemDb;
@@ -109,6 +109,19 @@ public sealed partial class DevSeeder(
     {
         var company = await _db.Companies.SingleOrDefaultAsync(c => c.Slug == "ws-tecnosur", ct);
         if (company is null) return;
+        var demo = _db.ServiceOrders.Where(o => o.CompanyId == company.Id);
+        if (!await demo.AnyAsync(o => o.SerialNumber == "DEMO-CLAVE", ct) &&
+            await demo.FirstOrDefaultAsync(o => o.Number == 1044, ct) is { } sample)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var device = ServiceOrder.Receive(company.Id, await demo.MaxAsync(o => o.Number, ct) + 1,
+                sample.CustomerId, null, "Laptop", "Asus", "ZenBook", "DEMO-CLAVE", "Cargador", "Bueno",
+                "Revisión del teclado", sample.TechnicianUserId, sample.ReceivedByUserId, now);
+            _db.ServiceOrders.Add(device);
+            _db.ServiceEquipmentSecrets.Add(ServiceEquipmentSecret.Create(device, "pin",
+                crypto.Encrypt(company.Id, device.Id, "pin", Guid.NewGuid().ToString("N")[..8]), now));
+            await _db.SaveChangesAsync(ct);
+        }
         var orders = await _db.ServiceOrders.Include(o => o.Parts).Where(o => o.CompanyId == company.Id &&
             o.Status == ServiceOrderStatus.PendingApproval && o.QuoteHistoryJson == null).ToListAsync(ct);
         foreach (var order in orders)

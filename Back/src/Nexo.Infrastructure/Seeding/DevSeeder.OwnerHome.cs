@@ -14,7 +14,7 @@ public sealed partial class DevSeeder
             (c.Slug == "ws-tecnosur" || c.Slug == "ws-climatec")).ToListAsync(ct);
         if (companies.Count != 2) return;
 
-        var account = await UserAsync(CrossRoleEmail, "Nexo Prueba de Inicio");
+        var account = _users[CrossRoleEmail] = await userManager.FindByEmailAsync(CrossRoleEmail) ?? await UserAsync(CrossRoleEmail, "Nexo Prueba de Inicio");
         var companyIds = companies.Select(c => c.Id).ToArray();
         var exists = await _db.Memberships.Where(m => m.UserId == account.Id && companyIds.Contains(m.CompanyId))
             .Select(m => m.CompanyId).ToListAsync(ct);

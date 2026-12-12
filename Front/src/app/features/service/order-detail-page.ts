@@ -43,7 +43,11 @@ export class OrderDetailPage {
   protected readonly editor = signal('');
   protected editValue = '';
   protected initials(name: string): string { return name.split(' ').slice(0,2).map(x => x[0]).join('').toUpperCase(); }
-  protected shortIssue(text: string): string { return text.length > 44 ? text.slice(0,41) + '…' : text; }
+  protected age(at: string): number { return (Date.now() - Date.parse(at)) / DAY; }
+  protected ago(at: string): string {
+    const days = Math.floor(this.age(at));
+    return days < 1 ? 'hoy' : days === 1 ? 'hace 1 día' : 'hace ' + days + ' días';
+  }
   protected stepDate(o: ServiceOrderDetail, index: number): string | null {
     return o.statusChanges.filter(x => x.status === SERVICE_FLOW[index]).at(-1)?.at ?? null;
   }

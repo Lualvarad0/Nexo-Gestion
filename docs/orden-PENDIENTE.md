@@ -60,5 +60,9 @@ EF aplicó 20261212111309_OrderHandover. Docker publicó API y web. Playwright r
 
 La columna derecha queda sin importes. Presupuesto incorpora etiquetas de tipo, disponibilidad y versiones desplegables. Docker Compose publicó API y web en localhost:8080. Playwright recorrió las seis etapas con Marco Vélez y Hernán Mendoza, abrió versiones y probó el visor CDK con flechas y Esc en ST-1065. Sin claves activas para comprobar la revelación en TecnoSur. Capturas de diagnóstico, aprobación y reparación en Front/.angular/orden/O6-hmendoza-{1,2,3}.png a 1366 × 768. Lint y 25 pruebas de dominio correctas, EF sin cambios pendientes.
 
+## ajustes de revisión de la Parte 2
+
+Título limitado a dos líneas, enlace Definir fecha, antigüedad del envío y motivos en botones. Compose arranca en Production. Con una anulación temporal Development y Seed habilitado se creó ST-1082 con PIN aleatorio cifrado. Se reutiliza el usuario demo de inicio en arranques repetidos. Playwright verificó con Marco Vélez y Hernán Mendoza Definir fecha, Mostrar/Ocultar y el aumento de eventos «vio la clave», sin el PIN en pantalla al ocultarlo. La auditoría solo registra actor y orden.
+
 ## Retomar
-O7. Parte 2 publicada. Detenerse antes de automatizar los avisos.
+O7. Parte 3.

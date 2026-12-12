@@ -11,7 +11,7 @@
 .order-code,.priority,.stage-pill{background:white;border:1px solid var(--color-line);border-radius:7px;padding:2px 8px;font-size:13px;font-weight:600;color:var(--color-ink-2)}
 .priority,.stage-pill{border-radius:24px;font-size:12px;font-weight:500}
 .stage-pill{color:var(--deep);background:var(--soft);border-color:var(--edge)}
-.oh h1{margin:6px 0 0;font-size:22px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.oh h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;margin:6px 0 0;font-size:22px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .order-meta{gap:8px 16px;margin-top:8px;font-size:13px;color:var(--color-ink-2)}
 .order-meta span{gap:6px}
 .order-meta .promise{color:#92400e}

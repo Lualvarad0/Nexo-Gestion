@@ -13,14 +13,14 @@
         <span class="stage-pill"><svg [lucideIcon]="status[o.status].icon" aria-hidden="true"></svg>{{ o.cancellationReason ? 'Cancelada' : o.waitingForParts ? 'Esperando repuesto' : o.status === 'PendingApproval' ? 'Esperando aprobación' : status[o.status].label }}</span>
         <span class="priority" [class.urgent]="o.priority === 'Urgente'"><svg [lucideIcon]="flag" aria-hidden="true"></svg>Prioridad {{ o.priority.toLowerCase() }}</span>
       </div>
-      <h1>{{ o.deviceType }} {{ o.brand }} {{ o.model }} · {{ shortIssue(o.reportedIssue) }}</h1>
+      <h1>{{ o.deviceType }} {{ o.brand }} {{ o.model }} · {{ o.reportedIssue }}</h1>
       <div class="order-meta">
         <span><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>{{ o.customer.name }}</span>
         <span><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg>Recibida el {{ o.receivedAt | date:'EEE d MMM, HH:mm' }}</span>
         @if (!closed()) {
           <span class="promise" [class.late]="dueDays(o.promised) < 0"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>
           @if (o.promised) { Prometida para el {{ o.promised | date:'EEE d MMM' }} · {{ relative(o.promised) }} }
-          @else { Sin fecha prometida }</span>
+          @else if (canEdit() && !closed()) { <button class="underline" (click)="openEdit('Cambiar fecha prometida', o)">Definir fecha</button> } @else { Sin fecha prometida }</span>
         }
         <span><b class="av5">{{ initials(o.technician.name) }}</b>{{ o.technician.name }}</span>
       </div>
@@ -97,7 +97,7 @@
                   @case ('Diagnosing') { Escribe qué encontraste y arma el presupuesto abajo. }
                   @case ('PendingApproval') {
                     @if (o.versions.at(-1); as v) {
-                      Presupuesto de {{ money(v.totals.total) }} enviado el {{ v.sentAt | date:'d MMM, HH:mm' }}.
+                      Presupuesto de {{ money(v.totals.total) }} enviado el {{ v.sentAt | date:'d MMM, HH:mm' }} · <span [style.color]="age(v.sentAt) > 3 ? '#b45309' : null">{{ ago(v.sentAt) }}</span>.
                       @if (o.openedAt) { Lo abrió el {{ o.openedAt | date:'d MMM, HH:mm' }}. } @else { Sin apertura registrada. }
                     } @else { Agrega líneas para que el cliente pueda aprobar el presupuesto. }
                   }
@@ -120,7 +120,7 @@
                 </select></label>
                 <label>Fecha prometida<input type="date" class="input" [ngModel]="promise()" (ngModelChange)="promise.set($event)" /></label>
               </div>
-              <div><button class="btn btn-primary" [disabled]="busy() || !canEdit() || !promise() || !tech()" (click)="start(o)"><svg [lucideIcon]="icons.play" aria-hidden="true"></svg>Empezar diagnóstico</button></div>
+              <div><button class="btn btn-primary" [attr.title]="(busy() || !canEdit() || !promise() || !tech()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : 'Selecciona técnico y fecha prometida') : null" [disabled]="busy() || !canEdit() || !promise() || !tech()" (click)="start(o)"><svg [lucideIcon]="icons.play" aria-hidden="true"></svg>Empezar diagnóstico</button></div>
             }
             @case ('Diagnosing') {
               <label>¿Qué encontraste?<textarea class="input" [readonly]="!canEdit()" [ngModel]="w.diagnosis" (ngModelChange)="updateWork('diagnosis',$event)" placeholder="Describe la falla y el diagnóstico"></textarea></label>
@@ -132,9 +132,9 @@
                   {{ o.totals.total ? 'Revísalo abajo antes de enviarlo.' : 'Agrega al menos una línea con importe positivo.' }}</div>
               </div>
               <div class="stage-actions">
-                <button class="btn btn-primary" [disabled]="busy() || !canEdit() || !o.totals.total || !w.diagnosis.trim()" (click)="advance(o)"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Enviar presupuesto al cliente</button>
-                <button class="btn btn-secondary" [disabled]="busy() || !canEdit() || !o.totals.total || !w.diagnosis.trim()" (click)="approve(o)">El cliente ya aprobó en persona</button>
-                <button class="btn btn-ghost btn-sm" [disabled]="busy() || !canEdit()" (click)="saveWork()">Guardar borrador</button>
+                <button class="btn btn-primary" [attr.title]="(busy() || !canEdit() || !o.totals.total || !w.diagnosis.trim()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !o.totals.total ? 'Agrega al menos una línea con importe positivo' : stage() === 'Diagnosing' ? 'Completa el diagnóstico' : 'Envía el presupuesto') : null" [disabled]="busy() || !canEdit() || !o.totals.total || !w.diagnosis.trim()" (click)="advance(o)"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Enviar presupuesto al cliente</button>
+                <button class="btn btn-secondary" [attr.title]="(busy() || !canEdit() || !o.totals.total || !w.diagnosis.trim()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !o.totals.total ? 'Agrega al menos una línea con importe positivo' : stage() === 'Diagnosing' ? 'Completa el diagnóstico' : 'Envía el presupuesto') : null" [disabled]="busy() || !canEdit() || !o.totals.total || !w.diagnosis.trim()" (click)="approve(o)">El cliente ya aprobó en persona</button>
+                <button class="btn btn-ghost btn-sm" [attr.title]="(busy() || !canEdit()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : 'Envía el presupuesto') : null" [disabled]="busy() || !canEdit()" (click)="saveWork()">Guardar borrador</button>
               </div>
             }
             @case ('PendingApproval') {
@@ -144,19 +144,19 @@
               </div>
               <div class="stage-actions">
                 @if (o.quoteState !== 'Rechazado') {
-                  <button class="btn green-btn" [disabled]="busy() || !canEdit() || !o.totals.total || !o.versions.length" (click)="approve(o)"><svg [lucideIcon]="icons.check" aria-hidden="true"></svg>{{ o.quoteState === 'Aprobado' ? 'Iniciar reparación' : 'El cliente aprobó' }}</button>
+                  <button class="btn green-btn" [attr.title]="(busy() || !canEdit() || !o.totals.total || !o.versions.length) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !o.totals.total ? 'Agrega al menos una línea con importe positivo' : stage() === 'Diagnosing' ? 'Completa el diagnóstico' : 'Envía el presupuesto') : null" [disabled]="busy() || !canEdit() || !o.totals.total || !o.versions.length" (click)="approve(o)"><svg [lucideIcon]="icons.check" aria-hidden="true"></svg>{{ o.quoteState === 'Aprobado' ? 'Iniciar reparación' : 'El cliente aprobó' }}</button>
                 }
                 @if (o.quoteState !== 'Aprobado') {
-                  <button class="btn btn-secondary danger-action" [disabled]="busy() || !canEdit() || !o.versions.length" (click)="rejecting.set(true)">{{ o.quoteState === 'Rechazado' ? 'Preparar devolución' : 'Rechazó' }}</button>
+                  <button class="btn btn-secondary danger-action" [attr.title]="(busy() || !canEdit() || !o.versions.length) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : 'Envía el presupuesto') : null" [disabled]="busy() || !canEdit() || !o.versions.length" (click)="rejecting.set(true)">{{ o.quoteState === 'Rechazado' ? 'Preparar devolución' : 'Rechazó' }}</button>
                 }
-                <button class="btn btn-secondary" [disabled]="!o.quoteToken || !canEdit() || !o.totals.total" (click)="approvalReminder.set(true)">Recordar</button>
+                <button class="btn btn-secondary" [attr.title]="(!o.quoteToken || !canEdit() || !o.totals.total) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !o.totals.total ? 'Agrega al menos una línea con importe positivo' : stage() === 'Diagnosing' ? 'Completa el diagnóstico' : 'Envía el presupuesto') : null" [disabled]="!o.quoteToken || !canEdit() || !o.totals.total" (click)="approvalReminder.set(true)">Recordar</button>
                 @if (callNumber()) { <a class="btn btn-secondary" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a> }
               </div>
               @if (rejecting()) {
                 <nx-modal title="Devolver sin reparar" (closed)="rejecting.set(false)">
                   <label class="field">Motivo del rechazo<textarea class="input" maxlength="500" [(ngModel)]="reason"></textarea></label>
                   <p>Solo se cobrará la revisión configurada · {{ money(o.reviewFee ?? 0) }} antes de IVA.</p>
-                  <button footer class="btn btn-danger" [disabled]="busy() || reason.trim().length < 4" (click)="reject(o)">Confirmar rechazo</button>
+                  <button footer class="btn btn-danger" [attr.title]="(busy() || reason.trim().length < 4) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : 'Escribe el motivo') : null" [disabled]="busy() || reason.trim().length < 4" (click)="reject(o)">Confirmar rechazo</button>
                 </nx-modal>
               }
             }
@@ -172,8 +172,8 @@
                 <li><label [class.strike]="o.steps.includes('final-test')"><input type="checkbox" [checked]="o.steps.includes('final-test')" [disabled]="busy() || !canEdit()" (change)="checkStep(o,'final-test',$event)" />Prueba final de funcionamiento</label></li>
               </ul>
               <div class="stage-actions">
-                <button class="btn btn-primary" [disabled]="busy() || !canEdit() || !ready(o)" (click)="advance(o)"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>Marcar como listo</button>
-                <button class="btn btn-secondary" [disabled]="busy() || !canEdit()" (click)="waiting(o)"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>{{ o.waitingForParts ? 'Reanudar reparación' : 'Esperando repuesto' }}</button>
+                <button class="btn btn-primary" [attr.title]="(busy() || !canEdit() || !ready(o)) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !o.steps.includes('final-test') ? 'Marca la prueba final' : o.waitingForParts ? 'Reanuda la reparación' : 'Instala los repuestos') : null" [disabled]="busy() || !canEdit() || !ready(o)" (click)="advance(o)"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>Marcar como listo</button>
+                <button class="btn btn-secondary" [attr.title]="(busy() || !canEdit()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : 'Envía el presupuesto') : null" [disabled]="busy() || !canEdit()" (click)="waiting(o)"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>{{ o.waitingForParts ? 'Reanudar reparación' : 'Esperando repuesto' }}</button>
                 <small>{{ completed(o) }} de {{ o.parts.length+1 }} pasos</small>
               </div>
             }
@@ -187,8 +187,8 @@
                 <small>Firma con el dedo o el mouse.</small>
               </div>
               <div class="stage-actions">
-                <button class="btn green-btn" [disabled]="busy() || !signed() || amount() !== o.totals.balance" (click)="beginDelivery(o,pad,true)">Cobrar y entregar</button>
-                <button class="btn btn-secondary" [disabled]="busy() || !signed()" (click)="beginDelivery(o,pad,false)">Entregar sin cobrar</button>
+                <button class="btn green-btn" [attr.title]="(busy() || !signed() || amount() !== o.totals.balance) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !signed() ? 'Falta la firma' : 'El monto debe coincidir con el saldo') : null" [disabled]="busy() || !signed() || amount() !== o.totals.balance" (click)="beginDelivery(o,pad,true)">Cobrar y entregar</button>
+                <button class="btn btn-secondary" [attr.title]="(busy() || !signed()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !signed() ? 'Falta la firma' : 'El monto debe coincidir con el saldo') : null" [disabled]="busy() || !signed()" (click)="beginDelivery(o,pad,false)">Entregar sin cobrar</button>
                 <button class="btn btn-ghost" (click)="reminderOpen.set(true)">Recordar retiro</button>
               </div>
             }
