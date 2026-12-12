@@ -1,56 +1,121 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { COMPANY_STATUS } from '../../shared/labels';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { LucideDynamicIcon } from '@lucide/angular';
+import { firstValueFrom } from 'rxjs';
+import { AuthStore } from '../../core/auth/auth-store';
+import { BUSINESS_ACTIVITIES, type CompanyItem } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
-import { LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
-import { BUSINESS_ACTIVITIES } from '../../interfaces/platform/platform-contracts';
+import { COMPANY_STATUS, PLAN_LABEL } from '../../shared/labels';
+import { Modal } from '../../shared/modal';
+import { LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { AuditPage } from './audit-page';
 import { CompaniesPage } from './companies-page';
 import { InvitationsPage } from './invitations-page';
+import { PlatformRelativeDate } from './platform-relative-date';
 import { PlatformTeamPage } from './platform-team-page';
-import { PlatformApi } from '../../api/platform';
+
+interface CompanySummary {
+  company: CompanyItem;
+  orders30Days: number;
+  ordersVariation: number | null;
+  sales30Days: number;
+  salesVariation: number | null;
+  dailyOrders: number[];
+  dailySales: number[];
+  nextCharge: string | null;
+  health: { text: string; tone: 'green' | 'amber' }[];
+}
 
 @Component({
   selector: 'nx-platform-company',
-  imports: [AuditPage, CompaniesPage, InvitationsPage, LoadError, Loading, PageHeader, PlatformTeamPage, RouterLink, StatusBadge],
+  imports: [AuditPage, CompaniesPage, InvitationsPage, LoadError, Loading, PlatformTeamPage, RouterLink, StatusBadge,
+    DatePipe, DecimalPipe, FormsModule, LucideDynamicIcon, Modal, PlatformRelativeDate],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <a class="btn btn-ghost btn-sm mb-2" routerLink="/plataforma/empresas">← Empresas</a>
-    @if (data.value(); as workspace) {
-      <nx-page-header [title]="workspace.name" [subtitle]="workspace.activity ? activities[workspace.activity] : 'Actividad sin clasificar'" [icon]="icons.building">
-        <nx-status [look]="status[workspace.status]" />
-      </nx-page-header>
-      <nav aria-label="Administración de la empresa" class="company-tabs">
-        @for (item of tabs; track item.path) {
-          <a class="btn btn-sm" [class.btn-secondary]="tab() === item.path" [attr.aria-current]="tab() === item.path ? 'page' : null"
-            [routerLink]="item.path ? ['/plataforma/empresas', company(), item.path] : ['/plataforma/empresas', company()]">{{ item.label }}</a>
-        }
-      </nav>
-      @switch (tab()) {
-        @case ('equipo') { <nx-platform-team [company]="company()" [embedded]="true" /> }
-        @case ('invitaciones') { <nx-invitations-page [empresa]="company()" [embedded]="true" /> }
-        @case ('historial') { <nx-audit-page [empresa]="company()" [nombre]="workspace.name" [embedded]="true" /> }
-        @default { <nx-companies-page [companyScope]="company()" (changed)="data.reload()" /> }
-      }
-    } @else if (data.error()) {
-      <nx-load-error message="No pudimos cargar esta empresa."><button class="btn btn-secondary" (click)="data.reload()">Reintentar</button></nx-load-error>
-    } @else { <nx-loading /> }
-  `,
-  styles: ['.company-tabs { display:flex; flex-wrap:wrap; gap:6px; padding-bottom:12px; margin-bottom:16px; border-bottom:1px solid var(--color-line); }'],
+  templateUrl: './platform-company-page.html',
+  styleUrl: './platform-company-page.css',
 })
 export class PlatformCompanyPage {
-  private readonly api = inject(PlatformApi);
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
+  private readonly toaster = inject(Toaster);
+  private readonly auth = inject(AuthStore);
   readonly company = input.required<string>();
   readonly tab = input('');
-  protected readonly data = rxResource({ params: this.company, stream: ({ params }) => this.api.company(params) });
+  protected readonly data = rxResource({
+    params: this.company,
+    stream: ({ params }) => this.http.get<CompanySummary>(`/api/plataforma/empresas/${params}/resumen`),
+  });
   protected readonly icons = ICONS;
   protected readonly activities = BUSINESS_ACTIVITIES;
-  protected readonly status = COMPANY_STATUS;
+  protected readonly plans = PLAN_LABEL;
   protected readonly tabs = [
-    { path: '', label: 'Datos y acceso' },
-    { path: 'equipo', label: 'Equipo y módulos' },
-    { path: 'invitaciones', label: 'Invitaciones y cupos' },
-    { path: 'historial', label: 'Historial de empresa' },
+    { path: 'resumen', label: 'Resumen', icon: ICONS.grid },
+    { path: 'usuarios', label: 'Usuarios y accesos', icon: ICONS.users },
+    { path: 'modulos', label: 'Módulos y funciones', icon: ICONS.box },
+    { path: 'plan', label: 'Plan y facturación', icon: ICONS.package },
+    { path: 'datos', label: 'Datos y respaldos', icon: ICONS.inbox },
+    { path: 'tecnica', label: 'Configuración técnica', icon: ICONS.wrench },
+    { path: 'historial', label: 'Historial', icon: ICONS.history },
+    { path: 'riesgo', label: 'Zona de riesgo', icon: ICONS.warning },
   ];
+  protected readonly section = computed(() => {
+    const legacy = { equipo: 'usuarios', historial: 'historial', invitaciones: 'invitaciones' };
+    const current = this.query().get('seccion') ?? legacy[this.tab() as keyof typeof legacy];
+    return this.tabs.some(tab => tab.path === current) || current === 'invitaciones' ? current : 'resumen';
+  });
+  protected readonly sectionLabel = computed(() => this.tabs.find(tab => tab.path === this.section())?.label);
+  protected readonly action = signal<'notice' | 'support' | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected form = { subject: '', message: '', reason: '', duration: 30 };
+
+  protected status(company: CompanyItem) {
+    const labels = { Active: 'Activa', Pending: 'Por activar', Suspended: 'Suspendida', Archived: 'Archivada' };
+    return { ...COMPANY_STATUS[company.status], label: labels[company.status] };
+  }
+
+  protected async copy(slug: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(slug);
+      this.toaster.show('Identificador copiado.');
+    } catch {
+      this.toaster.show('No se pudo copiar el identificador.', 'err');
+    }
+  }
+
+  protected open(action: 'notice' | 'support'): void {
+    this.form = { subject: '', message: '', reason: '', duration: 30 };
+    this.error.set('');
+    this.action.set(action);
+  }
+
+  protected async submit(): Promise<void> {
+    const action = this.action();
+    const reason = this.form.reason.trim();
+    if (!action || this.busy() || reason.length < 8) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      if (action === 'support') {
+        await this.auth.startSupport(this.company(), reason, Number(this.form.duration), null);
+        await this.router.navigateByUrl('/app/inicio');
+      } else {
+        const result = await firstValueFrom(this.http.post<{ sent: number }>('/api/plataforma/empresas/avisos', {
+          companyIds: [this.company()], subject: this.form.subject.trim(), message: this.form.message.trim(), reason,
+        }));
+        if (!result.sent) throw new Error('No se pudo enviar el aviso al propietario.');
+        this.toaster.show('Aviso enviado.');
+      }
+      this.action.set(null);
+    } catch (error) {
+      this.error.set((error as Error).message);
+    } finally {
+      this.busy.set(false);
+    }
+  }
 }

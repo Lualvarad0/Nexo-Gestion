@@ -29,6 +29,10 @@ internal static class CompanyDirectoryEndpoints
                 pagina ?? 0, tamano ?? 24, sort, plan, actividad, IncludeMetrics: true), ct);
         }).WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);
 
+        app.MapGet("/api/plataforma/empresas/{id:guid}/resumen", (Guid id,
+            IHandler<GetCompanySummary, CompanySummary> handler, CancellationToken ct) => handler.Run(new GetCompanySummary(id), ct))
+            .WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);
+
         app.MapPost("/api/plataforma/empresas/avisos", (SendCompanyNotice notice,
             IHandler<SendCompanyNotice, CompanyNoticeResult> handler, CancellationToken ct) => handler.Run(notice, ct))
             .WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);

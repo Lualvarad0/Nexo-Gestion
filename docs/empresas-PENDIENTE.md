@@ -8,7 +8,7 @@
 
 ## Parte 2 · Ficha de la empresa
 
-- [ ] E4 · Resumen, encabezado y navegación.
+- [x] E4 · Resumen, encabezado y navegación.
 - [ ] E5 · Buscador y grupos de acciones.
 - [ ] E6 · Acceso auditado a la empresa.
 
@@ -29,7 +29,7 @@
 
 ## Punto para retomar
 
-- Parte 1 publicada en http://localhost:8080. Al retomar, empezar por E4 en Front/src/app/features/platform/platform-company-page.ts. Revisar el contrato actual de la ficha y agregar GET /api/plataforma/empresas/{id}/resumen antes de adaptar el encabezado y la navegación.
+- E5 · Retomar en platform-company-page.html. Reemplazar el resumen temporal por el buscador, los grupos de acciones y las tarjetas de uso y salud con los datos del endpoint de E4.
 
 ## Verificación de E1
 
@@ -53,3 +53,10 @@
 - Las suspendidas tienen fondo atenuado y logo desaturado. En móvil, la última tarjeta queda al menos 16 px por encima de la navegación al final del scroll. La barra de selección queda por encima de la navegación inferior.
 - Docker Compose reconstruyó la API y el front para aplicar el seed. Angular pasó lint. Playwright verificó con la API real los menús por teclado, los filtros, las etiquetas, el rubro de TecnoSur, el progreso vencido y el espaciado móvil. Capturas en Front/.angular/empresas/revision-1366x768.png, revision-390x844.png y revision-seleccion-390x844.png.
 - El siguiente paso sigue siendo E4. La ficha queda pendiente de la aprobación de esta revisión.
+
+## Verificación de E4
+
+- Front y back compilaron. EF desde Windows por localhost:5433 confirmó que todas las migraciones registradas están aplicadas y que el modelo coincide con la última migración.
+- Docker Compose publicó el resumen y Playwright verificó TecnoSur con la API real, rechazo anónimo, seis cifras, pestaña Historial en la URL, diálogo de aviso y ausencia de desbordamiento a 1366×768 y 390×844.
+- El próximo cobro aparece como «Sin programar» porque aún no hay una fuente de programación de cobros. Las variaciones usan dos ventanas consecutivas de 30 días en la zona de la empresa.
+- La lista muestra el último acceso relativo y «Sin datos de ubicación» cuando faltan ambos campos. E4 no requirió migración.

@@ -15,6 +15,7 @@ import { ICONS } from '../../shared/icons';
 import { COMPANY_STATUS, COUNTRIES, INVITATION_STATE, PLAN_LABEL } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
+import { PlatformRelativeDate } from './platform-relative-date';
 import { Pager } from './pager';
 import { PlatformApi } from '../../api/platform';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
@@ -28,7 +29,7 @@ type Dialog =
 
 @Component({
   selector: 'nx-companies-page',
-  imports: [NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager],
+  imports: [NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager, PlatformRelativeDate],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './companies-page.html',
   styleUrls: ['./platform.css', './platform-panels.css', './companies-page.css', './company-directory.css'],

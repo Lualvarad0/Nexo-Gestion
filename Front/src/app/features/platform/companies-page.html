@@ -98,7 +98,7 @@
           <span class="company-logo">{{ c.logoInitials || initials(c.name) }}</span>
           <div class="company-identity">
             <a class="company-link" [routerLink]="['/plataforma/empresas', c.id]">{{ c.name }}</a>
-            @if (companySubtitle(c); as subtitle) { <small>{{ subtitle }}</small> }
+            <small>{{ companySubtitle(c) || 'Sin datos de ubicación' }}</small>
           </div>
         </div>
         <div class="company-badges">
@@ -127,7 +127,7 @@
             <div><small>Órdenes 30 d</small><strong>{{ c.orders30Days ?? 0 }}</strong>
               <span class="company-spark" aria-hidden="true">@for (bar of c.orders14Days; track $index) { <i [style.height.%]="sparkHeight(bar, c.orders14Days)"></i> }</span>
             </div>
-            <div><small>Último acceso</small><strong class="access-date">{{ c.lastActivity ? (c.lastActivity | date:'d MMM, HH:mm') : 'Nunca' }}</strong></div>
+            <div><small>Último acceso</small><strong class="access-date">{{ c.lastActivity | platformRelativeDate }}</strong></div>
           </div>
         }
         <footer class="company-bottom">
