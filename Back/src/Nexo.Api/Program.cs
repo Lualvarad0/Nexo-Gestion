@@ -74,6 +74,14 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10),
             Window = TimeSpan.FromMinutes(1),
         }));
+    // Enlaces públicos (presupuesto, seguimiento y comprobante compartido): el token viaja en el enlace, así que se limita por IP.
+    o.AddPolicy(EquipmentIntakeEndpoints.PublicLinkRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimiting:PublicLinksPerMinute", 30),
+            Window = TimeSpan.FromMinutes(1),
+        }));
 });
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -110,7 +118,15 @@ var app = builder.Build();
 var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
 forwarded.KnownIPNetworks.Clear();
 forwarded.KnownProxies.Clear();
+// Con un túnel (Tailscale Funnel o Cloudflare) delante de nginx hay dos saltos: túnel -> nginx -> API.
+forwarded.ForwardLimit = app.Configuration.GetValue("ForwardedHeaders:ForwardLimit", 1);
 app.UseForwardedHeaders(forwarded);
+app.UseCookiePolicy(new CookiePolicyOptions
+{
+    MinimumSameSitePolicy = SameSiteMode.Strict,
+    HttpOnly = Microsoft.AspNetCore.CookiePolicy.HttpOnlyPolicy.Always,
+    Secure = CookieSecurePolicy.Always,
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseMiddleware<ServerErrorLoggingMiddleware>();

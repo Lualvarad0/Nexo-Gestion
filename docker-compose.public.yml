@@ -1,0 +1,72 @@
+# Perfil público: expone Nexo desde esta PC mediante un túnel (Tailscale Funnel o Cloudflare Tunnel).
+# Se usa junto al archivo base:
+#   docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build
+# Guía completa: docs/despliegue-local.md
+#
+# Qué cambia respecto del archivo base:
+# - API en Production, sin datos de ejemplo (DevSeeder), sin Scalar/OpenAPI ni páginas de error detalladas.
+# - Solo la web (127.0.0.1:8080) queda publicada en el host; db y mailpit pierden sus puertos (evolution nunca los tuvo).
+# - HTTPS, cookies, CORS y AllowedHosts ajustados al dominio del túnel (PUBLIC_HOST en .env).
+# - Respaldo diario de PostgreSQL en BACKUP_DIR con rotación de 7 días.
+# Requiere Docker Compose 2.24 o superior (etiqueta !reset).
+
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+
+  mailpit:
+    ports: !reset []
+
+  api:
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_DETAILEDERRORS: "false"
+      Deployment__Public: "true"
+      # Sin datos de ejemplo: el arranque falla si alguien los activa y bloquea las cuentas de ejemplo que ya existan.
+      Seed__Enabled: "false"
+      Seed__Password: ""
+      # Dominio del túnel, sin https:// (p. ej. nexo-pc.tu-tailnet.ts.net o algo.trycloudflare.com).
+      AllowedHosts: ${PUBLIC_HOST:?Define PUBLIC_HOST en .env con el dominio del túnel};localhost
+      Cors__AllowedOrigins__0: https://${PUBLIC_HOST}
+      App__PublicUrl: https://${PUBLIC_HOST}
+      # El túnel termina TLS: la API ve https por X-Forwarded-Proto y redirige/aplica HSTS solo si llega por http.
+      Https__Redirect: "true"
+      ASPNETCORE_HTTPS_PORT: "443"
+      # Dos saltos de proxy (túnel -> nginx -> API) para leer la IP real del visitante en los límites de intentos.
+      ForwardedHeaders__ForwardLimit: "2"
+      RateLimiting__LoginPerMinute: ${LOGIN_RATE_LIMIT:-10}
+      RateLimiting__PublicLinksPerMinute: ${PUBLIC_LINK_RATE_LIMIT:-30}
+      EmailVerification__TrustedDomains: ""
+      # Superadministrador inicial desde variables de entorno (solo el primer arranque; luego vuelve a false).
+      PlatformBootstrap__Enabled: ${PLATFORM_BOOTSTRAP_ENABLED:-false}
+      PlatformBootstrap__Email: ${PLATFORM_BOOTSTRAP_EMAIL:-}
+      PlatformBootstrap__Name: ${PLATFORM_BOOTSTRAP_NAME:-}
+      PlatformBootstrap__Password: ${PLATFORM_BOOTSTRAP_PASSWORD:-}
+
+  web:
+    restart: unless-stopped
+    # Único puerto publicado, y solo en 127.0.0.1: el túnel lo toma desde esta misma PC.
+    ports: !override
+      - "127.0.0.1:8080:80"
+
+  backup:
+    image: postgres:18.7
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "/usr/local/bin/pg-backup.sh"]
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: nexo
+      PGUSER: nexo_owner
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${BACKUP_TZ:-America/Guayaquil}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP: "7"
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./deploy/backup/pg-backup.sh:/usr/local/bin/pg-backup.sh:ro

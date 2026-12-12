@@ -13,6 +13,8 @@ namespace Nexo.Api.Modules;
 
 public static class EquipmentIntakeEndpoints
 {
+    /// <summary>Política de límite de intentos de los enlaces públicos (presupuesto, seguimiento y comprobante compartido).</summary>
+    public const string PublicLinkRateLimit = "enlace-publico";
     private const int ImageLimit = 10 * 1024 * 1024;
     private const int RequestLimit = 84 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -23,7 +25,7 @@ public static class EquipmentIntakeEndpoints
     public static void MapEquipmentIntake(this WebApplication app)
     {
         var group = app.MapGroup("/api/servicio").WithTags("Recepción de equipos");
-        var quotes = group.MapGroup("/presupuesto").AllowAnonymous();
+        var quotes = group.MapGroup("/presupuesto").AllowAnonymous().RequireRateLimiting(PublicLinkRateLimit);
         quotes.MapGet("/{number:int}", async (int number, [FromHeader(Name = "X-Quote-Token")] Guid token, PublicQuote service, HttpResponse response, CancellationToken ct) =>
         {
             response.Headers.CacheControl = "no-store";
@@ -74,7 +76,7 @@ public static class EquipmentIntakeEndpoints
             IntakeReceipts receipts, IIntakeReceiptRenderer renderer, IConfiguration config, CancellationToken ct) =>
             Receipt(await receipts.Get(id, ct), formato, http, renderer, config));
         secured.MapPost("/ordenes/{id:guid}/enviar-comprobante", Share);
-        group.MapGet("/seguimiento/{token}", Tracking).AllowAnonymous();
+        group.MapGet("/seguimiento/{token}", Tracking).AllowAnonymous().RequireRateLimiting(PublicLinkRateLimit);
         group.MapGet("/comprobante-compartido", async (string t, HttpContext http, IntakeReceipts receipts,
             IIntakeSharing sharing, IIntakeReceiptRenderer renderer, IConfiguration config, CancellationToken ct) =>
         {
@@ -83,7 +85,7 @@ public static class EquipmentIntakeEndpoints
             return target is { } key
                 ? Receipt(await receipts.Shared(key.Company, key.Order, ct), "a5", http, renderer, config)
                 : Results.NotFound();
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting(PublicLinkRateLimit);
     }
 
     private static async Task<IResult> Create(HttpRequest request, EquipmentIntakeService service, IIntakeImages images, CancellationToken ct)

@@ -34,6 +34,9 @@ public sealed partial class DevSeeder(
     ISystemDbContext systemDb, UserManager<AppUser> userManager, IOptions<SeedOptions> options, ILogger<DevSeeder> logger, Nexo.Application.Service.IIntakeCryptography crypto)
 {
     private static readonly TimeSpan Ecuador = TimeSpan.FromHours(-5);
+
+    /// <summary>Fecha de alta que el seed pone a todas sus cuentas de ejemplo; sirve para reconocerlas en una base pública.</summary>
+    public static DateTimeOffset DemoAccountsCreatedAt => At("01/01/2025 09:00");
     private readonly NexoDbContext _db = (NexoDbContext)systemDb;
     private readonly Dictionary<string, AppUser> _users = new(StringComparer.OrdinalIgnoreCase);
 
@@ -391,7 +394,7 @@ public sealed partial class DevSeeder(
     private async Task<AppUser> UserAsync(string email, string fullName, bool platformAdmin = false)
     {
         if (_users.TryGetValue(email, out var existing)) return existing;
-        var user = AppUser.Create(email, fullName, At("01/01/2025 09:00"));
+        var user = AppUser.Create(email, fullName, DemoAccountsCreatedAt);
         user.IsPlatformAdmin = platformAdmin;
         var result = await userManager.CreateAsync(user, options.Value.Password);
         if (!result.Succeeded)
