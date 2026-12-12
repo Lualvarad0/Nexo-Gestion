@@ -29,6 +29,7 @@ public sealed record CompanyListItem(
         CompanyStatus.Suspended => "suspendida",
         _ => "archivada",
     };
+    public string? InvitationUrl { get; init; }
     public string? TaxId { get; init; }
     public string? LogoBackground { get; init; }
     public string? LogoInitials { get; init; }
@@ -97,7 +98,7 @@ public sealed record ReactivateCompanyCommand(string? Note)
 
 public sealed record ActivateCompanyCommand(Guid Id);
 
-public sealed record SendOwnerInvitationCommand(string FullName, string Email, CompanyRole Role, string? Message)
+public sealed record SendOwnerInvitationCommand(string FullName, string Email, CompanyRole Role, string? Message, bool CopyOnly = false, string? Reason = null)
 {
     public Guid CompanyId { get; init; }
 }
@@ -521,6 +522,11 @@ internal sealed class SendOwnerInvitationHandler(
         var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.CompanyId, ct);
         if (company is null) return PlatformShared.CompanyNotFound;
         if (company.Status == CompanyStatus.Archived) return Error.Conflict("company.archived", "Restaura la empresa antes de enviar invitaciones.");
+        var reason = c.Reason?.Trim();
+        if (c.CopyOnly && (company.Status != CompanyStatus.Pending || c.Role != CompanyRole.CompanyOwner ||
+            !string.Equals(c.Email, company.ContactEmail, StringComparison.OrdinalIgnoreCase) ||
+            reason is not { Length: >= 8 and <= 300 }))
+            return Error.Validation("invitation.copy", "Indica un motivo válido para generar el enlace del propietario pendiente.");
         var now = clock.GetUtcNow();
         var previous = await db.Invitations.Where(i => i.CompanyId == company.Id && i.Kind == InvitationKind.Owner).ToListAsync(ct);
         if (previous.Any(i => i.Status == InvitationStatus.Accepted))
@@ -534,11 +540,17 @@ internal sealed class SendOwnerInvitationHandler(
         var invitation = Invitation.Create(company.Id, InvitationKind.Owner, c.Email, c.FullName, c.Role, [], hash, now, user.UserId, c.Message);
         db.Invitations.Add(invitation);
         company.SetOwnerContact(c.FullName, c.Email);
-        db.Audit(user, now, AuditCategory.Administrative, company.Id, "invitation.sent",
+        db.Audit(user, now, AuditCategory.Administrative, company.Id, c.CopyOnly ? "invitation.link_created" : "invitation.sent",
+            c.CopyOnly ? $"Generó un enlace de invitación de propietario para {company.Slug}. Motivo: {reason}" :
             $"{(previous.Count == 0 ? "Envió" : "Reenvió")} invitación de propietario a {invitation.Email} para {company.Slug}");
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
 
+        if (c.CopyOnly)
+        {
+            var item = (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
+            return item with { InvitationUrl = links.Invitation(token) };
+        }
         var expires = invitation.ExpiresAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
         var role = Identity.RoleNames.Spanish(invitation.Role);
         await email.SendAsync(new EmailMessage(invitation.Email, $"Configura tu espacio de {company.Name} en Nexo Gestión",

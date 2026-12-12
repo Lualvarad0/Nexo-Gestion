@@ -1,9 +1,10 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiError } from '../../api/core';
@@ -13,7 +14,7 @@ import { BUSINESS_ACTIVITIES, type BusinessActivity } from '../../interfaces/pla
 import { ICONS } from '../../shared/icons';
 import { COMPANY_STATUS, COUNTRIES, INVITATION_STATE, PLAN_LABEL } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
-import { EmptyState, LoadError, Loading, PageHeader, StatusBadge, Toaster } from '../../shared/ui';
+import { EmptyState, LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { Pager } from './pager';
 import { PlatformApi } from '../../api/platform';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
@@ -23,17 +24,19 @@ type Dialog =
   | { kind: 'suspend'; company: CompanyItem }
   | { kind: 'reactivate'; company: CompanyItem }
   | { kind: 'archive' | 'restore'; company: CompanyItem }
-  | { kind: 'support'; company: CompanyItem };
+  | { kind: 'support' | 'copy-invitation'; company: CompanyItem };
 
 @Component({
   selector: 'nx-companies-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, Pager],
+  imports: [NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './companies-page.html',
-  styleUrls: ['./platform.css', './platform-panels.css', './companies-page.css'],
+  styleUrls: ['./platform.css', './platform-panels.css', './companies-page.css', './company-directory.css'],
 })
 export class CompaniesPage {
   private readonly api = inject(PlatformApi);
+  private readonly http = inject(HttpClient);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
@@ -50,34 +53,94 @@ export class CompaniesPage {
     { value: 'Pending', label: 'Por activar' },
     { value: 'Suspended', label: 'Suspendidas' },
   ];
-  protected readonly dateOptions = this.buildDateOptions();
-
-  readonly estado = input<string>();
-  readonly buscar = input<string>();
   readonly companyScope = input<string>();
   readonly changed = output();
-  readonly giro = input<BusinessActivity | 'Unspecified'>();
-  protected readonly activity = linkedSignal<BusinessActivity | 'Unspecified' | ''>(() => this.giro() ?? '');
+  private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly activityLabels = BUSINESS_ACTIVITIES;
   protected readonly activities = Object.entries(BUSINESS_ACTIVITIES);
-  protected readonly search = linkedSignal(() => this.buscar() ?? '');
-  protected readonly status = linkedSignal<CompanyStatus | ''>(() => (this.estado() as CompanyStatus) ?? '');
-  protected readonly from = signal('');
-  protected readonly sort = signal<'name' | 'recent'>('name');
-  protected readonly hideTestSpaces = signal(true);
-  protected readonly pageSize = 10;
-  protected readonly page = linkedSignal({ source: () => [this.search(), this.status(), this.from(), this.sort(), this.activity(), this.hideTestSpaces()], computation: () => 0 });
-
+  protected readonly summaryTones = ['blue', 'green', 'amber', 'red'];
+  protected readonly summaryIcons = [ICONS.building, ICONS.ok, ICONS.waiting, ICONS.ban];
+  protected readonly steps = [1, 2, 3, 4];
+  protected readonly search = computed(() => this.query().get('q') ?? this.query().get('buscar') ?? '');
+  protected readonly status = computed(() => {
+    const value = this.query().get('estado');
+    return this.statusChips.find(chip => chip.value === value || this.stateParam(chip.value) === value)?.value ?? '';
+  });
+  protected readonly activity = computed(() => this.query().get('actividad') ?? this.query().get('giro') ?? '');
+  protected readonly plan = computed(() => this.query().get('plan') ?? '');
+  protected readonly sort = computed(() => this.query().get('orden') ?? 'actividad');
+  protected readonly listView = computed(() => this.query().get('vista') === 'lista');
+  protected readonly hideTestSpaces = computed(() => this.query().get('incluirPruebas') !== 'true');
+  protected readonly page = computed(() => Math.max(0, Number.parseInt(this.query().get('pagina') ?? '0', 10) || 0));
+  protected readonly pageSize = 24;
   protected readonly companies = rxResource({
-    params: () => ({ search: this.search(), status: this.status(), from: this.from(), id: this.companyScope(), page: this.page(), sort: this.sort(), includeTestSpaces: !this.hideTestSpaces() }),
-    stream: ({ params }) => params.id
-      ? this.api.company(params.id).pipe(map(company => ({ items: [company], total: 1, page: 0, size: 10, statusCounts: {} } satisfies CompanyDirectoryPage)))
-      : this.api.companyDirectory({ search: params.search, status: params.status, createdFrom: params.from,
-        includeTestSpaces: params.includeTestSpaces, page: params.page, size: 10, sort: params.sort }),
+    params: () => ({ id: this.companyScope(), q: this.search(), estado: this.stateParam(this.status()), actividad: this.activity(),
+      plan: this.plan(), orden: this.sort(), incluirPruebas: !this.hideTestSpaces(), pagina: this.page(), tamano: this.pageSize }),
+    stream: ({ params: { id, ...criteria } }) => {
+      if (id) return this.api.company(id).pipe(map((company): CompanyDirectoryPage => ({ items: [company], total: 1, page: 0, size: 24, statusCounts: {} })));
+      let params = new HttpParams();
+      for (const [key, value] of Object.entries(criteria)) {
+        if (value !== null && value !== '') params = params.set(key, value);
+      }
+      return this.http.get<CompanyDirectoryPage>('/api/plataforma/empresas', { params });
+    },
   });
   protected readonly total = computed(() => this.companies.value()?.total ?? 0);
-  protected readonly visible = computed(() => (this.companies.value()?.items ?? []).filter(company =>
-    !this.activity() || (company.activity ?? 'Unspecified') === this.activity()));
+  protected readonly visible = computed(() => this.companies.value()?.items ?? []);
+  protected readonly attention = computed(() => !this.status() && !this.search().trim() ? this.visible().filter(c => !!c.atencion) : []);
+  protected readonly remaining = computed(() => this.attention().length ? this.visible().filter(c => !c.atencion) : this.visible());
+  protected readonly lastPage = computed(() => Math.max(0, Math.ceil(this.total() / this.pageSize) - 1));
+  protected readonly invitationLink = signal('');
+
+  protected filter(params: Record<string, string | number | null>, resetPage = true, replaceUrl = false): void {
+    void this.router.navigate([], { relativeTo: this.route, replaceUrl, queryParamsHandling: 'merge',
+      queryParams: resetPage ? { pagina: null, ...params } : params });
+  }
+
+  protected updateSearch(value: string): void {
+    this.filter({ q: value || null, buscar: null }, true, true);
+  }
+
+  protected stateParam(status: CompanyStatus | ''): string | null {
+    return status ? { Active: 'activa', Pending: 'por_activar', Suspended: 'suspendida', Archived: 'archivada' }[status] : null;
+  }
+
+  protected activeStatusLabel(): string {
+    return this.statusChips.find(chip => chip.value === this.status())?.label ?? 'Empresas';
+  }
+
+  protected companyCount(total: number): string {
+    return total + (total === 1 ? ' empresa' : ' empresas');
+  }
+
+  protected companyActivity(company: CompanyItem): string {
+    return company.activity ? this.activityLabels[company.activity] : 'Sin clasificar';
+  }
+
+  protected companyStatus(company: CompanyItem) {
+    return this.statusLook[company.status];
+  }
+
+  protected companyPlan(company: CompanyItem): string {
+    return this.planLabel[company.plan];
+  }
+
+  protected initials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+  }
+
+  protected activationLabel(company: CompanyItem): string {
+    if (company.invitationExpired) return 'La invitación venció';
+    return ['Invitación por preparar', 'Esperando al propietario', 'Invitación aceptada', 'Espacio activado'][(company.activationStep ?? 1) - 1];
+  }
+
+  protected usage(company: CompanyItem): number {
+    return company.userLimit ? Math.min(100, 100 * company.users / company.userLimit) : 0;
+  }
+
+  protected sparkHeight(value: number, series: number[]): number {
+    return Math.max(5, 100 * value / Math.max(1, ...series));
+  }
 
   protected readonly dialog = signal<Dialog | null>(null);
   protected readonly busy = signal(false);
@@ -86,6 +149,7 @@ export class CompaniesPage {
 
   protected open(kind: Dialog['kind'], company: CompanyItem): void {
     this.formError.set(null);
+    this.invitationLink.set('');
     this.form = {
       name: company.name,
       legalName: company.legalName,
@@ -103,10 +167,7 @@ export class CompaniesPage {
   }
 
   protected clearFilters(): void {
-    this.search.set('');
-    this.status.set('');
-    this.from.set('');
-    this.activity.set('');
+    this.filter({ q: null, buscar: null, estado: null, plan: null, actividad: null, giro: null });
   }
 
   protected async activate(company: CompanyItem): Promise<void> {
@@ -118,10 +179,7 @@ export class CompaniesPage {
     return status ? counts[status] ?? 0 : (counts.Active ?? 0) + (counts.Pending ?? 0) + (counts.Suspended ?? 0);
   }
 
-  protected async reactivateDirect(company: CompanyItem): Promise<void> {
-    const choice = await this.confirmDialog.confirm({ title: `Reactivar ${company.name}`, message: 'Sus usuarios podrán volver a entrar con sus permisos actuales.', tone: 'success', confirmText: 'Reactivar empresa' });
-    if (choice === 'confirm') await this.run(() => firstValueFrom(this.api.reactivate(company.id, null)), `${company.name} está activa nuevamente.`);
-  }
+  protected reactivateDirect(company: CompanyItem): void { this.open('reactivate', company); }
 
   protected async resendOwnerInvitation(company: CompanyItem): Promise<void> {
     const choice = await this.confirmDialog.confirm({ title: `Reenviar invitación a ${company.name}`, message: `Se enviará una nueva invitación de propietario a ${company.ownerEmail}.`, tone: 'warning', confirmText: 'Reenviar invitación' });
@@ -134,7 +192,9 @@ export class CompaniesPage {
     const d = this.dialog();
     if (!d) return;
     const c = d.company;
-    if (d.kind === 'edit') {
+    if (d.kind === 'copy-invitation') {
+      await this.copyInvitation(c);
+    } else if (d.kind === 'edit') {
       await this.run(
         () => firstValueFrom(this.api.update(c.id, { name: this.form.name, legalName: this.form.legalName, contactEmail: this.form.contactEmail, country: this.form.country, plan: this.form.plan, activity: this.form.activity })),
         'Datos de la empresa actualizados.',
@@ -146,7 +206,8 @@ export class CompaniesPage {
       if (!this.form.reason.trim()) return this.formError.set('Escribe el motivo de la suspensión.');
       await this.run(() => firstValueFrom(this.api.suspend(c.id, this.form.reason)), `${c.name} quedó suspendido.`);
     } else if (d.kind === 'reactivate') {
-      await this.run(() => firstValueFrom(this.api.reactivate(c.id, this.form.note || null)), `${c.name} está activo nuevamente.`);
+      if (this.form.note.trim().length < 8) return this.formError.set('Escribe el motivo de la reactivación.');
+      await this.run(() => firstValueFrom(this.api.reactivate(c.id, this.form.note.trim())), `${c.name} está activo nuevamente.`);
     } else {
       if (!this.form.reason.trim()) return this.formError.set('El motivo es obligatorio para acceder.');
       this.busy.set(true);
@@ -188,18 +249,27 @@ export class CompaniesPage {
     }
   }
 
-  private buildDateOptions(): { value: string; label: string }[] {
-    const now = new Date();
-    const iso = (d: Date) => d.toISOString().slice(0, 10);
-    const show = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-    const month = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const quarter = new Date(now.getFullYear(), now.getMonth() - 3, 1);
-    const year = new Date(now.getFullYear(), 0, 1);
-    return [
-      { value: '', label: 'Cualquier fecha' },
-      { value: iso(month), label: `Desde ${show(month)} (último mes)` },
-      { value: iso(quarter), label: `Desde ${show(quarter)} (últimos 3 meses)` },
-      { value: iso(year), label: `Desde ${show(year)} (este año)` },
-    ];
+  private async copyInvitation(company: CompanyItem): Promise<void> {
+    if (this.form.reason.trim().length < 8 || this.busy()) return;
+    this.busy.set(true);
+    try {
+      const item = await firstValueFrom(this.api.sendInvitation(company.id, {
+        fullName: company.ownerName, email: company.ownerEmail, role: 'CompanyOwner',
+        message: null, copyOnly: true, reason: this.form.reason.trim(),
+      }));
+      if (!item.invitationUrl) throw new Error('El servidor no devolvió el enlace.');
+      this.invitationLink.set(item.invitationUrl);
+      try {
+        await navigator.clipboard.writeText(item.invitationUrl);
+        this.toaster.show('Enlace copiado.');
+      } catch {
+        this.toaster.show('El enlace está listo para copiar.', 'info');
+      }
+      this.companies.reload();
+    } catch (error) {
+      this.formError.set((error as Error).message);
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

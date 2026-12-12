@@ -42,6 +42,15 @@ export interface CompanyItem {
   invitation: OwnerInvitationState;
   invitationSentAt: string | null;
   invitationExpiresAt: string | null;
+  taxId?: string | null;
+  logoBackground?: string | null;
+  logoInitials?: string | null;
+  orders30Days?: number;
+  orders14Days?: number[];
+  activationStep?: number;
+  invitationExpired?: boolean;
+  atencion?: string | null;
+  invitationUrl?: string | null;
   inventoryMode: InventoryMode;
 }
 
@@ -51,6 +60,7 @@ export interface CompanyDirectoryPage {
   page: number;
   size: number;
   statusCounts: Partial<Record<CompanyStatus, number>>;
+  hiddenTestCount?: number;
 }
 
 export interface CompanyInviter {
@@ -141,6 +151,8 @@ export interface UpdateCompany {
 }
 
 export interface SendOwnerInvitation {
+  copyOnly?: boolean;
+  reason?: string;
   fullName: string;
   email: string;
   role: CompanyRole;

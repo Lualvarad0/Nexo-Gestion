@@ -1,47 +1,154 @@
 @if (!companyScope()) {
-<nx-page-header title="Empresas" subtitle="Directorio de espacios de trabajo" [icon]="icons.building">
-  <a class="btn btn-primary" routerLink="/plataforma/crear"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Crear espacio para empresa</a>
-</nx-page-header>
+  <div class="directory">
+    <header class="directory-heading">
+      <h1>Empresas</h1>
+      @if (companies.hasValue()) {
+        <p>{{ statusCount('') }} {{ hideTestSpaces() ? 'espacios reales' : 'espacios' }}
+          @if (hideTestSpaces()) { · {{ companies.value().hiddenTestCount ?? 0 }} de prueba ocultos }</p>
+      }
+    </header>
+    <div class="directory-summary" role="group" aria-label="Estado de las empresas">
+      @for (chip of statusChips; track chip.value; let index = $index) {
+        <button type="button" [attr.aria-pressed]="status() === chip.value" (click)="filter({ estado: stateParam(chip.value) })">
+          <span class="directory-symbol" [attr.data-tone]="summaryTones[index]"><svg [lucideIcon]="summaryIcons[index]" aria-hidden="true"></svg></span>
+          <span><strong>{{ statusCount(chip.value) }}</strong><small>{{ chip.label }}</small></span>
+        </button>
+      }
+    </div>
+    <div class="directory-tools">
+      <label class="directory-search">
+        <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+        <input type="search" placeholder="Buscar por nombre, RUC, correo o identificador" aria-label="Buscar empresas"
+          [ngModel]="search()" (ngModelChange)="updateSearch($event)" />
+      </label>
+      <select class="input" aria-label="Plan" [ngModel]="plan()"
+        (ngModelChange)="filter({ plan: $event || null })">
+        <option value="">Plan</option>
+        @for (option of plans; track option) { <option [value]="option">{{ planLabel[option] }}</option> }
+      </select>
+      <select class="input" aria-label="Actividad" [ngModel]="activity()"
+        (ngModelChange)="filter({ actividad: $event || null, giro: null })">
+        <option value="">Actividad</option><option value="Unspecified">Sin clasificar</option>
+        @for (option of activities; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+      </select>
+      <select class="input" aria-label="Orden de empresas" [ngModel]="sort()"
+        (ngModelChange)="filter({ orden: $event === 'actividad' ? null : $event })">
+        <option value="actividad">Más activas primero</option><option value="nombre">Nombre A–Z</option><option value="recientes">Más recientes</option>
+      </select>
+      <label class="directory-toggle"><input type="checkbox" role="switch" [checked]="hideTestSpaces()"
+        (change)="filter({ incluirPruebas: hideTestSpaces() ? 'true' : null })" /> Ocultar pruebas</label>
+      <div class="directory-view" role="group" aria-label="Vista">
+        <button type="button" aria-label="Tarjetas" [attr.aria-pressed]="!listView()" (click)="filter({ vista: null })">
+          <svg [lucideIcon]="icons.grid" aria-hidden="true"></svg>
+        </button>
+        <button type="button" aria-label="Lista" [attr.aria-pressed]="listView()" (click)="filter({ vista: 'lista' })">
+          <svg [lucideIcon]="icons.list" aria-hidden="true"></svg>
+        </button>
+      </div>
+    </div>
+    @if (companies.error()) {
+      <nx-load-error message="No pudimos cargar las empresas."><button class="btn btn-sm btn-secondary" (click)="companies.reload()">Reintentar</button></nx-load-error>
+    } @else if (companies.isLoading() && !companies.hasValue()) {
+      <nx-loading />
+    } @else {
+      @if (attention().length) {
+        <section aria-labelledby="directory-attention">
+          <header class="directory-section"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>
+            <h2 id="directory-attention">Necesitan tu atención</h2><small>{{ companyCount(attention().length) }}</small></header>
+          <ng-container [ngTemplateOutlet]="directoryItems" [ngTemplateOutletContext]="{ items: attention() }" />
+        </section>
+      }
+      <section aria-labelledby="directory-all">
+        <header class="directory-section">
+          <h2 id="directory-all">{{ attention().length ? 'Las demás' : (status() ? activeStatusLabel() : 'Todas las empresas') }}</h2>
+          <small>{{ companyCount(remaining().length) }}</small>
+        </header>
+        @if (!remaining().length && !attention().length) {
+          <nx-empty [icon]="icons.search" title="No hay empresas con estos filtros" text="Prueba con otro estado o borra la búsqueda.">
+            <button class="btn btn-secondary" (click)="clearFilters()">Borrar filtros</button>
+          </nx-empty>
+        }
+        <ng-container [ngTemplateOutlet]="directoryItems" [ngTemplateOutletContext]="{ items: remaining(), last: true }" />
+        @if (total() > pageSize) {
+          <nx-pager [total]="total()" [size]="pageSize" [page]="companies.value()?.page ?? page()"
+            (pageChange)="filter({ pagina: $event || null }, false)" />
+        }
+      </section>
+    }
+  </div>
 }
+<ng-template #directoryItems let-items="items" let-last="last">
+  <div [class]="listView() ? 'directory-list' : 'directory-grid'">
+    @for (c of items; track c.id) {
+      <article class="directory-company" [class.suspended]="c.status === 'Suspended'" [class.attention]="!!c.atencion"
+        [style.--company-color]="c.logoBackground || 'var(--color-brand-600)'">
+        <div class="company-intro">
+          <span class="company-logo">{{ c.logoInitials || initials(c.name) }}</span>
+          <div class="company-identity">
+            <a class="company-link" [routerLink]="['/plataforma/empresas', c.id]">{{ c.name }}</a>
+            <small>{{ companyActivity(c) }}{{ c.city ? ' · ' + c.city : '' }}</small>
+          </div>
+        </div>
+        <div class="company-badges">
+          <nx-status [look]="companyStatus(c)" />
+          <span class="company-plan">{{ companyPlan(c) }}</span>
+          @if (c.isTest) { <span class="platform-test-badge">Prueba</span> }
+        </div>
+        @if (c.atencion) {
+          <p class="company-attention" [attr.data-tone]="c.status === 'Suspended' ? 'red' : 'amber'">
+            <svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>{{ c.atencion }}
+          </p>
+        }
+        @if (c.status === 'Pending') {
+          <div class="company-measures company-progress">
+            <strong>{{ activationLabel(c) }}</strong>
+            <span class="company-steps" aria-hidden="true">
+              @for (step of steps; track step) { <i [class.done]="step <= c.activationStep" [class.expired]="c.invitationExpired && step === c.activationStep + 1"></i> }
+            </span>
+            <small>Paso {{ c.activationStep }} de 4</small>
+          </div>
+        } @else {
+          <div class="company-measures">
+            <div><small>Usuarios</small><strong>{{ c.users }}</strong>@if (c.userLimit) { <small> / {{ c.userLimit }}</small> }
+              @if (c.userLimit) { <span class="company-meter" aria-hidden="true"><i [class.warn]="usage(c) >= 85" [style.width.%]="usage(c)"></i></span> }
+            </div>
+            <div><small>Órdenes 30 d</small><strong>{{ c.orders30Days ?? 0 }}</strong>
+              <span class="company-spark" aria-hidden="true">@for (bar of c.orders14Days; track $index) { <i [style.height.%]="sparkHeight(bar, c.orders14Days)"></i> }</span>
+            </div>
+            <div><small>Último acceso</small><strong class="access-date">{{ c.lastActivity ? (c.lastActivity | date:'d MMM, HH:mm') : 'Nunca' }}</strong></div>
+          </div>
+        }
+        <footer class="company-bottom">
+          <span class="company-owner"><span aria-hidden="true">{{ initials(c.ownerName) }}</span><small>{{ c.ownerName }}</small></span>
+          @switch (c.status) {
+            @case ('Active') { <button class="btn btn-sm btn-secondary" (click)="open('support', c)"><svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>Entrar</button> }
+            @case ('Suspended') { <button class="btn btn-sm btn-secondary" (click)="open('reactivate', c)">Reactivar</button> }
+            @case ('Archived') { <button class="btn btn-sm btn-secondary" (click)="open('restore', c)">Restaurar</button> }
+            @default {
+              @if (c.invitationExpired) { <button class="btn btn-sm btn-secondary" (click)="resendOwnerInvitation(c)">Reenviar</button> }
+              @else { <button class="btn btn-sm btn-secondary" (click)="open('copy-invitation', c)">Copiar enlace</button> }
+            }
+          }
+          <button class="btn btn-sm btn-secondary" [cdkMenuTriggerFor]="more" [cdkMenuTriggerData]="{ $implicit: c }" [attr.aria-label]="'Más acciones de ' + c.name">
+            <svg [lucideIcon]="icons.more" aria-hidden="true"></svg>
+          </button>
+        </footer>
+      </article>
+    }
+    @if (last && !status() && !search() && !listView() && page() === lastPage()) {
+      <a class="create-company" routerLink="/plataforma/crear">
+        <span class="directory-symbol" data-tone="blue"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg></span>
+        <strong>Crear espacio</strong><small>para una empresa nueva</small>
+      </a>
+    }
+  </div>
+</ng-template>
 
+@if (companyScope()) {
 @if (companies.error()) {
   <nx-load-error message="No pudimos cargar las empresas."><button class="btn btn-sm btn-secondary" (click)="companies.reload()">Reintentar</button></nx-load-error>
 } @else {
   <section class="pt-card" aria-label="Empresas">
-    @if (!companyScope()) {
-    <div class="pt-tools">
-      <label class="pt-search">
-        <span class="sr-only">Buscar empresas</span>
-        <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
-        <input class="input" type="search" placeholder="Buscar por nombre, identificador o correo" [ngModel]="search()" (ngModelChange)="search.set($event)" />
-      </label>
-      <div class="chips platform-company-tabs" role="group" aria-label="Estado">
-        @for (c of statusChips; track c.value) {
-          <button class="chip" [class.on]="status() === c.value" [attr.aria-pressed]="status() === c.value" (click)="status.set(c.value)">{{ c.label }} <span>{{ statusCount(c.value) }}</span></button>
-        }
-      </div>
-      <label class="platform-test-toggle"><input type="checkbox" [ngModel]="hideTestSpaces()" (ngModelChange)="hideTestSpaces.set($event)" /> Ocultar espacios de prueba</label>
-      <label class="sr-only" for="from">Fecha de creación</label>
-      <select id="from" class="input" [ngModel]="from()" (ngModelChange)="from.set($event)">
-        @for (o of dateOptions; track o.value) {
-          <option [value]="o.value">{{ o.label }}</option>
-        }
-      </select>
-      <label class="sr-only" for="company-sort">Orden de empresas</label>
-      <label class="sr-only" for="business-activity">Actividad comercial</label>
-      <select id="business-activity" class="input" [ngModel]="activity()" (ngModelChange)="activity.set($event)">
-        <option value="">Todas las actividades</option>
-        <option value="Unspecified">Sin clasificar</option>
-        @for (option of activities; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
-      </select>
-      <select id="company-sort" class="input" [ngModel]="sort()" (ngModelChange)="sort.set($event)">
-        <option value="name">Nombre A–Z</option>
-        <option value="recent">Más recientes</option>
-      </select>
-      <span class="pt-count">{{ total() }} {{ total() === 1 ? 'registro' : 'registros' }}</span>
-    </div>
-    }
-
     @if (companies.isLoading() && !companies.hasValue()) {
       <nx-loading />
     } @else if (total()) {
@@ -90,7 +197,7 @@
         }
       </div>
       @if (total() > pageSize) {
-        <nx-pager [total]="total()" [size]="pageSize" [(page)]="page" />
+        <nx-pager [total]="total()" [size]="pageSize" [page]="page()" (pageChange)="filter({ pagina: $event }, false)" />
       }
     } @else {
       <nx-empty [icon]="icons.search" title="No hay empresas con estos filtros" text="Prueba con otro estado o borra la búsqueda.">
@@ -104,6 +211,8 @@
   El superadministrador gestiona cuentas y espacios. No tiene acceso predeterminado a ventas, inventario ni clientes de las empresas.
 </p>
 
+
+}
 <ng-template #more let-c>
   <div class="menu-panel" cdkMenu>
     <a cdkMenuItem [routerLink]="['/plataforma/empresas', c.id, 'equipo']"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg>Equipo y permisos</a>
@@ -130,6 +239,23 @@
 
 @if (dialog(); as d) {
   @switch (d.kind) {
+    @case ('copy-invitation') {
+      <nx-modal title="Copiar enlace de invitación" [subtitle]="d.company.name" (closed)="dialog.set(null)">
+        @if (invitationLink()) {
+          <label class="field">Enlace personal de un solo uso<input class="input" [value]="invitationLink()" readonly (focus)="$any($event.target).select()" /></label>
+        } @else {
+          <p>Se generará un enlace nuevo y se revocará el anterior.</p>
+          <label class="field">Motivo<textarea class="input" [(ngModel)]="form.reason" maxlength="300"></textarea></label>
+          @if (formError(); as error) { <p role="alert" class="text-err">{{ error }}</p> }
+        }
+        <ng-container footer>
+          <button class="btn btn-secondary" (click)="dialog.set(null)">Cerrar</button>
+          @if (!invitationLink()) {
+            <button class="btn btn-primary" [disabled]="busy() || form.reason.trim().length < 8" (click)="confirm()">Generar enlace</button>
+          }
+        </ng-container>
+      </nx-modal>
+    }
     @case ('edit') {
       <nx-modal title="Editar datos básicos" [subtitle]="d.company.slug" (closed)="dialog.set(null)">
         @if (formError(); as e) {
@@ -187,7 +313,7 @@
     @case ('reactivate') {
       <nx-modal [title]="'Volver a activar ' + d.company.name" (closed)="dialog.set(null)">
         <p class="mt-0">Los {{ d.company.users }} usuarios podrán ingresar nuevamente con sus permisos anteriores.</p>
-        <div class="field"><label for="rr">Nota (opcional)</label><input id="rr" class="input" placeholder="Ej.: pago regularizado" [(ngModel)]="form.note" /></div>
+        <div class="field"><label for="rr">Motivo de la reactivación</label><input id="rr" class="input" placeholder="Ej.: pago regularizado" [(ngModel)]="form.note" /></div>
         @if (formError(); as e) {
           <span class="field-error mt-2"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e }}</span>
         }
