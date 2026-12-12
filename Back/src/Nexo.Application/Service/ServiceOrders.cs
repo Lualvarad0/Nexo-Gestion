@@ -42,7 +42,8 @@ public sealed record ServiceOrderDetail(
     DeliveryPayment? Payment, string? DeliveryNote, IReadOnlyList<NoteDto> Notes, IReadOnlyList<StatusChangeDto> StatusChanges,
     IReadOnlyList<PartDto> Parts, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<RequirementDto> Requirements,
     decimal? EstimatedCost, decimal AdvancePaid, string? AdvanceMethod, string? Observations, decimal ServiceValue, decimal Balance, decimal? ReviewFee, bool CanEditLines,
-    QuoteTotals Totals, string QuoteState, QuoteVersion[] Versions, Guid? QuoteToken, OrderEvent[] Activity);
+    QuoteTotals Totals, string QuoteState, QuoteVersion[] Versions, Guid? QuoteToken, OrderEvent[] Activity,
+    DateOnly? Promised, IntakePriority Priority, string? CancellationReason, bool WaitingForParts, uint Revision);
 
 public sealed record ListServiceOrdersQuery(string? Search, ServiceOrderStatus? Status, Guid? TechnicianId, bool Mine, string? Serial);
 
@@ -292,6 +293,7 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
         var names = await ServiceShared.NamesAsync(users, people, ct);
         PersonRef Ref(Guid id) => new(id, names.Name(id));
 
+        var intake = await db.ServiceIntakes.SingleOrDefaultAsync(x => x.OrderId == o.Id, ct);
         var lines = o.Parts.OrderBy(p => p.Id).Select(Line).ToArray();
         var versions = o.Versions();
         var totals = o.CalculateQuote(versions.LastOrDefault()?.Totals.Rate ?? await ServiceShared.Rate(db, o, ct));
@@ -308,7 +310,8 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
             [.. requirements.Select(r => new RequirementDto(r.Key, r.Title, r.Description, o.Checks.Any(c => c.Key == r.Key)))],
             o.EstimatedCost, o.AdvancePaid, o.AdvanceMethod, o.Observations, totals.Total, totals.Balance, o.ReviewFee, canEdit,
             totals, o.QuoteState ?? "Borrador", versions, canEdit && o.QuoteState == "Enviado" ? o.QuoteToken : null,
-            await OrderActivity.Read(db, o, names, totals, lines, ct));
+            await OrderActivity.Read(db, o, names, totals, lines, ct),
+            intake?.EstimatedDelivery ?? o.LegacyPromise, intake?.Priority ?? o.LegacyPriority, o.CancellationReason, o.WaitingForParts, o.RowVersion);
     }
 }
 
@@ -583,6 +586,50 @@ internal sealed class DeliverServiceOrderHandler(IAppDbContext db, ICurrentUser 
         var secrets = await db.ServiceEquipmentSecrets.Where(secret => secret.OrderId == c.OrderId && secret.ErasedAt == null).ToListAsync(ct);
         foreach (var secret in secrets) secret.Erase(now);
         await db.SaveChangesAsync(ct);
+        return new Done();
+    }
+}
+
+public sealed record ScheduleOrder(uint Revision, Guid? Technician, DateOnly? Promise, IntakePriority? Priority, string? Cancel)
+{
+    public Guid OrderId { get; init; }
+}
+
+internal sealed class ScheduleOrderHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock, Inventory.MaterialsService materials)
+    : IHandler<ScheduleOrder, Done>
+{
+    public async Task<Result<Done>> Handle(ScheduleOrder request, CancellationToken ct)
+    {
+        var loaded = await ServiceShared.LoadAsync(db, request.OrderId, ct);
+        if (loaded.IsFailure) return loaded.Error!;
+        var order = loaded.Value;
+        if (order.IsClosed || order.RowVersion != request.Revision)
+            return Error.Conflict("order.version", "La orden cambió o ya está cerrada. Actualiza la ficha.");
+        if (user.UserId is not { } actor || user.IsSupportSession) return Guard.NoCompany;
+        var now = clock.GetUtcNow();
+        if (request.Cancel != null)
+        {
+            if (user.Role is not (CompanyRole.CompanyOwner or CompanyRole.CompanyAdmin or CompanyRole.Supervisor))
+                return Error.Forbidden("service.cancel", "No puedes cancelar órdenes.");
+            if (request.Cancel.Trim().Length is not (>= 4 and <= 500))
+                return Error.Validation("service.reason", "Indica el motivo de cancelación.");
+            await materials.ReleaseReservationsAsync(order, ct);
+            order.Cancel(request.Cancel.Trim(), actor, now);
+        }
+        else
+        {
+            if (request.Technician is { } id && !await db.Memberships.AnyAsync(m => m.UserId == id &&
+                m.Status == MembershipStatus.Active && (m.Role == CompanyRole.Technician || m.Role == CompanyRole.Supervisor), ct))
+                return Error.Validation("service.technician", "Selecciona un técnico activo.");
+            if (request.Priority is { } priority && !Enum.IsDefined(priority))
+                return Error.Validation("service.priority", "Prioridad desconocida.");
+            var intake = await db.ServiceIntakes.SingleOrDefaultAsync(i => i.OrderId == order.Id, ct);
+            order.Schedule(intake, request.Technician, request.Promise, request.Priority);
+            order.AddNote(request.Priority != null ? $"Prioridad · {request.Priority}" :
+                request.Promise != null ? $"Fecha prometida · {request.Promise:dd/MM/yyyy}" : "Técnico reasignado", actor, now);
+        }
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return Error.Conflict("service.changed", "Actualiza la ficha."); }
         return new Done();
     }
 }

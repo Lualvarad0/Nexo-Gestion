@@ -97,14 +97,14 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
     {
         var today = Today;
         return
-        from o in db.ServiceOrders.AsNoTracking()
+        from o in db.ServiceOrders.AsNoTracking().Where(x => x.CancellationReason == null)
         join c in db.Customers.IgnoreQueryFilters(["SoftDelete"]).AsNoTracking() on o.CustomerId equals c.Id
         join i in db.ServiceIntakes.AsNoTracking() on o.Id equals i.OrderId into intake
         from i in intake.DefaultIfEmpty()
                 select new Row
         {
             Order = o, Customer = c.Name, Identification = c.IdNumber,
-            Urgent = i != null && i.Priority == IntakePriority.Urgente,
+            Urgent = (i != null ? i.Priority : o.LegacyPriority) == IntakePriority.Urgente,
             UnderWarranty = o.SerialNumber != "" && db.ServiceOrders.Any(p => p.Id != o.Id &&
                 p.SerialNumber.ToUpper() == o.SerialNumber.ToUpper() && p.WarrantyUntil >= today),
         };
@@ -118,7 +118,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         if (priority == "sin-espera") query = query.Where(x => !x.Order.WaitingForParts);
         if (priority == "fecha-prometida")
             query = query.Where(x => x.Order.Status != ServiceOrderStatus.Delivered &&
-                db.ServiceIntakes.Any(i => i.OrderId == x.Order.Id && i.EstimatedDelivery < promisedToday));
+                (x.Order.LegacyPromise < promisedToday || db.ServiceIntakes.Any(i => i.OrderId == x.Order.Id && i.EstimatedDelivery < promisedToday)));
         if (technician is { } id) query = query.Where(x => x.Order.TechnicianUserId == id);
         if (priority == "urgente") query = query.Where(x => x.Urgent);
         if (priority == "atrasada")
@@ -218,6 +218,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         if (order.IsFailure) return order.Error!;
         var o = order.Value;
         if (o.RowVersion != request.RowVersion) return Changed;
+        if (o.IsClosed) return Changed;
         var transition = Transitions[o.Status].FirstOrDefault(t => t.Hacia == request.Hacia);
         if (transition is null) return Error.Conflict("service.transition", "La orden no puede pasar a ese estado desde su estado actual.");
         var settings = Settings(await Company(company, ct));
@@ -282,6 +283,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         var result = await ServiceShared.LoadAsync(db, id, ct);
         if (result.IsFailure) return result.Error!;
         var order = result.Value;
+        if (order.CancellationReason != null) return Changed;
         var last = order.StatusChanges.OrderByDescending(x => x.At).ThenByDescending(x => x.Id).FirstOrDefault();
         var supervisor = user.Role is CompanyRole.Supervisor or CompanyRole.CompanyAdmin or CompanyRole.CompanyOwner;
         if (last is null || (request.EventoId != Guid.Empty || !supervisorOverride) && last.Id != request.EventoId || last.BoardBefore is null || last.Status != order.Status ||
@@ -301,7 +303,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         var o = await db.ServiceOrders.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (o is null) return Missing;
         if (o.RowVersion != request.RowVersion) return Changed;
-        if (o.Status != ServiceOrderStatus.PendingApproval || o.QuoteState != "Enviado")
+        if (o.IsClosed || o.Status != ServiceOrderStatus.PendingApproval || o.QuoteState != "Enviado")
             return Error.Conflict("service.quote_decision", "Esta orden no tiene un presupuesto pendiente de respuesta.");
         o.DecideBoardQuote(request.Aprobado, clock.GetUtcNow());
         // Inventario: al aprobar se reservan los repuestos del presupuesto; al rechazar se liberan.

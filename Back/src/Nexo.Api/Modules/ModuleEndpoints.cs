@@ -73,6 +73,8 @@ public static class ServiceEndpoints
         g.MapPost("/orders", (ReceiveEquipmentCommand body, IHandler<ReceiveEquipmentCommand, ServiceOrderListItem> h, CancellationToken ct) =>
                 h.Run(body, ct))
             .RequirePermission(m, PermissionAction.Create);
+        g.MapPut("/orders/{id:guid}/schedule", (Guid id, ScheduleOrder body, IHandler<ScheduleOrder, Done> h, CancellationToken ct) =>
+            h.Run(body with { OrderId = id }, ct)).RequirePermission(m, PermissionAction.Edit);
         g.MapPut("/orders/{id:guid}/work", (Guid id, UpdateServiceWorkCommand body, IHandler<UpdateServiceWorkCommand, Done> h,
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
             .RequirePermission(m, PermissionAction.Edit);

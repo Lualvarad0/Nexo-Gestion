@@ -119,7 +119,28 @@ public sealed partial class ServiceOrder : TenantEntity
 
     public void SetReviewFee(decimal? fee) => ReviewFee = fee;
 
-    public bool IsClosed => Status == ServiceOrderStatus.Delivered;
+    public DateOnly? LegacyPromise { get; private set; }
+    public IntakePriority LegacyPriority { get; private set; }
+    public string? CancellationReason { get; private set; }
+    public bool IsClosed => Status == ServiceOrderStatus.Delivered || CancellationReason != null;
+
+    public void Schedule(ServiceIntake? intake, Guid? technician, DateOnly? promise, IntakePriority? priority)
+    {
+        TechnicianUserId = technician ?? TechnicianUserId;
+        if (intake != null) intake.Schedule(promise, priority);
+        else
+        {
+            LegacyPromise = promise ?? LegacyPromise;
+            LegacyPriority = priority ?? LegacyPriority;
+        }
+    }
+
+    public void Cancel(string reason, Guid actor, DateTimeOffset now)
+    {
+        AddNote("Orden cancelada · " + reason, actor, now);
+        CancellationReason = reason;
+        QuoteToken = null;
+    }
 
     /// <summary>Siguiente estado del flujo, o null si la orden está lista para entregar o cerrada.</summary>
     public ServiceOrderStatus? NextStatus => Status switch

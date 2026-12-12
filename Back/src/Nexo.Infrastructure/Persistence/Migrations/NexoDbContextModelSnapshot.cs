@@ -4205,6 +4205,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("brand");
 
+                    b.Property<string>("CancellationReason")
+                        .HasColumnType("text")
+                        .HasColumnName("cancellation_reason");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -4268,6 +4272,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<string>("LegacyPriority")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("legacy_priority");
+
+                    b.Property<DateOnly?>("LegacyPromise")
+                        .HasColumnType("date")
+                        .HasColumnName("legacy_promise");
 
                     b.Property<decimal>("MaterialsCharged")
                         .HasPrecision(14, 2)

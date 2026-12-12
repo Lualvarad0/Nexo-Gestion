@@ -1,11 +1,13 @@
-﻿import { IntakeApi } from '../../api/service/intake-api';
+﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { ConfirmDialogService } from '../../shared/confirm-dialog';
+import { IntakeApi } from '../../api/service/intake-api';
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, untracked, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, viewChild, effect, untracked, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SidebarData } from '../../layout/company/sidebar/sidebar-data';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { LucideDynamicIcon } from '@lucide/angular';
+import { Router, RouterLink } from '@angular/router';
+import { LucideFlag, LucideMessageCircle, LucidePrinter, LucideDynamicIcon } from '@lucide/angular';
 import { Observable, firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/core';
 import { AuthStore } from '../../core/auth/auth-store';
@@ -13,7 +15,7 @@ import type { DeliveryPayment, ServiceOrderDetail } from '../../interfaces/servi
 import { ICONS } from '../../shared/icons';
 import { NEXT_STEP_LABEL, PAYMENT_LABEL, SERVICE_FLOW, SERVICE_STATUS } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
-import { LoadError, Loading, PageHeader, Steps, Toaster } from '../../shared/ui';
+import { LoadError, Loading, Toaster } from '../../shared/ui';
 import { ServiceTicket } from './service-ticket';
 import { PickupReminderPreview, pickupReminderPresets, renderPickupReminder } from './pickup-reminder';
 import { SettingsApi } from '../../api/settings';
@@ -23,12 +25,63 @@ const DAY = 86_400_000;
 
 @Component({
   selector: 'nx-order-detail-page',
-  imports: [PageHeader, Steps, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe, ServiceTicket, PickupReminderPreview],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe, ServiceTicket, PickupReminderPreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
-  styleUrls: ['./service-form.css', './order-budget.css'],
+  styleUrls: ['./service-form.css', './order-budget.css', './order-detail.css'],
 })
 export class OrderDetailPage {
+  private readonly confirm = inject(ConfirmDialogService);
+  private readonly router = inject(Router);
+  private readonly rail = viewChild<ElementRef<HTMLElement>>('rail');
+  protected readonly manager = computed(() => ['CompanyOwner','CompanyAdmin','Supervisor'].includes(this.auth.workspace()?.role ?? ''));
+  protected readonly printer = LucidePrinter.icon;
+  protected readonly flag = LucideFlag.icon;
+  protected readonly chat = LucideMessageCircle.icon;
+  protected readonly editor = signal('');
+  protected editValue = '';
+  protected initials(name: string): string { return name.split(' ').slice(0,2).map(x => x[0]).join('').toUpperCase(); }
+  protected shortIssue(text: string): string { return text.length > 65 ? text.slice(0,62) + '…' : text; }
+  protected stepDate(o: ServiceOrderDetail, index: number): string | null {
+    return o.statusChanges.filter(x => x.status === SERVICE_FLOW[index]).at(-1)?.at ?? null;
+  }
+  protected dueDays(date: string | null): number {
+    return date ? Math.round((Date.parse(date) - Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date()))) / DAY) : 0;
+  }
+  protected relative(date: string): string {
+    const d = this.dueDays(date);
+    return d === 0 ? 'hoy' : (d < 0 ? 'vencida hace ' : 'en ') + Math.abs(d) + (Math.abs(d) === 1 ? ' día' : ' días');
+  }
+  protected contact(o: ServiceOrderDetail): string {
+    const phone = this.callNumber().replace(/^\+/, '').replace(/^0/, '593');
+    return phone ? 'https://wa.me/' + phone : o.customer.email ? 'mailto:' + o.customer.email : '';
+  }
+  protected openEdit(title: string, o: ServiceOrderDetail): void {
+    this.editValue = title === 'Reasignar técnico' ? o.technician.id : title === 'Cambiar prioridad' ? o.priority :
+      title === 'Cambiar fecha prometida' ? o.promised ?? '' : '';
+    this.editor.set(title);
+  }
+  protected async applyEdit(o: ServiceOrderDetail): Promise<void> {
+    const title = this.editor();
+    const field = title === 'Reasignar técnico' ? 'technician' : title === 'Cambiar prioridad' ? 'priority' :
+      title === 'Cambiar fecha prometida' ? 'promise' : 'cancel';
+    if (field === 'cancel' && await this.confirm.confirm({ title: '¿Cancelar ' + o.code + '?', message: this.editValue, tone: 'danger', confirmText: 'Cancelar orden' }) !== 'confirm') return;
+    if (await this.act(() => this.api.schedule(o.id, { revision: o.revision, [field]: this.editValue }), 'Orden actualizada.')) this.editor.set('');
+  }
+  protected async duplicate(o: ServiceOrderDetail, warranty = false): Promise<void> {
+    if (await this.confirm.confirm({ title: warranty ? 'Abrir por garantía' : 'Duplicar orden', message: 'Se creará una orden recibida con el mismo cliente y equipo.', tone: 'info', confirmText: 'Crear orden' }) !== 'confirm') return;
+    this.busy.set(true);
+    try {
+      const result = await firstValueFrom(this.api.receive({
+        customerId: o.customer.id, newCustomer: null, deviceType: o.deviceType, brand: o.brand, model: o.model, serialNumber: o.serialNumber,
+        accessories: o.accessories, condition: o.condition, reportedIssue: o.reportedIssue, technicianId: o.technician.id,
+        estimatedCost: null, advancePaid: null, advanceMethod: null, observations: (warranty ? 'Garantía de ' : 'Duplicada de ') + o.code,
+      }));
+      await this.router.navigate(['/app/servicio/ordenes', result.id]);
+    } catch (e) { this.toaster.show((e as ApiError).message, 'err'); }
+    finally { this.busy.set(false); }
+  }
+
   protected readonly auth = inject(AuthStore);
   private readonly intake = inject(IntakeApi);
   protected readonly objectKeys = Object.keys;
@@ -45,7 +98,7 @@ export class OrderDetailPage {
   protected readonly nextLabel = NEXT_STEP_LABEL;
   protected readonly paymentLabel = PAYMENT_LABEL;
   protected readonly payments = Object.keys(PAYMENT_LABEL) as DeliveryPayment[];
-  protected readonly stepNames = SERVICE_FLOW.map((s) => SERVICE_STATUS[s].label);
+  protected readonly stepNames = ['Recibido','Diagnóstico','Aprobación','Reparación','Listo','Entregado'];
 
   readonly imprimir = input<string>();
   readonly recordar = input<string>();
@@ -65,6 +118,15 @@ export class OrderDetailPage {
   readonly id = input.required<string>();
   protected readonly order = rxResource({ params: () => this.id(), stream: ({ params }) => this.api.order(params) });
   constructor() {
+    effect(() => {
+      const el = this.rail()?.nativeElement;
+      const index = this.stepIndex();
+      if (el) requestAnimationFrame(() => {
+        const current = el.children[index] as HTMLElement | undefined;
+        if (current && el.scrollWidth > el.clientWidth)
+          el.scrollLeft += current.getBoundingClientRect().left - el.getBoundingClientRect().left + (current.offsetWidth - el.clientWidth) / 2;
+      });
+    });
     const sidebar = inject(SidebarData);
     effect(() => {
       if (this.secrets.hasValue()) untracked(() => this.order.reload());
@@ -90,13 +152,13 @@ export class OrderDetailPage {
     return { profile, subject: renderPickupReminder(template.subject, values), body: renderPickupReminder(template.body, values) };
   });
   protected readonly options = rxResource({
-    params: () => this.order.value()?.canEditLines ? true : undefined,
+    params: () => this.order.value() && this.canEdit() ? true : undefined,
     stream: () => this.api.options(),
   });
 
   protected readonly canEdit = computed(() => this.auth.can('Service', 'Edit'));
   protected readonly stage = computed(() => this.order.hasValue() ? this.order.value().status : null);
-  protected readonly closed = computed(() => this.stage() === 'Delivered');
+  protected readonly closed = computed(() => this.stage() === 'Delivered' || !!this.order.value()?.cancellationReason);
   protected readonly editDiagnosis = computed(() =>
     this.canEdit() && (this.stage() === 'Diagnosing' || this.stage() === 'PendingApproval'),
   );

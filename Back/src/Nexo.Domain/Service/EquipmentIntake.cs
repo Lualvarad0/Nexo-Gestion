@@ -66,6 +66,12 @@ public sealed class ServiceIntake : Entity, ITenantEntity
     public Guid SubmissionId { get; private set; }
     public PowerAtIntake Power { get; private set; }
     public IntakePriority Priority { get; private set; }
+    public void Schedule(DateOnly? promise, IntakePriority? priority)
+    {
+        EstimatedDelivery = promise ?? EstimatedDelivery;
+        Priority = priority ?? Priority;
+    }
+
     public DateOnly EstimatedDelivery { get; private set; }
     public bool PaidInFull { get; private set; }
     public string AccessoriesJson { get; private set; } = "[]";

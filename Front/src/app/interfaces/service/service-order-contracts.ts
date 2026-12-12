@@ -58,6 +58,11 @@ export interface QuoteVersion {
   lines: { description: string; quantity: number; unitPrice: number; amount: number; labor: boolean }[];
 }
 export interface ServiceOrderDetail {
+  promised: string | null;
+  priority: 'Normal' | 'Urgente';
+  cancellationReason: string | null;
+  waitingForParts: boolean;
+  revision: number;
   activity: { at: string; kind: string; text: string; by: string; visible: boolean }[];
   totals: QuoteTotals;
   quoteState: string;

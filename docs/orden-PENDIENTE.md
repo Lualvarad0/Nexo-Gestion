@@ -6,7 +6,7 @@
 - [x] O3 Actividad única y visibilidad de notas.
 
 ## Parte 2 · Pantalla
-- [ ] O4 Cabecera y stepper informativo.
+- [x] O4 Cabecera y stepper informativo.
 - [ ] O5 Acciones por etapa y prueba final.
 - [ ] O6 Equipo, cliente y documentos.
 
@@ -48,5 +48,9 @@ Las 19 líneas se agregaron en DevSeeder.CompleteDemoQuotes, no en EF. UnifiedOr
 
 Desde esta corrección ambas llamadas requieren Seed:Enabled y Development, y la consulta se limita a ws-tecnosur. QuoteSeedTests pasó en PostgreSQL aislado con seed habilitado y development=false. Tras repetir el seed y releer la orden conservó PendingApproval, cero líneas, cero importe y ningún token. SendQuote falló y el endpoint de recordatorio exige una versión enviada y líneas cobrables. Docker Compose reconstruyó API y web.
 
+## O4 · cabecera, programación y etapas informativas
+
+EF aplicó 20261212110644_OrderScheduling. La recepción conserva fecha y prioridad. Las órdenes heredadas usan campos opcionales. Cancelar exige motivo y confirmación, libera reservas y retira la orden del tablero. Playwright comprobó el menú y los seis estados con Marco y Hernán tras publicar con Docker. Received → Recibido, Diagnosing → Diagnóstico, PendingApproval → Aprobación, Repairing → Reparación (incluye Esperando repuesto), ReadyForDelivery → Listo y Delivered → Entregado. El stepper es informativo y centra el paso en móvil.
+
 ## Retomar
-O4. Parte 1 publicada. Esperar revisión antes de la cabecera y el stepper.
+O5. Continuar la Parte 2.

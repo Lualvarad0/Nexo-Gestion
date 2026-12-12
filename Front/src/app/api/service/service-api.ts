@@ -36,6 +36,10 @@ export class ServiceApi {
     return this.api.post<ServiceOrderItem>('/service/orders', body);
   }
 
+  schedule(id: string, body: { revision: number; technician?: string; promise?: string; priority?: string; cancel?: string }) {
+    return this.api.put<void>(`/service/orders/${id}/schedule`, body);
+  }
+
   saveWork(id: string, body: SaveServiceWork) {
     return this.api.put<void>(`/service/orders/${id}/work`, body);
   }
