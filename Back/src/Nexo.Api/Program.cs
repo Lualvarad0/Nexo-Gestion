@@ -25,8 +25,7 @@ builder.Services.AddScoped<SupportEvents>();
 builder.Services.AddScoped<Nexo.Api.Identity.ProfileAlertEmail>();
 builder.Services.AddSignalR();
 builder.Services.AddMemoryCache();
-builder.Services.AddHttpClient<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.WhatsAppProfilePhoneSender>(http =>
-    http.Timeout = TimeSpan.FromSeconds(12));
+builder.Services.AddSingleton<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.DisabledPhoneSender>();
 builder.Services.AddScoped<Nexo.Application.Service.EquipmentIntakeService>();
 builder.Services.AddScoped<Nexo.Application.Visits.FieldVisits>();
 builder.Services.AddScoped<Nexo.Application.Service.PublicQuote>();
@@ -98,7 +97,6 @@ builder.Services.AddOpenTelemetry()
         if (!string.IsNullOrWhiteSpace(otlp)) m.AddOtlpExporter(e => e.Endpoint = new Uri(otlp));
     });
 
-builder.Services.AddHttpClient<Nexo.Api.Identity.OrderWhatsApp>(http => http.Timeout = TimeSpan.FromSeconds(12));
 builder.Services.AddHostedService<OrderNoticeWorker>();
 var app = builder.Build();
 

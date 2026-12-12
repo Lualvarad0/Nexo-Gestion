@@ -15,6 +15,12 @@ public interface IProfilePhoneSender
     Task<bool> Send(string phone, string code, CancellationToken ct);
 }
 
+internal sealed class DisabledPhoneSender : IProfilePhoneSender
+{
+    public bool Enabled => false;
+    public Task<bool> Send(string phone, string code, CancellationToken ct) => Task.FromResult(false);
+}
+
 internal sealed class WhatsAppProfilePhoneSender(HttpClient http, IConfiguration configuration)
     : WhatsAppTransport(http, configuration.GetSection("WhatsApp:ProfileVerification")), IProfilePhoneSender
 {

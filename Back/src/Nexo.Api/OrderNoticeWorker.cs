@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
 using Nexo.Domain.Platform;
 using Nexo.Domain.Service;
-using Nexo.Api.Identity;
 
 internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvider clock,
     IConfiguration config, ILogger<OrderNoticeWorker> log) : BackgroundService
@@ -61,11 +60,6 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
             _ => "Revisa y aprueba tu presupuesto"
         };
         var url = config["App:PublicUrl"]!.TrimEnd('/') + "/presupuesto#" + n.Version;
-        var digits = string.Concat((row.Phone ?? "").Where(char.IsAsciiDigit));
-        if (digits.StartsWith("09") && digits.Length == 10) digits = "593" + digits[1..];
-        var whatsapp = sp.GetRequiredService<OrderWhatsApp>();
-        if (digits.Length >= 10 && whatsapp.Enabled &&
-            await whatsapp.Notify(digits, row.Company, row.Order.Code, title, url, ct)) return "WhatsApp · enviado";
         if (string.IsNullOrWhiteSpace(row.Email))
         {
             log.LogWarning("Sin canal disponible para {Code} · {Kind}", row.Order.Code, n.Kind);
