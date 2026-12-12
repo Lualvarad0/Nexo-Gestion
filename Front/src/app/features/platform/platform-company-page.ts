@@ -13,6 +13,7 @@ import { COMPANY_STATUS, PLAN_LABEL } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { AuditPage } from './audit-page';
+import { CompanyControlSummary } from './company-control-summary';
 import { CompaniesPage } from './companies-page';
 import { InvitationsPage } from './invitations-page';
 import { PlatformRelativeDate } from './platform-relative-date';
@@ -33,7 +34,7 @@ interface CompanySummary {
 @Component({
   selector: 'nx-platform-company',
   imports: [AuditPage, CompaniesPage, InvitationsPage, LoadError, Loading, PlatformTeamPage, RouterLink, StatusBadge,
-    DatePipe, DecimalPipe, FormsModule, LucideDynamicIcon, Modal, PlatformRelativeDate],
+    DatePipe, DecimalPipe, FormsModule, LucideDynamicIcon, Modal, PlatformRelativeDate, CompanyControlSummary],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-company-page.html',
   styleUrl: './platform-company-page.css',
@@ -86,6 +87,15 @@ export class PlatformCompanyPage {
     } catch {
       this.toaster.show('No se pudo copiar el identificador.', 'err');
     }
+  }
+
+  protected runControl(id: string): void {
+    if (id === 'support') {
+      this.open('support');
+      return;
+    }
+    const seccion = id === 'suspend' || id === 'archive' ? 'riesgo' : id;
+    void this.router.navigate(['/plataforma/empresas', this.company()], { queryParams: { seccion } });
   }
 
   protected open(action: 'notice' | 'support'): void {

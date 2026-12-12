@@ -61,7 +61,12 @@
         @case ('modulos') { <nx-platform-team [company]="company()" [embedded]="true" /> }
         @case ('invitaciones') { <nx-invitations-page [empresa]="company()" [embedded]="true" /> }
         @case ('historial') { <nx-audit-page [empresa]="company()" [nombre]="workspace.name" [embedded]="true" /> }
-        @case ('resumen') { <nx-companies-page [companyScope]="company()" (changed)="data.reload()" /> }
+        @case ('resumen') {
+          <nx-company-control-summary [name]="workspace.name" [active]="workspace.status === 'Active'"
+            [daily]="summary.dailyOrders" [health]="summary.health" (activate)="runControl($event)" />
+        }
+        @case ('tecnica') { <nx-companies-page [companyScope]="company()" (changed)="data.reload()" /> }
+        @case ('riesgo') { <nx-companies-page [companyScope]="company()" (changed)="data.reload()" /> }
         @default {
           <section class="detail-placeholder">
             <h2>{{ sectionLabel() }}</h2>

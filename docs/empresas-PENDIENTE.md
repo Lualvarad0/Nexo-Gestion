@@ -9,7 +9,7 @@
 ## Parte 2 · Ficha de la empresa
 
 - [x] E4 · Resumen, encabezado y navegación.
-- [ ] E5 · Buscador y grupos de acciones.
+- [x] E5 · Buscador y grupos de acciones.
 - [ ] E6 · Acceso auditado a la empresa.
 
 ## Parte 3 · Secciones y zona de riesgo
@@ -29,7 +29,7 @@
 
 ## Punto para retomar
 
-- E5 · Retomar en platform-company-page.html. Reemplazar el resumen temporal por el buscador, los grupos de acciones y las tarjetas de uso y salud con los datos del endpoint de E4.
+- E6 · Retomar en Back/src/Nexo.Infrastructure/Identity/AuthHandlers.cs y Front/src/app/features/platform/platform-company-page.html. Ampliar el acceso auditado existente con el modo Propietario y validar lectura, aviso y salida de sesión.
 
 ## Verificación de E1
 
@@ -60,3 +60,8 @@
 - Docker Compose publicó el resumen y Playwright verificó TecnoSur con la API real, rechazo anónimo, seis cifras, pestaña Historial en la URL, diálogo de aviso y ausencia de desbordamiento a 1366×768 y 390×844.
 - El próximo cobro aparece como «Sin programar» porque aún no hay una fuente de programación de cobros. Las variaciones usan dos ventanas consecutivas de 30 días en la zona de la empresa.
 - La lista muestra el último acceso relativo y «Sin datos de ubicación» cuando faltan ambos campos. E4 no requirió migración.
+
+## Verificación de E5
+
+- Publicado con Docker Compose. Playwright verificó el atajo /, búsqueda sin tildes ni mayúsculas, navegación con flechas y Enter, seis grupos, 14 barras de órdenes reales y salud de la cuenta.
+- Quedan como Próximamente los controles de cierre general de sesiones y 2FA, transferencia y restablecimiento desde esta ficha, descuentos, facturas y pagos, funciones en prueba, WhatsApp, exportación e importación desde plataforma, respaldos y eliminación definitiva. El acceso como propietario se conecta en E6. Las acciones de edición, módulos, cupos, invitaciones y estado reutilizan las pantallas existentes.
