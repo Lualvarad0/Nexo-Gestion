@@ -48,8 +48,8 @@ export class ServiceApi {
     return this.api.post<void>(`/service/orders/${id}/notes`, { text });
   }
 
-  addPart(id: string, productId: string, quantity: number) {
-    return this.api.post<void>(`/service/orders/${id}/parts`, { productId, quantity });
+  addPart(id: string, line: { productId?: string | null; quantity: number; description?: string; unitPrice?: number | null; labor?: boolean; step?: string; remove?: string }) {
+    return this.api.post<void>(`/service/orders/${id}/parts`, line);
   }
 
   addAttachment(id: string, fileName: string) {

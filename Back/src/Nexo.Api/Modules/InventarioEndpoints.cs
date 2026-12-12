@@ -64,8 +64,6 @@ public static class InventarioEndpoints
 
         var orders = app.MapGroup("/api/servicio/ordenes/{id:guid}/materiales").WithTags("Materiales usados").RequireAuthorization(NexoPolicies.CompanyMember);
         orders.MapGet("", async (Guid id, MaterialsService s, CancellationToken ct) => (await s.ForOrder(id, ct)).ToHttp());
-        orders.MapPut("", async (Guid id, GuardarMateriales body, MaterialsService s, CancellationToken ct) => (await s.SaveForOrder(id, body, ct)).ToHttp());
-        orders.MapPost("/confirmar", async (Guid id, MaterialsService s, CancellationToken ct) => (await s.ConfirmOrder(id, ct)).ToHttp());
         orders.MapPost("/esperar-repuesto", async (Guid id, EsperarRepuesto body, MaterialsService s, CancellationToken ct) =>
             (await s.MarkWaiting(id, body, ct)).ToHttp());
 

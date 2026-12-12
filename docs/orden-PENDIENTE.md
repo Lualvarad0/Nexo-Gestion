@@ -1,0 +1,36 @@
+# Detalle de la orden de servicio
+
+## Parte 1 · Datos únicos
+- [x] O1 Unificar líneas y descontar inventario una sola vez.
+- [ ] O2 Totales, versiones y aprobación pública.
+- [ ] O3 Actividad única y visibilidad de notas.
+
+## Parte 2 · Pantalla
+- [ ] O4 Cabecera y stepper informativo.
+- [ ] O5 Acciones por etapa y prueba final.
+- [ ] O6 Equipo, cliente y documentos.
+
+## Parte 3 · Automatización y cierre
+- [ ] O7 Avisos y recordatorio único.
+- [ ] O8 Permisos de técnico, caja y propietario.
+- [ ] O9 Plurales, fechas y moneda.
+- [ ] O10 Responsive y recorrido completo con comparación visual.
+
+## Inventario antes de modificar la aplicación
+
+Playwright en Chrome a 1366 × 768 pulsó las seis etapas de docs/maquetas/maqueta-orden-servicio.html. Capturas completas en Front/.angular/orden/{maqueta,hmendoza,mvelez}0…5.png. En orden, 1059, 1039, 1044, 1036, 1033 y 1025 de TecnoSur. La ruta existente es /app/servicio/ordenes/:id.
+
+La maqueta usa stepper de radio 12, padding 6 y separación 4, etapas pasadas verdes, actual con color y pendientes grises. Cambia de recepción gris a diagnóstico azul, aprobación ámbar, reparación violeta, listo verde y entregado turquesa. Cambia acciones, saldo, bloqueo, promesa y actividad al avanzar. Columnas flexible y 360 px con gap 16, lateral abajo a 1200 y una columna a 900. Totales en rejilla auto/110 px, letra 13, total 15. La aplicación usa formulario de trabajo, avance simple, notas y estados separados, dos tarjetas de repuestos en reparación y contraseña separada.
+
+- ServiceOrder.NextStatus recorre Received → Diagnosing → PendingApproval → Repairing → ReadyForDelivery. Deliver valida requisitos y marca Delivered. ServiceBoard admite además diagnóstico → reparación según configuración, diagnóstico → listo con informe, reparación → aprobación, aprobación → listo tras rechazo. Requiere aprobación para reparar desde espera. Esperando repuesto es una marca, no otro estado.
+- Marco puede leer el detalle de 1039 y 1033 pero GET materiales devuelve 403 por MaterialsService.OrderOwnerAsync (otro técnico). La tarjeta convierte el rechazo en error genérico. Propietario obtuvo 200 en las seis. No se debe conceder edición por permitir lectura.
+- Antes, service_order_parts tiene 2 filas, AddServicePartHandler descuenta al agregar. order_materials tiene 17 (11 directas y 6 de visita), con costo, precio, ubicación, cobro y confirmación. MaterialsService usa StockLedger y reservas. Las compras tienen ExpectedOn por producto y ubicación, sin vínculo directo con orden de servicio.
+- ServiceCost, EstimatedCost, MaterialsCharged, AdvancePaid y AdvanceMethod guardan valores de la orden. Payment es modalidad de entrega. order_payments pertenece a pedidos comerciales. QuoteState, QuoteDetail, QuoteSentAt y QuoteAnsweredAt existen en el tablero, sin historial de presupuestos ni decisión pública localizada. Hay 19 pendientes sin importe y dos con $64.
+- ServiceOrderNote y ServiceOrderStatusChange se presentan por separado. Existen adjuntos, ServiceIntakeImage y ServiceEquipmentSecret con borrado al entregar. Reutilizar la auditoría de lectura, sin incluir secretos.
+
+## O1 · unificar líneas de presupuesto y salidas de inventario
+
+EF aplicó 20261212051009_UnifiedOrderLines en localhost:5433. Antes 17 + 2, después 27 = 17 originales (6 de visitas) + 2 históricos marcados descontados + 8 importes de mano de obra. Las compras pendientes se consultan por producto y ubicación disponible. Confirmed controla concurrencia. Instalado usa StockLedger y la entrega consume pendientes en ambos flujos. Docker y 24 pruebas de dominio correctas. Playwright con Marco y Hernán comprobó 1039, 1033 y las 2 líneas de 1036 sin error. Marco no puede editar las dos ajenas.
+
+## Retomar
+O2. Continuar la Parte 1.

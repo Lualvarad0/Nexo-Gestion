@@ -11,6 +11,7 @@ const confirmProfileExit = confirmUnsavedChanges({
 });
 
 export const routes: Routes = [
+  { path: 'servicio-tecnico/:id', redirectTo: 'app/servicio/ordenes/:id' },
   { path: '', pathMatch: 'full', redirectTo: 'app' },
   {
     path: 'conteo-asignado',
@@ -243,6 +244,9 @@ export const routes: Routes = [
         title: 'Servicio en sitio · Nexo Gestión',
         canActivate: [actionGuard('Service', 'Create')],
         loadComponent: () => import('./features/service/on-site-page').then(m => m.OnSitePage),
+      },
+      {
+        path: 'servicio-tecnico/:id', redirectTo: 'servicio/ordenes/:id',
       },
       {
         path: ':module',

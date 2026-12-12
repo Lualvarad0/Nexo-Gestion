@@ -203,7 +203,7 @@ internal sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<Servi
 
         b.HasMany(x => x.Notes).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
         b.HasMany(x => x.StatusChanges).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
-        b.HasMany(x => x.Parts).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
+
         b.HasMany(x => x.Attachments).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
         b.HasMany(x => x.Checks).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
     }
@@ -221,15 +221,6 @@ internal sealed class ServiceOrderNoteConfiguration : IEntityTypeConfiguration<S
 internal sealed class ServiceOrderStatusChangeConfiguration : IEntityTypeConfiguration<ServiceOrderStatusChange>
 {
     public void Configure(EntityTypeBuilder<ServiceOrderStatusChange> b) => b.ToTable("service_order_status_changes");
-}
-
-internal sealed class ServiceOrderPartConfiguration : IEntityTypeConfiguration<ServiceOrderPart>
-{
-    public void Configure(EntityTypeBuilder<ServiceOrderPart> b)
-    {
-        b.ToTable("service_order_parts");
-        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
-    }
 }
 
 internal sealed class ServiceOrderAttachmentConfiguration : IEntityTypeConfiguration<ServiceOrderAttachment>

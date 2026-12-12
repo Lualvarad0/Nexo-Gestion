@@ -1587,6 +1587,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnName("company_id");
 
                     b.Property<bool>("Confirmed")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean")
                         .HasColumnName("confirmed");
 
@@ -1598,11 +1599,24 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("confirmed_by_user_id");
 
-                    b.Property<Guid>("LocationId")
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("ImportedPart")
+                        .HasColumnType("boolean")
+                        .HasColumnName("imported_part");
+
+                    b.Property<bool>("Labor")
+                        .HasColumnType("boolean")
+                        .HasColumnName("labor");
+
+                    b.Property<Guid?>("LocationId")
                         .HasColumnType("uuid")
                         .HasColumnName("location_id");
 
-                    b.Property<Guid>("ProductId")
+                    b.Property<Guid?>("ProductId")
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
 
@@ -4538,48 +4552,6 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("service_order_notes", (string)null);
                 });
 
-            modelBuilder.Entity("Nexo.Domain.Service.ServiceOrderPart", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("At")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("at");
-
-                    b.Property<Guid>("ByUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("by_user_id");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("product_id");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("integer")
-                        .HasColumnName("quantity");
-
-                    b.Property<Guid?>("ServiceOrderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("service_order_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_service_order_parts");
-
-                    b.HasIndex("ProductId")
-                        .HasDatabaseName("ix_service_order_parts_product_id");
-
-                    b.HasIndex("ServiceOrderId")
-                        .HasDatabaseName("ix_service_order_parts_service_order_id");
-
-                    b.ToTable("service_order_parts", (string)null);
-                });
-
             modelBuilder.Entity("Nexo.Domain.Service.ServiceOrderStatusChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5885,18 +5857,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_order_materials_locations_location_id");
 
                     b.HasOne("Nexo.Domain.Catalog.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_order_materials_products_product_id");
 
                     b.HasOne("Nexo.Domain.Service.ServiceOrder", null)
-                        .WithMany()
+                        .WithMany("Parts")
                         .HasForeignKey("ServiceOrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_order_materials_service_orders_service_order_id");
@@ -6334,22 +6304,6 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ServiceOrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_service_order_notes_service_orders_service_order_id");
-                });
-
-            modelBuilder.Entity("Nexo.Domain.Service.ServiceOrderPart", b =>
-                {
-                    b.HasOne("Nexo.Domain.Catalog.Product", null)
-                        .WithMany()
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_service_order_parts_products_product_id");
-
-                    b.HasOne("Nexo.Domain.Service.ServiceOrder", null)
-                        .WithMany("Parts")
-                        .HasForeignKey("ServiceOrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_service_order_parts_service_orders_service_order_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Service.ServiceOrderStatusChange", b =>

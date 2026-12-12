@@ -109,38 +109,54 @@
           </div>
         </section>
       }
-      @if (o.status === 'Repairing' || ((o.status === 'ReadyForDelivery' || o.status === 'Delivered') && o.parts.length)) {
-      <section class="card">
-        <div class="card-hd">
-          <h3>Repuestos utilizados</h3>
-          @if (editRepair()) {
-            <span class="end flex-wrap">
-              <label class="sr-only" for="o-part">Repuesto</label>
-              <select id="o-part" class="input h-8! w-auto! min-w-[200px]" [(ngModel)]="partId">
-                <option value="">Selecciona un repuesto</option>
-                @for (p of options.hasValue() ? options.value().parts : []; track p.id) {
-                  <option [value]="p.id">{{ p.name }} · {{ p.code }}</option>
+      <section class="card budget" aria-label="Presupuesto y cobro">
+        <header class="card-hd">
+          <svg [lucideIcon]="icons.receipt" class="size-5" aria-hidden="true"></svg>
+          <h3>Presupuesto y cobro</h3>
+          @if (o.canEditLines) {
+            <button class="btn btn-sm btn-secondary end" (click)="adding.set(!adding())">{{ adding() ? 'Cancelar' : '+ Agregar línea' }}</button>
+          }
+        </header>
+        @if (adding() && o.canEditLines) {
+          <form class="budget-editor" (ngSubmit)="addPart()">
+            <label>Tipo<select class="input" name="type" [(ngModel)]="partType">
+              <option value="stock">Repuesto de stock</option><option value="other">Repuesto externo</option><option value="labor">Mano de obra</option>
+            </select></label>
+            @if (partType === 'stock') {
+              <label>Producto<select class="input" name="product" [(ngModel)]="partId" required>
+                <option value="">Selecciona un producto</option>
+                @for (p of options.value()?.parts ?? []; track p.id) { <option [value]="p.id">{{ p.code }} · {{ p.name }}</option> }
+              </select></label>
+            } @else {
+              <label>Descripción<input class="input" name="description" maxlength="240" [(ngModel)]="description" required /></label>
+            }
+            <label>Cantidad<input class="input" name="qty" type="number" min="0.001" step="0.001" [(ngModel)]="partQty" /></label>
+            <label>Precio unitario<input class="input" name="price" type="number" min="0" step="0.01" [placeholder]="partType === 'stock' ? 'Catálogo' : '0,00'" [(ngModel)]="price" /></label>
+            <button class="btn btn-primary" [disabled]="busy() || !partQty || (partType === 'stock' ? !partId : !description.trim())">Agregar</button>
+          </form>
+        }
+        <div class="budget-scroll"><table>
+          <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio unit.</th><th>Importe</th><th></th></tr></thead>
+          <tbody>
+            @for (p of o.parts; track p.id) {
+              <tr><td>{{ p.name }}<small>{{ p.labor ? 'Mano de obra' : 'Repuesto' }}
+                @if (p.productId) {
+                  @if (p.confirmed) { · Descontado }
+                  @else if (p.available >= p.quantity) { · En stock {{ p.available }} }
+                  @else if (p.expected) { · Pedido para {{ p.expected | date:'dd/MM/yyyy' }} }
+                  @else { · Sin stock suficiente }
                 }
-              </select>
-              <label class="sr-only" for="o-qty">Cantidad</label>
-              <input id="o-qty" class="input num h-8! w-16!" type="number" min="1" [(ngModel)]="partQty" />
-              <button class="btn btn-sm btn-secondary" [disabled]="busy() || !partId" (click)="addPart()">Agregar</button>
-            </span>
-          }
-        </div>
-        <div class="card-bd">
-          @for (p of o.parts; track p.productId) {
-            <div class="flex justify-between gap-3 border-b border-line py-1.5 last:border-0">
-              <span>{{ p.quantity }} × {{ p.name }}</span><span class="small muted mono">{{ p.code }}</span>
-            </div>
-          } @empty {
-            <p class="muted m-0">Sin repuestos registrados.</p>
-          }
-        </div>
+              </small></td><td>{{ p.quantity }}</td><td>{{ money(p.unitPrice) }}</td><td>{{ money(p.amount) }}</td>
+              <td>@if (o.canEditLines && !p.confirmed) {
+                @if (o.status === 'Repairing' && p.productId) {
+                  <button class="btn btn-sm btn-secondary" [disabled]="busy()" (click)="changePart(p.id, true)">Instalado</button>
+                }
+                <button class="btn btn-sm btn-ghost" [disabled]="busy()" [attr.aria-label]="'Quitar ' + p.name" (click)="changePart(p.id, false)">×</button>
+              }</td></tr>
+            } @empty { <tr><td colspan="5" class="muted">Agrega repuestos o mano de obra para preparar el presupuesto.</td></tr> }
+          </tbody>
+        </table></div>
       </section>
-      }
-      <!-- Inventario: materiales usados (receta sugerida, confirmación y margen). -->
-      <nx-materiales-usados kind="orden" [id]="o.id" (confirmed)="order.reload()" />
       <section class="card">
         <div class="card-hd">
           <h3>Notas cronológicas</h3>

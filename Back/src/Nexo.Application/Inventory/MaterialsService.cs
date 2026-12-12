@@ -129,7 +129,37 @@ public sealed class MaterialsService(IAppDbContext db, InventoryAccess access, S
 
     // ------------------------------------------------------------------ Confirmación
 
-    public async Task<Result<MaterialesDto>> ConfirmOrder(Guid orderId, CancellationToken ct) => await ConfirmAsync(await OrderOwnerAsync(orderId, ct), ct);
+    // La salida y el cambio de etapa se guardan juntos en el SaveChanges del llamador.
+    public async Task<Result> ConsumeParts(ServiceOrder order, Guid? step, CancellationToken ct)
+    {
+        var pending = await db.OrderMaterials.Where(x => x.ServiceOrderId == order.Id && x.VisitId == null &&
+            x.ProductId != null && !x.Confirmed && (step == null || x.Id == step)).ToListAsync(ct);
+        if (step.HasValue && pending.Count == 0)
+            return Error.Conflict("service.step", "Este repuesto ya se descontó o no corresponde a la orden.");
+        foreach (var line in pending)
+        {
+            var product = await db.Products.SingleOrDefaultAsync(x => x.Id == line.ProductId, ct);
+            if (product is null) return Error.Validation("service.product", "El artículo ya no está disponible.");
+            var reserved = await db.StockReservations.Where(r => r.ServiceOrderId == order.Id &&
+                r.ProductId == product.Id && r.Status == ReservationStatus.Active).ToListAsync(ct);
+            var locationId = reserved.FirstOrDefault()?.LocationId ?? line.LocationId;
+            var location = locationId.HasValue ? await db.Locations.SingleOrDefaultAsync(x => x.Id == locationId, ct)
+                : await ledger.FindLocationWithStockAsync(product.Id, line.Quantity, order.BranchId, ct);
+            if (location is null) return Error.Conflict("stock.insufficient", $"Sin stock suficiente de {product.Name}.");
+            foreach (var reservation in reserved.Where(r => r.Status == ReservationStatus.Active && r.LocationId == location.Id))
+            {
+                var closed = await ledger.CloseReservationAsync(reservation, ReservationStatus.Consumed, order.Code, ct);
+                if (closed.IsFailure) return closed.Error!;
+            }
+            var type = product.Kind == ItemKind.Supply ? MovementType.SupplyUse : MovementType.ServiceUse;
+            var removed = await ledger.RemoveAsync(product, location, line.Quantity, type, "Repuesto instalado",
+                order.Code, [], ct, link: new MovementLink(order.Id, null), unitCost: product.Cost);
+            if (removed.IsFailure) return removed.Error!;
+            line.Locate(location.Id);
+            line.Confirm(product.Cost, access.UserId!.Value, clock.GetUtcNow());
+        }
+        return Result.Success();
+    }
 
     public async Task<Result<MaterialesDto>> ConfirmVisit(Guid visitId, CancellationToken ct) => await ConfirmAsync(await VisitOwnerAsync(visitId, ct), ct);
 
@@ -157,8 +187,8 @@ public sealed class MaterialsService(IAppDbContext db, InventoryAccess access, S
 
         foreach (var line in drafts)
         {
-            var product = products[line.ProductId];
-            var location = locations[line.LocationId];
+            var product = products[line.ProductId!.Value];
+            var location = locations[line.LocationId!.Value];
             // Primero se cierran las reservas de este artículo: así su cantidad vuelve al disponible y la salida la toma.
             foreach (var reservation in reservations.Where(r => r.ProductId == line.ProductId && r.Status == ReservationStatus.Active))
             {
@@ -196,18 +226,18 @@ public sealed class MaterialsService(IAppDbContext db, InventoryAccess access, S
     /// </summary>
     public async Task ReserveForApprovedQuoteAsync(ServiceOrder order, CancellationToken ct)
     {
-        var drafts = await db.OrderMaterials.Where(m => m.ServiceOrderId == order.Id && !m.Confirmed).ToListAsync(ct);
+        var drafts = await db.OrderMaterials.Where(m => m.ServiceOrderId == order.Id && m.ProductId != null && !m.Confirmed).ToListAsync(ct);
         if (drafts.Count == 0) return;
         var ids = drafts.Select(d => d.ProductId).Distinct().ToList();
         var products = await db.Products.Where(p => ids.Contains(p.Id) && p.Kind != ItemKind.Supply).ToDictionaryAsync(p => p.Id, ct);
         var active = await db.StockReservations.Where(r => r.ServiceOrderId == order.Id && r.Status == ReservationStatus.Active).ToListAsync(ct);
         var missing = new List<string>();
-        foreach (var line in drafts.Where(d => products.ContainsKey(d.ProductId)))
+        foreach (var line in drafts.Where(d => d.ProductId.HasValue && products.ContainsKey(d.ProductId.Value)))
         {
             var already = active.Where(r => r.ProductId == line.ProductId).Sum(r => r.Quantity);
             var needed = line.Quantity - already;
             if (needed <= 0) continue;
-            var product = products[line.ProductId];
+            var product = products[line.ProductId!.Value];
             var location = await db.Locations.FirstOrDefaultAsync(l => l.Id == line.LocationId, ct);
             var level = location is null ? null : await db.StockLevels.FirstOrDefaultAsync(s => s.ProductId == product.Id && s.LocationId == location.Id, ct);
             if (location is null || level is null || level.Available < needed)
@@ -244,7 +274,7 @@ public sealed class MaterialsService(IAppDbContext db, InventoryAccess access, S
 
     private IQueryable<OrderMaterial> LinesQuery(Owner owner) => owner.Visit is { } visit
         ? db.OrderMaterials.Where(m => m.VisitId == visit.Id)
-        : db.OrderMaterials.Where(m => m.ServiceOrderId == owner.Order!.Id && m.VisitId == null);
+        : db.OrderMaterials.Where(m => m.ServiceOrderId == owner.Order!.Id && m.VisitId == null && m.ProductId != null && m.LocationId != null);
 
     private async Task<Result<Owner>> OrderOwnerAsync(Guid id, CancellationToken ct)
     {
@@ -318,12 +348,12 @@ public sealed class MaterialsService(IAppDbContext db, InventoryAccess access, S
 
         var rows = shown.Select(l =>
         {
-            var p = products[l.ProductId];
+            var p = products[l.ProductId!.Value];
             // Lo reservado para esta misma orden cuenta como disponible para ella.
             var available = levels.Where(s => s.ProductId == l.ProductId && s.LocationId == l.LocationId).Sum(s => s.Available) +
                             reservedHere.Where(r => r.ProductId == l.ProductId && r.LocationId == l.LocationId).Sum(r => r.Quantity);
-            return new MaterialLinea(lines.Count > 0 ? l.Id : null, p.Id, p.Code, p.Name, p.Kind, p.Unit, p.AllowsDecimals, p.Icon, l.LocationId,
-                locationNames.GetValueOrDefault(l.LocationId, "Ubicación"), l.Quantity, available, costs ? l.UnitCost : null, l.UnitPrice,
+            return new MaterialLinea(lines.Count > 0 ? l.Id : null, p.Id, p.Code, p.Name, p.Kind, p.Unit, p.AllowsDecimals, p.Icon, l.LocationId!.Value,
+                locationNames.GetValueOrDefault(l.LocationId.Value, "Ubicación"), l.Quantity, available, costs ? l.UnitCost : null, l.UnitPrice,
                 l.Charged, l.Suggested, l.Confirmed);
         }).ToList();
         var summary = MaterialsSummary.Of(shown, owner.Labor);

@@ -1,0 +1,11 @@
+.budget { min-width:0; overflow:hidden; border-radius:14px; }
+.budget .card-hd { flex-wrap:wrap; gap:8px; }
+.budget .card-hd svg { color:var(--color-brand-600); }
+.budget-editor { display:flex; flex-wrap:wrap; gap:10px; padding:16px; align-items:end; }
+.budget-editor label { flex:1 1 120px; min-width:0; }
+.budget-scroll { overflow:auto; }
+.budget table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+.budget th,.budget td { padding:10px 12px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--color-line); }
+.budget th { color:var(--color-ink-2); font-size:12px; background:var(--color-brand-50); }
+.budget :is(th,td):first-child { text-align:left; white-space:normal; min-width:150px; }
+.budget small { display:block; color:var(--color-ink-2); }

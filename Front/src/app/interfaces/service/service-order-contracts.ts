@@ -78,7 +78,9 @@ export interface ServiceOrderDetail {
   deliveryNote: string | null;
   notes: { text: string; at: string; by: string }[];
   statusChanges: { status: ServiceStatus; at: string; by: string }[];
-  parts: { productId: string; code: string; name: string; quantity: number }[];
+  canEditLines: boolean;
+  parts: { id: string; productId: string | null; code: string; name: string; quantity: number; unitPrice: number;
+    labor: boolean; amount: number; available: number; expected: string | null; confirmed: boolean }[];
   attachments: { id: string; fileName: string; at: string; by: string }[];
   requirements: Requirement[];
   reviewFee?: number | null;

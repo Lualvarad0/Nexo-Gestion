@@ -20,7 +20,7 @@ public sealed partial class ServiceOrder : TenantEntity
 {
     private readonly List<ServiceOrderNote> _notes = [];
     private readonly List<ServiceOrderStatusChange> _statusChanges = [];
-    private readonly List<ServiceOrderPart> _parts = [];
+    private readonly List<Nexo.Domain.Inventory.OrderMaterial> _parts = [];
     private readonly List<ServiceOrderAttachment> _attachments = [];
     private readonly List<ServiceOrderCheck> _checks = [];
 
@@ -68,7 +68,7 @@ public sealed partial class ServiceOrder : TenantEntity
 
     public IReadOnlyList<ServiceOrderNote> Notes => _notes;
     public IReadOnlyList<ServiceOrderStatusChange> StatusChanges => _statusChanges;
-    public IReadOnlyList<ServiceOrderPart> Parts => _parts;
+    public IReadOnlyList<Nexo.Domain.Inventory.OrderMaterial> Parts => _parts;
     public IReadOnlyList<ServiceOrderAttachment> Attachments => _attachments;
     public IReadOnlyList<ServiceOrderCheck> Checks => _checks;
 
@@ -177,7 +177,7 @@ public sealed partial class ServiceOrder : TenantEntity
         if (IsClosed) return Closed();
         if (quantity <= 0) return Error.Validation("service.part_quantity_invalid", "La cantidad debe ser mayor que cero.");
         var existing = _parts.FirstOrDefault(p => p.ProductId == productId);
-        if (existing is null) _parts.Add(new ServiceOrderPart(CompanyId, productId, quantity, now, by));
+        if (existing is null) _parts.Add(Nexo.Domain.Inventory.OrderMaterial.Historical(CompanyId, Id, productId, quantity, by, now));
         else existing.Increase(quantity);
         return Result.Success();
     }
@@ -262,28 +262,6 @@ public sealed partial class ServiceOrderStatusChange : Entity, ITenantEntity
     public ServiceOrderStatus Status { get; private set; }
     public DateTimeOffset At { get; private set; }
     public Guid ByUserId { get; private set; }
-}
-
-public sealed class ServiceOrderPart : Entity, ITenantEntity
-{
-    private ServiceOrderPart() { }
-
-    internal ServiceOrderPart(Guid companyId, Guid productId, int quantity, DateTimeOffset at, Guid by)
-    {
-        CompanyId = companyId;
-        ProductId = productId;
-        Quantity = quantity;
-        At = at;
-        ByUserId = by;
-    }
-
-    public Guid CompanyId { get; private set; }
-    public Guid ProductId { get; private set; }
-    public int Quantity { get; private set; }
-    public DateTimeOffset At { get; private set; }
-    public Guid ByUserId { get; private set; }
-
-    internal void Increase(int quantity) => Quantity += quantity;
 }
 
 public sealed class ServiceOrderAttachment : Entity, ITenantEntity

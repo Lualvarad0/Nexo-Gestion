@@ -16,7 +16,6 @@ import { Modal } from '../../shared/modal';
 import { LoadError, Loading, PageHeader, StatusBadge, Steps, Toaster } from '../../shared/ui';
 import { ServiceTicket } from './service-ticket';
 import { PickupReminderPreview, pickupReminderPresets, renderPickupReminder } from './pickup-reminder';
-import { MaterialsUsed } from '../inventory/workshop/materials-used';
 import { SettingsApi } from '../../api/settings';
 import { ServiceApi } from '../../api/service';
 
@@ -24,10 +23,10 @@ const DAY = 86_400_000;
 
 @Component({
   selector: 'nx-order-detail-page',
-  imports: [PageHeader, StatusBadge, Steps, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe, ServiceTicket, PickupReminderPreview, MaterialsUsed],
+  imports: [PageHeader, StatusBadge, Steps, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe, ServiceTicket, PickupReminderPreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
-  styleUrl: './service-form.css',
+  styleUrls: ['./service-form.css', './order-budget.css'],
 })
 export class OrderDetailPage {
   protected readonly auth = inject(AuthStore);
@@ -88,7 +87,7 @@ export class OrderDetailPage {
     return { profile, subject: renderPickupReminder(template.subject, values), body: renderPickupReminder(template.body, values) };
   });
   protected readonly options = rxResource({
-    params: () => this.editRepair() ? true : undefined,
+    params: () => this.order.value()?.canEditLines ? true : undefined,
     stream: () => this.api.options(),
   });
 
@@ -114,6 +113,11 @@ export class OrderDetailPage {
     return { diagnosis: o?.diagnosis ?? '', workPerformed: o?.workPerformed ?? '', serviceCost: o?.serviceCost ?? 0 };
   });
   protected note = '';
+  protected readonly adding = signal(false);
+  protected readonly money = (value: number) => '$' + value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  protected partType = 'stock';
+  protected description = '';
+  protected price: number | null = null;
   protected partId = '';
   protected partQty = 1;
   protected readonly busy = signal(false);
@@ -147,8 +151,21 @@ export class OrderDetailPage {
   }
 
   protected async addPart(): Promise<void> {
-    if (!this.partId) return;
-    await this.act(() => this.api.addPart(this.order.value()!.id, this.partId, this.partQty || 1), 'Repuesto registrado en la orden.');
+    const stock = this.partType === 'stock';
+    if (await this.act(() => this.api.addPart(this.id(), {
+      productId: stock ? this.partId : null, quantity: this.partQty, description: stock ? '' : this.description,
+      unitPrice: this.price, labor: this.partType === 'labor',
+    }), 'Línea agregada.')) {
+      this.adding.set(false);
+      this.description = this.partId = '';
+      this.price = null;
+      this.partQty = 1;
+    }
+  }
+
+  protected changePart(id: string, install: boolean): void {
+    void this.act(() => this.api.addPart(this.id(), { quantity: 1, ...(install ? { step: id } : { remove: id }) }),
+      install ? 'Repuesto descontado.' : 'Línea retirada.');
   }
 
   protected async attach(input: HTMLInputElement): Promise<void> {

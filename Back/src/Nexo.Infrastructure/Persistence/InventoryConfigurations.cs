@@ -142,7 +142,8 @@ internal sealed class OrderMaterialConfiguration : IEntityTypeConfiguration<Orde
         b.Property(x => x.UnitPrice).HasPrecision(14, 4);
         b.HasIndex(x => new { x.CompanyId, x.ServiceOrderId });
         b.HasIndex(x => new { x.CompanyId, x.VisitId });
-        b.HasOne<ServiceOrder>().WithMany().HasForeignKey(x => x.ServiceOrderId).OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Confirmed).IsConcurrencyToken();
+        b.HasOne<ServiceOrder>().WithMany(x => x.Parts).HasForeignKey(x => x.ServiceOrderId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<Visit>().WithMany().HasForeignKey(x => x.VisitId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Location>().WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);
