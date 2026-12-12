@@ -9,7 +9,8 @@ public sealed record GetCompanySummary(Guid Id);
 public sealed record CompanyHealthPoint(string Text, string Tone);
 public sealed record CompanySummary(
     CompanyListItem Company, int Orders30Days, decimal? OrdersVariation, decimal Sales30Days, decimal? SalesVariation,
-    int[] DailyOrders, decimal[] DailySales, DateTimeOffset? NextCharge, IReadOnlyList<CompanyHealthPoint> Health);
+    int[] DailyOrders, decimal[] DailySales, DateTimeOffset? NextCharge, IReadOnlyList<CompanyHealthPoint> Health,
+    string TimeZone, string Currency, int Customers, int Products, int ServiceOrders);
 
 internal sealed class GetCompanySummaryHandler(ISystemDbContext db, TimeProvider clock)
     : IHandler<GetCompanySummary, CompanySummary>
@@ -21,7 +22,14 @@ internal sealed class GetCompanySummaryHandler(ISystemDbContext db, TimeProvider
         var company = (await PlatformShared.ListAsync(db, companies, now, ct)).SingleOrDefault();
         if (company is null) return PlatformShared.CompanyNotFound;
 
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(await companies.Select(c => c.TimeZone).SingleAsync(ct));
+        var details = await companies.Select(c => new
+        {
+            c.TimeZone, c.Currency,
+            Customers = db.Customers.Count(x => x.CompanyId == c.Id),
+            Products = db.Products.Count(x => x.CompanyId == c.Id),
+            Orders = db.ServiceOrders.Count(x => x.CompanyId == c.Id)
+        }).SingleAsync(ct);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(details.TimeZone);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         DateTimeOffset StartOfDay(DateOnly date) => TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue), zone);
         var current = StartOfDay(today.AddDays(-29));
@@ -61,7 +69,8 @@ internal sealed class GetCompanySummaryHandler(ISystemDbContext db, TimeProvider
         return new CompanySummary(company, orderCount, Variation(orderCount, orders.Count(o => o < current)),
             salesTotal, Variation(salesTotal, totals.Where(s => s.SoldAt < current).Sum(s => s.Total)),
             days.Select(day => ordersByDay[day].Count()).ToArray(),
-            days.Select(day => salesByDay[day].Sum(s => s.Total)).ToArray(), null, health);
+            days.Select(day => salesByDay[day].Sum(s => s.Total)).ToArray(), null, health,
+            details.TimeZone, details.Currency, details.Customers, details.Products, details.Orders);
     }
 
     private static decimal? Variation(decimal value, decimal previous) =>

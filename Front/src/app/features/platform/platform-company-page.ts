@@ -21,6 +21,11 @@ import { PlatformTeamPage } from './platform-team-page';
 
 interface CompanySummary {
   company: CompanyItem;
+  customers: number;
+  products: number;
+  serviceOrders: number;
+  currency: string;
+  timeZone: string;
   orders30Days: number;
   ordersVariation: number | null;
   sales30Days: number;
@@ -87,6 +92,15 @@ export class PlatformCompanyPage {
     } catch {
       this.toaster.show('No se pudo copiar el identificador.', 'err');
     }
+  }
+
+  protected exportSummary(summary: CompanySummary): void {
+    const link = document.createElement('a');
+    const blob = new Blob([JSON.stringify(summary, null, 2)], { type: 'application/json' });
+    link.href = URL.createObjectURL(blob);
+    link.download = summary.company.slug + '-resumen.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   protected runControl(id: string): void {

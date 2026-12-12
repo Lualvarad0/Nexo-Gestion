@@ -16,7 +16,7 @@
 
 - [x] E7 · Usuarios y accesos.
 - [x] E8 · Módulos, plan y facturación.
-- [ ] E9 · Datos, configuración técnica e historial.
+- [x] E9 · Datos, configuración técnica e historial.
 - [ ] E10 · Zona de riesgo y verificación final.
 
 ## Inventario previo
@@ -80,3 +80,7 @@ Filtro de estado, búsqueda y acciones auditadas del equipo. TecnoSur mostró 16
 ## E8 · módulos y plan de la empresa
 
 Módulos y plan separados, con acceso a edición y cupos. Facturación pendiente del proveedor de pagos. Docker Compose y Playwright en localhost:8080 con API real. Sin cambios de esquema.
+
+## E9 · datos, configuración técnica e historial
+
+Descarga JSON verificada con 22 clientes, 45 órdenes y 39 productos. Zona y moneda de la empresa, edición básica e historial filtrado. No incluye respaldo restaurable ni exportación de registros. Docker Compose y Playwright en localhost:8080 con API real. Sin cambios de esquema.

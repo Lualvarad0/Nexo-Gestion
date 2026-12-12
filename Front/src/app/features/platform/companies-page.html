@@ -201,6 +201,13 @@
               <h3>Facturación</h3>
               <p class="sub">No hay un servicio de facturación conectado para consultar cobros, facturas o pagos.</p>
             </article>
+          } @else if (mode() === 'tecnica') {
+            <article class="company-card">
+              <h2>Datos de la empresa</h2>
+              <p>{{ c.legalName }} · {{ c.country }}</p>
+              <p>{{ c.ownerEmail }}</p>
+              <button class="btn btn-secondary" (click)="open('edit', c)">Editar datos básicos</button>
+            </article>
           } @else {
           <article class="company-card">
             <header class="company-heading">

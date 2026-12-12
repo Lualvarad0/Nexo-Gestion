@@ -61,13 +61,28 @@
         @case ('plan') { <nx-companies-page mode="plan" [companyScope]="company()" (changed)="data.reload()" /> }
         @case ('modulos') { <nx-platform-team [modulesOnly]="true" [company]="company()" [embedded]="true" /> }
         @case ('invitaciones') { <nx-invitations-page (changed)="data.reload()" [empresa]="company()" [embedded]="true" /> }
-        @case ('historial') { <nx-audit-page [empresa]="company()" [nombre]="workspace.name" [embedded]="true" /> }
+        @case ('datos') {
+          <section class="card card-bd data-info">
+            <h2>Datos y respaldos</h2>
+            <p>{{ summary.customers | number }} clientes · {{ summary.serviceOrders | number }} órdenes de servicio · {{ summary.products | number }} productos</p>
+            <button class="btn btn-secondary" (click)="exportSummary(summary)">Descargar resumen en JSON</button>
+            <p class="muted">Incluye la ficha, las cifras de uso y la salud de la cuenta. La exportación de registros y los respaldos completos aún no están disponibles desde plataforma.</p>
+          </section>
+        }
+        @case ('historial') { <h2>Historial de {{ workspace.name }}</h2><nx-audit-page [empresa]="company()" [nombre]="workspace.name" [embedded]="true" /> }
         @case ('resumen') {
           <nx-company-control-summary [name]="workspace.name" [active]="workspace.status === 'Active'"
             [daily]="summary.dailyOrders" [health]="summary.health" (activate)="runControl($event)" />
         }
-        @case ('tecnica') { <nx-companies-page [companyScope]="company()" (changed)="data.reload()" /> }
-        @case ('riesgo') { <nx-companies-page [companyScope]="company()" (changed)="data.reload()" /> }
+        @case ('tecnica') {
+          <section class="card card-bd technical-info mb-4">
+            <h2>Configuración técnica</h2>
+            <p>Identificador · {{ workspace.slug }}</p>
+            <p>Zona horaria · {{ summary.timeZone }}</p>
+            <p>Moneda · {{ summary.currency }}</p>
+          </section>
+          <nx-companies-page [companyScope]="company()" (changed)="data.reload()" /> }
+        @case ('riesgo') { <nx-companies-page mode="riesgo" [companyScope]="company()" (changed)="data.reload()" /> }
         @default {
           <section class="detail-placeholder">
             <h2>{{ sectionLabel() }}</h2>

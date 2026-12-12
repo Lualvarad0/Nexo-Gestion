@@ -40,3 +40,5 @@ button[aria-disabled='true'] { color: var(--color-ink-2); cursor: default; }
 .action-group button > svg { opacity:0; }
 .action-group button:hover > svg, .action-group button:focus-visible > svg { opacity:1; }
 .action-group button span svg { vertical-align:middle; margin-right:6px; }
+
+.launcher h2, .action-group button span { display:flex; align-items:center; gap:6px; }

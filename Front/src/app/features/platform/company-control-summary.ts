@@ -19,7 +19,7 @@ const groups = [
     ['modulos', 'Encender o apagar módulos'], ['experiment', 'Activar funciones en prueba'], ['whatsapp', 'Conectar número de WhatsApp'],
   ] },
   { name: 'Datos', hint: 'Exportación y respaldos', icon: ICONS.inbox, tone: 'amber', actions: [
-    ['export', 'Exportar todos los datos'], ['import', 'Importar clientes o productos'],
+    ['datos', 'Exportar resumen de la empresa'], ['import', 'Importar clientes o productos'],
     ['backup', 'Crear respaldo ahora'], ['restore', 'Restaurar un respaldo'],
   ] },
   { name: 'Estado de la cuenta', hint: 'Acciones que cortan el servicio', icon: ICONS.warning, tone: 'red', actions: [
@@ -30,7 +30,7 @@ const groups = [
 const shortcuts = [
   { id: 'password', label: 'Restablecer contraseña', icon: ICONS.lock },
   { id: 'invitaciones', label: 'Ampliar usuarios', icon: ICONS.users },
-  { id: 'export', label: 'Exportar datos', icon: ICONS.inbox },
+  { id: 'datos', label: 'Exportar resumen', icon: ICONS.inbox },
   { id: 'sessions', label: 'Cerrar sesiones', icon: ICONS.history },
   { id: 'discount', label: 'Dar días gratis', icon: ICONS.calendar },
 ];
@@ -66,7 +66,7 @@ export class CompanyControlSummary {
 
   protected available(id: string): boolean {
     return (['support', 'owner'].includes(id) && this.active()) ||
-      ['usuarios', 'invitaciones', 'tecnica', 'plan', 'modulos', 'suspend', 'archive', 'password'].includes(id);
+      ['usuarios', 'invitaciones', 'tecnica', 'datos', 'plan', 'modulos', 'suspend', 'archive', 'password'].includes(id);
   }
 
   protected select(id: string): void {
