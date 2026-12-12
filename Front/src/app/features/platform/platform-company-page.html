@@ -27,16 +27,16 @@
           <svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Enviar aviso
         </button>
         <button type="button" class="btn btn-sm detail-enter" (click)="open('support')" [disabled]="workspace.status !== 'Active'">
-          <svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>Entrar a la empresa
+          <svg [lucideIcon]="icons.login2" aria-hidden="true"></svg>Entrar a la empresa
         </button>
       </div>
     </div>
     <div class="detail-stats">
-      <div><span>Usuarios</span><strong>{{ workspace.users | number }}</strong>@if (workspace.userLimit) { <small>de {{ workspace.userLimit }}</small> }</div>
+      <div><span>Usuarios</span><strong [class.near]="workspace.userLimit && workspace.users >= workspace.userLimit * 0.85" [class.over]="workspace.userLimit && workspace.users > workspace.userLimit">{{ workspace.users }} de {{ workspace.userLimit ?? "∞" }}</strong></div>
       <div><span>Órdenes · 30 días</span><strong>{{ summary.orders30Days | number }}</strong>
         @if (summary.ordersVariation !== null) { <small [class.negative]="summary.ordersVariation < 0">{{ summary.ordersVariation > 0 ? '+' : '' }}{{ summary.ordersVariation }} %</small> }
       </div>
-      <div><span>Ventas · 30 días</span><strong>${{ summary.sales30Days | number:'1.0-2' }}</strong>
+      <div><span>Ventas · 30 días</span><strong>${{ summary.sales30Days | number:'1.0-0' }}</strong>
         @if (summary.salesVariation !== null) { <small [class.negative]="summary.salesVariation < 0">{{ summary.salesVariation > 0 ? '+' : '' }}{{ summary.salesVariation }} %</small> }
       </div>
       <div><span>Último acceso</span><strong>{{ workspace.lastActivity | platformRelativeDate }}</strong></div>

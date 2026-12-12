@@ -3,7 +3,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { ICONS } from '../../shared/icons';
 
 const groups = [
-  { name: 'Acceso', hint: 'Entrar y controlar sesiones', icon: ICONS.eye, tone: 'violet', actions: [
+  { name: 'Acceso', hint: 'Entrar y controlar sesiones', icon: ICONS.doorEnter, tone: 'violet', actions: [
     ['support', 'Entrar como soporte'], ['owner', 'Entrar como propietario'],
     ['sessions', 'Cerrar todas las sesiones'], ['twofactor', 'Exigir verificación en dos pasos'],
   ] },

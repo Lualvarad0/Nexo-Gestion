@@ -50,7 +50,8 @@ internal sealed class GetCompanySummaryHandler(ISystemDbContext db, TimeProvider
         if (company.UserLimit is > 0)
         {
             var percent = 100m * company.Users / company.UserLimit.Value;
-            health.Add(new($"Usa el {percent:0} % del cupo de usuarios", percent >= 85 ? "amber" : "green"));
+            if (company.Users > company.UserLimit) health.Add(new($"Supera su plan: {company.Users} de {company.UserLimit} usuarios", "red"));
+            else health.Add(new($"Usa el {percent:0} % del cupo de usuarios", percent >= 85 ? "amber" : "green"));
         }
         health.Add(company.LastActivity >= current
             ? new("Acceso en los últimos 30 días", "green") : new("Sin accesos en los últimos 30 días", "amber"));

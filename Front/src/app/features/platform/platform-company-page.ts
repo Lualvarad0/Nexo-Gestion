@@ -28,7 +28,7 @@ interface CompanySummary {
   dailyOrders: number[];
   dailySales: number[];
   nextCharge: string | null;
-  health: { text: string; tone: 'green' | 'amber' }[];
+  health: { text: string; tone: 'green' | 'amber' | 'red' }[];
 }
 
 @Component({

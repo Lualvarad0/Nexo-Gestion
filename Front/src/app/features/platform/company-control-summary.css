@@ -34,3 +34,9 @@ button[aria-disabled='true'] { color: var(--color-ink-2); cursor: default; }
 @media (width < 1400px) { .control-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (width < 1100px) { .control-insights { grid-template-columns: minmax(0, 1fr); } }
 @media (width < 900px) { .control-groups { grid-template-columns: minmax(0, 1fr); } }
+
+.control-card.launcher { background: linear-gradient(115deg,#f7f4ff,#fff); border-color:#e3d9ff; }
+.launcher h2 svg, .launcher .action-search > svg, .launcher .control-shortcuts button svg { color:#7c3aed; width:17px; height:17px; vertical-align:middle; }
+.action-group button > svg { opacity:0; }
+.action-group button:hover > svg, .action-group button:focus-visible > svg { opacity:1; }
+.action-group button span svg { vertical-align:middle; margin-right:6px; }

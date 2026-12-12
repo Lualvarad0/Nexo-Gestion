@@ -122,7 +122,7 @@
         } @else {
           <div class="company-measures">
             <div><small>Usuarios</small><strong>{{ c.users }}</strong>@if (c.userLimit) { <small> / {{ c.userLimit }}</small> }
-              @if (c.userLimit) { <span class="company-meter" aria-hidden="true"><i [class.warn]="usage(c) >= 85" [style.width.%]="usage(c)"></i></span> }
+              @if (c.userLimit) { <span class="company-meter" aria-hidden="true"><i [style.background]="c.userLimit && c.users > c.userLimit ? '#dc2626' : null" [class.warn]="usage(c) >= 85" [style.width.%]="usage(c)"></i></span> }
             </div>
             <div><small>Órdenes 30 d</small><strong>{{ c.orders30Days ?? 0 }}</strong>
               <span class="company-spark" aria-hidden="true">@for (bar of c.orders14Days; track $index) { <i [style.height.%]="sparkHeight(bar, c.orders14Days)"></i> }</span>
@@ -133,7 +133,7 @@
         <footer class="company-bottom">
           <span class="company-owner"><span aria-hidden="true">{{ initials(c.ownerName) }}</span><small>{{ c.ownerName }}</small></span>
           @switch (c.status) {
-            @case ('Active') { <button class="btn btn-sm btn-secondary" (click)="open('support', c)"><svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>Entrar</button> }
+            @case ('Active') { <button class="btn btn-sm btn-secondary" (click)="open('support', c)"><svg [lucideIcon]="icons.login2" aria-hidden="true"></svg>Entrar</button> }
             @case ('Suspended') { <button class="btn btn-sm btn-secondary" (click)="open('reactivate', c)">Reactivar</button> }
             @case ('Archived') { <button class="btn btn-sm btn-secondary" (click)="open('restore', c)">Restaurar</button> }
             @default {
@@ -248,7 +248,7 @@
   <div class="menu-panel" cdkMenu>
     <a cdkMenuItem [routerLink]="['/plataforma/empresas', c.id, 'equipo']"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg>Equipo y permisos</a>
     <button cdkMenuItem (cdkMenuItemTriggered)="manageInvitation(c)"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>Reenviar invitación de propietario</button>
-    <button cdkMenuItem [disabled]="c.status !== 'Active'" (cdkMenuItemTriggered)="open('support', c)"><svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>Solicitar acceso de soporte</button>
+    <button cdkMenuItem [disabled]="c.status !== 'Active'" (cdkMenuItemTriggered)="open('support', c)"><svg [lucideIcon]="icons.login2" aria-hidden="true"></svg>Solicitar acceso de soporte</button>
     @switch (c.status) {
       @case ('Archived') {
         <button cdkMenuItem (cdkMenuItemTriggered)="open('restore', c)">Restaurar empresa</button>

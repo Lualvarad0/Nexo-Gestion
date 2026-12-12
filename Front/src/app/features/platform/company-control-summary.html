@@ -1,5 +1,5 @@
 <section class="control-card launcher">
-  <h2>¿Qué quieres hacer con {{ name() }}?</h2>
+  <h2><svg [lucideIcon]="icons.zap" aria-hidden="true"></svg> ¿Qué quieres hacer con {{ name() }}?</h2>
   <div class="action-search">
     <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
     <input #search role="combobox" aria-label="Buscar acciones" aria-autocomplete="list" autocomplete="off"
@@ -39,7 +39,7 @@
       <ul>
         @for (action of group.actions; track action[1]) {
           <li><button type="button" [attr.aria-disabled]="!available(action[0])" [title]="available(action[0]) ? '' : 'Próximamente'" (click)="select(action[0])">
-            <span>{{ action[1] }}</span>
+            <span>@if (action[0] === 'support') { <svg [lucideIcon]="icons.login2" aria-hidden="true"></svg> }{{ action[1] }}</span>
             @if (available(action[0])) { <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg> }
           </button></li>
         }
@@ -62,7 +62,7 @@
     <h2>Salud de la cuenta</h2>
     <ul class="control-health">
       @for (point of health(); track point.text) {
-        <li><i [class.amber]="point.tone === 'amber'"></i>{{ point.text }}</li>
+        <li><i [style.background]="point.tone === 'red' ? '#dc2626' : null" [class.amber]="point.tone === 'amber'"></i>{{ point.text }}</li>
       }
     </ul>
   </section>
