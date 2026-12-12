@@ -10,7 +10,7 @@
     <div class="ti0">
       <div class="r1">
         <span class="order-code">{{ o.code }}</span>
-        <span class="stage-pill"><svg [lucideIcon]="status[o.status].icon" aria-hidden="true"></svg>{{ o.cancellationReason ? 'Cancelada' : o.waitingForParts ? 'Esperando repuesto' : o.status === 'PendingApproval' ? 'Esperando aprobación' : status[o.status].label }}</span>
+        <span class="stage-pill"><svg [lucideIcon]="o.status === 'Delivered' ? icons.package : status[o.status].icon" aria-hidden="true"></svg>{{ o.cancellationReason ? 'Cancelada' : o.waitingForParts ? 'Esperando repuesto' : o.status === 'PendingApproval' ? 'Esperando aprobación' : status[o.status].label }}</span>
         <span class="priority" [class.urgent]="o.priority === 'Urgente'"><svg [lucideIcon]="flag" aria-hidden="true"></svg>Prioridad {{ o.priority.toLowerCase() }}</span>
       </div>
       <h1>{{ o.deviceType }} {{ o.brand }} {{ o.model }} · {{ o.reportedIssue }}</h1>
@@ -88,7 +88,7 @@
       @if (!o.cancellationReason) {
         <section class="stage" [attr.data-step]="stepIndex()" aria-label="Etapa actual">
           <header class="sh">
-            <span><svg [lucideIcon]="status[o.status].icon" aria-hidden="true"></svg></span>
+            <span><svg [lucideIcon]="o.status === 'Delivered' ? icons.package : status[o.status].icon" aria-hidden="true"></svg></span>
             <div>
               <h2>{{ stageTitles[stepIndex()] }}</h2>
               <p>
@@ -106,7 +106,7 @@
                     Marca cada paso al terminarlo. Los repuestos se descuentan del stock al marcarlos.
                   }
                   @case ('ReadyForDelivery') { Saldo por cobrar · {{ money(o.totals.balance) }} }
-                  @case ('Delivered') { Retiró {{ o.receiverName }} el {{ o.deliveredAt | date:'d MMM, HH:mm' }} · {{ o.method || paymentLabel[o.payment!] }} }
+                  @case ('Delivered') { Retiró {{ o.receiverName }} el {{ o.deliveredAt | date:'d MMM, HH:mm' }} · @if (o.receivedAmount) { Pagó {{ money(o.receivedAmount) }} en {{ o.method }} } @else { {{ o.method || paymentLabel[o.payment!] }} } }
                 }
               </p>
             </div>
@@ -198,10 +198,14 @@
               }
             }
             @case ('Delivered') {
-              <div class="stage-info">{{ o.warrantyUntil ? 'Garantía hasta el ' + (o.warrantyUntil | date:'d MMM yyyy') : 'Sin garantía registrada' }}</div>
+              <div class="stage-info warranty"><svg [lucideIcon]="icons.shield" aria-hidden="true"></svg>
+                <span>@if (o.warrantyUntil) { <strong>Garantía hasta el {{ o.warrantyUntil | date:'d MMM yyyy' }}</strong>
+                  @if (warrantyDays(o) > 0) { · {{ warrantyDays(o) }} {{ warrantyDays(o) === 1 ? 'día' : 'días' }} de cobertura }
+                } @else { Sin garantía registrada }</span>
+              </div>
               <div class="stage-actions">
-                <button class="btn btn-secondary" (click)="printDelivery(o)">Imprimir comprobante</button>
-                <button class="btn btn-primary" [disabled]="!o.warrantyUntil || dueDays(o.warrantyUntil) < 0 || !auth.can('Service','Create')" (click)="duplicate(o,true)">Abrir por garantía</button>
+                <button class="btn btn-secondary" (click)="printDelivery(o)"><svg [lucideIcon]="printer"></svg>Imprimir comprobante</button>
+                <button class="btn btn-primary" [disabled]="!o.warrantyUntil || dueDays(o.warrantyUntil) < 0 || !auth.can('Service','Create')" [attr.title]="!auth.can('Service','Create') ? 'Necesitas permiso para crear órdenes' : !o.warrantyUntil || dueDays(o.warrantyUntil) < 0 ? 'Sin garantía vigente' : null" (click)="duplicate(o,true)"><svg [lucideIcon]="icons.refresh"></svg>Abrir por garantía</button>
               </div>
             }
           }
@@ -212,7 +216,7 @@
         <header class="card-hd">
           <svg [lucideIcon]="icons.receipt" class="size-5" aria-hidden="true"></svg>
           <h3>Presupuesto y cobro</h3>
-          <small class="muted">{{ o.versions.length ? 'Presupuesto #' + o.versions.length + ' · ' : '' }}{{ o.quoteState }}</small>
+          <small class="muted">{{ o.versions.length ? 'Presupuesto #' + o.versions.length + ' · ' : '' }}{{ o.payment === 'PaidAtCashier' ? 'Pagado' : o.quoteState }}</small>
           @if (priceLines()) {
             <button class="btn btn-sm btn-secondary end" (click)="adding.set(!adding())">{{ adding() ? 'Cancelar' : '+ Agregar línea' }}</button>
           }
@@ -239,7 +243,7 @@
           </form>
         }
         <div class="budget-scroll"><table>
-          <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio unit.</th><th>Importe</th><th></th></tr></thead>
+          <thead><tr><th>Concepto</th><th>Cant.</th><th>Precio</th><th>Subtotal</th>@if (priceLines()) { <th aria-label="Acciones"></th> }</tr></thead>
           <tbody>
             @for (p of o.parts; track p.id) {
               <tr><td>
@@ -253,9 +257,9 @@
                   </small>
                 }
               </td><td>{{ p.quantity }}</td><td>{{ money(p.unitPrice) }}</td><td>{{ money(p.amount) }}</td>
-              <td>@if (priceLines() && !p.confirmed) {
+              @if (priceLines()) { <td>@if (!p.confirmed) {
                 <button class="btn btn-sm btn-ghost" [disabled]="busy()" [attr.aria-label]="'Quitar ' + p.name" (click)="changePart(p.id, false)">×</button>
-              }</td></tr>
+              }</td> }</tr>
             } @empty { <tr><td colspan="5" class="muted">Agrega repuestos o mano de obra para preparar el presupuesto.</td></tr> }
           </tbody>
         </table></div>

@@ -50,8 +50,16 @@ public sealed class ServiceBoardTests(NexoApiFactory factory)
         using var stale = await client.PostAsJsonAsync(itemRoute + "/estado",
             new BoardMove(ServiceOrderStatus.PendingApproval, order.RowVersion, new BoardQuote(50, "Reemplazar el botón"), null, null), Json, ct);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        using var empty = await client.PostAsJsonAsync(itemRoute + "/estado",
+            new BoardMove(ServiceOrderStatus.PendingApproval, diagnosing.Orden.RowVersion, new BoardQuote(50, "Reparar"), null, null), Json, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        var detailRoute = $"/api/v1/service/orders/{order.Id}";
+        using var line = await client.PostAsJsonAsync(detailRoute + "/parts",
+            new { description = "Reemplazar el botón", labor = true, quantity = 1, unitPrice = 50 }, ct);
+        line.EnsureSuccessStatusCode();
+        var detail = await client.GetFromJsonAsync<JsonElement>(detailRoute, ct);
         var quote = await Post<BoardMoved>("/estado", new BoardMove(ServiceOrderStatus.PendingApproval,
-            diagnosing.Orden.RowVersion, new BoardQuote(50, "Reemplazar el botón"), null, null));
+            detail.GetProperty("revision").GetUInt32(), new BoardQuote(50, "Reemplazar el botón"), null, null));
         Assert.Equal("Enviado", quote.Orden.EstadoPresupuesto);
         var accepted = await Post<BoardItem>("/presupuesto/respuesta", new BoardQuoteDecision(true, quote.Orden.RowVersion));
         var repair = await Post<BoardMoved>("/estado", new BoardMove(ServiceOrderStatus.Repairing, accepted.RowVersion, null, null, null));

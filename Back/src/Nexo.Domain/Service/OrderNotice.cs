@@ -20,6 +20,7 @@ public sealed class OrderNotice : Entity, ITenantEntity
     public bool Applicable(ServiceOrder order) => Version == order.QuoteToken && order.CancellationReason == null &&
         Kind switch
         {
+            "Presupuesto" => order.QuoteState is "Enviado" or "Aprobado" or "Rechazado",
             "Listo" => order.Status is ServiceOrderStatus.ReadyForDelivery or ServiceOrderStatus.Delivered,
             "Entrega" => order.Status == ServiceOrderStatus.Delivered,
             _ => order.Status == ServiceOrderStatus.PendingApproval && order.QuoteState == "Enviado"

@@ -82,3 +82,14 @@
 .docs header span{background:#fffbeb;color:#b45309}
 .doc-row{padding:9px 0;border-top:1px solid #edf1f6;width:100%;text-align:left}
 .doc-row:hover{color:#2563eb}
+
+.oh .btn,.stage-actions .btn{min-height:35px;height:auto;font-size:13px;padding:7px 11px}
+.sh p{font-size:13px}
+.warranty{background:white;border-color:var(--color-line);color:var(--color-ink-2)}
+.warranty svg{color:var(--deep)}
+.warranty strong{font-weight:500;color:var(--color-ink)}
+.info-card:first-child header span{color:#7c3aed;background:#f5f3ff}
+.info-card dl{gap:0}
+.info-card dt,.info-card dd{border-top:1px solid #eff2f7;padding:6px 0}
+.info-card dd{text-align:right}
+@media(max-width:899px){.order-actions{width:100%;flex-wrap:wrap}.stage-actions{align-items:flex-start}}

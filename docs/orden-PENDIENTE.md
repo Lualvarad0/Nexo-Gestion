@@ -14,7 +14,7 @@
 - [x] O7 Avisos y recordatorio único.
 - [x] O8 Permisos de técnico, caja y propietario.
 - [x] O9 Plurales, fechas y moneda.
-- [ ] O10 Responsive y recorrido completo con comparación visual.
+- [x] O10 Responsive y recorrido completo con comparación visual.
 
 ## Inventario antes de modificar la aplicación
 
@@ -76,5 +76,13 @@ Docker y Playwright con Marco Vélez, Kevin Jaramillo (Ventas) y Hernán Mendoza
 
 Tras publicar, Playwright comprobó que caja admite 1234,56 y 1.234,56 y muestra $1.234,56. El enlace público de ST-1083 muestra $28,75. Actividad muestra tiempos relativos recientes con fecha completa disponible.
 
+## verificación de entrega, avisos y diseño adaptable
+
+Docker Compose publicó API y web en localhost:8080. Playwright recibió ST-1085 por API como propietario, Marco inició el diagnóstico y cargó las líneas por API, envió desde la ficha, el cliente aprobó el enlace real de Mailpit y Marco completó los pasos y la prueba final. Kevin (Ventas) cobró y entregó con firma. Subtotal $100,00, IVA $15,00, abono $20,00, pago $95,00, saldo $0,00. Garantía configurada de TecnoSur de 30 días hasta el 11 ene 2027.
+
+PostgreSQL confirmó GEN-CHG-90W de 6 a 5, reserva liberada y una sola salida ServiceUse. La repetición devolvió 409. La prueba preliminar ST-1084 también consumió una unidad (7 a 6). Se conservan ambas órdenes de prueba. Actividad y Mailpit muestran presupuesto, listo y entrega una vez cada uno. Tras adelantar el vencimiento del recordatorio de ST-1085 se omitió por aprobación previa. Si el cliente responde antes del primer envío se manda copia. WhatsApp real sin probar por falta de configuración.
+
+Comparación tras pulsar las seis etapas de la maqueta en Chromium. Archivos locales en Front/.angular/orden/Comparativa1920.png (1920 × 1000), Comparativa1366.png (1366 × 768) y Comparativa390.png (390 × 844). Se ajustaron iconos, garantía, pago, alineación de equipo y tabla móvil. Sin desbordamiento horizontal de página. Se conserva la navegación de empresa, el paso es informativo y no aparece el aviso de demostración. El historial propio y los datos reales cambian la altura. Lint, 25 pruebas de dominio y 6 de integración (CatalogAndServiceTests, QuoteSeedTests, ServiceBoardTests) correctas. EF sin cambios pendientes.
+
 ## Retomar
-O10. Parte 3.
+Parte 3 publicada.

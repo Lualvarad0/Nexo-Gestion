@@ -1,5 +1,5 @@
 import { orderMoney, readAmount } from './order-format';
-﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { IntakeApi } from '../../api/service/intake-api';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
@@ -59,6 +59,11 @@ export class OrderDetailPage {
   }
   protected dueDays(date: string | null): number {
     return date ? Math.round((Date.parse(date) - Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date()))) / DAY) : 0;
+  }
+  protected warrantyDays(o: ServiceOrderDetail): number {
+    if (!o.deliveredAt || !o.warrantyUntil) return 0;
+    const start = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date(o.deliveredAt));
+    return Math.round((Date.parse(o.warrantyUntil) - Date.parse(start)) / DAY);
   }
   protected relative(date: string): string {
     const d = this.dueDays(date);

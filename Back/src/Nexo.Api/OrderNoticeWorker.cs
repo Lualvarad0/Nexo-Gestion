@@ -53,6 +53,8 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
         if (row == null || !n.Applicable(row.Order)) return null;
         var title = n.Kind switch
         {
+            "Presupuesto" when row.Order.QuoteState != "Enviado" => "Copia de tu presupuesto",
+            "Listo" when row.Order.Status == ServiceOrderStatus.Delivered => "Tu equipo quedó listo y ya se entregó",
             "Listo" => "Tu equipo está listo para retirar",
             "Entrega" => "Entregamos tu equipo",
             "Recordatorio" => "Tu presupuesto sigue pendiente de aprobación",
