@@ -250,6 +250,8 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         }
         if (transition.Requiere == "entrega")
         {
+            if (!user.HasPermission(Module.Service, PermissionAction.Deliver))
+                return Error.Forbidden("order.delivery", "Solo caja o administración puede entregar.");
             if (request.Entrega is not { } delivery || delivery.RecibeNombre?.Trim().Length is not (>= 2 and <= 120) ||
                 delivery.RecibeCedula is not { Length: >= 10 and <= 13 } || !delivery.RecibeCedula.All(char.IsAsciiDigit) ||
                 o.Balance > 0 && !TechnicalPreferences.SupportedPaymentMethods.Contains(delivery.FormaPago ?? ""))

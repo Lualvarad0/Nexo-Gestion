@@ -44,6 +44,7 @@ public enum PermissionAction
     Delete = 16,
     Export = 32,
     VerSecretosEquipo = 64,
+    Deliver = 128,
 }
 
 /// <summary>Matriz estándar de permisos por rol, módulo y acción. Fuente: prototipo v5 (DEF).</summary>
@@ -72,6 +73,7 @@ public static class RolePermissions
                 (Module.Customers, V | C | E), (Module.Service, V | C | E | A), (Module.Visits, V | C | E | A),
                 (Module.Reports, V | X), (Module.Team, V)),
             [CompanyRole.Sales] = Of(
+                (Module.Service, V),
                 (Module.Home, V), (Module.Calendar, V | C), (Module.Sales, V | C | E), (Module.Customers, V | C | E),
                 (Module.CustomerOrders, V | C | E), (Module.Visits, V | C)),
             [CompanyRole.Inventory] = Of(
@@ -89,7 +91,9 @@ public static class RolePermissions
         Matrix.TryGetValue(role, out var modules) && modules.TryGetValue(module, out var actions) ? actions : PermissionAction.None;
 
     public static bool Has(CompanyRole role, Module module, PermissionAction action) =>
-        action == PermissionAction.VerSecretosEquipo
+        action == PermissionAction.Deliver
+            ? module == Module.Service && role is CompanyRole.CompanyOwner or CompanyRole.CompanyAdmin or CompanyRole.Sales
+            : action == PermissionAction.VerSecretosEquipo
             ? module == Module.Service && role is CompanyRole.CompanyOwner or CompanyRole.CompanyAdmin or CompanyRole.Supervisor or CompanyRole.Technician
             : action != PermissionAction.None && (For(role, module) & action) == action;
 
@@ -105,7 +109,7 @@ public static class RolePermissions
     public static IReadOnlyList<string> EditableExceptions { get; } =
         [.. Enum.GetValues<Module>().Where(m => m is Module.Service or Module.Inventory or Module.Tools or Module.Customers
             or Module.Sales or Module.CustomerOrders or Module.Purchases or Module.Calendar or Module.Reports)
-            .SelectMany(m => Enum.GetValues<PermissionAction>().Where(a => a is not (PermissionAction.None or PermissionAction.VerSecretosEquipo))
+            .SelectMany(m => Enum.GetValues<PermissionAction>().Where(a => a is not (PermissionAction.None or PermissionAction.Deliver or PermissionAction.VerSecretosEquipo))
                 .Select(a => $"{m}.{a}"))];
 
     public static IReadOnlyList<string> Effective(CompanyRole role, IReadOnlyDictionary<string, bool>? exceptions)

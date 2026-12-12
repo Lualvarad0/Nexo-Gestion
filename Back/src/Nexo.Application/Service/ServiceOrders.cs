@@ -541,7 +541,7 @@ internal sealed class AddServicePartHandler(IAppDbContext db, Inventory.Inventor
         var loaded = await ServiceShared.LoadAsync(db, c.OrderId, ct);
         if (loaded.IsFailure) return loaded.Error!;
         var o = loaded.Value;
-        if (o.IsClosed || !access.CanUseMaterials || !access.CanUseAnyOrder && o.TechnicianUserId != access.UserId)
+        if (o.IsClosed || (!c.Step.HasValue && !access.CanPrice(o)) || !access.CanUseMaterials || !access.CanUseAnyOrder && o.TechnicianUserId != access.UserId)
             return Error.Forbidden("order.lines", "No puedes modificar esta orden.");
         var before = o.CaptureBoardState();
         if (c.Step.HasValue)
@@ -638,6 +638,8 @@ internal sealed class DeliverServiceOrderHandler(IAppDbContext db, ICurrentUser 
     {
         var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
         if (order.IsFailure) return order.Error!;
+        if (!user.HasPermission(Module.Service, PermissionAction.Deliver))
+            return Error.Forbidden("order.delivery", "Solo caja o administración puede entregar.");
         var requirements = await db.DeliveryRequirements.ToListAsync(ct);
         var validKeys = c.CheckedKeys.Where(k => requirements.Any(r => r.Key == k)).ToList();
         var now = clock.GetUtcNow();

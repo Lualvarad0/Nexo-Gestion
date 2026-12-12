@@ -100,7 +100,7 @@ public static class ServiceEndpoints
             .RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/deliver", (Guid id, DeliverServiceOrderCommand body, IHandler<DeliverServiceOrderCommand, Done> h,
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
-            .RequirePermission(m, PermissionAction.Edit);
+            .RequirePermission(m, PermissionAction.Deliver);
         return api;
     }
 }

@@ -12,7 +12,7 @@
 
 ## Parte 3 · Automatización y cierre
 - [x] O7 Avisos y recordatorio único.
-- [ ] O8 Permisos de técnico, caja y propietario.
+- [x] O8 Permisos de técnico, caja y propietario.
 - [ ] O9 Plurales, fechas y moneda.
 - [ ] O10 Responsive y recorrido completo con comparación visual.
 
@@ -68,5 +68,9 @@ Título limitado a dos líneas, enlace Definir fecha, antigüedad del envío y m
 
 EF aplicó 20261212113715_ServiceOrderNotices en localhost:5433. Cola transaccional con aislamiento por empresa, clave única por orden, versión y tipo, vencimiento a 24 h, validación de estado y reintentos. Solo se programan nuevos envíos con enlace. WhatsApp:ServiceOrders utiliza el transporte de perfiles con SenderId, GraphVersion, AccessToken, Language y Template de cuatro campos (empresa, orden, mensaje, enlace). Sin configuración se usa correo. Tras reconstruir Docker, Playwright verificó en Mailpit los dos enlaces de ST-1083 y su actividad. Se adelantó únicamente el vencimiento de prueba tras comprobar las 24 h. Un solo recordatorio incluso tras reiniciar. Como en cualquier envío externo, un corte después de la aceptación y antes de guardar la respuesta puede provocar un reintento.
 
+## permisos de taller, ventas y entrega
+
+Docker y Playwright con Marco Vélez, Kevin Jaramillo (Ventas) y Hernán Mendoza. Caja y propietario ven la firma. Técnico ve el motivo del bloqueo. API devolvió 403 para entrega, edición de líneas enviadas y cancelación por el técnico y para cambios de diagnóstico por Ventas. Se distingue el permiso Deliver de Edit y se valida también en el tablero.
+
 ## Retomar
-O8. Parte 3.
+O9. Parte 3.

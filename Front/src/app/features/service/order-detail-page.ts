@@ -222,6 +222,11 @@ export class OrderDetailPage {
     stream: () => this.api.options(),
   });
 
+  protected readonly canDeliver = computed(() => this.auth.can('Service', 'Deliver'));
+  protected readonly priceLines = computed(() => {
+    const o = this.order.value();
+    return !!o?.canEditLines && (this.auth.workspace()?.role !== 'Technician' || o.quoteState === 'Borrador');
+  });
   protected readonly canEdit = computed(() => this.auth.can('Service', 'Edit'));
   protected readonly stage = computed(() => this.order.hasValue() ? this.order.value().status : null);
   protected readonly closed = computed(() => this.stage() === 'Delivered' || !!this.order.value()?.cancellationReason);

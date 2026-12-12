@@ -26,7 +26,7 @@ export type Module =
   | 'Team'
   | 'Settings';
 
-export type PermissionAction = 'View' | 'Create' | 'Edit' | 'Approve' | 'Delete' | 'Export' | 'VerSecretosEquipo';
+export type PermissionAction = 'View' | 'Create' | 'Edit' | 'Approve' | 'Delete' | 'Export' | 'VerSecretosEquipo' | 'Deliver';
 
 export interface SessionUser {
   photo?: string | null;

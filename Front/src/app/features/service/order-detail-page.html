@@ -178,6 +178,7 @@
               </div>
             }
             @case ('ReadyForDelivery') {
+              @if (canDeliver()) {
               <div class="stage-fields">
                 <label>Forma de pago<select class="input" [ngModel]="method()" (ngModelChange)="method.set($event)">@for (m of o.paymentMethods; track m) { <option>{{ m }}</option> }</select></label>
                 <label>Monto recibido<input type="number" class="input" min="0" step="0.01" [ngModel]="amount()" (ngModelChange)="amount.set($event)" /></label>
@@ -187,10 +188,14 @@
                 <small>Firma con el dedo o el mouse.</small>
               </div>
               <div class="stage-actions">
-                <button class="btn green-btn" [attr.title]="(busy() || !signed() || amount() !== o.totals.balance) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !signed() ? 'Falta la firma' : 'El monto debe coincidir con el saldo') : null" [disabled]="busy() || !signed() || amount() !== o.totals.balance" (click)="beginDelivery(o,pad,true)">Cobrar y entregar</button>
-                <button class="btn btn-secondary" [attr.title]="(busy() || !signed()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !signed() ? 'Falta la firma' : 'El monto debe coincidir con el saldo') : null" [disabled]="busy() || !signed()" (click)="beginDelivery(o,pad,false)">Entregar sin cobrar</button>
-                <button class="btn btn-ghost" (click)="reminderOpen.set(true)">Recordar retiro</button>
+                <button class="btn green-btn" [attr.title]="(busy() || !signed() || amount() !== o.totals.balance) ? (busy() ? 'Guardando…' : !canDeliver() ? 'Sin permiso de edición' : !signed() ? 'Falta la firma' : 'El monto debe coincidir con el saldo') : null" [disabled]="busy() || !signed() || amount() !== o.totals.balance" (click)="beginDelivery(o,pad,true)">Cobrar y entregar</button>
+                <button class="btn btn-secondary" [attr.title]="(busy() || !signed()) ? (busy() ? 'Guardando…' : !canDeliver() ? 'Sin permiso de edición' : !signed() ? 'Falta la firma' : 'El monto debe coincidir con el saldo') : null" [disabled]="busy() || !signed()" (click)="beginDelivery(o,pad,false)">Entregar sin cobrar</button>
+                @if (canEdit()) { <button class="btn btn-ghost" (click)="reminderOpen.set(true)">Recordar retiro</button> }
               </div>
+              } @else {
+                <button disabled class="btn btn-secondary" title="Solo caja o administración puede cobrar y entregar">Cobrar y entregar</button>
+                @if (canEdit()) { <button class="btn btn-ghost" (click)="reminderOpen.set(true)">Recordar retiro</button> }
+              }
             }
             @case ('Delivered') {
               <div class="stage-info">{{ o.warrantyUntil ? 'Garantía hasta el ' + (o.warrantyUntil | date:'d MMM yyyy') : 'Sin garantía registrada' }}</div>
@@ -208,14 +213,14 @@
           <svg [lucideIcon]="icons.receipt" class="size-5" aria-hidden="true"></svg>
           <h3>Presupuesto y cobro</h3>
           <small class="muted">{{ o.versions.length ? 'Presupuesto #' + o.versions.length + ' · ' : '' }}{{ o.quoteState }}</small>
-          @if (o.canEditLines) {
+          @if (priceLines()) {
             <button class="btn btn-sm btn-secondary end" (click)="adding.set(!adding())">{{ adding() ? 'Cancelar' : '+ Agregar línea' }}</button>
           }
         </header>
         @if (o.quoteState === 'Aprobado' && !closed()) {
           <p class="px-4 py-2 muted">Presupuesto aprobado. Si modificas las líneas se enviará una nueva versión para aprobación.</p>
         }
-        @if (adding() && o.canEditLines) {
+        @if (adding() && priceLines()) {
           <form class="budget-editor" (ngSubmit)="addPart()">
             <label>Tipo<select class="input" name="type" [(ngModel)]="partType">
               <option value="stock">Repuesto de stock</option><option value="other">Repuesto externo</option><option value="labor">Mano de obra</option>
@@ -248,7 +253,7 @@
                   </small>
                 }
               </td><td>{{ p.quantity }}</td><td>{{ money(p.unitPrice) }}</td><td>{{ money(p.amount) }}</td>
-              <td>@if (o.canEditLines && !p.confirmed) {
+              <td>@if (priceLines() && !p.confirmed) {
                 <button class="btn btn-sm btn-ghost" [disabled]="busy()" [attr.aria-label]="'Quitar ' + p.name" (click)="changePart(p.id, false)">×</button>
               }</td></tr>
             } @empty { <tr><td colspan="5" class="muted">Agrega repuestos o mano de obra para preparar el presupuesto.</td></tr> }
