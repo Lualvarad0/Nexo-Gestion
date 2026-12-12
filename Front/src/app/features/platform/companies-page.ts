@@ -12,7 +12,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import type { CompanyDirectoryPage, CompanyItem, CompanyPlan, CompanyStatus } from '../../interfaces/platform';
 import { BUSINESS_ACTIVITIES, type BusinessActivity } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
-import { COMPANY_STATUS, COUNTRIES, INVITATION_STATE, PLAN_LABEL } from '../../shared/labels';
+import { COMPANY_STATUS, COUNTRIES, PLAN_LABEL } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { PlatformRelativeDate } from './platform-relative-date';
@@ -44,7 +44,6 @@ export class CompaniesPage {
   private readonly confirmDialog = inject(ConfirmDialogService);
   protected readonly icons = ICONS;
   protected readonly statusLook = COMPANY_STATUS;
-  protected readonly invitationLook = INVITATION_STATE;
   protected readonly planLabel = PLAN_LABEL;
   protected readonly countries = COUNTRIES;
   protected readonly plans: CompanyPlan[] = ['Basic', 'Professional', 'Enterprise'];

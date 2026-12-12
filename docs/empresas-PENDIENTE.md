@@ -17,7 +17,7 @@
 - [x] E7 · Usuarios y accesos.
 - [x] E8 · Módulos, plan y facturación.
 - [x] E9 · Datos, configuración técnica e historial.
-- [ ] E10 · Zona de riesgo y verificación final.
+- [x] E10 · Zona de riesgo y verificación final.
 
 ## Inventario previo
 
@@ -29,7 +29,7 @@
 
 ## Punto para retomar
 
-- Parte 2 publicada en http://localhost:8080. Al retomar, empezar por E7 en Front/src/app/features/platform/platform-company-page.html, sección usuarios. Revisar PlatformTeamPage y PlatformTeamEndpoints antes de extender la tabla y las acciones auditadas.
+- Parte 3 disponible en http://localhost:8080. Pendientes de integración: facturación, exportación completa, respaldos, restauración desde respaldo y eliminación definitiva. Los cupos visibles usan la sobrescritura o el valor de maqueta (10 Básico, 12 Profesional, Empresarial sin tope predeterminado). No cambia la política de admisión de invitaciones.
 
 ## Verificación de E1
 
@@ -84,3 +84,7 @@ Módulos y plan separados, con acceso a edición y cupos. Facturación pendiente
 ## E9 · datos, configuración técnica e historial
 
 Descarga JSON verificada con 22 clientes, 45 órdenes y 39 productos. Zona y moneda de la empresa, edición básica e historial filtrado. No incluye respaldo restaurable ni exportación de registros. Docker Compose y Playwright en localhost:8080 con API real. Sin cambios de esquema.
+
+## E10 · zona de riesgo y verificación final
+
+Se comprobó el bloqueo de confirmaciones vacías y se cancelaron archivo y suspensión sin modificar TecnoSur. Lint correcto. Capturas 1366×768 en Front/.angular/empresas/ficha-final.png y lista-final.png. Eliminación definitiva pendiente de respaldo final. Docker Compose y Playwright en localhost:8080 con API real. Sin cambios de esquema.

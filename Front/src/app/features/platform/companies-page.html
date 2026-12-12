@@ -107,7 +107,7 @@
           @if (c.isTest) { <span class="platform-test-badge">Prueba</span> }
         </div>
         @if (c.atencion) {
-          <p class="company-attention" [attr.data-tone]="c.status === 'Suspended' ? 'red' : 'amber'">
+          <p class="company-attention" [attr.data-tone]="c.status === 'Suspended' || (c.userLimit && c.users > c.userLimit) ? 'red' : 'amber'">
             <svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>{{ c.atencion }}
           </p>
         }
@@ -209,45 +209,38 @@
               <button class="btn btn-secondary" (click)="open('edit', c)">Editar datos básicos</button>
             </article>
           } @else {
-          <article class="company-card">
-            <header class="company-heading">
-              <span class="pt-ico company-icon"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg></span>
-              <div><h2>{{ c.name }}</h2><span class="sub">{{ c.legalName }} · {{ c.country }}</span></div>
-              <button class="btn btn-sm btn-ghost company-menu" [cdkMenuTriggerFor]="more" [cdkMenuTriggerData]="{ $implicit: c }" [attr.aria-label]="'Más acciones de ' + c.name">
-                <svg [lucideIcon]="icons.more" aria-hidden="true"></svg>
-              </button>
-            </header>
-            <div class="company-meta">
-              <nx-status [look]="statusLook[c.status]" />
-              <span class="mono">{{ c.slug }}</span>
-              @if (c.isTest) { <span class="platform-test-badge">Espacio de prueba</span> }
-              <span>{{ c.activity ? activityLabels[c.activity] : 'Sin clasificar' }}</span>
-            </div>
-            <dl class="company-details">
-              <div><dt>Responsable</dt><dd>{{ c.ownerName }}<span class="sub">{{ c.ownerEmail }}</span></dd></div>
-              <div><dt>Invitación</dt><dd>{{ invitationLook[c.invitation].label }}</dd></div>
-              <div><dt>Usuarios</dt><dd>{{ c.users }}</dd></div>
-              <div><dt>Creado el</dt><dd>{{ c.createdAt | date: 'dd/MM/yyyy' }}</dd></div>
-            </dl>
-            <footer class="company-actions">
-              @if (!companyScope()) {
-                <a class="btn btn-sm btn-primary" [routerLink]="['/plataforma/empresas', c.id]">Administrar empresa</a>
-                <a class="btn btn-sm btn-secondary" [routerLink]="['/plataforma/empresas', c.id, 'equipo']">Equipo y permisos</a>
-                @if (c.status === 'Suspended') { <button class="btn btn-sm btn-secondary" (click)="reactivateDirect(c)">Reactivar</button> }
-                @if (c.invitation === 'Expired') { <button class="btn btn-sm btn-secondary" (click)="resendOwnerInvitation(c)">Reenviar invitación</button> }
-              } @else if (c.status === 'Archived') {
-                <button class="btn btn-secondary" (click)="open('restore', c)">Restaurar empresa</button>
-              } @else {
-                <button class="btn btn-secondary" (click)="open('support', c)" [disabled]="c.status !== 'Active'">Acceso de soporte</button>
-                @switch (c.status) {
-                  @case ('Suspended') { <button class="btn btn-secondary" (click)="open('reactivate', c)">Reactivar</button> }
-                  @case ('Pending') { <button class="btn btn-secondary" (click)="activate(c)" [disabled]="busy()">Activar</button> }
-                  @case ('Active') { <button class="btn btn-secondary" (click)="open('suspend', c)">Suspender</button> }
-                }
-                <button class="btn btn-danger" (click)="open('archive', c)">Archivar empresa</button>
+          <article class="company-card risk-info">
+            <header class="company-heading"><h2>Zona de riesgo</h2><nx-status [look]="companyStatus(c)" /></header>
+            @if (c.statusReason) { <p>{{ c.statusReason }}</p> }
+            @switch (c.status) {
+              @case ('Active') {
+                <section>
+                  <div><h3>Suspender la empresa</h3><p>Se cerrarán las sesiones de {{ c.users }} usuarios y se bloqueará el acceso hasta la reactivación.</p></div>
+                  <button class="btn btn-danger" (click)="open('suspend', c)">Suspender</button>
+                </section>
               }
-              <button class="btn btn-sm btn-ghost" (click)="open('edit', c)">Editar</button>
-            </footer>
+              @case ('Suspended') {
+                <section>
+                  <div><h3>Reactivar la empresa</h3><p>El equipo recuperará el acceso con sus permisos anteriores.</p></div>
+                  <button class="btn btn-secondary" (click)="open('reactivate', c)">Reactivar</button>
+                </section>
+              }
+              @case ('Pending') {
+                <section><h3>Activar el espacio pendiente</h3><button class="btn btn-secondary" [disabled]="busy()" (click)="activate(c)">Activar</button></section>
+              }
+            }
+            @if (c.status === 'Archived') {
+              <section>
+                <div><h3>Restaurar empresa</h3><p>El espacio quedará suspendido hasta que lo reactives.</p></div>
+                <button class="btn btn-secondary" (click)="open('restore', c)">Restaurar empresa</button>
+              </section>
+            } @else {
+              <section>
+                <div><h3>Archivar la empresa</h3><p>Se revocarán las invitaciones y se cerrarán las sesiones. Los datos y el historial se conservarán.</p></div>
+                <button class="btn btn-danger" (click)="open('archive', c)">Archivar empresa</button>
+              </section>
+            }
+            <section><div><h3>Eliminación definitiva</h3><p>No disponible. El sistema aún no permite crear y verificar el respaldo final.</p></div></section>
           </article>
           }
         }
@@ -362,7 +355,7 @@
         </div>
         <ng-container footer>
           <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>
-          <button class="btn btn-danger" [disabled]="busy()" (click)="confirm()">Suspender espacio</button>
+          <button class="btn btn-danger" [disabled]="busy() || !form.reason.trim()" (click)="confirm()">Suspender espacio</button>
         </ng-container>
       </nx-modal>
     }

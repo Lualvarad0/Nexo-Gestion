@@ -8,3 +8,10 @@
   .platform-company-tabs { max-width: 100%; overflow-x: auto; gap: 12px; }
   .platform-test-toggle { min-height: 44px; }
 }
+
+.risk-info { border:1px solid #fecaca; border-radius:14px; }
+.risk-info h2 { color:var(--color-err); }
+.risk-info section { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 0; border-top:1px solid var(--color-line); }
+.risk-info section div { flex:1 1 280px; }
+.risk-info h3 { font-size:14px; font-weight:600; }
+.risk-info p { margin:4px 0 0; color:var(--color-ink-2); }
