@@ -51,8 +51,11 @@ public sealed partial class DevSeeder(
             await SeedMissingTeamsAsync(ct);
             await SeedMissingSettingsAsync(development, ct);
             await SeedMissingInventoryAsync(ct);
-            if (development) await SeedCrossRoleHomeAsync(ct);
-            await CompleteDemoQuotes(ct);
+            if (development)
+            {
+                await SeedCrossRoleHomeAsync(ct);
+                await CompleteDemoQuotes(ct);
+            }
             return;
         }
         if (string.IsNullOrWhiteSpace(options.Value.Password))
@@ -92,8 +95,11 @@ public sealed partial class DevSeeder(
         await _db.SaveChangesAsync(ct);
         await SeedMissingSettingsAsync(development, ct);
         await SeedMissingInventoryAsync(ct);
-        if (development) await SeedCrossRoleHomeAsync(ct);
-        await CompleteDemoQuotes(ct);
+        if (development)
+        {
+            await SeedCrossRoleHomeAsync(ct);
+            await CompleteDemoQuotes(ct);
+        }
         LogSeeded(_users.Count);
     }
 

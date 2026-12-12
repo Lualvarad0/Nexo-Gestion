@@ -17,6 +17,9 @@ internal sealed class SendApprovalReminderHandler(IAppDbContext db, ITenantConte
         if (order is null) return ServiceShared.NotFound;
         if (order.Status != ServiceOrderStatus.PendingApproval)
             return Error.Conflict("service.approval_status", "La orden debe estar esperando aprobación.");
+        if (order.QuoteState != "Enviado" || !order.QuoteToken.HasValue ||
+            !await db.OrderMaterials.AnyAsync(l => l.ServiceOrderId == order.Id && l.Charged && l.UnitPrice > 0, ct))
+            return Error.Conflict("service.quote_empty", "Agrega líneas y envía el presupuesto antes de recordarlo.");
         var customer = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).SingleOrDefaultAsync(c => c.Id == order.CustomerId, ct);
         if (customer is null || string.IsNullOrWhiteSpace(customer.Email))
             return Error.Validation("service.customer_email", "El cliente no tiene un correo registrado.");

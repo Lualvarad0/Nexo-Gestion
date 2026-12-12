@@ -42,5 +42,11 @@ EF aplicó 20261212053040_ServiceNoteVisibility sin diferencias pendientes. POST
 
 Docker Compose publicó API y web. Playwright con Marco Vélez y Hernán Mendoza comprobó la lectura, el bloqueo de aprobación vacía y una sola cronología. En ST-1081 se verificaron visibilidad, aprobación pública de #3, reparación, consumo de un GEN-CHG-90W (8 → 7) y rechazo de repetición. PostgreSQL confirmó una salida ServiceUse. Subtotal $135,00, IVA $20,25, total $155,25, abono $20,00 y saldo $135,25. La orden de prueba queda en reparación. Capturas en Front/.angular/orden/Presupuesto-mvelez.png y Presupuesto-hmendoza.png a 1366 × 768. Compilación .NET, 25 pruebas de dominio y lint correctos. Pendientes para O5 y O10 las casillas del flujo definitivo y el recorrido hasta entrega. Para EF en Windows definir en la sesión tanto ConnectionStrings__Nexo como NEXO_DESIGN_CONNECTION con la misma conexión a localhost:5433.
 
+## Revisión de órdenes sin importe
+
+Las 19 líneas se agregaron en DevSeeder.CompleteDemoQuotes, no en EF. UnifiedOrderLines solo importó mano de obra para service_cost > 0 y ServiceQuoteVersions solo cambió el esquema. El seed inicial corría con Seed:Enabled incluso cuando Compose declaraba Production. Usó la tarifa de revisión positiva o $25 de ejemplo para las órdenes sin líneas ni importe y generó la primera versión. No se revirtieron las filas ya creadas ni se modificó una migración aplicada.
+
+Desde esta corrección ambas llamadas requieren Seed:Enabled y Development, y la consulta se limita a ws-tecnosur. QuoteSeedTests pasó en PostgreSQL aislado con seed habilitado y development=false. Tras repetir el seed y releer la orden conservó PendingApproval, cero líneas, cero importe y ningún token. SendQuote falló y el endpoint de recordatorio exige una versión enviada y líneas cobrables. Docker Compose reconstruyó API y web.
+
 ## Retomar
 O4. Parte 1 publicada. Esperar revisión antes de la cabecera y el stepper.
