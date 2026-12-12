@@ -54,7 +54,7 @@ export interface QuoteTotals {
   subtotal: number; rate: number; tax: number; total: number; paid: number; balance: number;
 }
 export interface QuoteVersion {
-  number: number; state: string; sentAt: string; proposal: string; totals: QuoteTotals;
+  number: number; answeredAt: string | null; state: string; sentAt: string; proposal: string; totals: QuoteTotals;
   lines: { description: string; quantity: number; unitPrice: number; amount: number; labor: boolean }[];
 }
 export interface ServiceOrderDetail {
@@ -63,6 +63,13 @@ export interface ServiceOrderDetail {
   cancellationReason: string | null;
   waitingForParts: boolean;
   revision: number;
+  openedAt: string | null;
+  warrantyUntil: string | null;
+  steps: string[];
+  paymentMethods: string[];
+  method: string | null;
+  receivedAmount: number | null;
+  hasSignature: boolean;
   activity: { at: string; kind: string; text: string; by: string; visible: boolean }[];
   totals: QuoteTotals;
   quoteState: string;
@@ -154,6 +161,7 @@ export interface SaveServiceWork {
 }
 
 export interface DeliverServiceOrder {
+  method?: string; amount?: number; signature?: string;
   checkedKeys: string[];
   receiverName: string;
   receiverIdNumber: string;

@@ -105,58 +105,121 @@
 
   <div class="order-layout">
     <div class="flex flex-col gap-3">
-    @if (canEdit() && !closed()) {
-      @if (o.nextStatus && nextLabel[o.nextStatus]) {
-        <button class="btn btn-secondary" [disabled]="busy() || (o.status === 'Diagnosing' && !o.totals.total) || (o.status === 'PendingApproval' && o.quoteState !== 'Aprobado')" (click)="advance(o)"><svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>{{ nextLabel[o.nextStatus] }}</button>
-      }
-      @if (o.status === 'ReadyForDelivery') {
-        <button class="btn btn-primary" [disabled]="busy()" (click)="openDelivery(o)">
-          <svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>Marcar como entregado
-        </button>
-      }
-    }
-
-      @if (o.status !== 'Received' && (editDiagnosis() || w.diagnosis)) {
-        <section class="service-form-card" data-tone="blue">
-          <header class="service-form-header">
-            <span class="service-form-icon"><svg [lucideIcon]="icons.search" aria-hidden="true"></svg></span>
-            <h3>Diagnóstico</h3>
+      @if (!o.cancellationReason) {
+        <section class="stage" [attr.data-step]="stepIndex()" aria-label="Etapa actual">
+          <header class="sh">
+            <span><svg [lucideIcon]="status[o.status].icon" aria-hidden="true"></svg></span>
+            <div>
+              <h2>{{ stageTitles[stepIndex()] }}</h2>
+              <p>
+                @switch (o.status) {
+                  @case ('Received') { Confirma el técnico y la fecha prometida antes del diagnóstico. }
+                  @case ('Diagnosing') { Escribe qué encontraste y arma el presupuesto abajo. }
+                  @case ('PendingApproval') {
+                    @if (o.versions.at(-1); as v) {
+                      Presupuesto de {{ money(v.totals.total) }} enviado el {{ v.sentAt | date:'d MMM, HH:mm' }}.
+                      @if (o.openedAt) { Lo abrió el {{ o.openedAt | date:'d MMM, HH:mm' }}. } @else { Sin apertura registrada. }
+                    } @else { Agrega líneas para que el cliente pueda aprobar el presupuesto. }
+                  }
+                  @case ('Repairing') {
+                    @if (o.versions.at(-1)?.answeredAt; as date) { Aprobado el {{ date | date:'EEE d MMM' }}. }
+                    Marca cada paso al terminarlo. Los repuestos se descuentan del stock al marcarlos.
+                  }
+                  @case ('ReadyForDelivery') { Saldo por cobrar · {{ money(o.totals.balance) }} }
+                  @case ('Delivered') { Retiró {{ o.receiverName }} el {{ o.deliveredAt | date:'d MMM, HH:mm' }} · {{ o.method || paymentLabel[o.payment!] }} }
+                }
+              </p>
+            </div>
           </header>
-          <div class="service-form-body">
-            @if (editDiagnosis()) {
-              <div class="service-form-field">
-                <label for="o-diag">Falla encontrada</label>
-                <textarea id="o-diag" class="input" placeholder="Describe la falla encontrada" [ngModel]="w.diagnosis" (ngModelChange)="updateWork('diagnosis', $event)"></textarea>
+          <div class="stage-body">
+          @switch (o.status) {
+            @case ('Received') {
+              <div class="stage-fields">
+                <label>Técnico<select class="input" [ngModel]="tech()" (ngModelChange)="tech.set($event)">
+                  @for (t of options.value()?.technicians; track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+                </select></label>
+                <label>Fecha prometida<input type="date" class="input" [ngModel]="promise()" (ngModelChange)="promise.set($event)" /></label>
               </div>
-              <div class="flex flex-wrap items-end justify-between gap-2.5">
-                <span class="muted">Total del presupuesto · {{ money(o.totals.total) }}</span>
-                <button class="btn service-form-action" [disabled]="busy()" (click)="saveWork()">Guardar diagnóstico</button>
-              </div>
-            } @else {
-              <p class="m-0 whitespace-pre-wrap">{{ w.diagnosis }}</p>
+              <div><button class="btn btn-primary" [disabled]="busy() || !canEdit() || !promise() || !tech()" (click)="start(o)"><svg [lucideIcon]="icons.play" aria-hidden="true"></svg>Empezar diagnóstico</button></div>
             }
-          </div>
-        </section>
-      }
-      @if (o.status === 'Repairing' || ((o.status === 'ReadyForDelivery' || o.status === 'Delivered') && w.workPerformed)) {
-        <section class="service-form-card" data-tone="violet">
-          <header class="service-form-header">
-            <span class="service-form-icon"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg></span>
-            <h3>Trabajo realizado</h3>
-          </header>
-          <div class="service-form-body">
-            @if (editRepair()) {
-              <div class="service-form-field">
-                <label for="o-work">Detalle de la reparación</label>
-                <textarea id="o-work" class="input" placeholder="Qué se hizo y qué pruebas se realizaron" [ngModel]="w.workPerformed" (ngModelChange)="updateWork('workPerformed', $event)"></textarea>
+            @case ('Diagnosing') {
+              <label>¿Qué encontraste?<textarea class="input" [readonly]="!canEdit()" [ngModel]="w.diagnosis" (ngModelChange)="updateWork('diagnosis',$event)" placeholder="Describe la falla y el diagnóstico"></textarea></label>
+              <label>¿Qué propones?<textarea class="input" [readonly]="!canEdit()" [ngModel]="w.workPerformed" (ngModelChange)="updateWork('workPerformed',$event)" placeholder="Explica la reparación propuesta"></textarea>
+                <small>Esto lo verá el cliente junto al presupuesto.</small>
+              </label>
+              <div class="stage-info"><svg [lucideIcon]="icons.receipt" aria-hidden="true"></svg>
+                <div><strong>Presupuesto · {{ money(o.totals.total) }}</strong> · {{ o.parts.length }} {{ o.parts.length === 1 ? 'línea' : 'líneas' }}.
+                  {{ o.totals.total ? 'Revísalo abajo antes de enviarlo.' : 'Agrega al menos una línea con importe positivo.' }}</div>
               </div>
-              <div class="flex flex-wrap items-end justify-between gap-2.5">
-                <span class="muted">Total del presupuesto · {{ money(o.totals.total) }}</span>
-                <button class="btn service-form-action" [disabled]="busy()" (click)="saveWork()">Guardar trabajo realizado</button>
+              <div class="stage-actions">
+                <button class="btn btn-primary" [disabled]="busy() || !canEdit() || !o.totals.total || !w.diagnosis.trim()" (click)="advance(o)"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Enviar presupuesto al cliente</button>
+                <button class="btn btn-secondary" [disabled]="busy() || !canEdit() || !o.totals.total || !w.diagnosis.trim()" (click)="approve(o)">El cliente ya aprobó en persona</button>
+                <button class="btn btn-ghost btn-sm" [disabled]="busy() || !canEdit()" (click)="saveWork()">Guardar borrador</button>
               </div>
-            } @else {
-              <p class="m-0 whitespace-pre-wrap">{{ w.workPerformed || 'Sin trabajo registrado.' }}</p>
             }
+            @case ('PendingApproval') {
+              <div class="stage-info"><svg [lucideIcon]="chat" aria-hidden="true"></svg>
+                @if (o.quoteState === 'Enviado') { <div><strong>Si no responde</strong> · Recordatorio automático pendiente de activación. Puedes recordárselo ahora.</div> }
+                @else { {{ o.quoteState }} }
+              </div>
+              <div class="stage-actions">
+                @if (o.quoteState !== 'Rechazado') {
+                  <button class="btn green-btn" [disabled]="busy() || !canEdit() || !o.totals.total || !o.versions.length" (click)="approve(o)"><svg [lucideIcon]="icons.check" aria-hidden="true"></svg>{{ o.quoteState === 'Aprobado' ? 'Iniciar reparación' : 'El cliente aprobó' }}</button>
+                }
+                @if (o.quoteState !== 'Aprobado') {
+                  <button class="btn btn-secondary danger-action" [disabled]="busy() || !canEdit() || !o.versions.length" (click)="rejecting.set(true)">{{ o.quoteState === 'Rechazado' ? 'Preparar devolución' : 'Rechazó' }}</button>
+                }
+                <button class="btn btn-secondary" [disabled]="!o.quoteToken || !canEdit() || !o.totals.total" (click)="approvalReminder.set(true)">Recordar</button>
+                @if (callNumber()) { <a class="btn btn-secondary" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a> }
+              </div>
+              @if (rejecting()) {
+                <nx-modal title="Devolver sin reparar" (closed)="rejecting.set(false)">
+                  <label class="field">Motivo del rechazo<textarea class="input" maxlength="500" [(ngModel)]="reason"></textarea></label>
+                  <p>Solo se cobrará la revisión configurada · {{ money(o.reviewFee ?? 0) }} antes de IVA.</p>
+                  <button footer class="btn btn-danger" [disabled]="busy() || reason.trim().length < 4" (click)="reject(o)">Confirmar rechazo</button>
+                </nx-modal>
+              }
+            }
+            @case ('Repairing') {
+              <ul class="repair-list">
+                @for (p of o.parts; track p.id) {
+                  @let done = stepDone(o,p);
+                  <li><label [class.strike]="done">
+                    <input type="checkbox" [checked]="done" [disabled]="busy() || !o.canEditLines || (!!p.productId && p.confirmed)" (change)="toggleRepair(o,p,$event)" />
+                    <span>{{ p.productId ? 'Instalar ' : '' }}{{ p.name }} @if (p.productId) { · {{ p.quantity }} {{ done ? 'del stock' : 'por descontar' }} }</span>
+                  </label></li>
+                }
+                <li><label [class.strike]="o.steps.includes('final-test')"><input type="checkbox" [checked]="o.steps.includes('final-test')" [disabled]="busy() || !canEdit()" (change)="checkStep(o,'final-test',$event)" />Prueba final de funcionamiento</label></li>
+              </ul>
+              <div class="stage-actions">
+                <button class="btn btn-primary" [disabled]="busy() || !canEdit() || !ready(o)" (click)="advance(o)"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>Marcar como listo</button>
+                <button class="btn btn-secondary" [disabled]="busy() || !canEdit()" (click)="waiting(o)"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>{{ o.waitingForParts ? 'Reanudar reparación' : 'Esperando repuesto' }}</button>
+                <small>{{ completed(o) }} de {{ o.parts.length+1 }} pasos</small>
+              </div>
+            }
+            @case ('ReadyForDelivery') {
+              <div class="stage-fields">
+                <label>Forma de pago<select class="input" [ngModel]="method()" (ngModelChange)="method.set($event)">@for (m of o.paymentMethods; track m) { <option>{{ m }}</option> }</select></label>
+                <label>Monto recibido<input type="number" class="input" min="0" step="0.01" [ngModel]="amount()" (ngModelChange)="amount.set($event)" /></label>
+              </div>
+              <div>Firma de quien retira <button class="btn btn-sm btn-ghost" (click)="clearSignature(pad)">Borrar</button>
+                <canvas #pad width="1050" height="180" aria-label="Firma de quien retira" (pointerdown)="sign(pad,$event,true)" (pointermove)="sign(pad,$event,false)" (pointerup)="pad.releasePointerCapture($event.pointerId)"></canvas>
+                <small>Firma con el dedo o el mouse.</small>
+              </div>
+              <div class="stage-actions">
+                <button class="btn green-btn" [disabled]="busy() || !signed() || amount() !== o.totals.balance" (click)="beginDelivery(o,pad,true)">Cobrar y entregar</button>
+                <button class="btn btn-secondary" [disabled]="busy() || !signed()" (click)="beginDelivery(o,pad,false)">Entregar sin cobrar</button>
+                <button class="btn btn-ghost" (click)="reminderOpen.set(true)">Recordar retiro</button>
+              </div>
+            }
+            @case ('Delivered') {
+              <div class="stage-info">{{ o.warrantyUntil ? 'Garantía hasta el ' + (o.warrantyUntil | date:'d MMM yyyy') : 'Sin garantía registrada' }}</div>
+              <div class="stage-actions">
+                <button class="btn btn-secondary" (click)="printDelivery(o)">Imprimir comprobante</button>
+                <button class="btn btn-primary" [disabled]="!o.warrantyUntil || dueDays(o.warrantyUntil) < 0 || !auth.can('Service','Create')" (click)="duplicate(o,true)">Abrir por garantía</button>
+              </div>
+            }
+          }
           </div>
         </section>
       }
@@ -203,9 +266,6 @@
                 }
               </small></td><td>{{ p.quantity }}</td><td>{{ money(p.unitPrice) }}</td><td>{{ money(p.amount) }}</td>
               <td>@if (o.canEditLines && !p.confirmed) {
-                @if (o.status === 'Repairing' && p.productId) {
-                  <button class="btn btn-sm btn-secondary" [disabled]="busy()" (click)="changePart(p.id, true)">Instalado</button>
-                }
                 <button class="btn btn-sm btn-ghost" [disabled]="busy()" [attr.aria-label]="'Quitar ' + p.name" (click)="changePart(p.id, false)">×</button>
               }</td></tr>
             } @empty { <tr><td colspan="5" class="muted">Agrega repuestos o mano de obra para preparar el presupuesto.</td></tr> }
@@ -345,14 +405,7 @@
         <div class="form-grid service-form-body">
         <div class="service-form-field"><label for="dv1">Nombre de quien retira <span class="req">*</span></label><input id="dv1" class="input" [(ngModel)]="delivery.receiverName" /></div>
         <div class="service-form-field"><label for="dv2">Cédula <span class="req">*</span></label><input id="dv2" class="input mono" inputmode="numeric" maxlength="10" [(ngModel)]="delivery.receiverIdNumber" /></div>
-        <div class="service-form-field">
-          <label for="dv3">Pago</label>
-          <select id="dv3" class="input" [(ngModel)]="delivery.payment">
-            @for (p of payments; track p) {
-              <option [value]="p">{{ paymentLabel[p] }}{{ p === 'PaidAtCashier' ? ' · ' + money(o.totals.balance) : '' }}</option>
-            }
-          </select>
-        </div>
+        <p>{{ paymentLabel[delivery.payment] }}</p>
         <div class="service-form-field"><label for="dv4">Observación de entrega</label><input id="dv4" class="input" placeholder="Opcional" [(ngModel)]="delivery.note" /></div>
         </div>
       </section>

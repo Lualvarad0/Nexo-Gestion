@@ -7,7 +7,7 @@
 
 ## Parte 2 · Pantalla
 - [x] O4 Cabecera y stepper informativo.
-- [ ] O5 Acciones por etapa y prueba final.
+- [x] O5 Acciones por etapa y prueba final.
 - [ ] O6 Equipo, cliente y documentos.
 
 ## Parte 3 · Automatización y cierre
@@ -52,5 +52,9 @@ Desde esta corrección ambas llamadas requieren Seed:Enabled y Development, y la
 
 EF aplicó 20261212110644_OrderScheduling. La recepción conserva fecha y prioridad. Las órdenes heredadas usan campos opcionales. Cancelar exige motivo y confirmación, libera reservas y retira la orden del tablero. Playwright comprobó el menú y los seis estados con Marco y Hernán tras publicar con Docker. Received → Recibido, Diagnosing → Diagnóstico, PendingApproval → Aprobación, Repairing → Reparación (incluye Esperando repuesto), ReadyForDelivery → Listo y Delivered → Entregado. El stepper es informativo y centra el paso en móvil.
 
+## O5 · acciones por etapa, prueba final y entrega firmada
+
+EF aplicó 20261212111309_OrderHandover. Docker publicó API y web. Playwright recorrió las seis tarjetas como Marco y Hernán, comprobó el bloqueo sin importe, marcó y desmarcó la prueba final en ST-1081 y trazó y borró una firma sin entregar ST-1033. Se conserva la validación de requisitos y receptor en el diálogo de entrega. El envío genera el enlace público. La automatización y los avisos se conectarán en O7. Se conserva la garantía de cada empresa y se usan 90 días por defecto.
+
 ## Retomar
-O5. Continuar la Parte 2.
+O6. Continuar la Parte 2.

@@ -238,6 +238,9 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
             if (sent.IsFailure) return sent.Error!;
             await materials.ReleaseReservationsAsync(o, ct);
         }
+        if (o.Status == ServiceOrderStatus.Repairing && request.Hacia == ServiceOrderStatus.ReadyForDelivery &&
+            (o.WaitingForParts || o.Checks.All(x => x.Key != "final-test") || o.Parts.Any(p => p.ProductId != null && !p.Confirmed && p.VisitId == null)))
+            return Error.Conflict("service.test", "Completa los repuestos y la prueba final en la ficha.");
         if (transition.Requiere == "informe")
         {
             if (request.Informe is not { GarantiaDias: >= 0 and <= 3650 } report || report.TrabajoRealizado?.Trim().Length is not (>= 4 and <= 2000))
@@ -251,8 +254,11 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
                 delivery.RecibeCedula is not { Length: >= 10 and <= 13 } || !delivery.RecibeCedula.All(char.IsAsciiDigit) ||
                 o.Balance > 0 && !TechnicalPreferences.SupportedPaymentMethods.Contains(delivery.FormaPago ?? ""))
                 return Error.Validation("service.delivery", "Completa los datos de la persona que retira y la forma de pago si hay saldo.");
-            var stock = await materials.ConsumeParts(o, null, ct);
-            if (stock.IsFailure) return stock.Error!;
+            if (o.QuoteState != "Rechazado")
+            {
+                var stock = await materials.ConsumeParts(o, null, ct);
+                if (stock.IsFailure) return stock.Error!;
+            }
             o.SetBoardDelivery(delivery.RecibeNombre.Trim(), delivery.RecibeCedula, delivery.FormaPago, now, actor);
             var secrets = await db.ServiceEquipmentSecrets.Where(s => s.OrderId == id && s.ErasedAt == null).ToListAsync(ct);
             foreach (var secret in secrets) secret.Erase(now);

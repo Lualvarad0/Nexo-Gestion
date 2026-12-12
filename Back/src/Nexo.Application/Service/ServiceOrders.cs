@@ -43,7 +43,9 @@ public sealed record ServiceOrderDetail(
     IReadOnlyList<PartDto> Parts, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<RequirementDto> Requirements,
     decimal? EstimatedCost, decimal AdvancePaid, string? AdvanceMethod, string? Observations, decimal ServiceValue, decimal Balance, decimal? ReviewFee, bool CanEditLines,
     QuoteTotals Totals, string QuoteState, QuoteVersion[] Versions, Guid? QuoteToken, OrderEvent[] Activity,
-    DateOnly? Promised, IntakePriority Priority, string? CancellationReason, bool WaitingForParts, uint Revision);
+    DateOnly? Promised, IntakePriority Priority, string? CancellationReason, bool WaitingForParts, uint Revision,
+    DateTimeOffset? OpenedAt, DateOnly? WarrantyUntil, string[] Steps, IReadOnlyList<string> PaymentMethods,
+    string? Method, decimal? ReceivedAmount, bool HasSignature);
 
 public sealed record ListServiceOrdersQuery(string? Search, ServiceOrderStatus? Status, Guid? TechnicianId, bool Mine, string? Serial);
 
@@ -63,7 +65,8 @@ public sealed record UpdateServiceWorkCommand(string Diagnosis, string WorkPerfo
     public Guid OrderId { get; init; }
 }
 
-public sealed record AdvanceServiceOrderCommand(ServiceOrderStatus Status)
+public sealed record AdvanceServiceOrderCommand(ServiceOrderStatus Status, bool Approve = false,
+    string? Reject = null, bool? Waiting = null, uint? Revision = null)
 {
     public Guid OrderId { get; init; }
 }
@@ -140,7 +143,8 @@ public sealed record SetServiceCheckCommand(bool Done)
 }
 
 public sealed record DeliverServiceOrderCommand(
-    IReadOnlyList<string> CheckedKeys, string ReceiverName, string ReceiverIdNumber, DeliveryPayment Payment, string? Note)
+    IReadOnlyList<string> CheckedKeys, string ReceiverName, string ReceiverIdNumber, DeliveryPayment Payment, string? Note,
+    string? Method = null, decimal? Amount = null, byte[]? Signature = null)
 {
     public Guid OrderId { get; init; }
 }
@@ -311,7 +315,10 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
             o.EstimatedCost, o.AdvancePaid, o.AdvanceMethod, o.Observations, totals.Total, totals.Balance, o.ReviewFee, canEdit,
             totals, o.QuoteState ?? "Borrador", versions, canEdit && o.QuoteState == "Enviado" ? o.QuoteToken : null,
             await OrderActivity.Read(db, o, names, totals, lines, ct),
-            intake?.EstimatedDelivery ?? o.LegacyPromise, intake?.Priority ?? o.LegacyPriority, o.CancellationReason, o.WaitingForParts, o.RowVersion);
+            intake?.EstimatedDelivery ?? o.LegacyPromise, intake?.Priority ?? o.LegacyPriority, o.CancellationReason, o.WaitingForParts, o.RowVersion,
+            o.QuoteOpenedAt, o.WarrantyUntil, [.. o.Checks.Select(x => x.Key)],
+            (await db.Companies.SingleAsync(x => x.Id == o.CompanyId, ct)).ReadTechnicalPreferences().EffectivePaymentMethods(),
+            o.BoardPaymentMethod, o.ReceivedAmount, o.DeliverySignature != null);
     }
 }
 
@@ -437,6 +444,39 @@ internal sealed class AdvanceServiceOrderHandler(IAppDbContext db, ICurrentUser 
         if (order.IsFailure) return order.Error!;
         var o = order.Value;
         var now = clock.GetUtcNow();
+        if (o.IsClosed || c.Revision.HasValue && c.Revision != o.RowVersion)
+            return Error.Conflict("order.changed", "La orden cambió. Actualiza la ficha.");
+        var actor = user.UserId!.Value;
+        if (c.Waiting is { } waiting)
+        {
+            if (o.Status != ServiceOrderStatus.Repairing) return Error.Conflict("order.stage", "La orden no está en reparación.");
+            if (waiting) o.MarkWaitingForParts("Esperando repuesto"); else o.ClearWaitingForParts();
+            return await ServiceShared.SaveAsync(db, o.AddNote(waiting ? "Esperando repuesto" : "Reparación reanudada", actor, now), ct);
+        }
+        if (c.Reject != null)
+        {
+            if (o.Status != ServiceOrderStatus.PendingApproval || o.QuoteState is not ("Enviado" or "Rechazado") ||
+                c.Reject.Trim().Length is not (>= 4 and <= 500) || c.Status != ServiceOrderStatus.ReadyForDelivery)
+                return Error.Validation("service.reject", "Revisa el presupuesto y el motivo del rechazo.");
+            var before = o.CaptureBoardState();
+            if (o.QuoteState == "Enviado") o.DecideBoardQuote(false, now);
+            await materials.ReleaseReservationsAsync(o, ct);
+            o.SetBoardReport("Presupuesto rechazado. Devolución sin reparación.", 0, null);
+            o.MoveOnBoard(ServiceOrderStatus.ReadyForDelivery, before, actor, now);
+            return await ServiceShared.SaveAsync(db, o.AddNote("Rechazo · " + c.Reject.Trim(), actor, now), ct);
+        }
+        if (c.Approve && o.Status == ServiceOrderStatus.PendingApproval && o.QuoteState == "Enviado" && c.Status == ServiceOrderStatus.Repairing)
+        {
+            o.DecideBoardQuote(true, now);
+            o.AddNote("Aprobación presencial registrada.", actor, now);
+        }
+        if (c.Status == ServiceOrderStatus.ReadyForDelivery && o.Status == ServiceOrderStatus.Repairing)
+        {
+            if (o.WaitingForParts || o.Checks.All(x => x.Key != "final-test") ||
+                o.Parts.Any(p => p.VisitId == null && p.ProductId != null && !p.Confirmed))
+                return Error.Conflict("service.test", "Completa los repuestos y la prueba final.");
+            if (string.IsNullOrWhiteSpace(o.WorkPerformed)) o.UpdateWork(o.Diagnosis, "Reparación y prueba final completadas.", o.ServiceCost);
+        }
         if (o.Status == ServiceOrderStatus.PendingApproval && c.Status == ServiceOrderStatus.Repairing && o.QuoteState != "Aprobado")
             return Error.Conflict("service.approval_required", "El cliente aún no aprobó el presupuesto.");
         var transition = o.Advance(c.Status, user.UserId!.Value, now);
@@ -445,8 +485,15 @@ internal sealed class AdvanceServiceOrderHandler(IAppDbContext db, ICurrentUser 
         {
             var sent = o.SendQuote(await ServiceShared.Rate(db, o, ct), o.WorkPerformed, now);
             if (sent.IsFailure) return sent.Error!;
+            if (c.Approve)
+            {
+                o.DecideBoardQuote(true, now);
+                o.AddNote("Aprobación presencial registrada.", actor, now);
+                var repair = o.Advance(ServiceOrderStatus.Repairing, actor, now.AddMilliseconds(1));
+                if (repair.IsFailure) return repair.Error!;
+            }
         }
-        if (c.Status == ServiceOrderStatus.Repairing)
+        if (o.Status == ServiceOrderStatus.Repairing)
             await materials.ReserveForApprovedQuoteAsync(o, ct);
         return await ServiceShared.SaveAsync(db, transition, ct);
     }
@@ -551,7 +598,9 @@ internal sealed class SetServiceCheckHandler(IAppDbContext db, ICurrentUser user
     {
         var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
         if (order.IsFailure) return order.Error!;
-        if (!await db.DeliveryRequirements.AnyAsync(r => r.Key == c.Key, ct))
+        var repair = order.Value.Status == ServiceOrderStatus.Repairing && (c.Key == "final-test" ||
+            order.Value.Parts.Any(p => p.ProductId == null && c.Key == p.Id.ToString("N")));
+        if (!repair && !await db.DeliveryRequirements.AnyAsync(r => r.Key == c.Key, ct))
             return Error.NotFound("service.requirement_not_found", "Ese requisito de entrega no existe.");
         return await ServiceShared.SaveAsync(db, order.Value.SetCheck(c.Key, c.Done, user.UserId!.Value, clock.GetUtcNow()), ct);
     }
@@ -578,11 +627,24 @@ internal sealed class DeliverServiceOrderHandler(IAppDbContext db, ICurrentUser 
         var requirements = await db.DeliveryRequirements.ToListAsync(ct);
         var validKeys = c.CheckedKeys.Where(k => requirements.Any(r => r.Key == k)).ToList();
         var now = clock.GetUtcNow();
+        var o = order.Value;
+        var prefs = (await db.Companies.SingleAsync(x => x.Id == o.CompanyId, ct)).ReadTechnicalPreferences();
+        var amount = o.CalculateQuote(o.Versions().LastOrDefault()?.Totals.Rate ?? prefs.ServiceVat ?? 15m).Balance;
+        if (c.Payment == DeliveryPayment.PaidAtCashier && (c.Amount != amount || !prefs.EffectivePaymentMethods().Contains(c.Method ?? "")))
+            return Error.Validation("service.payment", "El monto debe cubrir el saldo y el método debe estar habilitado.");
+        if (c.Signature is not { Length: > 16 and <= 200000 } || !c.Signature.AsSpan(0, 8).SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 }))
+            return Error.Validation("service.signature", "Registra la firma de quien retira.");
         var delivery = order.Value.Deliver(requirements, validKeys, c.ReceiverName, c.ReceiverIdNumber,
             c.Payment, c.Note, user.UserId!.Value, now);
         if (delivery.IsFailure) return delivery.Error!;
-        var stock = await materials.ConsumeParts(order.Value, null, ct);
-        if (stock.IsFailure) return stock.Error!;
+        o.RegisterDelivery(c.Payment == DeliveryPayment.PaidAtCashier ? c.Method : null,
+            c.Payment == DeliveryPayment.PaidAtCashier ? amount : 0, c.Signature, DateOnly.FromDateTime(now.UtcDateTime.AddHours(-5)),
+            o.QuoteState == "Rechazado" ? 0 : prefs.WarrantyDays);
+        if (o.QuoteState != "Rechazado")
+        {
+            var stock = await materials.ConsumeParts(o, null, ct);
+            if (stock.IsFailure) return stock.Error!;
+        }
         var secrets = await db.ServiceEquipmentSecrets.Where(secret => secret.OrderId == c.OrderId && secret.ErasedAt == null).ToListAsync(ct);
         foreach (var secret in secrets) secret.Erase(now);
         await db.SaveChangesAsync(ct);

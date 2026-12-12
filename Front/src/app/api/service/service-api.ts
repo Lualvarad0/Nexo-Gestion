@@ -44,8 +44,8 @@ export class ServiceApi {
     return this.api.put<void>(`/service/orders/${id}/work`, body);
   }
 
-  advance(id: string, status: ServiceStatus) {
-    return this.api.post<void>(`/service/orders/${id}/advance`, { status });
+  advance(id: string, status: ServiceStatus, data: { approve?: boolean; reject?: string; waiting?: boolean; revision?: number } = {}) {
+    return this.api.post<void>(`/service/orders/${id}/advance`, { status, ...data });
   }
 
   addNote(id: string, text: string, visibility: 'Interna' | 'VisibleAlCliente') {

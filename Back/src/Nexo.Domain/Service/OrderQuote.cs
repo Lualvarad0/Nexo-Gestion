@@ -19,7 +19,7 @@ public sealed partial class ServiceOrder
 
     public QuoteTotals CalculateQuote(decimal rate)
     {
-        var subtotal = Parts.Sum(p => p.TotalPrice);
+        var subtotal = QuoteState == "Rechazado" ? ReviewFee ?? 0m : Parts.Sum(p => p.TotalPrice);
         var tax = Math.Round(subtotal * rate / 100m, 2, MidpointRounding.AwayFromZero);
         var total = subtotal + tax;
         var paid = IsClosed && Payment == DeliveryPayment.PaidAtCashier ? Math.Max(AdvancePaid, total) : AdvancePaid;

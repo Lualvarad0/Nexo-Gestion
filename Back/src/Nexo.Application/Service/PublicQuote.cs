@@ -19,6 +19,12 @@ public sealed class PublicQuote(ISystemDbContext db, TimeProvider clock)
                          select new { Order = order, company.Name }).SingleOrDefaultAsync(ct);
         if (row is null || row.Order.Versions().LastOrDefault() is not { } version)
             return Error.NotFound("quote.missing", "El enlace ya no está disponible.");
+        if (decision == null && row.Order.QuoteState == "Enviado" && row.Order.QuoteOpenedAt == null)
+        {
+            row.Order.RegisterOpening(clock.GetUtcNow());
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return Error.Conflict("quote.changed", "Actualiza el presupuesto."); }
+        }
         if (decision != null)
         {
             if (row.Order.Status != ServiceOrderStatus.PendingApproval || row.Order.QuoteState != "Enviado")

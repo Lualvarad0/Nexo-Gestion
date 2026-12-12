@@ -61,7 +61,7 @@ public sealed partial class ServiceOrder : TenantEntity
     public string? Observations { get; private set; }
 
     /// <summary>Valor del servicio: el registrado por el técnico o, si aún no existe, el estimado al recibir.</summary>
-    public decimal ServiceValue => ServiceCost > 0 ? ServiceCost : EstimatedCost ?? 0;
+    public decimal ServiceValue => QuoteState == "Rechazado" || ServiceCost > 0 ? ServiceCost : EstimatedCost ?? 0;
 
     /// <summary>Saldo: servicio + materiales cobrados confirmados − abonos.</summary>
     public decimal Balance => IsClosed && Payment == DeliveryPayment.PaidAtCashier ? 0 : Math.Max(0, ServiceValue + MaterialsCharged - AdvancePaid);

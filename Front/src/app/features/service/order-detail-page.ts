@@ -198,17 +198,105 @@ export class OrderDetailPage {
 
   protected async saveWork(silent = false): Promise<boolean> {
     const o = this.order.value()!;
-    return this.act(() => this.api.saveWork(o.id, this.work()), silent ? null : 'Diagnóstico y trabajo guardados.');
+    return this.act(() => this.api.saveWork (o.id, this.work()), silent ? null : 'Diagnóstico y trabajo guardados.');
   }
 
-  protected async advance(o: ServiceOrderDetail): Promise<void> {
+  protected readonly stageTitles = ['Equipo recibido','Diagnóstico','Esperando que el cliente apruebe','En reparación','Listo para entregar','Entregado'];
+  protected readonly tech = linkedSignal(() => this.order.value()?.technician.id ?? '');
+  protected readonly promise = linkedSignal(() => this.order.value()?.promised ?? '');
+  protected readonly method = linkedSignal(() => this.order.value()?.paymentMethods[0] ?? '');
+  protected readonly amount = linkedSignal(() => this.order.value()?.totals.balance ?? 0);
+  protected readonly signed = linkedSignal(() => { this.id(); return false; });
+  protected readonly rejecting = signal(false);
+  protected reason = '';
+  private signature = '';
+
+  protected async start(o: ServiceOrderDetail): Promise<void> {
+    if (await this.act(() => this.api.schedule(o.id, { revision:o.revision, technician:this.tech(), promise:this.promise() }), null))
+      await this.act(() => this.api.advance(o.id,'Diagnosing'), 'Diagnóstico iniciado.');
+  }
+  protected async approve(o: ServiceOrderDetail): Promise<void> {
+    if (o.quoteState !== 'Aprobado' && await this.confirm.confirm({ title:'Registrar aprobación', message:'Confirma que el cliente aceptó el presupuesto de ' + this.money(o.totals.total) + '.', tone:'info', confirmText:'Confirmar aprobación' }) !== 'confirm') return;
+    await this.advance(o, true);
+  }
+  protected async reject(o: ServiceOrderDetail): Promise<void> {
+    if (await this.act(() => this.api.advance(o.id,'ReadyForDelivery',{reject:this.reason, revision:o.revision}), 'Listo para devolución.')) {
+      this.rejecting.set(false);
+      this.reason = '';
+    }
+  }
+  protected waiting(o: ServiceOrderDetail): void {
+    void this.act(() => this.api.advance(o.id,'Repairing',{waiting:!o.waitingForParts,revision:o.revision}), 'Estado actualizado.');
+  }
+  protected stepDone(o: ServiceOrderDetail,p: ServiceOrderDetail['parts'][number]): boolean {
+    return p.productId ? p.confirmed : o.steps.includes(p.id.replaceAll('-',''));
+  }
+  protected completed(o: ServiceOrderDetail): number {
+    return o.parts.filter(p => this.stepDone(o,p)).length + Number(o.steps.includes('final-test'));
+  }
+  protected ready(o: ServiceOrderDetail): boolean {
+    return !o.waitingForParts && o.steps.includes('final-test') && !o.parts.some(p => p.productId && !p.confirmed);
+  }
+  protected toggleRepair(o: ServiceOrderDetail,p: ServiceOrderDetail['parts'][number],event: Event): void {
+    if (p.productId) {
+      (event.target as HTMLInputElement).checked = p.confirmed;
+      this.changePart(p.id,true);
+    } else this.checkStep(o,p.id.replaceAll('-',''),event);
+  }
+  protected checkStep(o: ServiceOrderDetail,key: string,event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const done = input.checked;
+    input.checked = !done;
+    void this.act(() => this.api.setCheck(o.id,key,done), null);
+  }
+  protected sign(canvas: HTMLCanvasElement, e: PointerEvent, start: boolean): void {
+    if (!start && !canvas.hasPointerCapture(e.pointerId)) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left)*canvas.width/rect.width;
+    const y = (e.clientY - rect.top)*canvas.height/rect.height;
+    const ctx = canvas.getContext('2d')!;
+    if (start) {
+      canvas.setPointerCapture(e.pointerId);
+      ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x,y);
+    } else { ctx.lineTo(x,y); ctx.stroke(); this.signed.set(true); }
+  }
+  protected clearSignature(canvas: HTMLCanvasElement): void {
+    canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);
+    this.signed.set(false);
+  }
+  protected async beginDelivery(o: ServiceOrderDetail, pad: HTMLCanvasElement, paid: boolean): Promise<void> {
+    if (!paid && await this.confirm.confirm({title:'¿Entregar sin cobrar?',message:'Quedará un saldo de ' + this.money(o.totals.balance) + '.',tone:'warning',confirmText:'Entregar sin cobrar'}) !== 'confirm') return;
+    this.signature = pad.toDataURL('image/png').split(',')[1];
+    this.openDelivery(o);
+    this.delivery.payment = paid ? 'PaidAtCashier' : 'SupervisorAuthorized';
+    this.delivery.receiverName = o.customer.name;
+    this.delivery.receiverIdNumber = o.customer.idNumber;
+  }
+  protected printDelivery(o: ServiceOrderDetail): void {
+    const win = window.open('','_blank');
+    if (!win) return;
+    win.opener = null;
+    win.document.title = 'Comprobante de entrega ' + o.code;
+    win.document.body.style.cssText = 'font:16px system-ui;margin:48px;color:#14213d';
+    for (const text of [this.auth.workspace()?.name,win.document.title,o.deviceType+' '+o.brand+' '+o.model,
+      'Serie · '+o.serialNumber, 'Cliente · '+o.customer.name,'Retiró · '+o.receiverName,
+      'Entrega · '+new Date(o.deliveredAt!).toLocaleDateString('es-EC'),o.workPerformed,
+      'Total · '+this.money(o.totals.total),'Saldo · '+this.money(o.totals.balance),
+      o.method ?? this.paymentLabel[o.payment!],o.warrantyUntil ? 'Garantía hasta '+o.warrantyUntil : '']) {
+      const row = win.document.createElement('p');
+      row.textContent = text ?? '';
+      win.document.body.append(row);
+    }
+    win.print();
+  }
+  protected async advance(o: ServiceOrderDetail, approve = false): Promise<void> {
     if (!o.nextStatus) return;
     const w = this.work();
-    if (w.diagnosis !== o.diagnosis || w.workPerformed !== o.workPerformed || w.serviceCost !== o.serviceCost) {
-      if (!(await this.saveWork(true))) return;
-    }
-    await this.act(() => this.api.advance(o.id, o.nextStatus!), `Estado actualizado: ${SERVICE_STATUS[o.nextStatus].label}.`);
+    const changed = w.diagnosis !== o.diagnosis || w.workPerformed !== o.workPerformed;
+    if (changed && !(await this.saveWork(true))) return;
+    await this.act(() => this.api.advance(o.id, o.nextStatus!, {approve, revision:changed ? undefined : o.revision}), 'Etapa actualizada.');
   }
+
 
   protected async addNote(): Promise<void> {
     if (!this.note.trim()) return;
@@ -244,7 +332,7 @@ export class OrderDetailPage {
   }
 
   protected async sendApprovalReminder(order: ServiceOrderDetail): Promise<void> {
-    if (await this.act(() => this.api.sendApprovalReminder(order.id), 'Recordatorio de aprobaci?n enviado.')) {
+    if (await this.act(() => this.api.sendApprovalReminder(order.id), 'Recordatorio de aprobación enviado.')) {
       this.approvalReminder.set(false);
     }
   }
@@ -299,7 +387,7 @@ export class OrderDetailPage {
   protected async deliver(o: ServiceOrderDetail): Promise<void> {
     const d = this.delivery;
     const ok = await this.act(
-      () => this.api.deliver(o.id, { checkedKeys: [...d.checks], receiverName: d.receiverName, receiverIdNumber: d.receiverIdNumber, payment: d.payment, note: d.note || null }),
+      () => this.api.deliver(o.id, { checkedKeys: [...d.checks], method:this.method(), amount:d.payment === 'PaidAtCashier' ? this.amount() : 0, signature:this.signature, receiverName: d.receiverName, receiverIdNumber: d.receiverIdNumber, payment: d.payment, note: d.note || null }),
       `${o.code} entregado. Quedó registrado a tu nombre.`,
       (message) => {
         this.deliveryError.set(message);

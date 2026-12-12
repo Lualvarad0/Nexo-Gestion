@@ -4252,6 +4252,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("delivery_note");
 
+                    b.Property<byte[]>("DeliverySignature")
+                        .HasColumnType("bytea")
+                        .HasColumnName("delivery_signature");
+
                     b.Property<string>("DeviceType")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -4321,6 +4325,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("quote_history_json");
 
+                    b.Property<DateTimeOffset?>("QuoteOpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("quote_opened_at");
+
                     b.Property<int>("QuoteRevision")
                         .HasColumnType("integer")
                         .HasColumnName("quote_revision");
@@ -4340,6 +4348,11 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ReadyAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ready_at");
+
+                    b.Property<decimal?>("ReceivedAmount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("received_amount");
 
                     b.Property<DateTimeOffset>("ReceivedAt")
                         .HasColumnType("timestamp with time zone")
