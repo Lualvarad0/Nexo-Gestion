@@ -319,7 +319,7 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
         return new ServiceOrderDetail(
             o.Id, o.Code, o.Status, o.NextStatus, customer.ToDto(), o.DeviceType, o.Brand, o.Model, o.SerialNumber, o.Accessories,
             o.Condition, o.ReportedIssue, o.ReceivedAt, Ref(o.ReceivedByUserId), Ref(o.TechnicianUserId), o.Diagnosis, o.WorkPerformed,
-            o.ServiceCost, o.ReadyAt, o.DeliveredAt, o.DeliveredByUserId is { } d ? Ref(d) : null, o.ReceiverName, o.ReceiverIdNumber,
+            o.ServiceCost, o.ReadyAt, o.DeliveredAt, o.DeliveredByUserId is { } d ? Ref(d) : null, string.IsNullOrWhiteSpace(o.ReceiverName) && o.DeliveredAt.HasValue ? customer.Name : o.ReceiverName, o.ReceiverIdNumber,
             o.Payment, o.DeliveryNote,
             [.. o.Notes.OrderBy(n => n.At).Select(n => new NoteDto(n.Text, n.At, names.Name(n.ByUserId)))],
             [.. o.StatusChanges.OrderBy(s => s.At).Select(s => new StatusChangeDto(s.Status, s.At, names.Name(s.ByUserId)))],
@@ -624,7 +624,7 @@ internal sealed class DeliverServiceOrderValidator : AbstractValidator<DeliverSe
 {
     public DeliverServiceOrderValidator()
     {
-        RuleFor(x => x.ReceiverName).NotEmpty().WithMessage("Ingresa el nombre de quien retira.").MaximumLength(120);
+        RuleFor(x => x.ReceiverName).MaximumLength(120);
         RuleFor(x => x.ReceiverIdNumber).NotEmpty().WithMessage("Ingresa la cédula de quien retira.")
             .Matches("^[0-9]{10}$").WithMessage("La cédula debe tener 10 dígitos.");
         RuleFor(x => x.Note).MaximumLength(500);
@@ -650,7 +650,10 @@ internal sealed class DeliverServiceOrderHandler(IAppDbContext db, ICurrentUser 
             return Error.Validation("service.payment", "El monto debe cubrir el saldo y el método debe estar habilitado.");
         if (c.Signature is not { Length: > 16 and <= 200000 } || !c.Signature.AsSpan(0, 8).SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 }))
             return Error.Validation("service.signature", "Registra la firma de quien retira.");
-        var delivery = order.Value.Deliver(requirements, validKeys, c.ReceiverName, c.ReceiverIdNumber,
+        var recipient = string.IsNullOrWhiteSpace(c.ReceiverName)
+            ? await db.Customers.Where(x => x.Id == o.CustomerId).Select(x => x.Name).SingleAsync(ct)
+            : c.ReceiverName.Trim();
+        var delivery = order.Value.Deliver(requirements, validKeys, recipient, c.ReceiverIdNumber,
             c.Payment, c.Note, user.UserId!.Value, now);
         if (delivery.IsFailure) return delivery.Error!;
         o.RegisterDelivery(c.Payment == DeliveryPayment.PaidAtCashier ? c.Method : null,

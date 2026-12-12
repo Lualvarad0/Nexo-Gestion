@@ -465,7 +465,8 @@ export class OrderDetailPage {
   protected reviewDelivery(o: ServiceOrderDetail): void {
     const missing = o.requirements.filter((r) => !this.delivery.checks.has(r.key)).map((r) => r.title);
     if (missing.length) return this.deliveryError.set(`Falta: ${missing.join(', ')}.`);
-    if (!this.delivery.receiverName.trim() || !/^[0-9]{10}$/.test(this.delivery.receiverIdNumber))
+    this.delivery.receiverName = this.delivery.receiverName.trim() || o.customer.name;
+    if (!/^[0-9]{10}$/.test(this.delivery.receiverIdNumber))
       return this.deliveryError.set('Ingresa nombre y cédula (10 dígitos) de quien retira.');
     this.deliveryError.set(null);
     this.deliveryStep.set(2);
