@@ -2,7 +2,7 @@
 - [x] M1 Receptor de entrega
 - [x] M2 Desactivar Meta
 - [x] M3 Canales gratuitos por empresa
-- [ ] M4 Evolution privado, QR y configuración
+- [x] M4 Evolution privado, QR y configuración
 - [ ] M5 Eventos, plantillas y cola
 - [ ] M6 Seguimiento público
 - [ ] M7 Webhook y estados
@@ -21,3 +21,7 @@ Opción futura únicamente. Se conserva WhatsAppTransport sin registrar. Tampoco
 ## M3 · selección de canal y contacto manual
 
 Se prioriza la instancia conectada de la empresa. Alternativas gratuitas con correo automático, wa.me, teléfono y correo manual. Un enlace manual no implica envío confirmado.
+
+## M4 · vincular una instancia privada de Evolution por empresa
+
+Integración basada en Evolution API. Imagen oficial evoapicloud/evolution-api:v2.3.8 fijada también por digest. [Licencia de 2.3.8](https://github.com/evolution-foundation/evolution-api/blob/2.3.8/LICENSE) Apache 2.0 con atribución adicional visible en Configuración. [Versiones](https://github.com/evolution-foundation/evolution-api/releases) 2.4.0-rc1 introduce activación. En 2.3.8 se comprobó inicio, creación y generación del QR sin licencia ni clave de la Foundation. Variables privadas EVOLUTION_API_KEY y EVOLUTION_DB_PASSWORD en .env local (generar 32 bytes aleatorios hexadecimales independientes). Base y volumen propios. Sin puerto publicado. Solo Nexo en la red de mensajería además de Evolution. No compartir capturas del QR.

@@ -98,6 +98,11 @@ builder.Services.AddOpenTelemetry()
     });
 
 builder.Services.AddHostedService<OrderNoticeWorker>();
+builder.Services.AddHttpClient<Evolution>(c =>
+{
+    c.BaseAddress = new Uri("http://evolution:8080/");
+    c.Timeout = TimeSpan.FromSeconds(15);
+});
 var app = builder.Build();
 
 // Detrás de nginx: respeta X-Forwarded-For/Proto para la IP real (límite de intentos) y el esquema HTTPS.
@@ -152,6 +157,7 @@ api.MapPlatform();
 app.MapCompanyDirectory();
 api.MapCatalog();
 api.MapService();
+Evolution.Map(api);
 api.MapTools();
 api.MapInventory();
 api.MapCustomers();

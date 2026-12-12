@@ -46,6 +46,7 @@
       <svg [lucideIcon]="icons.receipt" aria-hidden="true"></svg> Comprobante
     </button>
     @if (canManageService()) {
+      <button type="button" [class.on]="section() === 'whatsapp'" (click)="section.set('whatsapp')"><svg [lucideIcon]="icons.phone"></svg>WhatsApp</button>
       <button
         type="button"
         [class.on]="section() === 'reminders'"
@@ -77,6 +78,7 @@
   }
   <div [attr.id]="technical() ? 'technical-panel' : null" [attr.role]="technical() ? 'tabpanel' : null"
     [attr.aria-labelledby]="technical() ? 'technical-tab-' + activeTab() : null">
+  @if (section() === 'whatsapp' && canManageService()) { <nx-whatsapp /> }
   @if (section() === 'orders') {
     @if (canManageService()) {
       <section class="card mb-4">

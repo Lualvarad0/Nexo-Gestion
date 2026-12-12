@@ -19,16 +19,54 @@ services:
       timeout: 3s
       retries: 20
 
+  evolution-db:
+    image: postgres:18.7
+    networks: [evolution-data]
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD:?Define EVOLUTION_DB_PASSWORD}
+    volumes:
+      - evolution-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "evolution"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  evolution:
+    image: evoapicloud/evolution-api:v2.3.8@sha256:b2712c06caf333c7a7ade3bbbdd25f70c32abb74537ec75f786c24c99675deb3
+    networks: [messaging, evolution-data]
+    depends_on:
+      evolution-db:
+        condition: service_healthy
+    environment:
+      SERVER_URL: http://evolution:8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Define EVOLUTION_API_KEY}
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://postgres:${EVOLUTION_DB_PASSWORD}@evolution-db:5432/evolution
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      TELEMETRY_ENABLED: "false"
+      DEL_INSTANCE: "false"
+      QRCODE_LIMIT: "8"
+      LOG_LEVEL: ERROR,WARN
+    volumes:
+      - evolution-instances:/evolution/instances
+
   api:
+    networks: [default, messaging]
     build:
       context: .
       dockerfile: Back/Dockerfile
     depends_on:
+      evolution:
+        condition: service_started
       db:
         condition: service_healthy
       mailpit:
         condition: service_started
     environment:
+      Evolution__Key: ${EVOLUTION_API_KEY}
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Nexo: Host=db;Port=5432;Database=nexo;Username=nexo_owner;Password=${POSTGRES_PASSWORD}
       Database__AppRolePassword: ${NEXO_APP_DB_PASSWORD:?Define NEXO_APP_DB_PASSWORD en .env}
@@ -72,6 +110,13 @@ services:
     ports:
       - "127.0.0.1:8080:80"
 
+networks:
+  messaging:
+  evolution-data:
+    internal: true
+
 volumes:
+  evolution-db:
+  evolution-instances:
   db-data:
   api-keys:

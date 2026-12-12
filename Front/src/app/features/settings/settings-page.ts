@@ -32,11 +32,14 @@ import { SERVICE_DEVICE_TYPES } from '../service/device-types';
 import { PickupReminderPreview, pickupReminderPresets as presets, renderPickupReminder } from '../service/pickup-reminder';
 import { ServiceTicket } from '../service/service-ticket';
 
+import { WhatsAppSettings } from './whatsapp';
+
 const paymentOptions = ['Efectivo', 'Transferencia', 'Tarjeta', 'Cheque'];
 const TECHNICAL_TABS = [
   { id: 'ordenes', label: 'Órdenes', icon: ICONS.clipboard },
   { id: 'comprobante', label: 'Comprobante', icon: ICONS.receipt },
   { id: 'recordatorios', label: 'Recordatorios', icon: ICONS.bell },
+  { id: 'whatsapp', label: 'WhatsApp', icon: ICONS.phone },
   { id: 'pagos', label: 'Pagos', icon: ICONS.dollar },
 ] as const;
 type TechnicalTab = typeof TECHNICAL_TABS[number]['id'];
@@ -47,7 +50,7 @@ function hasSources(company: PrintProfile): company is CompanySettings {
 
 @Component({
   selector: 'nx-settings-page',
-  imports: [FormsModule, LucideDynamicIcon, LoadError, Loading, PageHeader, ServiceTicket, PickupReminderPreview, InventorySettings],
+  imports: [FormsModule, LucideDynamicIcon, LoadError, Loading, PageHeader, ServiceTicket, PickupReminderPreview, InventorySettings, WhatsAppSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings-page.html',
   styles: [`
@@ -78,8 +81,8 @@ export class SettingsPage {
     this.technical() ? canManageTechnicalSettings(this.auth) : this.auth.can('Settings', 'Edit'),
   );
   protected readonly deviceTypes = SERVICE_DEVICE_TYPES;
-  protected readonly section = linkedSignal<'sources' | 'ticket' | 'reminders' | 'payments' | 'inventory' | 'orders'>(() =>
-    this.technical() ? ({ ordenes: 'orders', comprobante: 'ticket', recordatorios: 'reminders', pagos: 'payments' } as const)[this.activeTab()] : 'sources',
+  protected readonly section = linkedSignal<'sources' | 'ticket' | 'reminders' | 'payments' | 'inventory' | 'orders' | 'whatsapp'>(() =>
+    this.technical() ? ({ whatsapp: 'whatsapp', ordenes: 'orders', comprobante: 'ticket', recordatorios: 'reminders', pagos: 'payments' } as const)[this.activeTab()] : 'sources',
   );
   protected readonly orderRules = rxResource({
     params: () => this.technical() ? this.auth.workspace()?.id : undefined,

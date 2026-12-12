@@ -1,0 +1,69 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using Nexo.Application.Common;
+using Nexo.Domain.Identity;
+
+internal sealed record ConnectionInfo(bool Connected, string? Phone = null, string? Qr = null);
+
+internal sealed class Evolution(HttpClient client, IConfiguration config)
+{
+    internal static string Name(Guid id) => $"nexo-{id:N}";
+    internal string Key => config["Evolution:Key"] ?? "";
+
+    internal async Task<JsonNode?> Request(HttpMethod method, string path, object? body, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Add("apikey", Key);
+        if (body != null) request.Content = JsonContent.Create(body);
+        using var response = await client.SendAsync(request, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound && method == HttpMethod.Get) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<JsonNode>(ct);
+    }
+
+    public async Task<ConnectionInfo> State(Guid company, string action, CancellationToken ct)
+    {
+        if (Key.Length == 0) return new(false);
+        var name = Name(company);
+        var instances = await Request(HttpMethod.Get, "instance/fetchInstances?instanceName=" + name, null, ct);
+        var instance = instances?.AsArray().FirstOrDefault(i => i?["name"]?.ToString() == name);
+        if (action == "disconnect")
+        {
+            if (instance != null)
+            {
+                if (instance["connectionStatus"]?.ToString() == "open")
+                    await Request(HttpMethod.Delete, "instance/logout/" + name, null, ct);
+                await Request(HttpMethod.Delete, "instance/delete/" + name, null, ct);
+            }
+            return new(false);
+        }
+        if (instance?["connectionStatus"]?.ToString() == "open")
+            return new(true, instance["ownerJid"]?.ToString().Split('@')[0].Split(':')[0]);
+        if (action != "connect") return new(false);
+        if (instance == null)
+            await Request(HttpMethod.Post, "instance/create", new
+            {
+                instanceName = name, integration = "WHATSAPP-BAILEYS", qrcode = false,
+                groupsIgnore = true, syncFullHistory = false, readMessages = false, readStatus = false
+            }, ct);
+        var result = await Request(HttpMethod.Get, "instance/connect/" + name, null, ct);
+        return new(false, null, result?["base64"]?.ToString());
+    }
+
+    internal static bool Admin(ICurrentUser user) => !user.IsSupportSession &&
+        user.Role is CompanyRole.CompanyOwner or CompanyRole.CompanyAdmin;
+
+    public static void Map(RouteGroupBuilder api)
+    {
+        api.MapPost("/whatsapp/{action}", async (string action, Evolution evo, ITenantContext tenant,
+            ICurrentUser user, HttpContext context, CancellationToken ct) =>
+        {
+            if (tenant.CompanyId is not { } id || !Admin(user)) return Results.Forbid();
+            if (action is not ("state" or "connect" or "disconnect")) return Results.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            try { return Results.Ok(await evo.State(id, action, ct)); }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+            { return Results.Problem("No se pudo consultar la conexión de WhatsApp.", statusCode: 503); }
+        }).RequireAuthorization();
+    }
+}
