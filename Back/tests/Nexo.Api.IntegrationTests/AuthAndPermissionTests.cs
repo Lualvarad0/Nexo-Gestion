@@ -61,11 +61,16 @@ public sealed class AuthAndPermissionTests(NexoApiFactory factory)
     }
 
     [Fact]
-    public async Task Account_locks_after_five_failed_attempts()
+    public async Task Account_locks_after_seven_failed_attempts()
     {
         var client = factory.MobileClient();
-        for (var i = 0; i < 5; i++)
-            await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "jcevallos@tecnosur.ec", password = "mala-clave" }, Ct);
+        for (var i = 0; i < 6; i++)
+        {
+            var attempt = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "jcevallos@tecnosur.ec", password = "mala-clave" }, Ct);
+            var error = await attempt.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal("auth.invalid_credentials", error.GetProperty("code").GetString());
+        }
+        await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "jcevallos@tecnosur.ec", password = "mala-clave" }, Ct);
         var response = await client.PostAsJsonAsync("/api/v1/auth/login",
             new { email = "jcevallos@tecnosur.ec", password = NexoApiFactory.SeedPassword }, Ct);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);

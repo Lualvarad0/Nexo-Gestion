@@ -13,6 +13,7 @@ namespace Nexo.Infrastructure.Identity;
 internal static class AuthErrors
 {
     public static Error InvalidCredentials => Error.Unauthorized("auth.invalid_credentials", "Correo o contraseña incorrectos.");
+    public static Error Disabled => Error.Unauthorized("auth.account_disabled", "Esta cuenta está deshabilitada en este entorno.");
     public static Error LockedOut => Error.Unauthorized("auth.locked_out",
         "Tu cuenta quedó bloqueada por varios intentos fallidos. Intenta de nuevo en 15 minutos.");
     public static Error SessionExpired => Error.Unauthorized("auth.session_expired", "Tu sesión terminó. Ingresa nuevamente.");
@@ -26,6 +27,7 @@ internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext 
     {
         var user = await users.FindByEmailAsync(c.Email.Trim());
         if (user is null) return AuthErrors.InvalidCredentials;
+        if (user.IsDisabled) return AuthErrors.Disabled;
         if (await users.IsLockedOutAsync(user)) return AuthErrors.LockedOut;
         if (!await users.CheckPasswordAsync(user, c.Password))
         {

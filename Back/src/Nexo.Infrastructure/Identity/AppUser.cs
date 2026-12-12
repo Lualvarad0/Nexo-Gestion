@@ -26,6 +26,11 @@ public sealed class AppUser : IdentityUser<Guid>
     public string? PhoneVerification { get; set; }
     public DateTimeOffset? WhatsAppVerifiedAt { get; set; }
 
+    /// <summary>Fin de bloqueo que marca una cuenta deshabilitada de forma indefinida, distinta del bloqueo por intentos fallidos.</summary>
+    public static readonly DateTimeOffset DisabledUntil = new(9999, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    public bool IsDisabled => LockoutEnd is { } end && end >= DisabledUntil;
+
     public string Initials
     {
         get

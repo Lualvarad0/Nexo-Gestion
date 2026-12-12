@@ -78,7 +78,7 @@ public static class DatabaseInitializer
         {
             if (user.PasswordHash is not null) await users.RemovePasswordAsync(user);
             await users.SetLockoutEnabledAsync(user, true);
-            await users.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
+            await users.SetLockoutEndDateAsync(user, AppUser.DisabledUntil);
             await users.UpdateSecurityStampAsync(user);
         }
         var ids = demo.Select(u => u.Id).ToList();
