@@ -21,20 +21,21 @@
         <input type="search" placeholder="Buscar por nombre, RUC, correo o identificador" aria-label="Buscar empresas"
           [ngModel]="search()" (ngModelChange)="updateSearch($event)" />
       </label>
-      <select class="input" aria-label="Plan" [ngModel]="plan()"
-        (ngModelChange)="filter({ plan: $event || null })">
-        <option value="">Plan</option>
-        @for (option of plans; track option) { <option [value]="option">{{ planLabel[option] }}</option> }
-      </select>
-      <select class="input" aria-label="Actividad" [ngModel]="activity()"
-        (ngModelChange)="filter({ actividad: $event || null, giro: null })">
-        <option value="">Actividad</option><option value="Unspecified">Sin clasificar</option>
-        @for (option of activities; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
-      </select>
-      <select class="input" aria-label="Orden de empresas" [ngModel]="sort()"
-        (ngModelChange)="filter({ orden: $event === 'actividad' ? null : $event })">
-        <option value="actividad">Más activas primero</option><option value="nombre">Nombre A–Z</option><option value="recientes">Más recientes</option>
-      </select>
+      @for (filter of filters(); track filter.key) {
+        <button type="button" class="directory-filter" [attr.aria-label]="filter.label" [cdkMenuTriggerFor]="filterMenu">
+          <svg [lucideIcon]="filter.icon" aria-hidden="true"></svg>
+          {{ filterLabel(filter) }}
+          <svg class="filter-chevron" [lucideIcon]="icons.chevronDown" aria-hidden="true"></svg>
+        </button>
+        <ng-template #filterMenu>
+          <div class="menu-panel" cdkMenu [attr.aria-label]="filter.label">
+            @for (option of filter.options; track option[0]) {
+              <button type="button" cdkMenuItemRadio [cdkMenuItemChecked]="filter.value === option[0]"
+                (cdkMenuItemTriggered)="chooseFilter(filter.key, option[0])">{{ option[1] }}</button>
+            }
+          </div>
+        </ng-template>
+      }
       <label class="directory-toggle"><input type="checkbox" role="switch" [checked]="hideTestSpaces()"
         (change)="filter({ incluirPruebas: hideTestSpaces() ? 'true' : null })" /> Ocultar pruebas</label>
       <div class="directory-view" role="group" aria-label="Vista">
@@ -97,7 +98,7 @@
           <span class="company-logo">{{ c.logoInitials || initials(c.name) }}</span>
           <div class="company-identity">
             <a class="company-link" [routerLink]="['/plataforma/empresas', c.id]">{{ c.name }}</a>
-            <small>{{ companyActivity(c) }}{{ c.city ? ' · ' + c.city : '' }}</small>
+            @if (companySubtitle(c); as subtitle) { <small>{{ subtitle }}</small> }
           </div>
         </div>
         <div class="company-badges">
@@ -116,7 +117,7 @@
             <span class="company-steps" aria-hidden="true">
               @for (step of steps; track step) { <i [class.done]="step <= c.activationStep" [class.expired]="c.invitationExpired && step === c.activationStep + 1"></i> }
             </span>
-            <small>Paso {{ c.activationStep }} de 4</small>
+            <small>{{ activationProgress(c) }}</small>
           </div>
         } @else {
           <div class="company-measures">

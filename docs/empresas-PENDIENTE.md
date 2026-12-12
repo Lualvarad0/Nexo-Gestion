@@ -45,3 +45,11 @@
 - Con la sesión de superadministrador y la API real, Playwright comprobó la selección de empresas con estados distintos, el conteo de invitaciones elegibles, la confirmación antes del reenvío, la descarga CSV y la limpieza de la selección. Se canceló la confirmación de reenvío para conservar el enlace vigente de la empresa real.
 - Se envió un aviso a un espacio de prueba mediante Mailpit. Playwright verificó la recepción en la bandeja local, el registro en auditoría, el rechazo de solicitudes anónimas y la validación de campos obligatorios.
 - Capturas de la aplicación y la maqueta a 1366×768 y 390×844 en Front/.angular/empresas/comparativa-1366x768.png y Front/.angular/empresas/comparativa-390x844.png. El entorno local muestra 9 espacios reales y 33 pruebas ocultas. La maqueta usa datos de ejemplo y un marco de plataforma de dimensiones distintas. La aplicación conserva el layout de plataforma, incluido su menú inferior en móvil.
+
+## Ajustes de revisión de la lista
+
+- En tarjetas y lista, las etiquetas son Activa, Por activar, Suspendida y Archivada. El subtítulo combina rubro y ciudad cuando están disponibles. El seed de Development asigna Servicio técnico a TecnoSur cuando no tiene rubro. La preferencia se guarda en el JSON existente, sin migración.
+- El progreso indica el motivo de una invitación vencida y calcula los días desde el envío cuando está vigente. Plan, Actividad y Orden usan menús CDK operables con teclado y actualizan la URL.
+- Las suspendidas tienen fondo atenuado y logo desaturado. En móvil, la última tarjeta queda al menos 16 px por encima de la navegación al final del scroll. La barra de selección queda por encima de la navegación inferior.
+- Docker Compose reconstruyó la API y el front para aplicar el seed. Angular pasó lint. Playwright verificó con la API real los menús por teclado, los filtros, las etiquetas, el rubro de TecnoSur, el progreso vencido y el espaciado móvil. Capturas en Front/.angular/empresas/revision-1366x768.png, revision-390x844.png y revision-seleccion-390x844.png.
+- El siguiente paso sigue siendo E4. La ficha queda pendiente de la aprobación de esta revisión.

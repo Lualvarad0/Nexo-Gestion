@@ -49,7 +49,7 @@ public sealed partial class DevSeeder(
             await SeedMissingVisitsAsync(ct);
             await SeedMissingCalendarAsync(ct);
             await SeedMissingTeamsAsync(ct);
-            await SeedMissingSettingsAsync(ct);
+            await SeedMissingSettingsAsync(development, ct);
             await SeedMissingInventoryAsync(ct);
             if (development) await SeedCrossRoleHomeAsync(ct);
             return;
@@ -89,7 +89,7 @@ public sealed partial class DevSeeder(
         _ = climatec;
 
         await _db.SaveChangesAsync(ct);
-        await SeedMissingSettingsAsync(ct);
+        await SeedMissingSettingsAsync(development, ct);
         await SeedMissingInventoryAsync(ct);
         if (development) await SeedCrossRoleHomeAsync(ct);
         LogSeeded(_users.Count);

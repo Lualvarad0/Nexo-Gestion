@@ -1,4 +1,4 @@
-﻿.mob-nav { background: #171329; border-color: #302a43; }
+.mob-nav { height: var(--platform-mobile-nav-height); background: #171329; border-color: #302a43; }
 .mob-nav a, .mob-nav button { color: #c4bfd3; }
 .mob-nav .on { color: #d8ccff; }
 .mob-nav .on svg { background: #2a2350; color: #c4b5fd; }

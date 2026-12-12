@@ -11,6 +11,12 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-shell.html',
   styleUrl: '../../shared/shell.css',
+  styles: `
+    :host { --platform-mobile-nav-height: calc(64px + env(safe-area-inset-bottom)); }
+    @media (max-width: 640px) {
+      .content { padding-block-end: calc(var(--platform-mobile-nav-height) + 16px); }
+    }
+  `,
 })
 export class PlatformShell {
   protected readonly auth = inject(AuthStore);

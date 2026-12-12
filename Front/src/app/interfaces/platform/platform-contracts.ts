@@ -1,8 +1,9 @@
 import type { CompanyRole } from '../auth';
 
 export type CompanyStatus = 'Pending' | 'Active' | 'Suspended' | 'Archived';
-export type BusinessActivity = 'MobileRepair' | 'ComputerRepair' | 'ElectronicsRetail' | 'FieldServices' | 'Other';
+export type BusinessActivity = 'MobileRepair' | 'ComputerRepair' | 'ElectronicsRetail' | 'FieldServices' | 'Other' | 'TechnicalService';
 export const BUSINESS_ACTIVITIES: Record<BusinessActivity, string> = {
+  TechnicalService: 'Servicio técnico',
   MobileRepair: 'Reparación de celulares',
   ComputerRepair: 'Soporte informático',
   ElectronicsRetail: 'Venta de electrónica',

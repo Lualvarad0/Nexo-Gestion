@@ -7,7 +7,7 @@ namespace Nexo.Domain.Platform;
 
 public enum CompanyStatus { Pending, Active, Suspended, Archived }
 
-public enum BusinessActivity { MobileRepair, ComputerRepair, ElectronicsRetail, FieldServices, Other }
+public enum BusinessActivity { MobileRepair, ComputerRepair, ElectronicsRetail, FieldServices, Other, TechnicalService }
 public enum CompanyPlan { Basic, Professional, Enterprise }
 
 /// <summary>Cómo administra la empresa su inventario (prototipo: paso «Inventario» del alta).</summary>

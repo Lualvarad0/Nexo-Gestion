@@ -14,7 +14,10 @@
 .directory-search input { flex: 1; width: 0; padding: 8px 0; outline: none; }
 .directory-search:focus-within { outline: 2px solid var(--color-brand); }
 .directory-search svg, .directory-view svg { width: 16px; height: 16px; }
-.directory-tools select { width: auto; max-width: 100%; }
+.directory-filter { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--color-line); border-radius: 9px; background: var(--color-surface); font-size: 13px; }
+.directory-filter svg { width: 15px; height: 15px; color: var(--color-ink-2); }
+.directory-filter .filter-chevron { width: 13px; height: 13px; stroke-width: 1.5; }
+.menu-panel [role="menuitemradio"][aria-checked="true"] { color: var(--color-brand-700); background: var(--color-brand-50); }
 .directory-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .directory-toggle input { appearance: none; display: inline-block; width: 32px; height: 18px; border-radius: 999px; background: var(--color-line); cursor: pointer; }
 .directory-toggle input::after { content: ''; display: block; width: 14px; height: 14px; margin: 2px; border-radius: 50%; background: white; }
@@ -32,6 +35,7 @@
 .directory-grid .directory-company::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 14px 14px 0 0; background: var(--company-color); }
 .directory-company:hover { box-shadow: var(--shadow-card); }
 .directory-company.attention { border-color: var(--color-warn-50); }
+.directory-company.suspended { background: #fcfcfd; }
 .directory-company.suspended .company-logo { filter: saturate(.35); opacity: .75; }
 .company-intro { display: flex; align-items: center; gap: 12px; padding: 16px 16px 10px; }
 .company-logo { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--company-color); color: white; font-weight: 600; }
@@ -86,9 +90,12 @@
 @media (hover: none) { .directory-selection { opacity: 1; } }
 @media (width < 1100px) { .directory-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (width < 900px) {
-  .directory-bulk { inset-block-end: 74px; }
+
   .directory-search { max-width: none; flex-basis: 100%; }
   .directory-list .directory-company { grid-template-columns: minmax(0, 1fr); }
   .directory-list .company-attention { grid-row: auto; }
   .directory-list .company-measures { padding-inline: 16px; }
+}
+@media (max-width: 640px) {
+  .directory-bulk { inset-block-end: calc(var(--platform-mobile-nav-height) + 8px); }
 }

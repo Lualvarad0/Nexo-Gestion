@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItem, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
@@ -28,7 +28,7 @@ type Dialog =
 
 @Component({
   selector: 'nx-companies-page',
-  imports: [NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, Pager],
+  imports: [NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './companies-page.html',
   styleUrls: ['./platform.css', './platform-panels.css', './companies-page.css', './company-directory.css'],
@@ -58,17 +58,28 @@ export class CompaniesPage {
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly activityLabels = BUSINESS_ACTIVITIES;
   protected readonly activities = Object.entries(BUSINESS_ACTIVITIES);
+  private readonly directoryStatus: Record<CompanyStatus, string> = {
+    Active: 'Activa', Pending: 'Por activar', Suspended: 'Suspendida', Archived: 'Archivada',
+  };
   protected readonly summaryTones = ['blue', 'green', 'amber', 'red'];
   protected readonly summaryIcons = [ICONS.building, ICONS.ok, ICONS.waiting, ICONS.ban];
   protected readonly steps = [1, 2, 3, 4];
   protected readonly search = computed(() => this.query().get('q') ?? this.query().get('buscar') ?? '');
   protected readonly status = computed(() => {
     const value = this.query().get('estado');
-    return this.statusChips.find(chip => chip.value === value || this.stateParam(chip.value) === value)?.value ?? '';
+    return (Object.keys(this.directoryStatus) as CompanyStatus[]).find(status => status === value || this.stateParam(status) === value) ?? '';
   });
   protected readonly activity = computed(() => this.query().get('actividad') ?? this.query().get('giro') ?? '');
   protected readonly plan = computed(() => this.query().get('plan') ?? '');
   protected readonly sort = computed(() => this.query().get('orden') ?? 'actividad');
+  protected readonly filters = computed(() => [
+    { key: 'plan', icon: ICONS.package, label: 'Plan', value: this.plan(),
+      options: [['', 'Plan'], ...this.plans.map(plan => [plan, this.planLabel[plan]])] },
+    { key: 'actividad', icon: ICONS.briefcase, label: 'Actividad', value: this.activity(),
+      options: [['', 'Actividad'], ['Unspecified', 'Sin rubro'], ...this.activities] },
+    { key: 'orden', icon: ICONS.sort, label: 'Orden', value: this.sort(),
+      options: [['actividad', 'Más activas primero'], ['nombre', 'Nombre A–Z'], ['recientes', 'Más recientes']] },
+  ]);
   protected readonly listView = computed(() => this.query().get('vista') === 'lista');
   protected readonly hideTestSpaces = computed(() => this.query().get('incluirPruebas') !== 'true');
   protected readonly page = computed(() => Math.max(0, Number.parseInt(this.query().get('pagina') ?? '0', 10) || 0));
@@ -196,12 +207,21 @@ export class CompaniesPage {
     this.filter({ q: value || null, buscar: null }, true, true);
   }
 
+  protected filterLabel(filter: { label: string; value: string; options: string[][] }): string {
+    return filter.options.find(option => option[0] === filter.value)?.[1] ?? filter.label;
+  }
+
+  protected chooseFilter(key: string, value: string): void {
+    this.filter({ [key]: value && !(key === 'orden' && value === 'actividad') ? value : null,
+      ...(key === 'actividad' ? { giro: null } : {}) });
+  }
+
   protected stateParam(status: CompanyStatus | ''): string | null {
     return status ? { Active: 'activa', Pending: 'por_activar', Suspended: 'suspendida', Archived: 'archivada' }[status] : null;
   }
 
   protected activeStatusLabel(): string {
-    return this.statusChips.find(chip => chip.value === this.status())?.label ?? 'Empresas';
+    return this.statusChips.find(chip => chip.value === this.status())?.label ?? 'Archivadas';
   }
 
   protected companyCount(total: number): string {
@@ -209,11 +229,15 @@ export class CompaniesPage {
   }
 
   protected companyActivity(company: CompanyItem): string {
-    return company.activity ? this.activityLabels[company.activity] : 'Sin clasificar';
+    return company.activity ? this.activityLabels[company.activity] : '';
+  }
+
+  protected companySubtitle(company: CompanyItem): string {
+    return [this.companyActivity(company), company.city].filter(Boolean).join(' · ');
   }
 
   protected companyStatus(company: CompanyItem) {
-    return this.statusLook[company.status];
+    return { ...this.statusLook[company.status], label: this.directoryStatus[company.status] };
   }
 
   protected companyPlan(company: CompanyItem): string {
@@ -227,6 +251,14 @@ export class CompaniesPage {
   protected activationLabel(company: CompanyItem): string {
     if (company.invitationExpired) return 'La invitación venció';
     return ['Invitación por preparar', 'Esperando al propietario', 'Invitación aceptada', 'Espacio activado'][(company.activationStep ?? 1) - 1];
+  }
+
+  protected activationProgress(company: CompanyItem): string {
+    const step = `Paso ${company.activationStep ?? 1} de 4`;
+    if (company.invitationExpired) return step + ' · no configuró su contraseña';
+    if (company.invitation !== 'Pending' || !company.invitationSentAt) return step;
+    const days = Math.max(0, Math.floor((Date.now() - Date.parse(company.invitationSentAt)) / 86_400_000));
+    return step + ` · invitación enviada hace ${days} ${days === 1 ? 'día' : 'días'}`;
   }
 
   protected usage(company: CompanyItem): number {
