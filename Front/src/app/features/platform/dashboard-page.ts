@@ -21,7 +21,7 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
 @Component({
   selector: 'nx-platform-dashboard',
   imports: [PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, PlatformStatusStrip],
-  styleUrls: ['./platform.css', './platform-chart.css'],
+  styleUrls: ['./platform.css', './platform-panels.css', './platform-chart.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Panel de plataforma" [subtitle]="pageSummary()" [icon]="icons.grid">

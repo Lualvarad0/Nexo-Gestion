@@ -6,7 +6,7 @@ import { PageHeader } from '../../shared/ui';
 @Component({
   selector: 'nx-platform-billing-page',
   imports: [LucideDynamicIcon, PageHeader],
-  styleUrl: './platform.css',
+  styleUrls: ['./platform.css', './platform-panels.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Facturación" subtitle="Facturas y cobros de los planes de plataforma" [icon]="icons.receipt" />

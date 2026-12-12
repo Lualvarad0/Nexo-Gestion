@@ -30,7 +30,7 @@ type Dialog =
   imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './companies-page.html',
-  styleUrls: ['./platform.css', './companies-page.css'],
+  styleUrls: ['./platform.css', './platform-panels.css', './companies-page.css'],
 })
 export class CompaniesPage {
   private readonly api = inject(PlatformApi);

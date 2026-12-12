@@ -15,7 +15,7 @@ import { translatePlatformRoles } from '../../shared/platform-role-labels';
 @Component({
   selector: 'nx-audit-page',
   imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, FormsModule, DatePipe, LucideDynamicIcon, Pager],
-  styleUrl: './platform.css',
+  styleUrls: ['./platform.css', './platform-panels.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!embedded()) { <nx-page-header title="Historial y auditoría" subtitle="Creación de espacios, cambios de estado, invitaciones y accesos de soporte" [icon]="icons.history" /> }

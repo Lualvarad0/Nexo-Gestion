@@ -1,16 +1,18 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthStore } from './core/auth/auth-store';
-import { Toasts } from './shared/ui';
+import { Toasts } from './shared/toasts';
+import { Toaster } from './shared/toaster';
 
 @Component({
   selector: 'nx-root',
   imports: [RouterOutlet, Toasts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:pageshow)': 'restoreSession($event)' },
-  template: `<router-outlet /><nx-toasts />`,
+  template: `<router-outlet />@defer (when toaster.items().length > 0) { <nx-toasts /> }`,
 })
 export class App {
+  protected readonly toaster = inject(Toaster);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
 

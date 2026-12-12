@@ -11,7 +11,7 @@
 - [x] T7 · Necesita tu decisión.
 - [x] T8 · Equipo y caja.
 - [x] T9 · Responsive, API real y regresión del técnico.
-- [ ] T10 · Optimizar el paquete inicial. Medir antes y después, diferir lo ajeno al primer render, bajar de 840 kB y resolver las advertencias de presupuesto.
+- [x] T10 · Optimizar el paquete inicial. Medir antes y después, diferir lo ajeno al primer render, bajar de 840 kB y resolver las advertencias de presupuesto.
 
 ## Línea base · 1366×768
 
@@ -100,4 +100,8 @@ Angular en Windows con `ng build --stats-json` mide **851,87 kB** iniciales y **
 9. `@angular/cdk/fesm2022/dialog.mjs` · 13.148 bytes
 10. `@angular/platform-browser/fesm2022/_dom_renderer-chunk.mjs` · 11.434 bytes
 
-El siguiente paso de T10 es verificar y eliminar la inclusión del catálogo completo de Lucide en el primer render. Las rutas de plataforma y el inicio del propietario ya tienen carga diferida. También falta resolver el presupuesto de `platform.css` y publicar la comparación medida después de los cambios.
+## Resultado de T10
+
+- Angular en Windows bajó de 851,87 kB a **411,31 kB** iniciales (−51,7 %), y de 139,28 kB a 108,00 kB de transferencia estimada. Docker bajó de 854,27 kB a **413,71 kB** iniciales. Se conservan los presupuestos de 650 kB y 10 kB. Las dos compilaciones terminaron sin advertencias de presupuesto.
+- El aviso se renderiza al aparecer el primer mensaje y la confirmación de salida del perfil se carga si hay cambios. Lucide pasó de aportar 445.335 bytes al JavaScript inicial a cero. Las vistas que usan íconos siguen cargando su código bajo demanda. Los estilos de paneles se cargan con las vistas de plataforma que los usan.
+- Playwright contra localhost:8080 comprobó el aviso al cambiar de empresa, las dos respuestas del diálogo de cambios sin guardar, y los estilos del panel y del directorio de empresas. También se repitió la revisión de TecnoSur a 1366×768 y 1366×640. Pasó lint.

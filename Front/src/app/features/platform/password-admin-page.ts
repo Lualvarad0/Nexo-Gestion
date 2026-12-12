@@ -22,7 +22,7 @@ interface PasswordAccount {
 @Component({
   selector: 'nx-platform-password-admin',
   imports: [DatePipe, EmptyState, FormsModule, LoadError, Loading, Modal, PageHeader],
-  styleUrl: './platform.css',
+  styleUrls: ['./platform.css', './platform-panels.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Usuarios" subtitle="Cuentas de las empresas y administración de credenciales" [icon]="icons.users" />

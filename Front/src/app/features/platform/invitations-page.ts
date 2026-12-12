@@ -23,7 +23,7 @@ type InvitationFilter = CompanyItem['invitation'] | '';
   selector: 'nx-invitations-page',
   imports: [PageHeader, StatusBadge, Loading, LoadError, EmptyState, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CompanyLogo, EmailHint, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './platform.css',
+  styleUrls: ['./platform.css', './platform-panels.css'],
   template: `
     @if (!embedded()) { <nx-page-header title="Invitaciones por empresa" subtitle="Propietarios, colaboradores y cupos de cada espacio" [icon]="icons.mail" /> }
     @if (companies.error()) {

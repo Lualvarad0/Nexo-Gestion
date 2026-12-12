@@ -1,6 +1,6 @@
-﻿import { inject } from '@angular/core';
+﻿import { Injector, inject } from '@angular/core';
 import type { CanDeactivateFn } from '@angular/router';
-import { ConfirmDialogService, type ConfirmDialogOptions } from './confirm-dialog';
+import type { ConfirmDialogOptions } from './confirm-dialog';
 
 export interface HasUnsavedChanges {
   hasUnsavedChanges(): boolean;
@@ -11,7 +11,9 @@ export interface HasUnsavedChanges {
 export function confirmUnsavedChanges(options: ConfirmDialogOptions): CanDeactivateFn<HasUnsavedChanges> {
   return async component => {
     if (!component.hasUnsavedChanges()) return true;
-    const dialogs = inject(ConfirmDialogService);
+    const injector = inject(Injector);
+    const { ConfirmDialogService } = await import('./confirm-dialog');
+    const dialogs = injector.get(ConfirmDialogService);
     const result = await dialogs.confirm({ ...options, secondaryText: component.saveDraft ? options.secondaryText : undefined });
     if (result === 'confirm') {
       component.discardDraft?.();

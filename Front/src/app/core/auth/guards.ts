@@ -3,7 +3,7 @@ import { CanActivateFn, CanMatchFn, PRIMARY_OUTLET, RedirectCommand, Router, Url
 import type { Module, PermissionAction } from '../../interfaces/auth';
 import { AuthStore } from './auth-store';
 import { readProfileWork } from './work-preferences';
-import { Toaster } from '../../shared/ui';
+import { Toaster } from '../../shared/toaster';
 
 const returnNavigation = Symbol('returnNavigation');
 
