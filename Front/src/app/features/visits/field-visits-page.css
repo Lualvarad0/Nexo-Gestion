@@ -50,7 +50,8 @@
 .field-panel h2 { display:flex; align-items:center; }
 .field-pill.field-priority { background:var(--color-brand); color:white; }
 .field-panel h2 svg { color:var(--color-brand); }
-.field-finished button { min-height:28px; padding:0; font-size:12px; margin-left:auto; color:var(--color-brand); }
+.report-actions { display:inline-flex; align-items:center; gap:6px; margin-left:auto; white-space:nowrap; flex:none; }
+.field-finished button { min-height:28px; padding:0; font-size:12px; color:var(--color-brand); }
 .field-finished { padding:6px 12px; display:flex; align-items:center; flex-wrap:wrap; font-size:12px; }
 .field-panel ol { padding:0; margin:0; list-style:none; display:grid; gap:.45rem; }
 .field-panel li { display:flex; align-items:center; gap:.45rem; }
@@ -96,13 +97,14 @@
 .field-card header a { color:inherit; text-decoration:underline; }
 
 .field-card-links .field-main { margin-left:auto; }
-.field-finished button + button { margin-left:6px; }
+.field-finished > strong { flex:1 1 100px; min-width:0; }
 .field-finished label { flex-basis:100%; }
 .visit-menu button:disabled { color:var(--color-ink-3); cursor:not-allowed; }
 @media (max-width:767px) {
   .field-finished { display:grid; grid-template-columns:1fr auto; gap:0 12px; padding:10px 14px 4px; }
   .field-finished :is(strong,span,label) { grid-column:1/-1; }
-  .field-finished span { margin-top:5px; }
+  .field-finished > span { margin-top:5px; }
+  .report-actions { grid-column:1/-1; }
   button, .field-finished button, .field-card a, .visit-menu button, .field-dialog .btn { min-height:44px; min-width:44px; }
   .field-card a { display:inline-flex; align-items:center; }
   .field-days { overflow-x:auto; }

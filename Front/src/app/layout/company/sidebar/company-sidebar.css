@@ -15,6 +15,12 @@
 }
 
 .side-brand,
+.support-links,
+.side-foot {
+  flex: none;
+}
+
+.side-brand,
 .side-foot {
   padding: calc(var(--spacing) * 3);
 }
@@ -111,7 +117,9 @@
 .nav {
   flex: 1;
   min-width: 0;
-  overflow: auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--color-nav-hover) transparent;

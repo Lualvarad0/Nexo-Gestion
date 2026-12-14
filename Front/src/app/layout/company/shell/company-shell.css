@@ -1,16 +1,33 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* El documento conserva el desplazamiento vertical y los anclajes de las vistas. */
 .app.company-app {
   --sidebar-width: calc(var(--spacing) * 60);
   --sidebar-rail-width: calc(var(--spacing) * 19);
   display: flex;
+  width: 100%;
+  min-height: 100dvh;
 }
 
 .company-app .main {
-  flex: 1;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  width: auto;
+}
+
+.company-app .company-content {
+  width: auto;
+  align-self: stretch;
 }
 
 .sidebar-slot {
   position: sticky;
   top: 0;
+  align-self: flex-start;
   height: 100dvh;
   min-width: 0;
   flex: none;

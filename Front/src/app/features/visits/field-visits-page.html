@@ -72,8 +72,12 @@
               @if (v.estado === 'Done') {
                 <div class="field-card-body field-finished"><strong>{{ v.cliente }}</strong>
                   <span>Finalizada {{ v.finalizoEn | date:'HH:mm':'-0500' }} · {{ v.firmada ? 'Firmada' : 'Sin firma' }} · {{ v.cobrado | currency:'USD' }} cobrado</span>
-                  @if (v.tieneInforme) { <button type="button" class="btn btn-ghost" (click)="readReport(v)">Ver informe</button>
-                    <button type="button" class="btn btn-ghost" (click)="shareReport(v)" aria-label="Compartir informe">Compartir</button>
+                  @if (v.tieneInforme) {
+                    <div class="report-actions">
+                      <button type="button" class="btn btn-ghost" (click)="readReport(v)">Ver informe</button>
+                      <span aria-hidden="true">·</span>
+                      <button type="button" class="btn btn-ghost" (click)="shareReport(v)" aria-label="Compartir informe">Compartir</button>
+                    </div>
                     @if (sharing(); as link) {
                       @if (link.id === v.id) { <label>Enlace privado · válido 7 días<input class="input" readonly [value]="link.url" (focus)="$any($event.target).select()"></label> }
                     }
