@@ -58,12 +58,20 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
 
         using var invalid = await tech.PostAsJsonAsync(resource + "/llegar", new FieldVisitVersion(visit.RowVersion), Json, ct);
         Assert.Equal(HttpStatusCode.Conflict, invalid.StatusCode);
+        using var missingReason = await tech.PostAsJsonAsync(resource + "/cancelar",
+            new { rowVersion = visit.RowVersion, motivo = "  " }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, missingReason.StatusCode);
         var departed = await Move("salir", visit.RowVersion);
         Assert.Equal(VisitStatus.Traveling, departed.Estado);
         using var stale = await tech.PostAsJsonAsync(resource + "/llegar", new FieldVisitVersion(visit.RowVersion), Json, ct);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         var arrived = await Move("llegar", departed.RowVersion);
         Assert.Equal(VisitStatus.Started, arrived.Estado);
+
+        using var incomplete = new MultipartFormDataContent();
+        incomplete.Add(JsonContent.Create(new FieldVisitFinish(arrived.RowVersion, "Prueba", [], null, 0, null, null, null), options: Json), "datos");
+        using var unsigned = await tech.PostAsync(resource + "/finalizar", incomplete, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, unsigned.StatusCode);
 
         using var data = new MultipartFormDataContent();
         data.Add(JsonContent.Create(new FieldVisitFinish(arrived.RowVersion, "Instalación completa", [], "100", 50, "Efectivo", "Cliente", null), options: Json), "datos");
