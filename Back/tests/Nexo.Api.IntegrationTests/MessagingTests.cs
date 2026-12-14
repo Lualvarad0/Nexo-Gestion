@@ -13,6 +13,38 @@ namespace Nexo.Api.IntegrationTests;
 public sealed class MessagingTests(NexoApiFactory factory)
 {
     [Fact]
+    public async Task Concurrent_submission_and_retry_queue_only_one_quote()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (client, auth) = await factory.LoginAsync("mvelez@tecnosur.ec");
+        var options = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/v1/service/form-options", ct);
+        var customerId = options.GetProperty("customers")[0].GetProperty("id").GetGuid();
+        const string root = "/api/v1/service/orders";
+        using var created = await client.PostAsJsonAsync(root, new
+        {
+            customerId, technicianId = auth.Session.User.Id, deviceType = "Laptop", brand = "Asus",
+            model = "Prueba", serialNumber = "QA-M10", reportedIssue = "No carga"
+        }, ct);
+        created.EnsureSuccessStatusCode();
+        var id = (await created.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(ct)).GetProperty("id").GetGuid();
+        var path = $"{root}/{id}";
+        (await client.PostAsJsonAsync(path + "/advance", new { status = "Diagnosing" }, ct)).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync(path + "/work", new { diagnosis = "Falla de carga", workPerformed = "Revisión", serviceCost = 0 }, ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync(path + "/parts", new { description = "Diagnóstico", quantity = 1, unitPrice = 25, labor = true }, ct)).EnsureSuccessStatusCode();
+        var order = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path, ct);
+        var submit = new { status = "PendingApproval", revision = order.GetProperty("revision").GetUInt32() };
+        Task<HttpResponseMessage> Send() => client.PostAsJsonAsync(path + "/advance", submit, ct);
+        var requests = await Task.WhenAll(Send(), Send());
+        Assert.Single(requests, r => r.IsSuccessStatusCode);
+        Assert.Single(requests, r => r.StatusCode == HttpStatusCode.Conflict);
+        using var retry = await Send();
+        Assert.Equal(HttpStatusCode.Conflict, retry.StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ISystemDbContext>();
+        Assert.Equal(1, await db.OrderNotices.CountAsync(n => n.OrderId == id && n.Kind == "Presupuesto", ct));
+    }
+
+    [Fact]
     public void Only_connected_instances_precede_the_free_fallback()
     {
         const string phone = "099 000 0000";
