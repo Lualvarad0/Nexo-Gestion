@@ -7,6 +7,7 @@ public static class OrderMessages
 {
     public static readonly IReadOnlyDictionary<string,string> Defaults = new Dictionary<string,string>
     {
+        ["EnCamino"] = "Hola {cliente}, voy en camino para la visita {orden} de {empresa}. Sigue mi visita en {enlace}",
         ["Recibido"] = "Hola {cliente}, en {empresa} recibimos tu {equipo}. Orden {orden}. Sigue el servicio en {enlace}",
         ["Presupuesto"] = "{cliente}, tu presupuesto de {equipo} para la orden {orden} es de {total}. Revísalo en {enlace} · {empresa}",
         ["Listo"] = "{cliente}, puedes retirar tu {equipo} en {empresa}. Orden {orden}. {enlace}",
@@ -19,12 +20,16 @@ public static class OrderMessages
             !Regex.IsMatch(Regex.Replace(t.Value, @"{(cliente|equipo|orden|total|enlace|empresa)}", ""), @"[{}]|https?://|www\.", RegexOptions.IgnoreCase));
 
     public static string Render(string template, ServiceOrder order, string customer, string company, string link) =>
+        Render(template, order.Code, $"{order.DeviceType} {order.Brand} {order.Model}".Trim(),
+            order.Versions().LastOrDefault()?.Totals.Total ?? order.EstimatedCost ?? 0m, customer, company, link);
+
+    public static string Render(string template, string code, string equipment, decimal total, string customer, string company, string link) =>
         Regex.Replace(template, @"{(cliente|equipo|orden|total|enlace|empresa)}", m => m.Value switch
         {
             "{cliente}" => customer,
-            "{equipo}" => $"{order.DeviceType} {order.Brand} {order.Model}".Trim(),
-            "{orden}" => order.Code,
-            "{total}" => "$" + (order.Versions().LastOrDefault()?.Totals.Total ?? order.EstimatedCost ?? 0m).ToString("N2", CultureInfo.GetCultureInfo("de-DE")),
+            "{equipo}" => equipment,
+            "{orden}" => code,
+            "{total}" => "$" + total.ToString("N2", CultureInfo.GetCultureInfo("de-DE")),
             "{empresa}" => company,
             _ => link
         });

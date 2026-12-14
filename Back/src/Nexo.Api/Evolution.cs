@@ -85,7 +85,7 @@ internal sealed class Evolution(HttpClient client, IConfiguration config)
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(body);
             }
-            return Results.Ok(prefs.OrderTemplates ?? OrderMessages.Defaults);
+            return Results.Ok(OrderMessages.Defaults.ToDictionary(x => x.Key, x => prefs.OrderTemplates?.GetValueOrDefault(x.Key) ?? x.Value));
         }).RequireAuthorization();
 
         api.MapPost("/whatsapp/{action}", async (string action, Evolution evo, ITenantContext tenant,

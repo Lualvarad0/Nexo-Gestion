@@ -85,3 +85,6 @@ Playwright con Marco y API real en 8081. Ambas rutas antiguas redirigen a /app/v
 ## Revisión de Parte 1
 - [x] Menú CDK con reprogramación, motivo obligatorio y ConfirmDialogService al cancelar. Filtro de alcance con CDK Menu para administradores. Orden enlazada por ID, separador e icono oficial de Tabler brand-whatsapp.
 - [x] Leaflet 1.9.4 y OpenStreetMap con atribución, sin geocodificación. Se reutilizan latitude y longitude opcionales de 20261206232340_FieldVisits. Selector al agendar, en servicio en sitio y al editar ubicación. Dos puntos ilustrativos en la agenda de prueba del 13/12. Playwright en 8081 confirmó 2 marcadores, 1 línea, teselas, icono y diálogo sin cancelar.
+
+### Parte 2 · Salida
+- [x] Se reutilizan Depart, Arrive, Reschedule, Cancel y FinishField, control de asignación y xmin. Solo tras guardar la salida se intenta Evolution con la plantilla EnCamino. Respaldo wa.me. Seguimiento de la visita en la pantalla pública existente con enlace protegido por siete días. El aviso de salida usa el transporte de Evolution directamente después de la transición. No se registra como aviso de presupuesto ni se crea una orden ficticia.

@@ -32,6 +32,7 @@ public static class FieldVisitEndpoints
             (await service.Addresses(id, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
         app.MapPost("/api/clientes/{id:guid}/direcciones", async (Guid id, SiteAddressInput body, FieldVisits service, CancellationToken ct) =>
             (await service.AddAddress(id, body, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
+        VisitDeparture.Map(app);
         var group = app.MapGroup("/api/visitas").WithTags("Visitas en sitio").RequireAuthorization(NexoPolicies.CompanyMember);
         group.MapGet("", async (DateOnly? desde, DateOnly? hasta, Guid? tecnicoId, FieldVisits service, CancellationToken ct) =>
             (await service.List(desde, hasta, tecnicoId, ct)).ToHttp());
@@ -59,8 +60,7 @@ public static class FieldVisitEndpoints
         });
         group.MapPut("/{id:guid}", async (Guid id, FieldVisitSchedule body, FieldVisits service, CancellationToken ct) =>
             (await service.Schedule(id, body, ct)).ToHttp());
-        group.MapPost("/{id:guid}/salir", async (Guid id, FieldVisitVersion body, FieldVisits service, CancellationToken ct) =>
-            (await service.Move(id, body.RowVersion, "salir", null, null, ct)).ToHttp());
+        group.MapPost("/{id:guid}/salir", VisitDeparture.Send);
         group.MapPost("/{id:guid}/llegar", async (Guid id, FieldVisitVersion body, FieldVisits service, CancellationToken ct) =>
             (await service.Move(id, body.RowVersion, "llegar", null, body, ct)).ToHttp());
         group.MapPost("/{id:guid}/reprogramar", async (Guid id, FieldVisitChange body, FieldVisits service, CancellationToken ct) =>

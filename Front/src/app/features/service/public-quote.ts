@@ -5,7 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { orderMoney } from './order-format';
 import type { QuoteVersion } from '../../interfaces/service/service-order-contracts';
 
-interface CustomerQuote { company: string; code: string; stage: number; equipment: string; promised: string|null; phone: string|null; quote: QuoteVersion|null; notes: string[] }
+interface CustomerQuote { cancelled?: boolean; company: string; code: string; stage: number; equipment: string; promised: string|null; phone: string|null; quote: QuoteVersion|null; notes: string[] }
 
 @Component({
   selector: 'nx-public-quote',
@@ -21,11 +21,11 @@ interface CustomerQuote { company: string; code: string; stage: number; equipmen
       @if (data(); as view) {
         <p class="muted">{{ view.company }} · {{ view.code }}</p>
         <h2 class="mt-2 text-xl font-semibold">{{ view.equipment }}</h2>
-        <ol aria-label="Etapas">
+        @if (!view.cancelled) { <ol aria-label="Etapas">
           @for (label of steps; track label; let i = $index) {
             <li [class.past]="i < view.stage" [attr.aria-current]="i === view.stage ? 'step' : null">{{ i < view.stage ? '✓' : i+1 }} {{ label }}</li>
           }
-        </ol>
+        </ol> }
         @if (view.promised) { <p>Fecha prometida · {{ view.promised | date:'longDate' }}</p> }
         @if (view.phone) { <a class="btn btn-secondary my-3" [href]="'tel:+'+view.phone">Llamar al taller · +{{ view.phone }}</a> }
         @if (view.quote; as q) {
@@ -48,7 +48,7 @@ interface CustomerQuote { company: string; code: string; stage: number; equipmen
   `,
 })
 export class PublicQuote {
-  protected readonly steps = ['Recibido','Diagnóstico','Aprobación','Reparación','Listo','Entregado'];
+  protected readonly steps = location.pathname.endsWith('/seguimiento/visita') ? ['Programada','En camino','En sitio','Finalizada'] : ['Recibido','Diagnóstico','Aprobación','Reparación','Listo','Entregado'];
   private readonly number = inject(ActivatedRoute).snapshot.paramMap.get('numero');
   protected readonly money = orderMoney;
   private readonly http = inject(HttpClient);
@@ -65,7 +65,7 @@ export class PublicQuote {
     const path = '/api/servicio/presupuesto';
     this.busy.set(true);
     this.error.set('');
-    const response = approved === undefined ? this.http.get<CustomerQuote>(this.number ? path + "/" + encodeURIComponent(this.number) : path, { headers }) :
+    const response = approved === undefined ? this.http.get<CustomerQuote>(this.number === 'visita' ? '/api/visitas/seguimiento' : this.number ? path + "/" + encodeURIComponent(this.number) : path, { headers }) :
       this.http.post<CustomerQuote>(path, { approved }, { headers });
     response.subscribe({
       next: value => { this.data.set(value); this.busy.set(false); },

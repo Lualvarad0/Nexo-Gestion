@@ -311,22 +311,22 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                 result = visit.Reschedule(date, time, comment, now, actor);
                 if (result.IsSuccess) { visit.ResetFieldTimes(); visit.RecordFieldEvent(VisitStatus.Rescheduled, now, actor, comment, previous); }
                 break;
-            default:
+            case "cancelar":
                 if (comment?.Length is not (>= 3 and <= 300)) return Error.Validation("visit.cancel", "Indica el motivo de la cancelación.");
                 result = visit.Cancel(comment, now, actor);
                 if (result.IsSuccess) visit.RecordFieldEvent(VisitStatus.Cancelled, now, actor, comment, previous);
                 break;
+            default: return Error.Validation("visit.action", "Acción no válida.");
         }
         if (result.IsFailure) return result.Error!;
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }
         var row = (await Rows([visit], ct))[0];
-        if (action != "salir" && !(action == "reprogramar" && change?.AvisarCliente == true)) return new FieldVisitResponse(row, null);
+        if (action != "reprogramar" || change?.AvisarCliente != true) return new FieldVisitResponse(row, null);
         var company = await Company(ct);
         var prefs = company.ReadTechnicalPreferences();
         string? message = action switch
         {
-            "salir" when prefs.NotifyVisitDeparture => $"Hola {row.Cliente}, {row.Tecnico} de {company.Name} va en camino. Llegada estimada: {row.Hora.ToString("HH:mm")}.",
             "reprogramar" when prefs.NotifyVisitReschedule => $"Tu visita se reprogramó para el {row.Fecha:dd/MM/yyyy} a las {row.Hora.ToString("HH:mm")}. Motivo: {comment}.",
             _ => null,
         };
