@@ -42,6 +42,9 @@ export class FieldVisitsApi {
     return this.http.put<FieldVisit>(this.root + '/' + v.id, { ...v, latitud, longitud });
   }
   schedule(body: ScheduleFieldVisit) { return this.http.post<FieldVisit>(this.root, body); }
+  configure(types: FieldVisitOptions['tipos']) {
+    return this.http.put<FieldVisitOptions>(this.root + '/configuracion', types);
+  }
   options() { return this.http.get<FieldVisitOptions>(this.root + '/configuracion'); }
   move(visit: FieldVisit, action: 'salir' | 'llegar' | 'cancelar' | 'reprogramar', body = {}) {
     return this.http.post<Movement>(`${this.root}/${visit.id}/${action}`, { rowVersion: visit.rowVersion, ...body });

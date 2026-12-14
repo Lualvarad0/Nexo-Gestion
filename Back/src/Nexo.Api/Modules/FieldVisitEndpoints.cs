@@ -49,6 +49,8 @@ public static class FieldVisitEndpoints
             (await service.Week(inicio, tecnicoId, ct)).ToHttp());
         group.MapGet("/proximas", async (DateOnly? despues, Guid? tecnicoId, int? limite, FieldVisits service, CancellationToken ct) =>
             (await service.Upcoming(despues, tecnicoId, limite ?? 4, ct)).ToHttp());
+        group.MapPut("/configuracion", async (Dictionary<string, Nexo.Domain.Visits.VisitChecklist> types,
+            FieldVisits service, CancellationToken ct) => (await service.Configure(types, ct)).ToHttp());
         group.MapGet("/configuracion", async (FieldVisits service, CancellationToken ct) => (await service.Options(ct)).ToHttp());
         group.MapGet("/{id:guid}", async (Guid id, FieldVisits service, CancellationToken ct) => (await service.Get(id, ct)).ToHttp());
         group.MapPost("", async (FieldVisitSchedule body, FieldVisits service, ITenantContext tenant, ProfileAlertEmail email, CancellationToken ct) =>

@@ -14,6 +14,23 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     [Fact]
+    public async Task Only_administration_configures_checks_and_duplicate_entries_are_rejected()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (office, _) = await factory.LoginAsync("hmendoza@tecnosur.ec");
+        var (tech, _) = await factory.LoginAsync("mvelez@tecnosur.ec");
+        const string url = "/api/visitas/configuracion";
+        var settings = (await tech.GetFromJsonAsync<FieldVisitSettings>(url, Json, ct))!;
+        Assert.True(settings.Tipos["Instalacion"].Speed);
+        Assert.Equal(3, settings.Tipos["Instalacion"].Checks.Length);
+        Assert.Equal(2, settings.Tipos["Mantenimiento"].Checks.Length);
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.PutAsJsonAsync(url, settings.Tipos, Json, ct)).StatusCode);
+        (await office.PutAsJsonAsync(url, settings.Tipos, Json, ct)).EnsureSuccessStatusCode();
+        settings.Tipos["Instalacion"] = new(["Red", " red "], true);
+        Assert.Equal(HttpStatusCode.BadRequest, (await office.PutAsJsonAsync(url, settings.Tipos, Json, ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Assigned_technician_departs_arrives_and_signs_with_concurrency_and_tenant_guard()
     {
         var ct = TestContext.Current.CancellationToken;

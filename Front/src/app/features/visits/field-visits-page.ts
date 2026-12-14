@@ -122,11 +122,34 @@ export class FieldVisitsPage {
   protected readonly signed = signal(false);
   protected readonly progress = signal(0);
   protected readonly processing = signal(false);
+  protected readonly visitTypes = Object.keys(TYPES) as FieldVisitType[];
+  protected rules: { type: FieldVisitType; text: string; speed: boolean }[] = [];
+  protected editRules(template: TemplateRef<unknown>) {
+    if (!this.options.hasValue()) return;
+    const saved = this.options.value().tipos;
+    this.rules = this.visitTypes.map(type => ({ type, text: saved[type].checks.join('\n'), speed: saved[type].speed }));
+    this.dialogError.set('');
+    this.modal = this.dialogs.open(template, { ariaLabel: 'Verificaciones por tipo de visita' });
+  }
+  protected async saveRules() {
+    if (this.busy() || !this.options.hasValue()) return;
+    const types = structuredClone(this.options.value().tipos);
+    for (const row of this.rules) {
+      types[row.type] = { checks: row.text.split('\n').map(s => s.trim()).filter(Boolean), speed: row.speed };
+    }
+    this.busy.set(true);
+    try {
+      await firstValueFrom(this.api.configure(types));
+      this.options.reload();
+      this.modal?.close();
+    } catch (err) { this.dialogError.set(this.message(err)); }
+    finally { this.busy.set(false); }
+  }
   protected readonly checklist = computed(() => {
     const v = this.chosen();
     return v && this.options.hasValue() ? this.options.value().tipos[v.tipo] : null;
   });
-  protected report = { work: '', speed: '', paid: '', payment: '', name: '', absent: false, absence: '', checks: {} as Record<string, boolean> };
+  protected report = { work: '', speed: '', paid: '', payment: '', name: '', absent: false, absence: '', checks: Object.create(null) as Record<string, boolean> };
   protected reschedule = { date: '', time: '', reason: '', notify: true, cancel: false };
   private modal?: DialogRef;
   private pointer: number | null = null;
@@ -227,7 +250,7 @@ export class FieldVisitsPage {
     this.signed.set(false);
     this.progress.set(0);
     this.report = { work: '', speed: '', paid: v.saldo > 0 ? v.saldo.toFixed(2) : '', payment: '', name: v.contacto ?? '',
-      absent: false, absence: '', checks: {} };
+      absent: false, absence: '', checks: Object.create(null) };
     this.open(v, template, 'Finalizar visita · ' + v.cliente);
   }
   protected async readReport(v: FieldVisit): Promise<void> {

@@ -5,7 +5,7 @@
 - [x] Revisar Mis visitas, entidad, calendario, Mi día, orden EnSitio, configuración técnica y de pagos, WhatsApp, almacenamiento, permisos, tonos e íconos. Conservar el flujo anterior mientras se conecta el nuevo.
 - [x] Extender Visita existente con orden opcional, duración, referencia, coordenadas, contacto, descripción, saldo, fechas de salida/llegada/finalización y versión optimista. Mantener compatibilidad de estados y datos anteriores.
 - [x] Persistir informe (trabajo, lista de verificaciones, velocidad, cobro, forma de pago, firma, firmante), fotos privadas y eventos (estado anterior/nuevo, autor, fecha y motivo).
-- [ ] Configurar verificaciones por tipo. Sembrar las tres verificaciones de instalación y velocidad, y las dos verificaciones de mantenimiento. Considerar instalación, mantenimiento, retiro/entrega y revisión para cotizar.
+- [x] Configurar verificaciones por tipo. Sembrar las tres verificaciones de instalación y velocidad, y las dos verificaciones de mantenimiento. Considerar instalación, mantenimiento, retiro/entrega y revisión para cotizar.
 - [x] Transiciones: pendiente → en camino → en sitio → completada. Reprogramar en una nueva fecha con motivo y evento, o cancelar con motivo, desde los tres estados activos. Devolver 409 si la transición es inválida.
 - [ ] Vincular informe, fotos y pago con la orden cuando exista. En retiro/entrega cerrar la orden al entregar mediante las reglas existentes.
 - [x] Generar y aplicar migraciones de EF Core junto con seed o adaptación de datos de desarrollo.

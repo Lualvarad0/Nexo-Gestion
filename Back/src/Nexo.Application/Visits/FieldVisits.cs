@@ -53,7 +53,29 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     private bool Active => tenant.CompanyId.HasValue && user.UserId.HasValue && !user.IsSupportSession;
 
     private Task<Company> Company(CancellationToken ct) => db.Companies.SingleAsync(c => c.Id == tenant.CompanyId, ct);
-    private static Dictionary<string, VisitChecklist> Checks(TechnicalPreferences prefs) => prefs.FieldVisitChecklists ?? Defaults;
+    public static Dictionary<string, VisitChecklist> InitialChecks() =>
+        Defaults.ToDictionary(x => x.Key, x => new VisitChecklist([.. x.Value.Checks], x.Value.Speed));
+
+    private static Dictionary<string, VisitChecklist> Checks(TechnicalPreferences prefs) =>
+        Defaults.ToDictionary(x => x.Key, x => prefs.FieldVisitChecklists?.GetValueOrDefault(x.Key) ?? x.Value);
+
+    public async Task<Result<FieldVisitSettings>> Configure(Dictionary<string, VisitChecklist> types, CancellationToken ct)
+    {
+        if (!Active || !Admin) return Forbidden;
+        if (types.Count != Defaults.Count || types.Any(pair => !Defaults.ContainsKey(pair.Key) ||
+            pair.Value?.Checks is not { Length: <= 20 } items ||
+            items.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 150) ||
+            items.Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != items.Length))
+            return Error.Validation("visit.checks", "Usa hasta 20 verificaciones distintas por tipo de hasta 150 caracteres.");
+        var company = await Company(ct);
+        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with
+        {
+            FieldVisitChecklists = types.ToDictionary(x => x.Key, x => new VisitChecklist(
+                x.Value.Checks.Select(text => text.Trim()).ToArray(), x.Value.Speed))
+        });
+        await db.SaveChangesAsync(ct);
+        return await Options(ct);
+    }
 
     private Result<IQueryable<Visit>> Scope(Guid? tech)
     {

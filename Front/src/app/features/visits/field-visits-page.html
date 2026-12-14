@@ -4,6 +4,7 @@
     <div><h1>Visitas en sitio</h1><p>Trabajos en el lugar del cliente: instalaciones, mantenimientos, retiros y entregas</p></div>
     <div class="field-actions">
       @if (admin()) {
+        <button class="btn btn-secondary" [disabled]="!options.hasValue()" (click)="editRules(ruleSheet)">Verificaciones</button>
         <button class="btn btn-secondary" [cdkMenuTriggerFor]="scopeMenu">{{ team() ? 'Todas' : 'Solo mis visitas' }} <svg [lucideIcon]="icons.chevronDown"></svg></button>
         <ng-template #scopeMenu><div class="visit-menu" cdkMenu>
           <button cdkMenuItem (cdkMenuItemTriggered)="scope(false)">Solo mis visitas</button>
@@ -152,6 +153,23 @@
   </div>
 </div>
 
+<ng-template #ruleSheet>
+  <form class="field-dialog" (ngSubmit)="saveRules()">
+    <header data-tone="green"><h2>Verificaciones por tipo de visita</h2></header>
+    <div class="field-dialog-body">
+      <p>Escribe una verificación por línea.</p>
+      @for (item of rules; track item.type) {
+        <label>{{ types[item.type].label }}<textarea class="input" rows="3" [name]="item.type" [(ngModel)]="item.text"></textarea></label>
+        <label class="field-check"><input type="checkbox" [name]="item.type + 'Speed'" [(ngModel)]="item.speed">Registrar velocidad (Mbps)</label>
+      }
+      @if (dialogError()) { <p role="alert">{{ dialogError() }}</p> }
+      <div class="field-card-links">
+        <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="busy()">Guardar verificaciones</button>
+      </div>
+    </div>
+  </form>
+</ng-template>
 <ng-template #changeSheet>
   @if (chosen(); as visit) {
     <form class="field-dialog" (ngSubmit)="move(visit, reschedule.cancel ? 'cancelar' : 'reprogramar')">

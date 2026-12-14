@@ -368,6 +368,10 @@ public sealed partial class DevSeeder(
         CompanyStatus status)
     {
         var company = Company.Create(name, legal, slug, owner, email, country, CompanyPlan.Professional, InventoryMode.OwnLocations).Value;
+        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with
+        {
+            FieldVisitChecklists = Nexo.Application.Visits.FieldVisits.InitialChecks()
+        });
         company.MarkCreated(At(created + " 09:00"), null);
         if (status != CompanyStatus.Pending) company.Activate();
         _db.Companies.Add(company);
