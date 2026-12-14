@@ -1,4 +1,5 @@
-﻿import { CurrencyPipe, DatePipe } from '@angular/common';
+﻿import { VisitPicker } from '../visits/visit-map';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
@@ -20,7 +21,7 @@ const WORK_ICONS = { router: LucideRouter.icon, wrench: ICONS.wrench, truck: ICO
 
 @Component({
   selector: 'nx-on-site-page',
-  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon, Modal, DatePipe, CurrencyPipe],
+  imports: [VisitPicker, ReactiveFormsModule, RouterLink, LucideDynamicIcon, Modal, DatePipe, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './on-site-page.html',
   styleUrl: './on-site-page.css',

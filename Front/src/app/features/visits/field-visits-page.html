@@ -3,9 +3,13 @@
     <span class="field-icon" data-tone="green"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg></span>
     <div><h1>Visitas en sitio</h1><p>Trabajos en el lugar del cliente: instalaciones, mantenimientos, retiros y entregas</p></div>
     <div class="field-actions">
-      <select class="input" aria-label="Alcance de visitas" [ngModel]="team()" (ngModelChange)="scope($event)">
-        <option [ngValue]="false">Solo mis visitas</option>@if (admin()) { <option [ngValue]="true">Todo el equipo</option> }
-      </select>
+      @if (admin()) {
+        <button class="btn btn-secondary" [cdkMenuTriggerFor]="scopeMenu">{{ team() ? 'Todas' : 'Solo mis visitas' }} <svg [lucideIcon]="icons.chevronDown"></svg></button>
+        <ng-template #scopeMenu><div class="visit-menu" cdkMenu>
+          <button cdkMenuItem (cdkMenuItemTriggered)="scope(false)">Solo mis visitas</button>
+          <button cdkMenuItem (cdkMenuItemTriggered)="scope(true)">Todas</button>
+        </div></ng-template>
+      } @else { <span>Solo mis visitas</span> }
       @if (canSchedule()) { <a class="btn field-soft" routerLink="/app/visitas/agenda" [queryParams]="{ nueva: true, fecha: selectedDay() }">Agendar visita</a> }
     </div>
   </header>
@@ -50,9 +54,19 @@
                 <header [attr.data-tone]="types[v.tipo].tone">
                   <span class="field-icon"><svg [lucideIcon]="types[v.tipo].icon" aria-hidden="true"></svg></span>
                   <strong>{{ types[v.tipo].label }}</strong>
-                  @if (v.orden) { <code>{{ v.orden }}</code> }
+                  @if (v.orden && v.ordenId) { · <a [routerLink]="['/app/servicio/ordenes',v.ordenId]">{{ v.orden }}</a> }
                   @if (next()?.id === v.id && selectedDay() === today) { <span class="field-pill field-priority" data-tone="blue">Próxima</span> }
                   <span class="field-pill field-state" [attr.data-tone]="states[v.estado].tone">{{ states[v.estado].label }}</span>
+                  @if (v.estado !== 'Done' && v.estado !== 'Cancelled') {
+                    <button class="visit-more" [cdkMenuTriggerFor]="actions" aria-label="Más acciones"><svg [lucideIcon]="icons.more"></svg></button>
+                    <ng-template #actions><div cdkMenu class="visit-menu">
+                      <button cdkMenuItem (cdkMenuItemTriggered)="openChange(v, changeSheet)">Reprogramar</button>
+                      @if (canSchedule() && (v.estado === 'Pending' || v.estado === 'Rescheduled')) {
+                        <button cdkMenuItem (cdkMenuItemTriggered)="editing.set(editing() === v.id ? null : v.id)">Editar ubicación</button>
+                      }
+                      <button cdkMenuItem class="cancel-visit" (cdkMenuItemTriggered)="openChange(v, changeSheet, true)">Cancelar visita</button>
+                    </div></ng-template>
+                  }
                 </header>
               @if (v.estado === 'Done') {
                 <div class="field-card-body field-finished"><strong>{{ v.cliente }}</strong>
@@ -62,9 +76,10 @@
               } @else {
                 <div class="field-card-body">
                   <h2>{{ v.cliente }}</h2>
+                  @if (editing() === v.id) { <nx-visit-picker (marked)="locate(v, $event)" /> }
                   @if (team()) { <small>Técnico · {{ v.tecnico }}</small> }
                   <p><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg><a [href]="maps(v)" target="_blank" rel="noopener">{{ v.direccion }}</a> @if (v.referencia) { · {{ v.referencia }} }</p>
-                  @if (v.contacto || v.telefono) { <p><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>{{ v.contacto }} {{ v.telefono }}</p> }
+                  @if (v.contacto || v.telefono) { <p><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>{{ v.contacto }}{{ v.contacto && v.telefono ? " · " : "" }}{{ v.telefono }}</p> }
                   <p class="field-description">{{ v.descripcion }}</p>
                   @if (v.saldo > 0) { <p><svg [lucideIcon]="icons.dollar" aria-hidden="true"></svg>Saldo por cobrar: <strong> {{ v.saldo | currency:'USD' }}</strong></p> }
                   @if (v.estado === 'Started' && v.llegoEn) { <p>En sitio desde {{ v.llegoEn | date:'HH:mm':'-0500' }}</p> }
@@ -73,10 +88,9 @@
                       <a class="btn btn-secondary" [href]="maps(v)" target="_blank" rel="noopener"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>Cómo llegar</a>
                       @if (contactNumber(v.telefono); as phone) {
                         <a class="btn btn-secondary" [href]="'tel:' + phone"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a>
-                        <a class="btn btn-secondary" [href]="'https://wa.me/' + phone.slice(1)" target="_blank" rel="noopener"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>WhatsApp</a>
+                        <a class="btn btn-secondary" [href]="'https://wa.me/' + phone.slice(1)" target="_blank" rel="noopener"><img src="/icons/brand-whatsapp.svg" width="17" height="17" alt="">WhatsApp</a>
                       }
-                      <button class="btn btn-secondary" [disabled]="busy()" (click)="openChange(v, changeSheet)" aria-label="Reprogramar visita"><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg></button>
-                      <button class="btn btn-ghost" [disabled]="busy()" (click)="openChange(v, changeSheet, true)">Cancelar visita</button>
+
                     </div>
                     @switch (v.estado) {
                       @case ('Traveling') { <button class="btn field-main" data-tone="blue" [disabled]="busy()" (click)="move(v, 'llegar')">Llegué</button> }
@@ -106,18 +120,14 @@
         <section class="field-card field-panel">
           <h2><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>Ruta del día</h2>
           <div class="field-route-actions">
-            <button class="btn btn-sm btn-secondary" type="button" [attr.aria-expanded]="showRouteMap()" (click)="toggleRouteMap()">
-              {{ showRouteMap() ? 'Ocultar mapa' : 'Ver mapa de Guayaquil' }}
-            </button>
+
             @for (segment of routeSegments(); track segment.from) {
               <a class="btn btn-sm btn-secondary" [href]="segment.url" target="_blank" rel="noopener noreferrer">
                 {{ routeSegments().length > 1 ? 'Paradas ' + segment.from + '–' + segment.to : segment.from === segment.to ? 'Abrir parada' : 'Abrir recorrido' }}
               </a>
             }
           </div>
-          @if (showRouteMap()) {
-            <iframe class="field-city-map" title="Mapa de Guayaquil en OpenStreetMap" [src]="cityMap" referrerpolicy="no-referrer" loading="lazy"></iframe>
-          }
+          <nx-visit-map [stops]="routeVisits()" />
           <ol>
             @for (v of routeVisits(); track v.id; let n = $index) {
               <li><span class="field-marker" [attr.data-tone]="v.estado === 'Done' ? 'green' : next()?.id === v.id ? 'blue' : 'gray'">{{ n + 1 }}</span>
@@ -155,7 +165,7 @@
         <label>Motivo<textarea class="input" name="motivo" [(ngModel)]="reschedule.reason" maxlength="300" required></textarea></label>
         @if (dialogError()) { <p class="alert alert-err" role="alert">{{ dialogError() }}</p> }
         <div class="field-card-links"><button type="button" class="btn btn-secondary" (click)="close()">Volver</button>
-          <button type="submit" class="btn field-main" [attr.data-tone]="reschedule.cancel ? 'red' : 'blue'" [disabled]="busy()">{{ reschedule.cancel ? 'Cancelar visita' : 'Guardar nueva fecha' }}</button></div>
+          <button type="submit" class="btn field-main" [attr.data-tone]="reschedule.cancel ? 'red' : 'blue'" [disabled]="busy() || !reschedule.reason.trim()">{{ reschedule.cancel ? 'Cancelar visita' : 'Guardar nueva fecha' }}</button></div>
       </div>
     </form>
   }

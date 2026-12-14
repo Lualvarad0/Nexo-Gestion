@@ -10,6 +10,7 @@ import { Modal } from '../../shared/modal';
 import { LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { apiMessage } from '../sales/sale-dialogs';
 import type { CreateVisit, Visit } from '../../interfaces/visits';
+import { VisitPicker, type Point } from './visit-map';
 import { FieldVisitsApi, type FieldVisitType } from '../../api/visits/field-visits-api';
 import { decimalAmount } from '../service/intake-form';
 import { VisitsApi } from '../../api/visits';
@@ -21,7 +22,7 @@ export function isoDay(d: Date): string {
 /** Asigna una visita a un colaborador. */
 @Component({
   selector: 'nx-visit-create-dialog',
-  imports: [Modal, Loading, FormsModule, LucideDynamicIcon],
+  imports: [VisitPicker, Modal, Loading, FormsModule, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-modal title="Asignar visita" subtitle="La persona asignada la verá en su celular" (closed)="closed.emit()">
@@ -63,6 +64,7 @@ export function isoDay(d: Date): string {
             </div>
           }
           <div class="field col-span-full"><label for="vc2">Dirección <span class="req">*</span></label><input id="vc2" class="input" [(ngModel)]="form.address" /></div>
+          <nx-visit-picker class="col-span-full" (marked)="point = $event" />
           <div class="field"><label for="vc3">Ciudad</label><input id="vc3" class="input" [(ngModel)]="form.city" /></div>
           <div class="field">
             <label for="vc4">Provincia</label>
@@ -103,6 +105,7 @@ export function isoDay(d: Date): string {
 export class VisitCreateDialog implements OnInit {
   private readonly api = inject(VisitsApi);
   private readonly toaster = inject(Toaster);
+  protected point?: Point;
   private readonly fieldApi = inject(FieldVisitsApi);
   protected readonly icons = ICONS;
   readonly customerId = input<string>();
@@ -178,7 +181,7 @@ export class VisitCreateDialog implements OnInit {
         return;
       }
       const visit = await firstValueFrom(this.fieldApi.schedule({
-        clienteId: form.customerId, tipo: form.visitType, direccion: form.address.trim(), ciudad: form.city.trim(),
+        ...this.point, clienteId: form.customerId, tipo: form.visitType, direccion: form.address.trim(), ciudad: form.city.trim(),
         provincia: form.province, descripcion: form.reason.trim(), tecnicoId: form.assignedUserId, fecha: form.date,
         hora: form.time, duracionMinutos: form.duration, contacto: form.contact, telefono: form.phone, saldo,
       }));

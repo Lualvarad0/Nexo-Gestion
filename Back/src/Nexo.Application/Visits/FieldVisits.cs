@@ -14,7 +14,7 @@ public sealed record FieldVisitDto(Guid Id, string Codigo, Guid ClienteId, strin
     Guid TecnicoId, string Tecnico, string Tipo, DateOnly Fecha, TimeOnly Hora, int DuracionMinutos, string Direccion,
     string? Referencia, double? Latitud, double? Longitud, string Descripcion, decimal Saldo, VisitStatus Estado,
     DateTimeOffset? SalioEn, DateTimeOffset? LlegoEn, DateTimeOffset? FinalizoEn, uint RowVersion, string? Orden,
-    bool Firmada, decimal Cobrado, bool TieneInforme);
+    bool Firmada, decimal Cobrado, bool TieneInforme, Guid? OrdenId);
 public sealed record FieldVisitDay(DateOnly Fecha, int Total);
 public sealed record FieldVisitVersion(uint RowVersion, double? Latitud = null, double? Longitud = null);
 public sealed record FieldVisitChange(uint RowVersion, string? Motivo, DateOnly? Fecha, TimeOnly? Hora, bool AvisarCliente = false);
@@ -22,7 +22,7 @@ public sealed record FieldVisitFinish(uint RowVersion, string Trabajo, VisitVeri
     decimal Cobrado, string? FormaPago, string? FirmadoPor, string? MotivoAusencia);
 public sealed record FieldVisitSchedule(Guid ClienteId, string? Direccion, string Tipo, DateOnly Fecha, TimeOnly Hora,
     int DuracionMinutos, Guid TecnicoId, string? Contacto, string? Telefono, string Descripcion, decimal Saldo,
-    string? Referencia = null, uint RowVersion = 0, string? Ciudad = null, string? Provincia = null);
+    string? Referencia = null, uint RowVersion = 0, string? Ciudad = null, string? Provincia = null, double? Latitud = null, double? Longitud = null);
 public sealed record OnSiteRequest(Guid ClienteId, string? Direccion, string TipoTrabajo, DateOnly Fecha, TimeOnly Hora,
     int DuracionMinutos, Guid TecnicoId, string Descripcion, decimal? ValorEstimado, string? Contacto, string? Telefono, string? Referencia = null, decimal Abono = 0, bool ConfirmarWhatsapp = false,
     Dictionary<string, string>? DatosTrabajo = null, OnSiteMaterial[]? Materiales = null, string? GuardarDireccion = null, double? Latitud = null, double? Longitud = null, bool Recordatorio = false);
@@ -102,7 +102,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                 Type(v.VisitType), v.Date, v.Time, v.DurationMinutes, v.Address, v.Reference, v.Latitude, v.Longitude,
                 v.Reason, v.CollectBalance, v.Status, v.DepartedAt, v.ArrivedAt ?? v.StartedAt, v.CompletedAt, v.RowVersion,
                 v.ServiceOrderId is { } order && orders.TryGetValue(order, out var number) ? ServiceOrder.FormatCode(number) : null,
-                report?.SignedBy is not null && report.Absence is null, report?.Paid ?? 0, report is not null);
+                report?.SignedBy is not null && report.Absence is null, report?.Paid ?? 0, report is not null, v.ServiceOrderId);
         }).ToArray();
     }
 
@@ -154,7 +154,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     }
 
     public Task<Result<FieldVisitDto>> Schedule(Guid? id, FieldVisitSchedule body, CancellationToken ct) =>
-        Active && MaySchedule ? transactions.RunAsync(tenant.CompanyId!.Value, token => SaveSchedule(id, body, token), ct)
+        Active && MaySchedule ? transactions.RunAsync(tenant.CompanyId!.Value, token => SaveSchedule(id, body, token, latitude: body.Latitud, longitude: body.Longitud), ct)
             : Task.FromResult<Result<FieldVisitDto>>(Forbidden);
 
     public Task<Result<OnSiteCreated>> ScheduleOnSite(OnSiteRequest input, CancellationToken ct)
@@ -233,6 +233,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             return Error.Validation("visit.coordinates", "Revisa las coordenadas del lugar.");
         if (await Overlap(body.TecnicoId, body.Fecha, body.Hora, body.DuracionMinutos, id, ct))
             return Error.Conflict("visit.overlap", "El técnico tiene otra visita que se cruza con ese horario.");
+        var addressChanged = v is not null && v.Address != address;
         if (v is null)
         {
             var number = (await db.Visits.IgnoreQueryFilters(["SoftDelete"]).MaxAsync(x => (int?)x.Number, ct) ?? 0) + 1;
@@ -266,7 +267,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                 body.Contacto, body.Telefono));
             if (saved.IsFailure) return saved.Error!;
         }
-        if (latitude.HasValue) v.SetPlannedLocation(latitude, longitude);
+        if (latitude.HasValue || addressChanged) v.SetPlannedLocation(latitude, longitude);
         v.SetFieldDetails(body.DuracionMinutos, body.Referencia, body.Contacto, body.Telefono, body.Saldo, orderId);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }

@@ -7,7 +7,9 @@ import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild, type TemplateRef } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer } from '@angular/platform-browser';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { ConfirmDialogService } from '../../shared/confirm-dialog';
+import { VisitMap, VisitPicker, type Point } from './visit-map';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon, LucideRouter } from '@lucide/angular';
 import { filter, firstValueFrom, tap } from 'rxjs';
@@ -38,18 +40,25 @@ function shift(value: string, days: number): string {
 
 @Component({
   selector: 'nx-field-visits-page',
-  imports: [CurrencyPipe, DatePipe, FormsModule, LucideDynamicIcon, RouterLink, MaterialsUsed],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, VisitMap, VisitPicker, CurrencyPipe, DatePipe, FormsModule, LucideDynamicIcon, RouterLink, MaterialsUsed],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './field-visits-page.html',
   styleUrl: './field-visits-page.css',
 })
 export class FieldVisitsPage {
-  private readonly sanitizer = inject(DomSanitizer);
-  protected readonly showRouteMap = signal(false);
-  protected toggleRouteMap(): void { this.showRouteMap.update(open => !open); }
-  protected readonly cityMap = this.sanitizer.bypassSecurityTrustResourceUrl(
-    'https://www.openstreetmap.org/export/embed.html?bbox=-80.10%2C-2.30%2C-79.83%2C-2.02&layer=mapnik',
-  );
+  private readonly confirm = inject(ConfirmDialogService);
+  protected readonly editing = signal<string | null>(null);
+  protected async locate(v: FieldVisit, p: Point) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await firstValueFrom(this.api.position(v, p.latitud, p.longitud));
+      this.editing.set(null);
+      this.optimistic.set(null);
+      this.day.reload();
+    } catch (err) { this.error.set(this.message(err)); }
+    finally { this.busy.set(false); }
+  }
   protected readonly routeVisits = computed(() => this.visits().filter(visit =>
     visit.estado !== 'Cancelled' && (visit.direccion.trim() || (visit.latitud !== null && visit.longitud !== null))));
   protected readonly routeSegments = computed(() => {
@@ -185,6 +194,13 @@ export class FieldVisitsPage {
 
   protected async move(v: FieldVisit, action: 'salir' | 'llegar' | 'reprogramar' | 'cancelar'): Promise<void> {
     if (this.busy()) return;
+    if (action === 'cancelar' || action === 'reprogramar') {
+      if (!this.reschedule.reason.trim()) { this.dialogError.set('Escribe el motivo.'); return; }
+      if (action === 'cancelar' && await this.confirm.confirm({
+        title: '¿Cancelar visita?', message: v.cliente + ' · ' + this.reschedule.reason.trim(),
+        tone: 'danger', confirmText: 'Cancelar visita', cancelText: 'Volver'
+      }) !== 'confirm') return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.dialogError.set('');

@@ -8,11 +8,11 @@ export interface FieldVisit {
   tecnicoId: string; tecnico: string; tipo: FieldVisitType; fecha: string; hora: string; duracionMinutos: number;
   direccion: string; referencia: string | null; latitud: number | null; longitud: number | null;
   descripcion: string; saldo: number; estado: VisitStatus; salioEn: string | null; llegoEn: string | null; finalizoEn: string | null;
-  rowVersion: number; orden: string | null; firmada: boolean; cobrado: number; tieneInforme: boolean;
+  rowVersion: number; orden: string | null; ordenId: string | null; firmada: boolean; cobrado: number; tieneInforme: boolean;
 }
 export interface FieldVisitOptions { tipos: Record<FieldVisitType, { checks: string[]; speed: boolean }>; formasPago: string[]; hoy: string }
 export interface ScheduleFieldVisit {
-  clienteId: string; direccion: string; ciudad?: string; provincia?: string; tipo: FieldVisitType;
+  latitud?: number; longitud?: number; clienteId: string; direccion: string; ciudad?: string; provincia?: string; tipo: FieldVisitType;
   fecha: string; hora: string; duracionMinutos: number; tecnicoId: string; contacto: string; telefono: string;
   descripcion: string; saldo: number;
 }
@@ -37,6 +37,9 @@ export class FieldVisitsApi {
   }
   next(despues: string, technician?: string) {
     return this.http.get<FieldVisit[]>(this.root + '/proximas', { params: { despues, limite: 4, ...(technician ? { tecnicoId: technician } : {}) } });
+  }
+  position(v: FieldVisit, latitud: number, longitud: number) {
+    return this.http.put<FieldVisit>(this.root + '/' + v.id, { ...v, latitud, longitud });
   }
   schedule(body: ScheduleFieldVisit) { return this.http.post<FieldVisit>(this.root, body); }
   options() { return this.http.get<FieldVisitOptions>(this.root + '/configuracion'); }

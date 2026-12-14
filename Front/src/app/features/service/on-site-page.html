@@ -74,6 +74,7 @@
                 <label>Quién recibe al técnico<input class="site-input" formControlName="contacto" maxlength="120" /></label>
                 <label>Teléfono<input class="site-input" type="tel" formControlName="telefono" maxlength="40" /></label>
               </div>
+              <nx-visit-picker (marked)="form.controls.mapa.setValue($event.latitud + ',' + $event.longitud)" />
               @if (location()) { <label>Enlace o coordenadas<input class="site-input" formControlName="mapa" /></label> }
               @else { <button type="button" class="site-text-button" (click)="location.set(true)">Agregar ubicación de Google Maps</button> }
             }

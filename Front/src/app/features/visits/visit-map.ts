@@ -1,0 +1,77 @@
+import { Component, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild, DestroyRef } from '@angular/core';
+import * as L from 'leaflet';
+
+export interface Point { latitud: number; longitud: number }
+type Stop = { latitud: number | null; longitud: number | null; cliente: string };
+
+@Component({
+  selector: 'nx-visit-map',
+  template: '<div #canvas role="region" aria-label="Mapa de visitas"></div>',
+  styles: [':host,div{display:block;isolation:isolate}div{height:260px;border-radius:10px}']
+})
+export class VisitMap {
+  readonly stops = input<Stop[]>([]);
+  readonly pick = input(false);
+  readonly marked = output<Point>();
+  private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
+  private readonly map = signal<L.Map | null>(null);
+  constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const el = this.canvas().nativeElement;
+      const map = L.map(el, { scrollWheelZoom: false }).setView([-2.19, -79.89], 12);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+      }).addTo(map);
+      const observer = new ResizeObserver(() => map.invalidateSize());
+      observer.observe(el);
+      if (this.pick()) map.on('click', ({ latlng }) => {
+        const p = latlng.wrap();
+        this.marked.emit({ latitud: p.lat, longitud: p.lng });
+      });
+      this.map.set(map);
+      destroy.onDestroy(() => { observer.disconnect(); map.remove(); });
+    });
+    effect(cleanup => {
+      const map = this.map();
+      if (!map) return;
+      const group = L.layerGroup().addTo(map);
+      cleanup(() => { group.remove(); });
+      const points: L.LatLngTuple[] = [];
+      this.stops().forEach((s, i) => {
+        if (s.latitud == null || s.longitud == null) return;
+        const pos: L.LatLngTuple = [s.latitud, s.longitud];
+        points.push(pos);
+        const label = document.createElement('span');
+        label.textContent = s.cliente;
+        L.marker(pos, { title: s.cliente, icon: L.divIcon({ className: 'visit-pin', iconSize: [30,30],
+          html: '<b style="display:grid;place-items:center;width:30px;height:30px;border:3px solid white;border-radius:50%;background:#2563eb;color:white">' + (i+1) + '</b>' }) })
+          .bindTooltip(label).addTo(group);
+      });
+      if (points.length > 1) L.polyline(points, { dashArray: '4 8', weight: 3, color: '#2563eb' }).addTo(group);
+      if (points.length) map.fitBounds(points, { padding: [30,30], maxZoom: 16 });
+    });
+  }
+}
+
+@Component({
+  selector: 'nx-visit-picker',
+  imports: [VisitMap],
+  template: `
+    <button class="btn btn-secondary" type="button" (click)="visible.set(!visible())">Marcar ubicación</button>
+    @if (visible()) {
+      <p>Selecciona el punto de la visita en el mapa.</p>
+      <nx-visit-map [pick]="true" [stops]="points()" (marked)="select($event)" />
+    }
+    @if (points()[0]; as p) { <small>{{ p.latitud.toFixed(5) }}, {{ p.longitud.toFixed(5) }}</small> }
+  `
+})
+export class VisitPicker {
+  readonly visible = signal(false);
+  readonly points = signal<(Point & { cliente: string })[]>([]);
+  readonly marked = output<Point>();
+  protected select(point: Point) {
+    this.points.set([{ ...point, cliente: 'Ubicación' }]);
+    this.marked.emit(point);
+  }
+}
