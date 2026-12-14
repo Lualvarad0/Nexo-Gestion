@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using ImageMagick;
 using Nexo.Application.Visits;
@@ -84,9 +85,16 @@ internal static class FieldVisitPdf
             image.Resize(360, 180);
             image.BackgroundColor = MagickColors.White;
             image.Alpha(AlphaAction.Remove);
-            var jpg = image.ToByteArray(MagickFormat.Jpeg);
+            // El codificador JPEG puede convertir una firma monocroma a un canal.
+            // Escribir RGB explícito mantiene tres muestras por píxel según el diccionario PDF.
+            image.ColorSpace = ColorSpace.sRGB;
+            using var pixels = image.GetPixels();
+            var rgb = pixels.ToByteArray(PixelMapping.RGB) ?? throw new InvalidDataException("Imagen sin píxeles.");
+            using var compressed = new MemoryStream();
+            using (var deflate = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+                deflate.Write(rgb);
             var name = "Im" + objects.Count;
-            var reference = Add(Stream($" /Type /XObject /Subtype /Image /Width {image.Width} /Height {image.Height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode", jpg));
+            var reference = Add(Stream($" /Type /XObject /Subtype /Image /Width {image.Width} /Height {image.Height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode", compressed.ToArray()));
             var height = (int)image.Height;
             if (y - height < 82) Page();
             images.Add($"/{name} {reference} 0 R");
