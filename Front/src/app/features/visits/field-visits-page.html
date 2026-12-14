@@ -5,12 +5,12 @@
     <div class="field-actions">
       @if (admin()) {
         <button class="btn btn-secondary" [disabled]="!options.hasValue()" (click)="editRules(ruleSheet)">Verificaciones</button>
-        <button class="btn btn-secondary" [cdkMenuTriggerFor]="scopeMenu">{{ team() ? 'Todas' : 'Solo mis visitas' }} <svg [lucideIcon]="icons.chevronDown"></svg></button>
+        <button class="btn btn-secondary scope-filter" [cdkMenuTriggerFor]="scopeMenu"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg>{{ team() ? 'Todas' : 'Solo mis visitas' }} <svg [lucideIcon]="icons.chevronDown"></svg></button>
         <ng-template #scopeMenu><div class="visit-menu" cdkMenu>
           <button cdkMenuItem (cdkMenuItemTriggered)="scope(false)">Solo mis visitas</button>
           <button cdkMenuItem (cdkMenuItemTriggered)="scope(true)">Todas</button>
         </div></ng-template>
-      } @else { <span>Solo mis visitas</span> }
+      } @else { <span class="scope-filter"><svg [lucideIcon]="icons.user"></svg> Solo mis visitas</span> }
       @if (canSchedule()) { <a class="btn field-soft" routerLink="/app/visitas/agenda" [queryParams]="{ nueva: true, fecha: selectedDay() }">Agendar visita</a> }
     </div>
   </header>
@@ -35,7 +35,7 @@
     <span data-tone="green"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg><b>{{ completed() }}</b> {{ completed() === 1 ? 'completada' : 'completadas' }}</span>
     @if (next(); as upcoming) { <span data-tone="blue"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>Próxima a las <b>{{ upcoming.hora.slice(0,5) }}</b> · {{ upcoming.cliente }}</span> }
   </div>
-  @if (notice()) {
+  @if (notice() && !departure()) {
     <div class="field-notice" role="status">{{ notice() }} @if (whatsapp(); as link) {
       <a [href]="link" target="_blank" rel="noopener">Enviar aviso por WhatsApp</a>
     }</div>
@@ -55,7 +55,7 @@
                 <header [attr.data-tone]="types[v.tipo].tone">
                   <span class="field-icon"><svg [lucideIcon]="types[v.tipo].icon" aria-hidden="true"></svg></span>
                   <strong>{{ types[v.tipo].label }}</strong>
-                  @if (v.orden && v.ordenId) { · <a [routerLink]="['/app/servicio/ordenes',v.ordenId]">{{ v.orden }}</a> }
+                  @if (v.orden && v.ordenId) { · <a [routerLink]="['/app/servicio/ordenes',v.ordenId]">{{ v.orden }}</a> } @else { <small>· {{ v.codigo }}</small> }
                   @if (next()?.id === v.id && selectedDay() === today) { <span class="field-pill field-priority" data-tone="blue">Próxima</span> }
                   <span class="field-pill field-state" [attr.data-tone]="states[v.estado].tone">{{ states[v.estado].label }}</span>
                   @if (v.estado !== 'Done' && v.estado !== 'Cancelled') {
@@ -77,6 +77,12 @@
               } @else {
                 <div class="field-card-body">
                   <h2>{{ v.cliente }}</h2>
+                  @if (v.estado === 'Traveling' && departure() === v.id) {
+                    <div class="field-notice departure" role="status">
+                      <svg [lucideIcon]="icons.truck" aria-hidden="true"></svg> Salida registrada
+                      @if (whatsapp(); as link) { <a class="btn btn-sm btn-secondary" [href]="link" target="_blank" rel="noopener">Enviar aviso por WhatsApp</a> }
+                    </div>
+                  }
                   @if (editing() === v.id) { <nx-visit-picker (marked)="locate(v, $event)" /> }
                   @if (team()) { <small>Técnico · {{ v.tecnico }}</small> }
                   <p><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg><a [href]="maps(v)" target="_blank" rel="noopener">{{ v.direccion }}</a> @if (v.referencia) { · {{ v.referencia }} }</p>
@@ -190,12 +196,24 @@
 </ng-template>
 <ng-template #finishSheet>
   @if (chosen(); as visit) {
-    <form class="field-dialog" (ngSubmit)="finish(signatureField)">
-      <header data-tone="green"><h2>Finalizar visita · {{ visit.cliente }}</h2></header>
-      <div class="field-dialog-body">
-        <label>Trabajo realizado<textarea class="input" name="trabajo" [(ngModel)]="report.work" maxlength="1000" placeholder="Describe qué hiciste y cómo quedó el equipo" required></textarea></label>
+    <form class="field-dialog finish-wizard" (ngSubmit)="advance(used, signatureField)">
+      <header data-tone="green">
+        <div><h2>Finalizar visita</h2><small>{{ visit.codigo }} · {{ visit.cliente }} · {{ types[visit.tipo].label }}</small></div>
+        <button type="button" class="btn btn-ghost" aria-label="Cerrar" (click)="discard()"><svg [lucideIcon]="icons.close"></svg></button>
+      </header>
+      <div class="wizard-steps">
+        <div role="progressbar" aria-label="Progreso de la visita" [attr.aria-valuenow]="step()+1" aria-valuemin="1" aria-valuemax="4">
+          @for (label of steps; track label; let i = $index) { <span [class.active]="i <= step()"></span> }
+        </div>
+        <small>Paso {{ step()+1 }} de 4</small>
+        <h3 aria-live="polite">{{ steps[step()] }}</h3>
+      </div>
+      <div class="field-dialog-body" [hidden]="step() !== 0">
+        <label><span class="sr-only">Trabajo realizado</span><textarea class="input" name="trabajo" [(ngModel)]="report.work" maxlength="1000" placeholder="Describe qué hiciste y cómo quedó el equipo" required></textarea></label>
+      </div>
+      <div class="field-dialog-body" [hidden]="step() !== 1">
         @if (checklist(); as rules) {
-          @if (rules.checks.length) { <fieldset><legend>Verificaciones</legend>
+          @if (rules.checks.length) { <fieldset><legend class="sr-only">Verificaciones</legend>
             @for (check of rules.checks; track check; let n = $index) { <label class="field-check"><input type="checkbox" [name]="'check-' + n" [(ngModel)]="report.checks[check]" />{{ check }}</label> }
           </fieldset> }
           @if (rules.speed) { <label>Velocidad medida (Mbps)<input class="input" name="velocidad" [(ngModel)]="report.speed" maxlength="80" /></label> }
@@ -211,7 +229,11 @@
           </div>
         }
         <!-- Inventario: lo usado en la visita se descuenta del kit del técnico. -->
-        <nx-materiales-usados kind="visita" [id]="visit.id" [embedded]="true" />
+      </div>
+      <div class="field-dialog-body" [hidden]="step() !== 2">
+        <nx-materiales-usados #used kind="visita" [id]="visit.id" [embedded]="true" />
+      </div>
+      <div class="field-dialog-body" [hidden]="step() !== 3">
         @if (visit.saldo > 0 || delivery.enabled) {
           <label>Monto cobrado (USD)<input class="input" name="cobrado" inputmode="decimal" [(ngModel)]="report.paid" [disabled]="report.payment === 'pending'" /></label>
           <label>Forma de pago<select class="input" name="formaPago" [(ngModel)]="report.payment">
@@ -237,11 +259,17 @@
             (pointermove)="sign($event, signatureField)" (pointerup)="endSignature()" (pointercancel)="endSignature()"></canvas>
           <button class="btn btn-secondary" type="button" (click)="eraseSignature(signatureField)">Borrar firma</button>
         </div>
+      </div>
+      <footer>
         @if (dialogError()) { <p class="alert alert-err" role="alert">{{ dialogError() }}</p> }
         @if (busy()) { <progress aria-label="Progreso de subida del informe" [value]="progress()" max="100"></progress> }
-        <div class="field-card-links"><button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="close()">Cancelar</button>
-          <button type="submit" class="btn field-main" data-tone="green" [disabled]="busy() || processing()">{{ busy() ? 'Enviando…' : 'Finalizar y enviar informe' }}</button></div>
-      </div>
+        <div>
+          @if (step()) { <button class="btn btn-secondary" type="button" (click)="previous()" [disabled]="busy()">Atrás</button> }
+          <button class="btn field-main" type="submit" data-tone="green" [disabled]="busy() || processing()">
+            {{ busy() ? 'Guardando…' : step() === 3 ? 'Finalizar visita' : 'Siguiente' }}
+          </button>
+        </div>
+      </footer>
     </form>
   }
 </ng-template>

@@ -5,7 +5,8 @@
     <button type="button" class="btn btn-sm btn-secondary" (click)="data.reload()">Reintentar</button>
   </nx-load-error>
 } @else if (view(); as v) {
-  <section class="mat" [class.card]="!embedded()" aria-labelledby="mat-title">
+  <section class="mat" [class.card]="!embedded()" [class.inline-materials]="embedded()" aria-label="Materiales usados">
+    @if (!embedded()) {
     <header class="mat-head">
       <div>
         <h3 id="mat-title">Materiales usados</h3>
@@ -20,6 +21,7 @@
         </select>
       </div>
     </header>
+    }
 
     @if (v.confirmado) {
       <div class="strip" data-tone="green" role="status"><svg [lucideIcon]="i.ok" aria-hidden="true"></svg>
@@ -113,7 +115,7 @@
         </table>
       </div>
     } @else {
-      <p class="muted-sm mat-empty">Aún no hay materiales. Busca un repuesto o insumo, o elige el tipo de servicio para cargar su receta.</p>
+      <p class="muted-sm mat-empty">Aún no hay materiales. Busca un repuesto o insumo{{ embedded() ? ' o continúa si no utilizaste materiales.' : ', o elige el tipo de servicio para cargar su receta.' }}</p>
     }
 
     @let s = summary();

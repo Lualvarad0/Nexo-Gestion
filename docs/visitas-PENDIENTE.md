@@ -98,3 +98,7 @@ Publicado en nexo-msg-qa (8081) con docker-compose.qa.yml, up -d --build --no-de
 - Capturas 1366×768 en Front/.angular/visita-{camino,sitio,firma,finalizada}.png.
 
 **Retomar Parte 3** en VisitDeparture.cs, FieldVisits.Move/Finish, FieldVisitPdf y public-quote.ts. Integrar avisos configurables de reprogramación y finalización, recordatorio previo, PDF firmado temporal o correo y enlace desde seguimiento. Probar el recorrido final y comparar con maqueta en 1920×1000, 1366×768 y 390×844.
+
+## Revisión Parte 2
+- [x] Asistente Trabajo → Verificaciones y fotos → Materiales → Cobro y firma. 390×844 a pantalla completa, bloqueo al omitir trabajo o verificaciones, confirmación de descarte y conservación al retroceder comprobados con Playwright. Selector de tipo y cabecera duplicada retirados en materiales integrados.
+- [x] Etiquetas con tilde para códigos de tipos, revisión del front y semillas sin alterar identificadores ni archivos. Filtro CDK con borde, icono y chevron, número de visita u orden enlazada, salida y enlace manual dentro de la tarjeta. V-322 en QA.

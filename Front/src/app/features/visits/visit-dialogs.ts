@@ -1,4 +1,5 @@
-﻿import { DatePipe } from '@angular/common';
+﻿import { visitLabel } from './visit-label';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -228,7 +229,7 @@ type Mode = 'view' | 'reschedule' | 'cancel';
                   <dt>Estado</dt><dd><nx-status [look]="statuses[v.status]" /></dd>
                   <dt>Dirección</dt><dd>{{ v.address }}, {{ v.city }}{{ v.province ? ', ' + v.province : '' }}</dd>
                   <dt>Contacto</dt><dd>{{ v.contactName ?? '—' }}{{ v.customerPhone ? ' · ' + v.customerPhone : '' }}</dd>
-                  @if (v.visitType) { <dt>Tipo de visita</dt><dd>{{ v.visitType }}</dd> }
+                  @if (v.visitType) { <dt>Tipo de visita</dt><dd>{{ visitLabel(v.visitType) }}</dd> }
                   <dt>Motivo</dt><dd>{{ v.reason }}</dd>
                   @if (v.startedAt) {
                     <dt>Iniciada</dt><dd>{{ v.startedAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
@@ -297,6 +298,7 @@ type Mode = 'view' | 'reschedule' | 'cancel';
   `,
 })
 export class VisitDetailDialog {
+  protected readonly visitLabel = visitLabel;
   protected readonly api = inject(VisitsApi);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;

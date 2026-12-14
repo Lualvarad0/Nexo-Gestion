@@ -43,7 +43,7 @@ function shift(value: string, days: number): string {
   imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, VisitMap, VisitPicker, CurrencyPipe, DatePipe, FormsModule, LucideDynamicIcon, RouterLink, MaterialsUsed],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './field-visits-page.html',
-  styleUrl: './field-visits-page.css',
+  styleUrls: ['./field-visits-page.css', './visit-wizard.css'],
 })
 export class FieldVisitsPage {
   private readonly confirm = inject(ConfirmDialogService);
@@ -114,6 +114,7 @@ export class FieldVisitsPage {
   protected readonly next = computed(() => this.visits().find(v => v.estado === 'Pending' || v.estado === 'Rescheduled'));
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly departure = signal<string | null>(null);
   protected readonly notice = signal('');
   protected readonly whatsapp = signal<string | null>(null);
   protected readonly chosen = signal<FieldVisit | null>(null);
@@ -235,6 +236,7 @@ export class FieldVisitsPage {
       const changed = await firstValueFrom(this.api.move(v, action, action === 'reprogramar' || action === 'cancelar'
         ? { fecha: data.date, hora: data.time, motivo: data.reason, avisarCliente: data.notify } : {}));
       this.optimistic.set(changed.visita);
+      this.departure.set(action === 'salir' ? v.id : null);
       this.done(action === 'salir' ? 'Salida registrada' : action === 'llegar' ? 'Llegada registrada' :
         action === 'cancelar' ? 'Visita cancelada' : 'Visita reprogramada', changed.whatsapp);
     } catch (err) {
@@ -247,6 +249,41 @@ export class FieldVisitsPage {
     this.reschedule = { date: v.fecha, time: v.hora.slice(0, 5), reason: '', notify: true, cancel };
     this.open(v, template, cancel ? 'Cancelar visita' : 'Reprogramar visita');
   }
+  protected readonly step = signal(0);
+  protected readonly steps = ['Trabajo realizado', 'Verificaciones y fotos', 'Materiales usados', 'Cobro y firma'];
+  private baseline = '';
+  private confirming = false;
+  private draftState() { return JSON.stringify([this.report, this.delivery]); }
+  protected previous() {
+    this.dialogError.set('');
+    this.step.update(i => Math.max(0, i - 1));
+  }
+  protected advance(materials: MaterialsUsed, canvas: HTMLCanvasElement) {
+    const step = this.step();
+    this.dialogError.set('');
+    if (step === 0 && !this.report.work.trim()) return this.dialogError.set('Describe el trabajo realizado.');
+    if (step === 1) {
+      const rules = this.checklist();
+      if (!rules) return this.dialogError.set('No se pudieron cargar las verificaciones.');
+      if (rules.checks.some(text => !this.report.checks[text])) return this.dialogError.set('Completa las verificaciones de la visita.');
+      if (rules.speed && !((decimalAmount(this.report.speed.trim()) ?? 0) > 0)) return this.dialogError.set('Indica la velocidad medida en Mbps.');
+      if (this.processing()) return this.dialogError.set('Espera a que se procesen las fotos.');
+    }
+    if (step === 2 && materials.pending()) return this.dialogError.set('Confirma los materiales utilizados o deja la lista vacía antes de continuar.');
+    if (step === 3) { void this.finish(canvas); return; }
+    this.step.set(step + 1);
+  }
+  protected async discard() {
+    if (this.busy() || this.processing() || this.confirming) return;
+    const changed = this.baseline !== this.draftState() || this.photos().length || this.signed() || this.materials()?.dirty();
+    this.confirming = true;
+    try {
+      if (!changed || await this.confirm.confirm({ title: '¿Cerrar sin guardar?', tone: 'warning',
+        message: 'Perderás los cambios del informe. Los materiales ya confirmados se conservarán.', confirmText: 'Descartar cambios',
+        cancelText: 'Seguir editando' }) === 'confirm') this.close();
+    } finally { this.confirming = false; }
+  }
+  private readonly materials = viewChild(MaterialsUsed);
   protected openFinish(v: FieldVisit, template: TemplateRef<unknown>): void {
     this.clearPhotos();
     this.signed.set(false);
@@ -254,7 +291,11 @@ export class FieldVisitsPage {
     this.delivery = { enabled: false, id: '', checked: {} };
     this.report = { work: '', speed: '', paid: v.saldo > 0 ? v.saldo.toFixed(2) : '', payment: '', name: v.contacto ?? '',
       absent: false, absence: '', checks: Object.create(null) };
-    this.open(v, template, 'Finalizar visita · ' + v.cliente);
+    this.step.set(0);
+    this.baseline = this.draftState();
+    this.open(v, template, 'Finalizar visita · ' + v.cliente, true);
+    this.modal?.backdropClick.subscribe(() => void this.discard());
+    this.modal?.keydownEvents.subscribe(e => { if (e.key === 'Escape') void this.discard(); });
   }
   protected async readReport(v: FieldVisit): Promise<void> {
     this.remember(v);
@@ -272,11 +313,11 @@ export class FieldVisitsPage {
     this.sidebar.remember({ route: '/app/visitas?fecha=' + v.fecha + '&visita=' + v.id, label: v.codigo + ' · ' + v.cliente });
   }
 
-  private open(v: FieldVisit, template: TemplateRef<unknown>, title: string): void {
+  private open(v: FieldVisit, template: TemplateRef<unknown>, title: string, wizard = false): void {
     this.remember(v);
     this.chosen.set(v);
     this.dialogError.set('');
-    this.modal = this.dialogs.open(template, { ariaLabel: title, restoreFocus: true,
+    this.modal = this.dialogs.open(template, { ariaLabel: title, restoreFocus: true, disableClose: wizard, maxWidth: wizard ? '100vw' : undefined,
       positionStrategy: window.matchMedia('(max-width: 767px)').matches ? this.overlay.position().global().centerHorizontally().bottom() : undefined });
   }
   protected close(): void { if (!this.busy()) { this.modal?.close(); this.clearPhotos(); } }
@@ -370,6 +411,7 @@ export class FieldVisitsPage {
 
   private done(message: string, url: string | null): void {
     this.notice.set(message);
+    if (message !== 'Salida registrada') this.departure.set(null);
     this.whatsapp.set(url);
     this.modal?.close();
     this.optimistic.set(null);

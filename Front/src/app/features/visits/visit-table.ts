@@ -1,3 +1,4 @@
+import { visitLabel } from './visit-label';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -28,7 +29,7 @@ import { VisitsApi } from '../../api/visits';
                 <td data-label="Fecha" class="whitespace-nowrap">{{ v.date | date: 'dd/MM/yyyy' : 'UTC' }} {{ v.time.slice(0, 5) }}</td>
                 <td data-label="Cliente">{{ v.customer }}</td>
                 <td data-label="Dirección">{{ v.address }}<span class="sub">{{ v.city }}{{ v.province ? ', ' + v.province : '' }}</span></td>
-                <td data-label="Motivo"><div>@if (v.visitType) { <b class="block">{{ v.visitType }}</b> }{{ v.reason }}</div></td>
+                <td data-label="Motivo"><div>@if (v.visitType) { <b class="block">{{ visitLabel(v.visitType) }}</b> }{{ v.reason }}</div></td>
                 <td data-label="Responsable">{{ v.assigned }}</td>
                 <td data-label="Estado"><nx-status [look]="statuses[v.status]" /></td>
                 <td data-label="Próxima acción">{{ v.nextAction ?? '—' }}</td>
@@ -43,6 +44,7 @@ import { VisitsApi } from '../../api/visits';
   `,
 })
 export class VisitTable {
+  protected readonly visitLabel = visitLabel;
   protected readonly icons = ICONS;
   protected readonly statuses = VISIT_STATUS;
   readonly items = input.required<Visit[]>();

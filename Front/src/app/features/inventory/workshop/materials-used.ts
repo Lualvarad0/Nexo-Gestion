@@ -55,7 +55,9 @@ export class MaterialsUsed {
   protected readonly view = computed(() => (this.data.hasValue() ? this.data.value() : null));
   protected readonly lines = signal<Draft[]>([]);
   protected readonly serviceType = signal<string | null>(null);
-  protected readonly dirty = signal(false);
+  readonly dirty = signal(false);
+  readonly pending = computed(() => this.busy() || this.data.isLoading() || !this.view() ||
+    this.dirty() || (this.lines().length > 0 && !this.view()?.confirmado));
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly query = signal('');
