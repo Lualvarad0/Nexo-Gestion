@@ -107,6 +107,7 @@ builder.Services.AddOpenTelemetry()
 
 builder.Services.AddScoped<MessagingAlert>();
 builder.Services.AddScoped<VisitMessenger>();
+builder.Services.AddScoped<VisitReminderJob>();
 builder.Services.AddHostedService<OrderNoticeWorker>();
 builder.Services.AddHttpClient<Evolution>(c =>
 {
@@ -213,6 +214,9 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
 {
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Application.Support.CloseResolvedTicketsJob>(
         Nexo.Application.Support.CloseResolvedTicketsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<VisitReminderJob>(
+        "visits.reminders", job => job.RunAsync(CancellationToken.None), "0 9-18 * * *",
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ExpireInvitationsJob>(
         ExpireInvitationsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),

@@ -105,3 +105,5 @@ Publicado en nexo-msg-qa (8081) con docker-compose.qa.yml, up -d --build --no-de
 
 ### Parte 3 · Avisos
 - [x] Reprogramación y finalización con preferencias de empresa en Verificaciones y avisos. Reprogramar permite desmarcar el aviso. Plantillas editables, WhatsApp por Evolution y respaldo manual desde la visita, correo si no hay teléfono. El enlace a seguimiento contiene la firma en el fragmento, se valida en servidor y caduca a los siete días. El mismo informe incluye materiales confirmados sin costos internos.
+
+- [x] Recordatorio para el día anterior por empresa o por visita cuando se eligió al agendar el servicio. Hangfire revisa de 09:00 a 18:00 cada hora (Guayaquil), solo pendientes o reprogramadas de empresas activas. WhatsApp conectado, correo como alternativa o alerta al administrador si falta canal. Se registra el evento para la fecha de la cita y se evita la ejecución concurrente. Prueba en PostgreSQL temporal con dos ejecuciones y un solo mensaje capturado.

@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Nexo.Api.Modules;
+using Nexo.Application.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -12,6 +16,41 @@ namespace Nexo.Api.IntegrationTests;
 public sealed class FieldVisitsTests(NexoApiFactory factory)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    private sealed class ReminderMail : IEmailSender
+    {
+        public List<EmailMessage> Inbox { get; } = [];
+        public Task SendAsync(EmailMessage message, CancellationToken ct)
+        {
+            Inbox.Add(message);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task Reminder_is_sent_only_once_for_tomorrow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (tech, auth) = await factory.LoginAsync("mvelez@tecnosur.ec");
+        var customers = (await tech.GetFromJsonAsync<IntakeCustomer[]>("/api/servicio/recepcion/clientes", Json, ct))!;
+        var today = (await tech.GetFromJsonAsync<FieldVisitSettings>("/api/visitas/configuracion", Json, ct))!.Hoy;
+        var body = new OnSiteRequest(customers[0].Id, "Punto de prueba", "Instalación de red",
+            today.AddDays(1), new TimeOnly(16, 30), 30, auth.Session.User.Id,
+            "Configurar el equipo de red", 25, "Prueba", "0991234567", Recordatorio: true);
+        var created = await tech.PostAsJsonAsync("/api/servicio/en-sitio", body, Json, ct);
+        created.EnsureSuccessStatusCode();
+        var id = (await created.Content.ReadFromJsonAsync<OnSiteCreated>(Json, ct))!.VisitaId;
+        var visit = (await tech.GetFromJsonAsync<FieldVisitDto>("/api/visitas/" + id, Json, ct))!;
+        var fake = new ReminderMail();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.AddSingleton<IEmailSender>(fake)));
+        using var scope = host.Services.CreateScope();
+        var job = scope.ServiceProvider.GetRequiredService<VisitReminderJob>();
+        await job.RunAsync(ct);
+        await job.RunAsync(ct);
+        var email = Assert.Single(fake.Inbox, m => m.Subject.Contains(visit.Codigo) && m.ActionUrl != null);
+        Assert.Contains("/seguimiento/visita#", email.ActionUrl);
+    }
 
     [Fact]
     public async Task Only_administration_configures_checks_and_duplicate_entries_are_rejected()

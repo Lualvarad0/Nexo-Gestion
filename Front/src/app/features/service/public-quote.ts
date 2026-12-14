@@ -45,8 +45,8 @@ interface CustomerQuote { cancelled?: boolean; company: string; code: string; st
           <button class="btn btn-primary" [disabled]="busy()" (click)="request(true)">Aprobar</button>
           <button class="btn btn-secondary" [disabled]="busy()" (click)="request(false)">Rechazar</button>
         } @else { <p role="status">{{ q.state }}</p> }
-        } @else { <p>El taller aún no ha enviado el presupuesto.</p> }
-      } @else if (busy()) { <p>Cargando presupuesto…</p> }
+        } @else if (number !== 'visita') { <p>El taller aún no ha enviado el presupuesto.</p> }
+      } @else if (busy()) { <p>{{ number === 'visita' ? 'Cargando visita…' : 'Cargando presupuesto…' }}</p> }
       @if (error()) { <p role="alert">{{ error() }}</p> }
     </main>
   `,
@@ -89,7 +89,7 @@ export class PublicQuote {
       this.http.post<CustomerQuote>(path, { approved }, { headers });
     response.subscribe({
       next: value => { this.data.set(value); this.busy.set(false); },
-      error: () => { this.busy.set(false); this.error.set('El enlace ya no está disponible o el presupuesto cambió.'); },
+      error: () => { this.busy.set(false); this.error.set(this.number === 'visita' ? 'El enlace de seguimiento no está disponible o ha caducado.' : 'El enlace ya no está disponible o el presupuesto cambió.'); },
     });
   }
 }

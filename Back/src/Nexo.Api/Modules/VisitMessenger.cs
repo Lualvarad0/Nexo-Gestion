@@ -29,7 +29,7 @@ internal sealed class VisitMessenger(ISystemDbContext db, Evolution evo, IEmailS
         }
     }
 
-    internal async Task<(string? Manual, string? Status)> Send(Guid id, string kind, CancellationToken ct)
+    internal async Task<(string? Manual, string? Status)> Send(Guid id, string kind, CancellationToken ct, DateOnly? expectedDate = null)
     {
         var row = await (from entry in db.Visits.AsNoTracking()
                          join c in db.Companies on entry.CompanyId equals c.Id
@@ -46,7 +46,7 @@ internal sealed class VisitMessenger(ISystemDbContext db, Evolution evo, IEmailS
             "EnCamino" => v.Status == VisitStatus.Traveling,
             "VisitaReprogramada" => v.Status == VisitStatus.Rescheduled && prefs.NotifyVisitReschedule,
             "VisitaFinalizada" => v.Status == VisitStatus.Done && prefs.NotifyVisitReport,
-            "RecordatorioVisita" => (v.OnSiteReminder || prefs.NotifyVisitReminder) && v.Status is VisitStatus.Pending or VisitStatus.Rescheduled,
+            "RecordatorioVisita" => v.Date == expectedDate && (v.OnSiteReminder || prefs.NotifyVisitReminder) && v.Status is VisitStatus.Pending or VisitStatus.Rescheduled,
             _ => false
         };
         if (!enabled) return (null, null);
