@@ -6,6 +6,16 @@
   <nx-load-error message="No pudimos cargar la orden."><button class="btn btn-sm btn-secondary" (click)="order.reload()">Reintentar</button></nx-load-error>
 } @else if (order.value(); as o) {
   @let w = work();
+  @if (callDialog()) {
+    <nx-modal title="¿Cómo te fue con la llamada?" (closed)="callDialog.set(false)">
+      <div class="flex flex-wrap gap-2">
+        @for (result of ['Contestó','No contestó','Aprobó','Rechazó']; track result) {
+          <button class="btn btn-secondary" [disabled]="busy()" (click)="registerCall(result)">{{ result }}</button>
+        }
+      </div>
+      <p class="muted mt-3">Se registra en Actividad. Para cambiar la etapa, usa las acciones de la orden.</p>
+    </nx-modal>
+  }
   <header class="oh" [attr.data-step]="stepIndex()">
     <div class="ti0">
       <div class="r1">
@@ -74,7 +84,7 @@
   @if (llamar() === 'true') {
     <div class="card mb-4 px-5 py-4">
       @if (callNumber()) {
-        <a class="btn btn-secondary" [href]="'tel:' + callNumber()">
+        <a class="btn btn-secondary" (click)="calling()" [href]="'tel:' + callNumber()">
           <svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar a {{ o.customer.name }} · {{ o.customer.phone }}
         </a>
       } @else {
@@ -150,7 +160,7 @@
                   <button class="btn btn-secondary danger-action" [attr.title]="(busy() || !canEdit() || !o.versions.length) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : 'Envía el presupuesto') : null" [disabled]="busy() || !canEdit() || !o.versions.length" (click)="rejecting.set(true)">{{ o.quoteState === 'Rechazado' ? 'Preparar devolución' : 'Rechazó' }}</button>
                 }
                 <button class="btn btn-secondary" [attr.title]="(!o.quoteToken || !canEdit() || !o.totals.total) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : !o.totals.total ? 'Agrega al menos una línea con importe positivo' : stage() === 'Diagnosing' ? 'Completa el diagnóstico' : 'Envía el presupuesto') : null" [disabled]="!o.quoteToken || !canEdit() || !o.totals.total" (click)="approvalReminder.set(true)">Recordar</button>
-                @if (callNumber()) { <a class="btn btn-secondary" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a> }
+                @if (callNumber()) { <a class="btn btn-secondary" (click)="calling()" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a> }
               </div>
               @if (rejecting()) {
                 <nx-modal title="Devolver sin reparar" (closed)="rejecting.set(false)">
@@ -313,7 +323,7 @@
                   @if (event.manual && callNumber()) {
                     <a class="btn btn-secondary btn-sm ml-2" [href]="manualLink(event.manual)" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
                   }
-                  @if (event.unseen) { <p class="text-amber-700">No ha visto el aviso @if (callNumber()) { · <a class="underline" [href]="'tel:'+callNumber()">Llamar</a> }</p> }
+                  @if (event.unseen) { <p class="text-amber-700">No ha visto el aviso @if (callNumber()) { · <a class="underline" (click)="calling()" [href]="'tel:'+callNumber()">Llamar</a> }</p> }
                 }
                 @if (event.kind === 'Nota') { <small> · {{ event.visible ? 'Visible al cliente' : 'Interna' }}</small> }
                 <div class="whitespace-pre-wrap">{{ event.text }}</div>
@@ -404,7 +414,7 @@
           }
         }
         @if (callNumber()) {
-          <div class="client-links"><a class="btn btn-secondary" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone"></svg>Llamar</a>
+          <div class="client-links"><a class="btn btn-secondary" (click)="calling()" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone"></svg>Llamar</a>
             <a class="btn btn-secondary" [href]="contact(o)" target="_blank" rel="noopener noreferrer"><svg [lucideIcon]="chat"></svg>WhatsApp</a></div>
         }
         @if (o.customer.email) { <a class="doc-row" [href]="'mailto:'+o.customer.email">Correo · {{ o.customer.email }}</a> }

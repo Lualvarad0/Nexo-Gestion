@@ -1,3 +1,4 @@
+import { HostListener } from '@angular/core';
 import { orderMoney, readAmount } from './order-format';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
@@ -124,9 +125,26 @@ export class OrderDetailPage {
   readonly recordar = input<string>();
   readonly presupuesto = input<string>();
   readonly llamar = input<string>();
+  protected readonly callDialog = signal(false);
+  private pendingCall = '';
+  protected calling() {
+    if (this.canEdit() || this.canDeliver()) this.pendingCall = this.id();
+  }
+  @HostListener('window:focus')
+  @HostListener('document:visibilitychange')
+  protected returned() {
+    if (!document.hidden && this.pendingCall) {
+      this.callDialog.set(this.pendingCall === this.id());
+      this.pendingCall = '';
+    }
+  }
+  protected async registerCall(result: string) {
+    if (await this.act(() => this.api.callOutcome(this.id(),result), 'Llamada registrada.')) this.callDialog.set(false);
+  }
   protected readonly callNumber = computed(() => {
     const phone = this.order.hasValue() ? this.order.value().customer.phone : null;
-    return phone?.replace(/[^+\d]/g, '') || '';
+    const digits = phone?.replace(/\D/g, '').replace(/^00/, '').replace(/^0/, '593') ?? '';
+    return /^[1-9]\d{7,14}$/.test(digits) ? '+' + digits : '';
   });
   protected readonly approvalReminder = linkedSignal(() => this.presupuesto() === 'true' && this.auth.can('Service', 'Edit'));
   protected readonly reminderOpen = linkedSignal(() => this.recordar() === 'true' && this.auth.can('Service', 'Edit'));

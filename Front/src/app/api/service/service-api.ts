@@ -48,6 +48,10 @@ export class ServiceApi {
     return this.api.post<void>(`/service/orders/${id}/advance`, { status, ...data });
   }
 
+  callOutcome(id: string, text: string) {
+    return this.api.post<void>(`/service/orders/${id}/calls`, { text });
+  }
+
   addNote(id: string, text: string, visibility: 'Interna' | 'VisibleAlCliente') {
     return this.api.post<void>(`/service/orders/${id}/notes`, { text, visibility });
   }

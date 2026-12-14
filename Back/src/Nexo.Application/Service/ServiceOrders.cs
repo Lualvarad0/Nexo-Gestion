@@ -76,7 +76,7 @@ public sealed record AdvanceServiceOrderCommand(ServiceOrderStatus Status, bool 
 
 public enum NoteVisibility { Interna, VisibleAlCliente }
 
-public sealed record AddServiceNoteCommand(string Text, NoteVisibility Visibility = NoteVisibility.Interna)
+public sealed record AddServiceNoteCommand(string Text, NoteVisibility Visibility = NoteVisibility.Interna, bool Call = false)
 {
     public Guid OrderId { get; init; }
 }
@@ -528,6 +528,17 @@ internal sealed class AddServiceNoteHandler(IAppDbContext db, ICurrentUser user,
     {
         var order = await ServiceShared.LoadAsync(db, c.OrderId, ct);
         if (order.IsFailure) return order.Error!;
+        if (c.Call)
+        {
+            if (user.IsSupportSession || !user.HasPermission(Module.Service, PermissionAction.Edit) &&
+                !user.HasPermission(Module.Service, PermissionAction.Deliver))
+                return Error.Forbidden("call.denied", "No puedes registrar llamadas.");
+            if (c.Text is not ("Contestó" or "No contestó" or "Aprobó" or "Rechazó"))
+                return Error.Validation("call.outcome", "Elige el resultado de la llamada.");
+            order.Value.RecordContact(c.Text, "Llamada", clock.GetUtcNow(), user.UserId!.Value);
+            await db.SaveChangesAsync(ct);
+            return new Done();
+        }
         return await ServiceShared.SaveAsync(db, order.Value.AddNote(c.Text, user.UserId!.Value, clock.GetUtcNow(), c.Visibility == NoteVisibility.VisibleAlCliente), ct);
     }
 }

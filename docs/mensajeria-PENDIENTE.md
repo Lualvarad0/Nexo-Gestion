@@ -7,7 +7,7 @@
 - [x] M6 Seguimiento público
 - [x] M7 Webhook y estados
 - [x] M8 Respaldo y alerta administrativa
-- [ ] M9 Resultado de llamadas
+- [x] M9 Resultado de llamadas
 - [ ] M10 Pruebas, instancia conectada y capturas
 
 ## M1 · receptor de la entrega
@@ -41,3 +41,7 @@ EF aplicó 20261212121335_MessageReceipts. Clave de webhook por instancia deriva
 ## M8 · respaldo manual y alertas al administrador
 
 Cuando falta conexión se ofrece wa.me con el texto preparado y se usa correo si está disponible. En fallo de envío se ofrece el enlace sin marcarlo como enviado. El navegador no abre una ventana automáticamente. El usuario confirma el envío dentro de WhatsApp. La desconexión y los errores notifican por correo al propietario y a administradores activos.
+
+## M9 · registrar el resultado de las llamadas
+
+Se normaliza el número de Ecuador a E.164. Al volver se ofrece Contestó, No contestó, Aprobó y Rechazó. El resultado queda como Llamada en Actividad sin alterar la etapa. Playwright comprobó el enlace de ST-1043, simuló el retorno sin llamar y verificó Contestó en la API real.

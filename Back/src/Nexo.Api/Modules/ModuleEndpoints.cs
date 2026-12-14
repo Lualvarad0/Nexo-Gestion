@@ -81,6 +81,9 @@ public static class ServiceEndpoints
         g.MapPost("/orders/{id:guid}/advance", (Guid id, AdvanceServiceOrderCommand body, IHandler<AdvanceServiceOrderCommand, Done> h,
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
             .RequirePermission(m, PermissionAction.Edit);
+        g.MapPost("/orders/{id:guid}/calls", (Guid id, AddServiceNoteCommand body, IHandler<AddServiceNoteCommand, Done> h,
+                CancellationToken ct) => h.Run(body with { OrderId = id, Call = true }, ct))
+            .RequirePermission(m, PermissionAction.View);
         g.MapPost("/orders/{id:guid}/notes", (Guid id, AddServiceNoteCommand body, IHandler<AddServiceNoteCommand, Done> h,
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
             .RequirePermission(m, PermissionAction.Edit);
