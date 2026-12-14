@@ -1,4 +1,5 @@
-﻿import { DatePipe } from '@angular/common';
+import { FieldVisitsApi } from '../../api/visits/field-visits-api';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -131,6 +132,7 @@ function startOfWeek(d: Date): Date {
               }
               @for (d of days(); track d.iso) {
                 <div class="flex flex-col gap-1 border-r border-b border-line p-1.5 [&:nth-child(7n)]:border-r-0"
+                  [attr.data-day]="d.iso" (dragover)="allowDrop($event, d.iso)" (drop)="dropVisit($event, d.iso)"
                   [class.min-h-28]="view() === 'month'" [class.min-h-96]="view() === 'week'" [class.bg-muted/40]="!d.inMonth"
                   [class.calendar-holiday]="holidays().has(d.iso)" [class.calendar-today]="d.iso === today"
                   [attr.aria-current]="d.iso === today ? 'date' : null">
@@ -147,9 +149,18 @@ function startOfWeek(d: Date): Date {
                   @for (i of byDay().get(d.iso) ?? []; track i.id; let n = $index) {
                     @if (view() === 'week' || n < 3) {
                       <button class="flex items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[12px] hover:bg-muted"
-                        [class.font-semibold]="i.blocks" (click)="open.set(i)" [title]="i.title">
+                        [draggable]="movable(i)" (dragstart)="dragVisit($event, i)" (dragend)="dragging = null"
+                        [class.font-semibold]="i.blocks" (click)="open.set(i)" [title]="i.title" [attr.data-code]="i.code">
                         <i class="inline-block size-2 flex-none rounded-full" [class]="itemDot(i)"></i>
-                        <span class="truncate" [class.line-through]="i.status === 'Cancelled'">{{ i.allDay ? '' : i.start.slice(0, 5) + ' ' }}{{ i.title }}</span>
+                        @if (i.kind === 'Visit' && view() === 'week') {
+                          <span class="flex min-w-0 flex-col whitespace-normal py-1" [class.line-through]="i.status === 'Cancelled'">
+                            <b>{{ i.start.slice(0, 5) }} · {{ i.code }}</b>
+                            <span class="truncate">{{ i.customer || i.title }}</span>
+                            @if (i.status === 'Rescheduled') { <span class="text-brand">Reprogramada</span> }
+                          </span>
+                        } @else {
+                          <span class="truncate" [class.line-through]="i.status === 'Cancelled'">{{ i.allDay ? '' : i.start.slice(0, 5) + ' ' }}{{ i.title }}</span>
+                        }
                       </button>
                     } @else if (n === 3) {
                       <button class="small muted px-1 text-left hover:underline" (click)="view.set('week'); anchor.set(parse(d.iso))">+{{ (byDay().get(d.iso)?.length ?? 0) - 3 }} más</button>
@@ -163,8 +174,20 @@ function startOfWeek(d: Date): Date {
       }
     }
 
+    @if (manualVisit(); as link) {
+      <a class="btn btn-secondary" [href]="link" target="_blank" rel="noopener">Enviar aviso por WhatsApp</a>
+    }
+    @if (moving(); as visit) {
+      <nx-modal title="Reprogramar visita" [subtitle]="visit.title" (closed)="!busy() && moving.set(null)">
+        <div class="field"><label for="move-date">Fecha</label><input id="move-date" class="input" type="date" [min]="today" [(ngModel)]="targetDay"></div>
+        <div class="field"><label for="move-time">Hora</label><input id="move-time" class="input" type="time" [(ngModel)]="targetTime"></div>
+        <div class="field"><label for="move-reason">Motivo</label><input id="move-reason" class="input" [(ngModel)]="moveReason" maxlength="300"></div>
+        <label class="flex items-center gap-2 py-3"><input type="checkbox" [(ngModel)]="notifyVisit">Avisar al cliente según configuración</label>
+        <button class="btn btn-primary" [disabled]="busy() || !moveReason.trim() || !targetTime || targetDay < today" (click)="saveMove(visit)">Guardar cambio</button>
+      </nx-modal>
+    }
     @if (open(); as i) {
-      <nx-modal [title]="i.title" [subtitle]="i.type + (i.code ? ' · ' + i.code : '')" (closed)="open.set(null)">
+      <nx-modal [title]="i.title" [attr.data-code]="i.code" [subtitle]="i.type + (i.code ? ' · ' + i.code : '')" (closed)="open.set(null)">
         @if (cancelling()) {
           <div class="field"><label for="cx1">Motivo de la cancelación</label><textarea id="cx1" class="input" rows="2" [(ngModel)]="cancelReason"></textarea></div>
         } @else {
@@ -212,7 +235,7 @@ function startOfWeek(d: Date): Date {
               <a class="btn btn-secondary" [routerLink]="link" [queryParams]="i.kind === 'Visit' ? { fecha: i.date, visita: i.refId, equipo: true } : null" (click)="open.set(null)">Ver en su módulo</a>
             }
             @if (i.kind === 'Visit' && i.status !== 'Cancelled' && i.status !== 'Done') {
-              <a class="btn btn-secondary" routerLink="/app/visitas" [queryParams]="{ fecha: i.date, visita: i.refId, equipo: true, accion: 'reprogramar' }" (click)="open.set(null)">Reprogramar visita</a>
+              @if (movable(i)) { <button class="btn btn-secondary" (click)="startMove(i, i.date)">Reprogramar visita</button> }
             }
             @if (i.canEdit) {
               <button class="btn btn-ghost text-err" (click)="cancelReason = ''; cancelling.set(true)">Cancelar evento</button>
@@ -300,6 +323,64 @@ export class CalendarPage {
 
   protected dot(area: string): string {
     return AREAS.find((a) => a.key === area)?.dot ?? 'bg-ink-3';
+  }
+
+  private readonly field = inject(FieldVisitsApi);
+  protected dragging: CalendarItem | null = null;
+  protected readonly moving = signal<CalendarItem | null>(null);
+  protected notifyVisit = true;
+  protected readonly manualVisit = signal<string | null>(null);
+  protected targetDay = '';
+  protected targetTime = '';
+  protected moveReason = '';
+
+  protected movable(i: CalendarItem) {
+    return i.kind === 'Visit' && !!i.refId && ['Pending','Rescheduled'].includes(i.status);
+  }
+  protected dragVisit(e: DragEvent, item: CalendarItem) {
+    if (!this.movable(item)) return;
+    this.dragging = item;
+    e.dataTransfer?.setData('text/plain', item.id);
+  }
+  protected allowDrop(e: DragEvent, day: string) {
+    if (this.dragging && day >= this.today) e.preventDefault();
+  }
+  protected dropVisit(e: DragEvent, day: string) {
+    if (!this.dragging || day < this.today) return;
+    e.preventDefault();
+    this.startMove(this.dragging, day);
+    this.dragging = null;
+  }
+  protected startMove(item: CalendarItem, day: string) {
+    this.open.set(null);
+    this.notifyVisit = true;
+    this.targetDay = day;
+    this.targetTime = item.start.slice(0, 5);
+    this.moveReason = '';
+    this.moving.set(item);
+  }
+  protected async saveMove(item: CalendarItem) {
+    if (this.busy() || !item.refId) return;
+    this.busy.set(true);
+    try {
+      const visit = await firstValueFrom(this.field.get(item.refId));
+      if (visit.fecha !== item.date || visit.hora.slice(0,5) !== item.start.slice(0,5)) {
+        this.moving.set(null);
+        this.items.reload();
+        this.toaster.show('El horario cambió. Revisa la agenda.', 'err');
+        return;
+      }
+      const result = await firstValueFrom(this.field.move(visit, 'reprogramar', {
+        fecha: this.targetDay, hora: this.targetTime, motivo: this.moveReason.trim(), avisarCliente: this.notifyVisit
+      }));
+      this.moving.set(null);
+      this.manualVisit.set(result.whatsapp);
+      this.anchor.set(this.parse(result.visita.fecha));
+      this.items.reload();
+      this.field.refresh();
+      this.toaster.show('Visita reprogramada · ' + result.visita.hora.slice(0,5));
+    } catch (e) { this.toaster.show(apiMessage(e), 'err'); }
+    finally { this.busy.set(false); }
   }
 
   protected itemDot(item: CalendarItem): string {

@@ -1,4 +1,4 @@
-﻿import { HttpClient } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import type { VisitStatus } from '../../interfaces/visits';
 
@@ -25,6 +25,7 @@ export class FieldVisitsApi {
   readonly revision = signal(0);
 
   refresh(): void { this.revision.update(value => value + 1); }
+  get(id: string) { return this.http.get<FieldVisit>(this.root + '/' + id); }
   share(id: string) { return this.http.get<{url: string}>(this.root + '/' + id + '/enlace'); }
   report(id: string) { return this.http.get(this.root + '/' + id + '/informe', { responseType: 'blob' }); }
 
