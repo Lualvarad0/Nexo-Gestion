@@ -150,18 +150,19 @@ export class HomePage {
     const pickups = this.pickups();
     const approvals = this.approvals();
     const next = this.sidebar.nextVisit();
+    const ready = this.sidebar.ready() ?? service?.myReady ?? 0;
     const rows = [
       { tone: 'blue', label: 'Por reparar o entregar', value: service?.myOpen ?? 0, icon: ICONS.wrench,
-        hint: service ? `${service.myReady} ${service.myReady === 1 ? 'listo' : 'listos'} · ${service.inProcess} en proceso en la empresa` : '',
+        hint: service ? `${ready} ${ready === 1 ? 'listo' : 'listos'} · ${service.inProcess} en proceso en la empresa` : '',
         link: '/app/servicio/ordenes', show: this.auth.can('Service') },
-      { tone: 'amber', label: 'Retiros pendientes', value: pickups.length, icon: ICONS.clock,
+      { tone: 'amber', label: 'Retiros pendientes', value: this.sidebar.pickups() ?? pickups.length, icon: ICONS.clock,
         hint: pickups.length ? `El más antiguo lleva ${days(pickups[0].days)}` : 'Ninguno pendiente',
         link: this.auth.can('Service') ? '/app/servicio/listos' : '/app/calendario', show: this.auth.can('Calendar') },
       { tone: 'violet', label: 'Esperando aprobación', value: approvals.length, icon: ICONS.clipboard,
         hint: approvals[0]?.customerName ?? 'Sin presupuestos pendientes',
         link: '/app/servicio/en-proceso', show: this.auth.can('Service') },
       { tone: 'green', label: 'Visitas de hoy', value: this.sidebar.todaysVisits().length, icon: ICONS.pin,
-        hint: next ? `Próxima a las ${next.hora.slice(0, 5)}` : 'Sin visitas próximas',
+        hint: next ? `Próxima a las ${next.hora.slice(0, 5)}` : this.sidebar.todaysVisits().length ? 'Sin visitas próximas' : 'Sin visitas hoy',
         link: '/app/visitas',
         show: this.auth.can('Visits') || this.auth.can('Service') },
     ];

@@ -1,4 +1,4 @@
-﻿import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { CalendarApi } from '../../../api/calendar';
@@ -37,7 +37,7 @@ export class SidebarData {
   });
 
   private readonly orderSummary = rxResource({
-    params: () => this.auth.can('Service') ? this.workspace() : undefined,
+    params: () => this.auth.can('Service') && this.workspace() ? { workspace: this.workspace(), revision: this.visitsApi.revision() } : undefined,
     stream: () => this.services.summary(),
   });
 
@@ -47,7 +47,7 @@ export class SidebarData {
   });
 
   private readonly calendarItems = rxResource({
-    params: () => this.auth.can('Calendar') ? this.workspace() : undefined,
+    params: () => this.auth.can('Calendar') && this.workspace() ? { workspace: this.workspace(), revision: this.visitsApi.revision() } : undefined,
     stream: () => this.calendar.items({ from: this.today(), to: this.today() }),
   });
 
