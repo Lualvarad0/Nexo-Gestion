@@ -41,7 +41,10 @@ public sealed class MessagingTests(NexoApiFactory factory)
         failed.Outcome = "WhatsApp · enviado";
         failed.Body = "Seguimiento de " + order.Code;
         failed.Sent("qa-fail", "593990000001");
-        db.OrderNotices.AddRange(notice, failed);
+        var mail = OrderNotice.Schedule(order, "Presupuesto", failed.Due);
+        mail.Completed = mail.Due;
+        mail.Outcome = "Correo · enviado";
+        db.OrderNotices.AddRange(notice, failed, mail);
         await db.SaveChangesAsync(ct);
 
         using var app = factory.WithWebHostBuilder(b => b.UseSetting("Evolution:Key", "unit-test-wa-local"));
@@ -70,6 +73,23 @@ public sealed class MessagingTests(NexoApiFactory factory)
             e => e.TryGetProperty("receipt", out var state) && state.GetString() == "falló");
         Assert.Equal(failed.Body, manual.GetProperty("manual").GetString());
         Assert.True(manual.GetProperty("unseen").GetBoolean());
+        var before = detail.GetProperty("activity").EnumerateArray().Single(e => e.GetProperty("kind").GetString() == "Correo");
+        Assert.True(before.GetProperty("unseen").GetBoolean());
+        using var tracking = new HttpRequestMessage(HttpMethod.Get, $"/api/servicio/presupuesto/{order.Number}");
+        tracking.Headers.Add("X-Quote-Token", order.QuoteToken.ToString());
+        using var opened = await client.SendAsync(tracking, ct);
+        opened.EnsureSuccessStatusCode();
+        var after = await owner.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/v1/service/orders/{order.Id}", ct);
+        var events = after.GetProperty("activity").EnumerateArray().ToList();
+        var email = events.Single(e => e.GetProperty("kind").GetString() == "Correo");
+        Assert.False(email.GetProperty("unseen").GetBoolean());
+        Assert.Equal("✓ enviado", email.GetProperty("receipt").GetString());
+        Assert.False(email.TryGetProperty("readAt", out var read) && read.ValueKind == System.Text.Json.JsonValueKind.String);
+        Assert.NotNull(email.GetProperty("trackingOpenedAt").GetString());
+        var wa = events.Single(e => e.TryGetProperty("receipt", out var receipt) && receipt.GetString() == "✓✓ leído");
+        Assert.NotNull(wa.GetProperty("readAt").GetString());
+        Assert.NotNull(wa.GetProperty("trackingOpenedAt").GetString());
+        Assert.False(wa.GetProperty("unseen").GetBoolean());
         await db.Entry(notice).ReloadAsync(ct);
         Assert.NotNull(notice.Read);
         Assert.NotNull(notice.Delivered);

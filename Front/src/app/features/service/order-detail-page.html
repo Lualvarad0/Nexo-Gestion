@@ -319,8 +319,14 @@
               <li>
                 <strong>{{ event.kind }}</strong>
                 @if (event.receipt) {
-                  <span class="ml-2 text-xs" [attr.title]="event.readAt && event.kind !== 'WhatsApp' ? 'El cliente abrió el seguimiento' : null" [style.color]="event.receipt === 'falló' ? '#b91c1c' : event.readAt ? '#2563eb' : '#475569'">{{ event.receipt }} {{ event.readAt | date:'HH:mm' }}</span>
-                  @if (event.manual && !event.readAt && callNumber()) {
+                  <span class="ml-2 text-xs" [style.color]="event.receipt === 'falló' ? '#b91c1c' : event.readAt ? '#2563eb' : '#475569'">{{ event.receipt }} {{ event.readAt | date:'HH:mm' }}</span>
+                  @if (event.trackingOpenedAt; as opened) {
+                    <span class="ml-2 inline-flex items-center gap-1 text-xs text-slate-600">
+                      <svg [lucideIcon]="icons.eye" class="size-4" aria-hidden="true"></svg>
+                      Abrió el seguimiento {{ opened | date:'HH:mm' }}
+                    </span>
+                  }
+                  @if (event.manual && !event.readAt && !event.trackingOpenedAt && callNumber()) {
                     <a class="btn btn-secondary btn-sm ml-2" [href]="manualLink(event.manual)" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
                   }
                   @if (event.unseen) { <p class="text-amber-700">No ha visto el aviso @if (callNumber()) { · <a class="underline" (click)="calling()" [href]="'tel:'+callNumber()">Llamar</a> }</p> }

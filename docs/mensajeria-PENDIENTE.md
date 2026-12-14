@@ -36,7 +36,7 @@ Ruta /seguimiento/{numero}#token. Reutiliza la vista, las respuestas y el token 
 
 ## M7 · autenticar webhooks y mostrar recibos de los avisos
 
-EF aplicó 20261212121335_MessageReceipts. Clave de webhook por instancia derivada de la API key con HMAC, validación en tiempo constante, estado monotónico, mensaje entrante único por empresa e ID externo. La respuesta se vincula por mensaje citado o por el aviso más reciente al mismo teléfono. La prueba de integración con PostgreSQL aislado verificó rechazo sin clave, lectura anterior a entrega, error tardío y duplicados. El perfil público permite el host interno api para Evolution y nginx bloquea el webhook público. Sin lectura tras 24 h se ofrece llamar.
+EF aplicó 20261212121335_MessageReceipts. Clave de webhook por instancia derivada de la API key con HMAC, validación en tiempo constante, estado monotónico, mensaje entrante único por empresa e ID externo. La respuesta se vincula por mensaje citado o por el aviso más reciente al mismo teléfono. La prueba de integración con PostgreSQL aislado verificó rechazo sin clave, lectura anterior a entrega, error tardío y duplicados. El perfil público permite el host interno api para Evolution y nginx bloquea el webhook público. Tras 24 h se ofrece llamar solo si no hubo lectura confirmada por WhatsApp ni apertura del seguimiento. Una señal no sustituye a la otra.
 
 ## M8 · respaldo manual y alertas al administrador
 
@@ -50,7 +50,7 @@ Se normaliza el número de Ecuador a E.164. Al volver se ofrece Contestó, No co
 
 Perfil público existente en 8080 conservado, sin recrear contenedores, usuarios ni respaldos. La publicación local de validación usa el proyecto aislado nexo-msg-qa (Compose base y anulación local Front/.angular/msg.yml, archivo de secretos ignorado Front/.angular/msg.env, sin puertos públicos). API real y web en http://localhost:8081 y Mailpit en localhost:8026. No enviar mensajes de prueba a clientes ni a contactos de demostración. Para uso desde otro dispositivo, App:PublicUrl debe ser un dominio accesible por HTTPS.
 
-- [x] ST-1043 en la base de prueba. Playwright comprobó recepción, diagnóstico y envío. Mailpit recibió los dos correos con seguimiento. En ausencia de instancia abierta el enlace wa.me contenía el mismo seguimiento. Al abrir la página, los avisos cambiaron a leído según el criterio manual. La lectura manual se infiere de la visita, no del proveedor de correo.
+- [x] ST-1043 en la base de prueba. Playwright comprobó recepción, diagnóstico y envío. Mailpit recibió los dos correos con seguimiento. En ausencia de instancia abierta el enlace wa.me contenía el mismo seguimiento. La apertura muestra el ojo y «Abrió el seguimiento» sin modificar el recibo del correo.
 - [x] Pruebas con PostgreSQL aislado de credenciales de otra instancia, lectura antes de entrega, error tardío, recepción duplicada, fallo de entrega con recuperación manual y llamada tras 24 horas. Ocho pruebas de integración seleccionadas, 25 de dominio y lint correctos.
 - [x] Desconexión simulada desde la red privada de Evolution (401 sin clave, 200 con la clave por empresa y alertas en Mailpit). Ruta pública del webhook bloqueada. No se usó Meta.
 - [ ] Escanear desde el teléfono de prueba el QR de Configuración → WhatsApp en TecnoSur. Verificar estado abierto y número real, enviar a un segundo contacto de prueba autorizado y contrastar estados y respuesta entrante. No adjuntar códigos QR ni claves al repositorio.
