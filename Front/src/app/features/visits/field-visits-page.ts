@@ -1,4 +1,5 @@
-﻿import { contactNumber } from '../../shared/contact-number';
+import { Toaster } from '../../shared/toaster';
+import { contactNumber } from '../../shared/contact-number';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { MaterialsUsed } from '../inventory/workshop/materials-used';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
@@ -46,6 +47,7 @@ function shift(value: string, days: number): string {
   styleUrls: ['./field-visits-page.css', './visit-wizard.css'],
 })
 export class FieldVisitsPage {
+  private readonly toast = inject(Toaster);
   private readonly confirm = inject(ConfirmDialogService);
   protected readonly editing = signal<string | null>(null);
   protected async locate(v: FieldVisit, p: Point) {
@@ -108,7 +110,7 @@ export class FieldVisitsPage {
   private readonly optimistic = signal<FieldVisit | null>(null);
   protected readonly visits = computed(() => {
     const override = this.optimistic();
-    return this.day.hasValue() ? this.day.value().map(v => v.id === override?.id ? override : v) : [];
+    return this.day.hasValue() ? this.day.value().map(v => v.id === override?.id ? override : v).filter(v => v.fecha === this.selectedDay()).sort((a,b) => a.hora.localeCompare(b.hora)) : [];
   });
   protected readonly completed = computed(() => this.visits().filter(v => v.estado === 'Done').length);
   protected readonly next = computed(() => this.visits().find(v => v.estado === 'Pending' || v.estado === 'Rescheduled'));
@@ -232,7 +234,8 @@ export class FieldVisitsPage {
     this.busy.set(true);
     this.error.set('');
     this.dialogError.set('');
-    if (action === 'salir' || action === 'llegar') this.optimistic.set({ ...v, estado: action === 'salir' ? 'Traveling' : 'Started' });
+    this.optimistic.set({ ...v, estado: ({ salir: 'Traveling', llegar: 'Started', cancelar: 'Cancelled', reprogramar: 'Rescheduled' } as const)[action],
+      ...(action === 'reprogramar' ? { fecha: this.reschedule.date, hora: this.reschedule.time } : {}) });
     try {
       const data = this.reschedule;
       const changed = await firstValueFrom(this.api.move(v, action, action === 'reprogramar' || action === 'cancelar'
@@ -243,6 +246,7 @@ export class FieldVisitsPage {
         action === 'cancelar' ? 'Visita cancelada' : 'Visita reprogramada', changed.whatsapp, changed.aviso);
     } catch (err) {
       this.optimistic.set(null);
+      this.toast.show(this.message(err), 'err');
       (action === 'cancelar' || action === 'reprogramar' ? this.dialogError : this.error).set(this.message(err));
     } finally { this.busy.set(false); }
   }
@@ -409,14 +413,19 @@ export class FieldVisitsPage {
         if (!blob) throw new Error('No pudimos leer la firma.');
         form.set('firma', blob, 'firma.png');
       }
+      this.optimistic.set({ ...v, estado: 'Done', finalizoEn: new Date().toISOString() });
       const result = await firstValueFrom(this.api.finish(v.id, form).pipe(
         tap(event => { if (event.type === HttpEventType.UploadProgress && event.total)
           this.progress.set(Math.round(event.loaded / event.total * 100)); }),
         filter(event => event.type === HttpEventType.Response),
       ));
+      this.optimistic.set(result.body?.visita ?? null);
       this.done('Visita finalizada', result.body?.whatsapp ?? null, result.body?.aviso);
       this.clearPhotos();
-    } catch (err) { this.dialogError.set(this.message(err)); }
+    } catch (err) {
+      this.optimistic.set(null);
+      this.toast.show(this.message(err), 'err');
+      this.dialogError.set(this.message(err)); }
     finally { this.busy.set(false); }
   }
 
@@ -425,7 +434,9 @@ export class FieldVisitsPage {
     if (message !== 'Salida registrada') this.departure.set(null);
     this.whatsapp.set(url);
     this.modal?.close();
+    if (this.day.hasValue()) this.day.set(this.visits());
     this.optimistic.set(null);
+    this.toast.show(this.notice());
     this.api.refresh();
     this.day.reload();
     this.week.reload();
