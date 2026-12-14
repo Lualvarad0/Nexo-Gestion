@@ -97,10 +97,10 @@
                   @if (v.estado === 'Started' && v.llegoEn) { <p>En sitio desde {{ v.llegoEn | date:'HH:mm':'-0500' }}</p> }
                   @if (v.estado !== 'Cancelled') {
                     <div class="field-card-links">
-                      <a class="btn btn-secondary" [href]="maps(v)" target="_blank" rel="noopener"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>Cómo llegar</a>
+                      <a class="btn btn-secondary" (click)="remember(v)" [href]="maps(v)" target="_blank" rel="noopener"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>Cómo llegar</a>
                       @if (contactNumber(v.telefono); as phone) {
-                        <a class="btn btn-secondary" [href]="'tel:' + phone"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a>
-                        <a class="btn btn-secondary" [href]="'https://wa.me/' + phone.slice(1)" target="_blank" rel="noopener"><img src="/icons/brand-whatsapp.svg" width="17" height="17" alt="">WhatsApp</a>
+                        <a class="btn btn-secondary" (click)="remember(v)" [href]="'tel:' + phone"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a>
+                        <a class="btn btn-secondary" (click)="remember(v)" [href]="'https://wa.me/' + phone.slice(1)" target="_blank" rel="noopener"><img src="/icons/brand-whatsapp.svg" width="17" height="17" alt="">WhatsApp</a>
                       }
 
                     @switch (v.estado) {

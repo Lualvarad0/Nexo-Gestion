@@ -1,4 +1,4 @@
-﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { ConfirmDialogService } from '../../../shared/confirm-dialog';
 import { RouterLink, RouterLinkActive } from '@angular/router';
@@ -45,7 +45,7 @@ const GROUPS = [
 })
 export class CompanySidebar {
   protected readonly auth = inject(AuthStore);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
   private readonly dialogs = inject(ConfirmDialogService);

@@ -191,6 +191,7 @@ export class FieldVisitsPage {
       const key = id ? id + ':' + (action ?? '') : '';
       if (!visit || key === this.openedVisit) return;
       this.openedVisit = key;
+      this.remember(visit);
       afterNextRender(() => {
         document.getElementById('visit-' + visit.id)?.scrollIntoView({ block: 'nearest' });
         if (action === 'reprogramar' && template && visit.estado !== 'Done' && visit.estado !== 'Cancelled') {
@@ -231,6 +232,7 @@ export class FieldVisitsPage {
         tone: 'danger', confirmText: 'Cancelar visita', cancelText: 'Volver'
       }) !== 'confirm') return;
     }
+    this.remember(v);
     this.busy.set(true);
     this.error.set('');
     this.dialogError.set('');
@@ -305,6 +307,7 @@ export class FieldVisitsPage {
   }
   protected readonly sharing = signal<{ id: string; url: string } | null>(null);
   protected async shareReport(v: FieldVisit) {
+    this.remember(v);
     try {
       const { url } = await firstValueFrom(this.api.share(v.id));
       this.sharing.set({ id: v.id, url });
@@ -324,7 +327,7 @@ export class FieldVisitsPage {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) { this.error.set(this.message(err)); }
   }
-  private remember(v: FieldVisit): void {
+  protected remember(v: FieldVisit): void {
     this.sidebar.remember({ route: '/app/visitas?fecha=' + v.fecha + '&visita=' + v.id, label: v.codigo + ' · ' + v.cliente });
   }
 

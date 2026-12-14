@@ -91,7 +91,7 @@
               <section class="recent" nxCompleteRows aria-label="Recientes">
                 <p class="group-label">Recientes</p>
                 @for (item of data.recent(); track item.route) {
-                  <a data-fit-row [routerLink]="item.route" [title]="item.label" (click)="onLinkClick($event)">
+                  <a data-fit-row [routerLink]="router.parseUrl(item.route)" [title]="item.label" (click)="onLinkClick($event)">
                     <svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>
                     <span class="truncate">{{ item.label }}</span>
                   </a>
