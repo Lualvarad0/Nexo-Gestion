@@ -13,9 +13,12 @@ namespace Nexo.Infrastructure.Identity;
 internal static class AuthErrors
 {
     public static Error InvalidCredentials => Error.Unauthorized("auth.invalid_credentials", "Correo o contraseña incorrectos.");
-    public static Error Disabled => Error.Unauthorized("auth.account_disabled", "Esta cuenta está deshabilitada en este entorno.");
-    public static Error LockedOut => Error.Unauthorized("auth.locked_out",
-        "Tu cuenta quedó bloqueada por varios intentos fallidos. Intenta de nuevo en 15 minutos.");
+    public static Error LockedOut(DateTimeOffset end)
+    {
+        var minutes = Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalMinutes));
+        return Error.Unauthorized("auth.locked_out",
+            $"Demasiados intentos. Intenta de nuevo en {minutes} {(minutes == 1 ? "minuto" : "minutos")}");
+    }
     public static Error SessionExpired => Error.Unauthorized("auth.session_expired", "Tu sesión terminó. Ingresa nuevamente.");
     public static Error NoSession => Error.Unauthorized("auth.no_session", "Ingresa para continuar.");
 }
@@ -23,16 +26,25 @@ internal static class AuthErrors
 internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext db, SessionIssuer sessions)
     : IHandler<LoginCommand, AuthResult>
 {
+    private static readonly Lazy<string> DummyHash = new(() =>
+        new PasswordHasher<AppUser>().HashPassword(null!, Guid.NewGuid().ToString()));
+
     public async Task<Result<AuthResult>> Handle(LoginCommand c, CancellationToken ct)
     {
         var user = await users.FindByEmailAsync(c.Email.Trim());
-        if (user is null) return AuthErrors.InvalidCredentials;
-        if (user.IsDisabled) return AuthErrors.Disabled;
-        if (await users.IsLockedOutAsync(user)) return AuthErrors.LockedOut;
-        if (!await users.CheckPasswordAsync(user, c.Password))
+        if (user is null || user.IsDisabled || user.PasswordHash is null)
+        {
+            // Mantener el coste de verificación sin identificar cuentas inactivas o ausentes.
+            users.PasswordHasher.VerifyHashedPassword(null!, DummyHash.Value, c.Password);
+            return AuthErrors.InvalidCredentials;
+        }
+        var correct = await users.CheckPasswordAsync(user, c.Password);
+        if (await users.IsLockedOutAsync(user))
+            return correct ? AuthErrors.LockedOut(user.LockoutEnd!.Value) : AuthErrors.InvalidCredentials;
+        if (!correct)
         {
             await users.AccessFailedAsync(user);
-            return await users.IsLockedOutAsync(user) ? AuthErrors.LockedOut : AuthErrors.InvalidCredentials;
+            return AuthErrors.InvalidCredentials;
         }
 
         if (user.TwoFactorEnabled)

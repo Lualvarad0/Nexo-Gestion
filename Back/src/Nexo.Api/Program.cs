@@ -134,7 +134,8 @@ app.UseMiddleware<ServerErrorLoggingMiddleware>();
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing") && app.Configuration.GetValue("Https:Redirect", true))
 {
     app.UseHsts();
-    app.UseWhen(c => c.Request.Path != "/api/evolution/events", branch => branch.UseHttpsRedirection());
+    app.UseWhen(c => c.Request.Path != "/api/evolution/events"
+        && !string.Equals(c.Request.Host.Host, "localhost", StringComparison.OrdinalIgnoreCase), branch => branch.UseHttpsRedirection());
 }
 
 app.Use(async (context, next) =>
@@ -195,7 +196,17 @@ app.MapInventario();
 app.MapServiceBoard();
 app.MapOwnerHome();
 
+var bootstrapOnly = args.Contains("--bootstrap-only");
+if (bootstrapOnly)
+{
+    if (!app.Configuration.GetValue<bool>("Deployment:Public") || !Console.IsInputRedirected)
+        throw new InvalidOperationException("El alta requiere el perfil público y entrada privada.");
+    app.Configuration["PlatformBootstrap:Enabled"] = "true";
+    app.Configuration["PlatformBootstrap:Email"] = Console.ReadLine()?.Trim();
+    app.Configuration["PlatformBootstrap:Password"] = Console.ReadLine();
+}
 await DatabaseInitializer.InitializeAsync(app.Services);
+if (bootstrapOnly) return;
 
 if (app.Configuration.GetValue("Hangfire:Enabled", true))
 {

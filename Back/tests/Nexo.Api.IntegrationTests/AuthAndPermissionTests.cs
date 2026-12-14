@@ -75,6 +75,11 @@ public sealed class AuthAndPermissionTests(NexoApiFactory factory)
             new { email = "jcevallos@tecnosur.ec", password = NexoApiFactory.SeedPassword }, Ct);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal("auth.locked_out", body.GetProperty("code").GetString());
+        Assert.Equal("Demasiados intentos. Intenta de nuevo en 15 minutos", body.GetProperty("detail").GetString());
+        var wrong = await client.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "jcevallos@tecnosur.ec", password = "mala-clave" }, Ct);
+        var hidden = await wrong.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("auth.invalid_credentials", hidden.GetProperty("code").GetString());
     }
 
     [Fact]

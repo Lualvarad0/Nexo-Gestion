@@ -97,16 +97,25 @@ public static class DatabaseInitializer
             throw new InvalidOperationException("Desactiva Seed:Enabled para inicializar el superadministrador de producción.");
 
         var email = settings["Email"] is { Length: > 0 } configured ? configured.Trim().ToLowerInvariant() : DefaultPlatformAdminEmail;
-        var fullName = settings["Name"] is { Length: > 0 } name ? name.Trim() : "Cornstone Development";
+        var fullName = settings["Name"] is { Length: > 0 } name ? name.Trim() : "Cornerstone Develop";
         var users = services.GetRequiredService<UserManager<AppUser>>();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync("select pg_advisory_xact_lock(hashtext('nexo.platform.bootstrap'))", ct);
-        if (await users.Users.AnyAsync(user => user.IsPlatformAdmin, ct))
+        var admins = users.Users.Where(user => user.IsPlatformAdmin);
+        if (configuration.GetValue<bool>("Deployment:Public"))
         {
-            if (!await users.Users.AnyAsync(user => user.IsPlatformAdmin && user.Email == email, ct))
+            admins = admins.Where(user => user.CreatedAt != DevSeeder.DemoAccountsCreatedAt
+                || user.PasswordHash != null || user.LockoutEnd == null || user.LockoutEnd < AppUser.DisabledUntil);
+        }
+        if (await admins.AnyAsync(ct))
+        {
+            if (!await admins.AnyAsync(user => user.Email == email, ct))
                 logger.LogWarning("Alta inicial omitida: la base ya tiene un superadministrador distinto.");
             return;
         }
+        if (configuration.GetValue<bool>("Deployment:Public")
+            && (string.IsNullOrWhiteSpace(settings["Email"]) || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email)))
+            throw new InvalidOperationException("Indica el correo del administrador real.");
         if (await users.FindByEmailAsync(email) is not null || await users.FindByNameAsync(email) is not null)
             throw new InvalidOperationException("El correo inicial ya está registrado. El arranque no cambia los privilegios de cuentas existentes.");
 

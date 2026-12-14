@@ -7,8 +7,10 @@ namespace Nexo.Api.IntegrationTests;
 
 public sealed class PlatformBootstrapTests(NexoApiFactory factory)
 {
-    [Fact]
-    public async Task Clean_database_bootstraps_the_production_admin_and_never_resets_an_existing_admin()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Production_bootstraps_once_with_or_without_disabled_demos(bool demos)
     {
         var ct = TestContext.Current.CancellationToken;
         var database = "nexo_bootstrap_" + Guid.NewGuid().ToString("N");
@@ -22,10 +24,21 @@ public sealed class PlatformBootstrapTests(NexoApiFactory factory)
         const string email = "cornestonedevelopment@gmail.com";
         var secret = $"Nexo!{Guid.NewGuid():N}8";
 
+        if (demos)
+        {
+            using var seeded = factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Nexo", connectionString));
+            using var client = seeded.CreateClient();
+            client.DefaultRequestHeaders.Add("X-Client-Type", "mobile");
+            (await client.PostAsJsonAsync("/api/v1/auth/login",
+                new { email = "andres@nexogestion.app", password = NexoApiFactory.SeedPassword }, ct)).EnsureSuccessStatusCode();
+        }
+
         using (var first = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:Nexo", connectionString);
             builder.UseSetting("Seed:Enabled", "false");
+            builder.UseSetting("Deployment:Public", demos.ToString());
+            builder.UseSetting("PlatformBootstrap:Email", email);
             builder.UseSetting("PlatformBootstrap:Enabled", "true");
             builder.UseSetting("PlatformBootstrap:Password", secret);
         }))
@@ -44,6 +57,8 @@ public sealed class PlatformBootstrapTests(NexoApiFactory factory)
         {
             builder.UseSetting("ConnectionStrings:Nexo", connectionString);
             builder.UseSetting("Seed:Enabled", "false");
+            builder.UseSetting("Deployment:Public", demos.ToString());
+            builder.UseSetting("PlatformBootstrap:Email", email);
             builder.UseSetting("PlatformBootstrap:Enabled", "true");
             builder.UseSetting("PlatformBootstrap:Password", "irrelevante");
         });
