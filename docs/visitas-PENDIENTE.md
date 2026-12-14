@@ -7,7 +7,7 @@
 - [x] Persistir informe (trabajo, lista de verificaciones, velocidad, cobro, forma de pago, firma, firmante), fotos privadas y eventos (estado anterior/nuevo, autor, fecha y motivo).
 - [x] Configurar verificaciones por tipo. Sembrar las tres verificaciones de instalación y velocidad, y las dos verificaciones de mantenimiento. Considerar instalación, mantenimiento, retiro/entrega y revisión para cotizar.
 - [x] Transiciones: pendiente → en camino → en sitio → completada. Reprogramar en una nueva fecha con motivo y evento, o cancelar con motivo, desde los tres estados activos. Devolver 409 si la transición es inválida.
-- [ ] Vincular informe, fotos y pago con la orden cuando exista. En retiro/entrega cerrar la orden al entregar mediante las reglas existentes.
+- [x] Vincular informe, fotos y pago con la orden cuando exista. En retiro/entrega cerrar la orden al entregar mediante las reglas existentes.
 - [x] Generar y aplicar migraciones de EF Core junto con seed o adaptación de datos de desarrollo.
 
 ## Fase 2 · API
@@ -19,7 +19,7 @@
 - [x] PDF autorizado con empresa, cliente, tipo, horas, trabajo, verificaciones, velocidad, fotos, cobro y firma.
 - [ ] Compartir el PDF con el cliente mediante un enlace firmado con caducidad o correo.
 - [ ] Avisos de salida, reprogramación y finalización según configuración. Reutilizar correo/WhatsApp o enlace wa.me si no hay integración. Recordatorio del día anterior opcional.
-- [ ] Pruebas de transiciones, permisos, validaciones y concurrencia.
+- [x] Pruebas de transiciones, permisos, validaciones y concurrencia.
 
 ## Fase 3 · Pantalla
 
@@ -27,7 +27,7 @@
 - [x] Selector de siete días con flechas, conteos, Hoy, fecha en URL y chips de visitas, completadas y próxima. Dos columnas con lateral sticky, una por debajo de 1100 px.
 - [x] Línea de tiempo con hora/duración, tarjeta coloreada según tipo, estado, cliente, dirección, contacto, nota, saldo y próxima. Completadas compactas con firma, cobro e informe.
 - [ ] Acciones Maps/teléfono/WhatsApp, salida, llegada, finalización, reprogramación y cancelación. Actualización optimista con reversión y toast de estado/aviso.
-- [ ] Ruta del día con mapa y marcadores ordenados, ruta y geocodificación para faltantes. Próximos cuatro días de visitas, enlace a Calendario y estado vacío con Agendar/Servicio en sitio.
+- [x] Ruta del día con mapa y marcadores ordenados y búsqueda manual para faltantes. Próximos cuatro días de visitas, enlace a Calendario y estado vacío con Agendar/Servicio en sitio.
 
 ## Fase 4 · Finalización
 

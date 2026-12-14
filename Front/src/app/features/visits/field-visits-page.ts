@@ -149,6 +149,8 @@ export class FieldVisitsPage {
     const v = this.chosen();
     return v && this.options.hasValue() ? this.options.value().tipos[v.tipo] : null;
   });
+  protected readonly canDeliver = computed(() => this.auth.can('Service', 'Deliver'));
+  protected delivery = { enabled: false, id: '', checked: {} as Record<string, boolean> };
   protected report = { work: '', speed: '', paid: '', payment: '', name: '', absent: false, absence: '', checks: Object.create(null) as Record<string, boolean> };
   protected reschedule = { date: '', time: '', reason: '', notify: true, cancel: false };
   private modal?: DialogRef;
@@ -249,6 +251,7 @@ export class FieldVisitsPage {
     this.clearPhotos();
     this.signed.set(false);
     this.progress.set(0);
+    this.delivery = { enabled: false, id: '', checked: {} };
     this.report = { work: '', speed: '', paid: v.saldo > 0 ? v.saldo.toFixed(2) : '', payment: '', name: v.contacto ?? '',
       absent: false, absence: '', checks: Object.create(null) };
     this.open(v, template, 'Finalizar visita · ' + v.cliente);
@@ -345,6 +348,8 @@ export class FieldVisitsPage {
       form.set('datos', JSON.stringify({ rowVersion: v.rowVersion, trabajo: report.work.trim(), velocidad: report.speed || null,
         verificaciones: Object.entries(report.checks).map(([text, ok]) => ({ text, ok })), cobrado: paid,
         formaPago: paid > 0 ? report.payment : null, firmadoPor: report.absent ? null : report.name,
+        entregar: this.delivery.enabled, cedula: this.delivery.id,
+        requisitos: Object.keys(this.delivery.checked).filter(key => this.delivery.checked[key]),
         motivoAusencia: report.absent ? report.absence : null }));
       for (const photo of this.photos()) form.append('fotos[]', photo.blob, photo.name);
       if (!report.absent) {

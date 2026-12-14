@@ -212,14 +212,24 @@
         }
         <!-- Inventario: lo usado en la visita se descuenta del kit del técnico. -->
         <nx-materiales-usados kind="visita" [id]="visit.id" [embedded]="true" />
-        @if (visit.saldo > 0) {
+        @if (visit.saldo > 0 || delivery.enabled) {
           <label>Monto cobrado (USD)<input class="input" name="cobrado" inputmode="decimal" [(ngModel)]="report.paid" [disabled]="report.payment === 'pending'" /></label>
           <label>Forma de pago<select class="input" name="formaPago" [(ngModel)]="report.payment">
             <option value="">Seleccionar</option><option value="pending">Queda pendiente</option>
             @for (method of options.hasValue() ? options.value().formasPago : []; track method) { <option>{{ method }}</option> }
           </select></label>
         }
-        <label class="field-check"><input type="checkbox" name="ausente" [(ngModel)]="report.absent" (change)="eraseSignature(signatureField)" />Cliente ausente</label>
+        @if (visit.tipo === 'RetiroEntrega' && visit.ordenId && canDeliver()) {
+          <label class="field-check"><input type="checkbox" name="entregar" [(ngModel)]="delivery.enabled"
+            (change)="report.absent = false" />Entregar equipo y cerrar {{ visit.orden }}</label>
+          @if (delivery.enabled) {
+            <label>Cédula de quien retira<input name="cedula" class="input" inputmode="numeric" maxlength="10" [(ngModel)]="delivery.id"></label>
+            @for (item of options.value()?.entrega; track item.key) {
+              <label class="field-check"><input type="checkbox" [name]="'entrega-' + item.key" [(ngModel)]="delivery.checked[item.key]">{{ item.title }}</label>
+            }
+          }
+        }
+        <label class="field-check"><input type="checkbox" name="ausente" [disabled]="delivery.enabled" [(ngModel)]="report.absent" (change)="eraseSignature(signatureField)" />Cliente ausente</label>
         @if (report.absent) { <label>Motivo de ausencia<textarea class="input" name="ausencia" maxlength="300" [(ngModel)]="report.absence"></textarea></label> }
         <div [hidden]="report.absent">
           <label>Nombre de quien firma<input class="input" name="firmante" [(ngModel)]="report.name" maxlength="120" /></label>

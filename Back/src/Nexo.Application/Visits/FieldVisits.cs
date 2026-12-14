@@ -19,7 +19,7 @@ public sealed record FieldVisitDay(DateOnly Fecha, int Total);
 public sealed record FieldVisitVersion(uint RowVersion, double? Latitud = null, double? Longitud = null);
 public sealed record FieldVisitChange(uint RowVersion, string? Motivo, DateOnly? Fecha, TimeOnly? Hora, bool AvisarCliente = false);
 public sealed record FieldVisitFinish(uint RowVersion, string Trabajo, VisitVerification[]? Verificaciones, string? Velocidad,
-    decimal Cobrado, string? FormaPago, string? FirmadoPor, string? MotivoAusencia);
+    decimal Cobrado, string? FormaPago, string? FirmadoPor, string? MotivoAusencia, bool Entregar = false, string? Cedula = null, string[]? Requisitos = null);
 public sealed record FieldVisitSchedule(Guid ClienteId, string? Direccion, string Tipo, DateOnly Fecha, TimeOnly Hora,
     int DuracionMinutos, Guid TecnicoId, string? Contacto, string? Telefono, string Descripcion, decimal Saldo,
     string? Referencia = null, uint RowVersion = 0, string? Ciudad = null, string? Provincia = null, double? Latitud = null, double? Longitud = null);
@@ -29,12 +29,13 @@ public sealed record OnSiteRequest(Guid ClienteId, string? Direccion, string Tip
 public sealed record OnSiteReserved(string Nombre, decimal Cantidad, string Ubicacion);
 public sealed record OnSiteCreated(Guid OrdenId, Guid VisitaId, string? Codigo = null, string? Whatsapp = null, IReadOnlyList<OnSiteReserved>? Reservas = null);
 public sealed record FieldVisitResponse(FieldVisitDto Visita, string? Whatsapp);
-public sealed record FieldVisitSettings(Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy);
+public sealed record FieldVisitSettings(Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy, IReadOnlyList<RequirementDto> Entrega);
 public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files);
 public sealed record FieldVisitImage(IntakeImagePayload Payload, bool Signature);
 
 public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory directory,
-    TimeProvider clock, IIntakeTransaction transactions, Nexo.Application.Inventory.StockLedger ledger)
+    TimeProvider clock, IIntakeTransaction transactions, Nexo.Application.Inventory.StockLedger ledger,
+    IHandler<DeliverServiceOrderCommand, Done> delivery)
 {
     private static readonly Error Changed = Error.Conflict("visit.changed", "Esta visita cambió; recarga para ver su estado.");
     private static readonly Error Forbidden = Error.Forbidden("visit.not_assigned", "Solo puedes consultar y actualizar tus visitas.");
@@ -132,7 +133,9 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     {
         if (!Active) return Forbidden;
         var prefs = (await Company(ct)).ReadTechnicalPreferences();
-        return new FieldVisitSettings(Checks(prefs), prefs.EffectivePaymentMethods(), Today);
+        return new FieldVisitSettings(Checks(prefs), prefs.EffectivePaymentMethods(), Today,
+            await db.DeliveryRequirements.OrderBy(r => r.SortOrder)
+                .Select(r => new RequirementDto(r.Key, r.Title, r.Description, false)).ToListAsync(ct));
     }
 
     public async Task<Result<IReadOnlyList<FieldVisitDto>>> List(DateOnly? from, DateOnly? to, Guid? technician, CancellationToken ct)
@@ -379,11 +382,19 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             body.Cobrado > 0 ? body.FormaPago : null, absence is null ? body.FirmadoPor?.Trim() : null, absence, now);
         var attachments = files.Where(f => !f.Signature || absence is null).Select((f, index) => VisitAttachment.FieldFile(
             visit.CompanyId, f.Signature ? "Firma del cliente" : $"Foto {index + 1}", f.Payload.Mime, f.Payload.Bytes, f.Signature, now, user.UserId!.Value)).ToArray();
+        if (body.Entregar)
+        {
+            if (Type(visit.VisitType) != "RetiroEntrega" || visit.ServiceOrderId == null)
+                return Error.Validation("visit.delivery", "Selecciona una visita de entrega vinculada a una orden.");
+            if (!user.HasPermission(Module.Service, PermissionAction.Deliver)) return Forbidden;
+            if (absence != null || body.Cedula is not { Length: 10 } || !body.Cedula.All(char.IsAsciiDigit))
+                return Error.Validation("visit.recipient", "La entrega requiere firma y cédula de 10 dígitos.");
+        }
         if (visit.ServiceOrderId is { } linkedId)
         {
             var linked = await db.ServiceOrders.SingleOrDefaultAsync(o => o.Id == linkedId, ct);
             if (linked is null) return Error.Conflict("visit.order", "No se encontró la orden vinculada.");
-            var applied = linked.ApplyFieldVisit(report.Work, report.Paid, report.Payment, user.UserId!.Value, now);
+            var applied = linked.ApplyFieldVisit(report.Work, body.Entregar ? 0 : report.Paid, report.Payment, user.UserId!.Value, now);
             if (applied.IsFailure) return applied.Error!;
             linked.AddAttachment($"Informe de visita {visit.Code}", $"/api/visitas/{visit.Id}/informe", user.UserId!.Value, now);
             foreach (var photo in attachments.Where(f => !f.IsSignature))
@@ -391,7 +402,19 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         }
         var result = visit.FinishField(report, attachments, now, user.UserId!.Value);
         if (result.IsFailure) return result.Error!;
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            if (body.Entregar)
+            {
+                // El handler guarda conjuntamente los cambios de visita, orden, firma e inventario.
+                var command = new DeliverServiceOrderCommand(body.Requisitos ?? [], report.SignedBy!, body.Cedula!,
+                    DeliveryPayment.PaidAtCashier, $"Entrega en visita {visit.Code}", body.FormaPago, body.Cobrado,
+                    files.Single(f => f.Signature).Payload.Bytes) { OrderId = visit.ServiceOrderId!.Value };
+                var delivered = await delivery.Handle(command, ct);
+                if (delivered.IsFailure) return delivered.Error!;
+            }
+            else await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateConcurrencyException) { return Changed; }
         return new FieldVisitResponse((await Rows([visit], ct))[0], null);
     }
