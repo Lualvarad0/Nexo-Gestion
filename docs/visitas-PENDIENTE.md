@@ -90,3 +90,11 @@ Playwright con Marco y API real en 8081. Ambas rutas antiguas redirigen a /app/v
 - [x] Se reutilizan Depart, Arrive, Reschedule, Cancel y FinishField, control de asignación y xmin. Solo tras guardar la salida se intenta Evolution con la plantilla EnCamino. Respaldo wa.me. Seguimiento de la visita en la pantalla pública existente con enlace protegido por siete días. El aviso de salida usa el transporte de Evolution directamente después de la transición. No se registra como aviso de presupuesto ni se crea una orden ficticia.
 
 - [x] Materiales: se conserva nx-materiales-usados, OrderMaterial, las reservas y StockLedger. MayEdit exige En sitio y el informe rechaza líneas guardadas sin confirmar. Se conserva el cobro del informe, firma PNG o ausencia justificada, fotos y notas de trabajo.
+
+## Cierre Parte 2 · 14 de diciembre de 2026
+Publicado en nexo-msg-qa (8081) con docker-compose.qa.yml, up -d --build --no-deps api web. Sin cambios de esquema. Sin tocar el entorno público ni modificar la instancia de Evolution.
+- [x] Flujo con Playwright y API real: V-321 de Marco, salida con respaldo wa.me, seguimiento público en camino, llegada, tres verificaciones, 180 Mbps, una línea confirmada de 1 m de cable UTP Cat 6 (kit de 10 a 9 m), firma simulada y cobro de prueba de $40. POST de cierre 200, informe privado 200. Reintentar la confirmación de materiales devolvió 409 y se conservaron 9 m. Hernán abrió Todas y el editor de cuatro tipos.
+- [x] 7 pruebas aprobadas en FieldVisitsTests y MessagingTests. Incluyen transición inválida, versión obsoleta, permisos, duplicados de configuración, cancelación sin motivo, informe sin firma y PDF. El cierre de una entrega vinculada reutiliza DeliverServiceOrderCommand. No se ejecutó en navegador una entrega vinculada ni un envío real por Evolution. El enlace de QA solo funciona localmente.
+- Capturas 1366×768 en Front/.angular/visita-{camino,sitio,firma,finalizada}.png.
+
+**Retomar Parte 3** en VisitDeparture.cs, FieldVisits.Move/Finish, FieldVisitPdf y public-quote.ts. Integrar avisos configurables de reprogramación y finalización, recordatorio previo, PDF firmado temporal o correo y enlace desde seguimiento. Probar el recorrido final y comparar con maqueta en 1920×1000, 1366×768 y 390×844.
