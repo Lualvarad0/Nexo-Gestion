@@ -145,7 +145,9 @@ public sealed class AuthAndPermissionTests(NexoApiFactory factory)
         Assert.Equal("Malformed", malformed.GetProperty("status").GetString());
 
         var companies = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/companies?search=climatec", Ct);
-        var climatecId = companies[0].GetProperty("id").GetGuid();
+        var filtered = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/companies?search=climatec&includeTestSpaces=false", Ct);
+        var climatecId = Assert.Single(companies.EnumerateArray()).GetProperty("id").GetGuid();
+        Assert.Equal(climatecId, Assert.Single(filtered.EnumerateArray()).GetProperty("id").GetGuid());
         var invalid = await client.PostAsJsonAsync($"/api/v1/platform/companies/{climatecId}/owner-invitation",
             new { fullName = "Dueño", email = "dueno@ejemplo", role = "CompanyOwner" }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);

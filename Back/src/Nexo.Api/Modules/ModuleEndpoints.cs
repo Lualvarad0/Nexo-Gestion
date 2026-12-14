@@ -144,9 +144,9 @@ public static class PlatformEndpoints
             h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));
         g.MapGet("/dashboard", (IHandler<GetPlatformDashboardQuery, PlatformDashboard> h, CancellationToken ct) =>
             h.Run(new GetPlatformDashboardQuery(), ct));
-        g.MapGet("/companies", (string? search, CompanyStatus? status, DateOnly? createdFrom, bool includeTestSpaces,
+        g.MapGet("/companies", (string? search, CompanyStatus? status, DateOnly? createdFrom, bool? includeTestSpaces,
                 IHandler<ListCompaniesQuery, IReadOnlyList<CompanyListItem>> h, CancellationToken ct) =>
-            h.Run(new ListCompaniesQuery(search, status, createdFrom, includeTestSpaces), ct));
+            h.Run(new ListCompaniesQuery(search, status, createdFrom, includeTestSpaces ?? false), ct));
         g.MapGet("/companies/directory", (string? search, CompanyStatus? status, DateOnly? createdFrom, bool includeTestSpaces,
                 int page, int size, string? sort, IHandler<ListCompanyDirectoryQuery, PlatformCompanyDirectory> h, CancellationToken ct) =>
             h.Run(new ListCompanyDirectoryQuery(search, status, createdFrom, includeTestSpaces, page, size, sort ?? "recent"), ct));
