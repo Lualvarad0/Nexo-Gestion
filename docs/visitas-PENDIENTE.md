@@ -18,7 +18,7 @@
 - [x] Finalizar multipart. Validar trabajo, comprobaciones, importe hasta saldo y firma PNG o ausencia justificada. Comprimir/limpiar fotos y firma, almacenar de forma privada y servir con autorización.
 - [x] PDF autorizado con empresa, cliente, tipo, horas, trabajo, verificaciones, velocidad, fotos, cobro y firma.
 - [x] Compartir el PDF con el cliente mediante un enlace firmado con caducidad o correo.
-- [ ] Avisos de salida, reprogramación y finalización según configuración. Reutilizar correo/WhatsApp o enlace wa.me si no hay integración. Recordatorio del día anterior opcional.
+- [x] Avisos de salida y avisos configurables de reprogramación y finalización. Reutilizar correo/WhatsApp o enlace wa.me si no hay integración. Recordatorio del día anterior opcional.
 - [x] Pruebas de transiciones, permisos, validaciones y concurrencia.
 
 ## Fase 3 · Pantalla
@@ -31,8 +31,8 @@
 
 ## Fase 4 · Finalización
 
-- [ ] Modal verde con trabajo, verificaciones configuradas, velocidad, carga de fotos con cámara/vista previa/compresión, cobro y formas de pago activas.
-- [ ] Firma táctil escalada con borrado, nombre y ausencia justificada. Validación local, progreso, reintento sin pérdida, confirmación y enlace de informe/WhatsApp.
+- [x] Asistente de cuatro pasos con trabajo, verificaciones configuradas, velocidad, carga de fotos con cámara/vista previa/compresión, cobro y formas de pago activas.
+- [x] Firma táctil escalada con borrado, nombre y ausencia justificada. Validación local, progreso, reintento sin pérdida, confirmación y enlace de informe/WhatsApp.
 
 ## Fase 5 · Conexiones
 
@@ -43,10 +43,10 @@
 
 ## Fase 6 · Móvil y verificación
 
-- [ ] Móvil a 768 px, select/agenda, días deslizables, hora encima, tarjetas en columna, acciones grandes, mapa bajo lista y hoja inferior.
+- [x] Móvil a 390 px con filtro de alcance, días deslizables, hora encima, tarjetas en columna, mapa bajo lista y finalización a pantalla completa.
 - [ ] Accesibilidad: tablist, etiquetas de tarjeta, foco/Escape en modales, firma con alternativa y avisos anunciados. Áreas de 44 px e inputs de 16.
 - [ ] Offline: caché de visitas de hoy, cola IndexedDB para salida/llegada/finalización y sincronización con indicador. Puede quedar como seguimiento separado.
-- [ ] E2E móvil con salida/llegada/firma, reprogramación y 403 de otro técnico. Verificar visual a 1920×1000, 1366×768 y 390×844; compilar y lint.
+- [x] E2E móvil con salida/llegada/firma, reprogramación y 403 de otro técnico. Verificar visual a 1920×1000, 1366×768 y 390×844; compilar y lint.
 
 ## Decisiones
 
@@ -107,3 +107,13 @@ Publicado en nexo-msg-qa (8081) con docker-compose.qa.yml, up -d --build --no-de
 - [x] Reprogramación y finalización con preferencias de empresa en Verificaciones y avisos. Reprogramar permite desmarcar el aviso. Plantillas editables, WhatsApp por Evolution y respaldo manual desde la visita, correo si no hay teléfono. El enlace a seguimiento contiene la firma en el fragmento, se valida en servidor y caduca a los siete días. El mismo informe incluye materiales confirmados sin costos internos.
 
 - [x] Recordatorio para el día anterior por empresa o por visita cuando se eligió al agendar el servicio. Hangfire revisa de 09:00 a 18:00 cada hora (Guayaquil), solo pendientes o reprogramadas de empresas activas. WhatsApp conectado, correo como alternativa o alerta al administrador si falta canal. Se registra el evento para la fecha de la cita y se evita la ejecución concurrente. Prueba en PostgreSQL temporal con dos ejecuciones y un solo mensaje capturado.
+
+## Cierre Parte 3 · QA 8081 · 14/12/2026
+- [x] Entorno nexo-msg-qa con DevSeeder. Se publicaron api y web sin dependencias. No se modificó el entorno público ni la instancia de Evolution. Las preferencias se guardan en el JSON de configuración existente y el recordatorio usa los eventos de la visita. Sin migraciones nuevas.
+- [x] Playwright con Marco: V-322, 390×844. Salida y enlace manual dentro de la tarjeta, llegada, trabajo, 3 verificaciones, 180 Mbps, confirmación de 1 m de cable UTP Cat 6, efectivo $40 y firma simulada. Se probó el bloqueo de pasos incompletos, descarte y regreso conservando cambios. El cierre respondió 200 y generó aviso con enlace al seguimiento. V-323 pasó a reprogramada con hora 11:00 y enlace. Se restauraron las preferencias originales de TecnoSur. No se abrieron enlaces wa.me ni se enviaron mensajes reales.
+- [x] Descargar informe desde seguimiento en contexto anónimo devuelve el PDF V-322, una página A4. Token alterado devuelve 404. Firma protegida por Data Protection, vigencia de 7 días. Poppler mostró una firma repetida en la primera versión. Se corrigió usando RGB explícito y FlateDecode. Segunda descarga revisada visualmente con una sola firma. En QA los enlaces apuntan a localhost.
+- [x] Comparación con maqueta en 1920×1000, 1366×768 y 390×844. Sin desbordamiento horizontal. Dos columnas en escritorio y una en móvil. Se compactaron controles, se alineó el botón principal cuando cabe y se verificó el menú CDK con Todas deshabilitado para Marco. Se conservan menú agrupado, permisos, acciones del informe y mapa real con atribución frente al ilustrativo de la maqueta.
+- Evidencia local sin tokens en Front/.angular: visita-wizard.png, visita-firma.png, Visita-V-322.pdf, visita-informe.png, vis-compare.png y vis-final-{app,maqueta}{1920,1366,390}.png.
+- Cierre del alcance solicitado. El modo offline y las conexiones adicionales de la lista histórica quedan como seguimiento separado.
+
+- Compilación de api y web correcta. Angular lint sin errores. 8/8 pruebas aprobadas en FieldVisitsTests y MessagingTests tras la corrección del PDF.

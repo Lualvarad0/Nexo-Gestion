@@ -5,12 +5,12 @@
     <div class="field-actions">
       @if (admin()) {
         <button class="btn btn-secondary" [disabled]="!options.hasValue()" (click)="editRules(ruleSheet)">Verificaciones y avisos</button>
+      }
         <button class="btn btn-secondary scope-filter" [cdkMenuTriggerFor]="scopeMenu"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg>{{ team() ? 'Todas' : 'Solo mis visitas' }} <svg [lucideIcon]="icons.chevronDown"></svg></button>
         <ng-template #scopeMenu><div class="visit-menu" cdkMenu>
           <button cdkMenuItem (cdkMenuItemTriggered)="scope(false)">Solo mis visitas</button>
-          <button cdkMenuItem (cdkMenuItemTriggered)="scope(true)">Todas</button>
+          <button cdkMenuItem [cdkMenuItemDisabled]="!admin()" [disabled]="!admin()" [title]="admin() ? '' : 'Solo administración puede ver las visitas del equipo'" (cdkMenuItemTriggered)="scope(true)">Todas</button>
         </div></ng-template>
-      } @else { <span class="scope-filter"><svg [lucideIcon]="icons.user"></svg> Solo mis visitas</span> }
       @if (canSchedule()) { <a class="btn field-soft" routerLink="/app/visitas/agenda" [queryParams]="{ nueva: true, fecha: selectedDay() }">Agendar visita</a> }
     </div>
   </header>
@@ -73,7 +73,7 @@
                 <div class="field-card-body field-finished"><strong>{{ v.cliente }}</strong>
                   <span>Finalizada {{ v.finalizoEn | date:'HH:mm':'-0500' }} · {{ v.firmada ? 'Firmada' : 'Sin firma' }} · {{ v.cobrado | currency:'USD' }} cobrado</span>
                   @if (v.tieneInforme) { <button type="button" class="btn btn-ghost" (click)="readReport(v)">Ver informe</button>
-                    <button type="button" class="btn btn-ghost" (click)="shareReport(v)">Compartir informe</button>
+                    <button type="button" class="btn btn-ghost" (click)="shareReport(v)" aria-label="Compartir informe">Compartir</button>
                     @if (sharing(); as link) {
                       @if (link.id === v.id) { <label>Enlace privado · válido 7 días<input class="input" readonly [value]="link.url" (focus)="$any($event.target).select()"></label> }
                     }
@@ -103,12 +103,12 @@
                         <a class="btn btn-secondary" [href]="'https://wa.me/' + phone.slice(1)" target="_blank" rel="noopener"><img src="/icons/brand-whatsapp.svg" width="17" height="17" alt="">WhatsApp</a>
                       }
 
-                    </div>
                     @switch (v.estado) {
                       @case ('Traveling') { <button class="btn field-main" data-tone="blue" [disabled]="busy()" (click)="move(v, 'llegar')">Llegué</button> }
                       @case ('Started') { <button class="btn field-main" data-tone="green" [disabled]="busy()" (click)="openFinish(v, finishSheet)">Finalizar visita</button> }
                       @default { <button class="btn field-main" data-tone="blue" [disabled]="busy()" (click)="move(v, 'salir')"><svg [lucideIcon]="icons.truck" aria-hidden="true"></svg>Salir hacia el cliente</button> }
                     }
+                    </div>
                   }
                 </div>
               }

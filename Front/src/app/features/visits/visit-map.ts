@@ -2,7 +2,7 @@ import { Component, ElementRef, afterNextRender, effect, inject, input, output, 
 import * as L from 'leaflet';
 
 export interface Point { latitud: number; longitud: number }
-type Stop = { latitud: number | null; longitud: number | null; cliente: string };
+interface Stop { latitud: number | null; longitud: number | null; cliente: string }
 
 @Component({
   selector: 'nx-visit-map',

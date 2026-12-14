@@ -94,3 +94,17 @@
 .visit-more { display:grid; place-items:center; width:32px; height:32px; }
 .visit-more svg,.field-actions svg { width:18px; height:18px; }
 .field-card header a { color:inherit; text-decoration:underline; }
+
+.field-card-links .field-main { margin-left:auto; }
+.field-finished button + button { margin-left:6px; }
+.field-finished label { flex-basis:100%; }
+.visit-menu button:disabled { color:var(--color-ink-3); cursor:not-allowed; }
+@media (max-width:767px) {
+  .field-finished { display:grid; grid-template-columns:1fr auto; gap:0 12px; padding:10px 14px 4px; }
+  .field-finished :is(strong,span,label) { grid-column:1/-1; }
+  .field-finished span { margin-top:5px; }
+  .field-finished button { min-height:40px; }
+  .field-card header { gap:5px; padding:8px 10px; font-size:12px; }
+  .field-card header .field-pill { font-size:11px; padding:3px 6px; }
+  .field-card-links a { font-size:12px; padding-inline:8px; gap:4px; }
+}
