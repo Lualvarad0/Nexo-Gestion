@@ -69,6 +69,15 @@ public static class FieldVisitEndpoints
             (await service.Move(id, body.RowVersion, "reprogramar", body, null, ct)).ToHttp());
         group.MapPost("/{id:guid}/cancelar", async (Guid id, FieldVisitChange body, FieldVisits service, CancellationToken ct) =>
             (await service.Move(id, body.RowVersion, "cancelar", body, null, ct)).ToHttp());
+        group.MapGet("/{id:guid}/enlace", async (Guid id, FieldVisits service, HttpResponse response,
+            Microsoft.AspNetCore.DataProtection.IDataProtectionProvider protection, IConfiguration config, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            var result = await service.Get(id, ct);
+            if (result.IsFailure) return result.Error!.ToProblem();
+            if (!result.Value.TieneInforme) return Results.NotFound();
+            return Results.Ok(new { url = VisitDeparture.Link(protection, config, id) });
+        });
         group.MapGet("/{id:guid}/informe", async (Guid id, HttpContext http, FieldVisits service, CancellationToken ct) =>
         {
             http.Response.Headers.CacheControl = "private, no-store";

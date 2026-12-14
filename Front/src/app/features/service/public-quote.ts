@@ -26,6 +26,10 @@ interface CustomerQuote { cancelled?: boolean; company: string; code: string; st
             <li [class.past]="i < view.stage" [attr.aria-current]="i === view.stage ? 'step' : null">{{ i < view.stage ? '✓' : i+1 }} {{ label }}</li>
           }
         </ol> }
+        @if (number === 'visita' && view.stage === 3) {
+          <button class="btn btn-primary" (click)="download(view.code)" [disabled]="busy()">Descargar informe PDF</button>
+          @if (downloadError()) { <p role="alert">{{ downloadError() }}</p> }
+        }
         @if (view.promised) { <p>Fecha prometida · {{ view.promised | date:'longDate' }}</p> }
         @if (view.phone) { <a class="btn btn-secondary my-3" [href]="'tel:+'+view.phone">Llamar al taller · +{{ view.phone }}</a> }
         @if (view.quote; as q) {
@@ -49,7 +53,7 @@ interface CustomerQuote { cancelled?: boolean; company: string; code: string; st
 })
 export class PublicQuote {
   protected readonly steps = location.pathname.endsWith('/seguimiento/visita') ? ['Programada','En camino','En sitio','Finalizada'] : ['Recibido','Diagnóstico','Aprobación','Reparación','Listo','Entregado'];
-  private readonly number = inject(ActivatedRoute).snapshot.paramMap.get('numero');
+  protected readonly number = inject(ActivatedRoute).snapshot.paramMap.get('numero');
   protected readonly money = orderMoney;
   private readonly http = inject(HttpClient);
   protected readonly busy = signal(false);
@@ -59,6 +63,22 @@ export class PublicQuote {
   @HostListener('window:hashchange')
   protected reloadQuote(): void { location.reload(); }
 
+  protected readonly downloadError = signal('');
+  protected download(code: string) {
+    this.busy.set(true);
+    this.downloadError.set('');
+    this.http.get('/api/visitas/seguimiento/informe', { headers: { 'X-Quote-Token': this.token }, responseType: 'blob' }).subscribe({
+      next: blob => {
+        this.busy.set(false);
+        const file = document.createElement('a');
+        file.href = URL.createObjectURL(blob);
+        file.download = code + '-informe.pdf';
+        file.click();
+        setTimeout(() => URL.revokeObjectURL(file.href), 30000);
+      },
+      error: () => { this.busy.set(false); this.downloadError.set('No pudimos descargar el informe. Solicita un nuevo enlace.'); }
+    });
+  }
   constructor() { this.request(); }
   protected request(approved?: boolean): void {
     const headers = { 'X-Quote-Token': this.token };

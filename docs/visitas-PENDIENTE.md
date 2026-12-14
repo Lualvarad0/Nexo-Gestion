@@ -17,7 +17,7 @@
 - [x] Implementar salir y llegar, con geolocalización opcional y autorizada; 409 por versión obsoleta. Reprogramar y cancelar con motivo y permisos.
 - [x] Finalizar multipart. Validar trabajo, comprobaciones, importe hasta saldo y firma PNG o ausencia justificada. Comprimir/limpiar fotos y firma, almacenar de forma privada y servir con autorización.
 - [x] PDF autorizado con empresa, cliente, tipo, horas, trabajo, verificaciones, velocidad, fotos, cobro y firma.
-- [ ] Compartir el PDF con el cliente mediante un enlace firmado con caducidad o correo.
+- [x] Compartir el PDF con el cliente mediante un enlace firmado con caducidad o correo.
 - [ ] Avisos de salida, reprogramación y finalización según configuración. Reutilizar correo/WhatsApp o enlace wa.me si no hay integración. Recordatorio del día anterior opcional.
 - [x] Pruebas de transiciones, permisos, validaciones y concurrencia.
 

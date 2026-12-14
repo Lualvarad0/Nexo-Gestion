@@ -297,6 +297,15 @@ export class FieldVisitsPage {
     this.modal?.backdropClick.subscribe(() => void this.discard());
     this.modal?.keydownEvents.subscribe(e => { if (e.key === 'Escape') void this.discard(); });
   }
+  protected readonly sharing = signal<{ id: string; url: string } | null>(null);
+  protected async shareReport(v: FieldVisit) {
+    try {
+      const { url } = await firstValueFrom(this.api.share(v.id));
+      this.sharing.set({ id: v.id, url });
+      try { await navigator.clipboard.writeText(url); } catch { /* El enlace también se puede copiar a mano. */ }
+    } catch (err) { this.error.set(this.message(err)); }
+  }
+
   protected async readReport(v: FieldVisit): Promise<void> {
     this.remember(v);
     try {

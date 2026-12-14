@@ -30,7 +30,7 @@ public sealed record OnSiteReserved(string Nombre, decimal Cantidad, string Ubic
 public sealed record OnSiteCreated(Guid OrdenId, Guid VisitaId, string? Codigo = null, string? Whatsapp = null, IReadOnlyList<OnSiteReserved>? Reservas = null);
 public sealed record FieldVisitResponse(FieldVisitDto Visita, string? Whatsapp);
 public sealed record FieldVisitSettings(Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy, IReadOnlyList<RequirementDto> Entrega);
-public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files);
+public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files, IReadOnlyList<string> Materials);
 public sealed record FieldVisitImage(IntakeImagePayload Payload, bool Signature);
 
 public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory directory,
@@ -107,7 +107,10 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
 
     private static VisitFieldReport? Report(Visit v) => v.FieldReportJson is { } json ? JsonSerializer.Deserialize<VisitFieldReport>(json) : null;
 
-    private async Task<IReadOnlyList<FieldVisitDto>> Rows(IReadOnlyList<Visit> visits, CancellationToken ct)
+    private Task<IReadOnlyList<FieldVisitDto>> Rows(IReadOnlyList<Visit> visits, CancellationToken ct) =>
+        RowsFor(db, directory, visits, ct);
+
+    private static async Task<IReadOnlyList<FieldVisitDto>> RowsFor(IAppDbContext db, IUserDirectory directory, IReadOnlyList<Visit> visits, CancellationToken ct)
     {
         if (visits.Count == 0) return [];
         var cid = visits.Select(v => v.CustomerId).Distinct().ToArray();
@@ -423,15 +426,27 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     {
         var found = await Find(id, ct);
         if (found.IsFailure) return found.Error!;
-        var visit = found.Value;
+        return await BuildDocument(db, directory, found.Value, ct);
+    }
+
+    public static async Task<Result<FieldVisitDocument>> BuildDocument(IAppDbContext db, IUserDirectory directory, Visit visit, CancellationToken ct)
+    {
+        var id = visit.Id;
         if (Report(visit) is not { } report)
             return Error.NotFound("visit.report", "La visita todavía no tiene un informe.");
         var files = await db.Visits.AsNoTracking().Where(v => v.Id == id).SelectMany(v => v.Attachments)
             .Where(f => f.Content != null).OrderBy(f => f.At).ThenBy(f => f.Id).ToListAsync(ct);
-        var company = await Company(ct);
-        var row = (await Rows([visit], ct))[0];
+        var company = await db.Companies.SingleAsync(c => c.Id == visit.CompanyId, ct);
+        var row = (await RowsFor(db, directory, [visit], ct))[0];
         var label = row.Tipo switch { "Instalacion" => "Instalación", "RetiroEntrega" => "Retiro / entrega", "RevisionCotizacion" => "Revisión para cotizar", _ => "Mantenimiento" };
-        return new FieldVisitDocument(company.Name, label, row, report, files);
+        var lines = await (from material in db.OrderMaterials.AsNoTracking()
+                           where material.VisitId == id && material.CompanyId == visit.CompanyId && material.Confirmed
+                           join product in db.Products on material.ProductId equals product.Id into products
+                           from product in products.DefaultIfEmpty()
+                           orderby material.Id
+                           select new { material.Quantity, Name = product == null ? material.Description : product.Name }).ToListAsync(ct);
+        return new FieldVisitDocument(company.Name, label, row, report, files,
+            lines.Select(l => l.Quantity.ToString("0.###", System.Globalization.CultureInfo.GetCultureInfo("es-EC")) + " × " + l.Name).ToArray());
     }
 
     public async Task<Result<VisitAttachment>> File(Guid id, Guid attachment, CancellationToken ct)

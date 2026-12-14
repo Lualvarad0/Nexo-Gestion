@@ -25,6 +25,7 @@ export class FieldVisitsApi {
   readonly revision = signal(0);
 
   refresh(): void { this.revision.update(value => value + 1); }
+  share(id: string) { return this.http.get<{url: string}>(this.root + '/' + id + '/enlace'); }
   report(id: string) { return this.http.get(this.root + '/' + id + '/informe', { responseType: 'blob' }); }
 
   list(day: string, technician?: string) {

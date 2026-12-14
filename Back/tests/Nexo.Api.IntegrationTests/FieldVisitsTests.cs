@@ -85,6 +85,18 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
         Assert.Equal(50m, result.Cobrado);
         using var pdf = await tech.GetAsync(resource + "/informe", ct);
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+        var link = await tech.GetFromJsonAsync<JsonElement>(resource + "/enlace", ct);
+        var token = link.GetProperty("url").GetString()!.Split('#').Last();
+        using var guest = factory.CreateClient();
+        const string shared = "/api/visitas/seguimiento/informe";
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(shared, ct)).StatusCode);
+        guest.DefaultRequestHeaders.Add("X-Quote-Token", "invalid" + token);
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(shared, ct)).StatusCode);
+        guest.DefaultRequestHeaders.Remove("X-Quote-Token");
+        guest.DefaultRequestHeaders.Add("X-Quote-Token", token);
+        using var download = await guest.GetAsync(shared, ct);
+        Assert.Equal("application/pdf", download.Content.Headers.ContentType?.MediaType);
+        Assert.True(download.Headers.CacheControl?.NoStore);
         Assert.StartsWith("%PDF-", System.Text.Encoding.Latin1.GetString(await pdf.Content.ReadAsByteArrayAsync(ct)));
     }
 
