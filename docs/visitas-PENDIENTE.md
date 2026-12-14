@@ -26,7 +26,7 @@
 - [x] /app/visitas para todos los técnicos autorizados. Redirigir Mis visitas, renombrar el sidebar con pin y contador de pendientes de hoy. Encabezado verde, subtítulo, Solo mis visitas/Todo el equipo para admin y Agendar con permiso.
 - [x] Selector de siete días con flechas, conteos, Hoy, fecha en URL y chips de visitas, completadas y próxima. Dos columnas con lateral sticky, una por debajo de 1100 px.
 - [x] Línea de tiempo con hora/duración, tarjeta coloreada según tipo, estado, cliente, dirección, contacto, nota, saldo y próxima. Completadas compactas con firma, cobro e informe.
-- [ ] Acciones Maps/teléfono/WhatsApp, salida, llegada, finalización, reprogramación y cancelación. Actualización optimista con reversión y toast de estado/aviso.
+- [x] Acciones Maps/teléfono/WhatsApp, salida, llegada, finalización, reprogramación y cancelación. Actualización optimista con reversión y toast de estado/aviso.
 - [x] Ruta del día con mapa y marcadores ordenados y búsqueda manual para faltantes. Próximos cuatro días de visitas, enlace a Calendario y estado vacío con Agendar/Servicio en sitio.
 
 ## Fase 4 · Finalización
@@ -36,16 +36,16 @@
 
 ## Fase 5 · Conexiones
 
-- [ ] Servicio en sitio crea orden EnSitio y visita en una transacción. Visita del menú y Agendar crean visita sin orden. Formularios con precarga de dirección editable, tipo, horario, duración, técnico, contacto, descripción, valor o saldo y aviso de cruce.
-- [ ] Calendario usa color del tipo, y al mover fecha/hora reprograma mediante la API.
-- [ ] Mi día e Inicio usan la misma agenda filtrada, próximas, listos y por retirar. Fecha corta “lun 7 dic” y “Sin visitas hoy”.
-- [ ] Guardar visitas abiertas en Recientes.
+- [x] Servicio en sitio crea orden EnSitio y visita en una transacción. Visita del menú y Agendar crean visita sin orden. Formularios con precarga de dirección editable, tipo, horario, duración, técnico, contacto, descripción, valor o saldo y aviso de cruce.
+- [x] Calendario usa color del tipo, y al mover fecha/hora reprograma mediante la API.
+- [x] Mi día e Inicio usan la misma agenda filtrada, próximas, listos y por retirar. Fecha corta “lun 7 dic” y “Sin visitas hoy”.
+- [x] Guardar visitas abiertas en Recientes.
 
 ## Fase 6 · Móvil y verificación
 
 - [x] Móvil a 390 px con filtro de alcance, días deslizables, hora encima, tarjetas en columna, mapa bajo lista y finalización a pantalla completa.
-- [ ] Accesibilidad: tablist, etiquetas de tarjeta, foco/Escape en modales, firma con alternativa y avisos anunciados. Áreas de 44 px e inputs de 16.
-- [ ] Offline: caché de visitas de hoy, cola IndexedDB para salida/llegada/finalización y sincronización con indicador. Puede quedar como seguimiento separado.
+- [x] Accesibilidad: tablist, etiquetas de tarjeta, foco/Escape en modales, firma con alternativa y avisos anunciados. Áreas de 44 px e inputs de 16.
+- [x] Seguimiento sin conexión trasladado a [offline-PENDIENTE.md](offline-PENDIENTE.md). Sin implementación.
 - [x] E2E móvil con salida/llegada/firma, reprogramación y 403 de otro técnico. Verificar visual a 1920×1000, 1366×768 y 390×844; compilar y lint.
 
 ## Decisiones
@@ -97,7 +97,7 @@ Publicado en nexo-msg-qa (8081) con docker-compose.qa.yml, up -d --build --no-de
 - [x] 7 pruebas aprobadas en FieldVisitsTests y MessagingTests. Incluyen transición inválida, versión obsoleta, permisos, duplicados de configuración, cancelación sin motivo, informe sin firma y PDF. El cierre de una entrega vinculada reutiliza DeliverServiceOrderCommand. No se ejecutó en navegador una entrega vinculada ni un envío real por Evolution. El enlace de QA solo funciona localmente.
 - Capturas 1366×768 en Front/.angular/visita-{camino,sitio,firma,finalizada}.png.
 
-**Retomar Parte 3** en VisitDeparture.cs, FieldVisits.Move/Finish, FieldVisitPdf y public-quote.ts. Integrar avisos configurables de reprogramación y finalización, recordatorio previo, PDF firmado temporal o correo y enlace desde seguimiento. Probar el recorrido final y comparar con maqueta en 1920×1000, 1366×768 y 390×844.
+**Plan histórico de la Parte 3 (completado)** en VisitDeparture.cs, FieldVisits.Move/Finish, FieldVisitPdf y public-quote.ts. Integrar avisos configurables de reprogramación y finalización, recordatorio previo, PDF firmado temporal o correo y enlace desde seguimiento. Probar el recorrido final y comparar con maqueta en 1920×1000, 1366×768 y 390×844.
 
 ## Revisión Parte 2
 - [x] Asistente Trabajo → Verificaciones y fotos → Materiales → Cobro y firma. 390×844 a pantalla completa, bloqueo al omitir trabajo o verificaciones, confirmación de descarte y conservación al retroceder comprobados con Playwright. Selector de tipo y cabecera duplicada retirados en materiales integrados.
@@ -117,3 +117,16 @@ Publicado en nexo-msg-qa (8081) con docker-compose.qa.yml, up -d --build --no-de
 - Cierre del alcance solicitado. El modo offline y las conexiones adicionales de la lista histórica quedan como seguimiento separado.
 
 - Compilación de api y web correcta. Angular lint sin errores. 8/8 pruebas aprobadas en FieldVisitsTests y MessagingTests tras la corrección del PDF.
+
+## Cierre de revisión • 14 de diciembre de 2026
+
+- QA 8081, sin cambios de esquema. El informe usa el JSON existente para la identificación opcional. Las visitas anteriores sin ese dato muestran «No registrada».
+- Liberty de OpenFreeMap con Leaflet y MapLibre 5 diferido. El worker independiente de la versión 6 falló en Chrome. Nginx y API usan strict-origin-when-cross-origin. La atribución se obtiene del estilo. Los puntos coincidentes comparten marcador.
+- Compilación local de Angular antes y después del mapa, 416,84 kB iniciales y 108,28 kB de transferencia estimada en ambos casos. El módulo diferido pesa 1,05 MB y 233,63 kB estimados. El build Docker usa otra plataforma.
+- V-322 descargada en QA y revisada con Poppler. TecnoSur usa iniciales TS por falta de imagen. El informe no tiene orden, fotos, garantía ni cédula. El QR respeta el enlace de seguimiento de siete días y en QA apunta a localhost. Una descarga pública conserva el token original.
+- Las altas existentes usan SaveSchedule. Servicio en sitio agrega la orden dentro de la transacción y Agendar crea solo la visita. Se reforzaron las pruebas de ambos vínculos y se mantuvo la validación de cruces del técnico.
+- Playwright con Marco en Chrome. V-323 se arrastró del 17/12 a las 11:00 al 18/12 a las 11:30 con motivo y sin enviar aviso, respuesta 200 de reprogramar. Se verificó la nueva hora al recargar. V-319 pasó a «Llegué» antes de responder y volvió a «Salir hacia el cliente» al simular HTTP 409 en Playwright. El resto de las llamadas usó la API real.
+- Mi día e Inicio comparten agenda y contadores. Recientes conserva fecha e identificador. Flecha derecha cambió del lunes 14 al martes 15. La firma por nombre escrito queda rotulada como tal en el informe.
+- 8 de 8 pruebas de FieldVisitsTests y MessagingTests aprobadas. Sin envío real de WhatsApp. Único seguimiento separado en offline-PENDIENTE.md.
+- Al cierre de todas las tareas, Angular local da 416,88 kB iniciales (108,23 kB de transferencia estimada) y 233,69 kB de transferencia diferida para MapLibre. En Docker el inicial es 419,06 kB (108,58 kB estimados).
+- Playwright a 390 × 844, ancho del documento 390, motivo de 16 px, foco inicial en el campo y devolución a Más acciones al cerrar con Escape. Chrome a 1366 × 768 muestra Liberty y las paradas 3 y 4 en un único marcador. Evidencia local en Front/.angular/map.png, calendar.png y V-322.pdf.
