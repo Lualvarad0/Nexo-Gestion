@@ -16,7 +16,7 @@
     <button class="btn btn-secondary" type="button" aria-label="Semana anterior" (click)="goWeek(-7)">‹</button>
     <div class="field-days" role="tablist" aria-label="Días de la semana">
       @for (day of week.hasValue() ? week.value() : []; track day.fecha) {
-        <button type="button" role="tab" [id]="'visits-day-' + day.fecha" aria-controls="visits-day-content"
+        <button type="button" data-tone="green" role="tab" [id]="'visits-day-' + day.fecha" aria-controls="visits-day-content"
           [attr.aria-selected]="selectedDay() === day.fecha" (click)="choose(day.fecha)">
           <span>{{ day.fecha === today ? 'Hoy' : (day.fecha | date:'EEE':'UTC') }}</span><strong>{{ day.fecha | date:'d':'UTC' }}</strong>
           <small>{{ day.total === 0 ? '—' : day.total + (day.total === 1 ? ' visita' : ' visitas') }}</small>
@@ -44,36 +44,36 @@
       @else {
         @for (v of visits(); track v.id) {
           <div class="field-slot">
-            <div class="field-time"><strong>{{ v.hora.slice(0,5) }}</strong><span>{{ v.duracionMinutos }} min</span></div>
+            <div class="field-time"><strong>{{ v.hora.slice(0,5) }}</strong><span>{{ duration(v.duracionMinutos) }}</span></div>
             <article class="field-card" [class.field-next]="next()?.id === v.id && selectedDay() === today" [id]="'visit-' + v.id"
               [attr.aria-label]="v.hora.slice(0,5) + ', ' + types[v.tipo].label + ' en ' + v.cliente + ', ' + states[v.estado].label">
-              @if (v.estado === 'Done') {
-                <div class="field-card-body field-finished"><strong>{{ v.cliente }}</strong>
-                  <span>Finalizada {{ v.finalizoEn | date:'HH:mm':'-0500' }} · {{ v.firmada ? 'Firmada' : 'Sin firma' }} · {{ v.cobrado | currency:'USD' }} cobrado</span>
-                  @if (v.tieneInforme) { <button type="button" class="btn btn-secondary" (click)="readReport(v)">Ver informe</button> }
-                </div>
-              } @else {
                 <header [attr.data-tone]="types[v.tipo].tone">
                   <span class="field-icon"><svg [lucideIcon]="types[v.tipo].icon" aria-hidden="true"></svg></span>
                   <strong>{{ types[v.tipo].label }}</strong>
                   @if (v.orden) { <code>{{ v.orden }}</code> }
-                  @if (next()?.id === v.id && selectedDay() === today) { <span class="field-pill" data-tone="blue">Próxima</span> }
+                  @if (next()?.id === v.id && selectedDay() === today) { <span class="field-pill field-priority" data-tone="blue">Próxima</span> }
                   <span class="field-pill field-state" [attr.data-tone]="states[v.estado].tone">{{ states[v.estado].label }}</span>
                 </header>
+              @if (v.estado === 'Done') {
+                <div class="field-card-body field-finished"><strong>{{ v.cliente }}</strong>
+                  <span>Finalizada {{ v.finalizoEn | date:'HH:mm':'-0500' }} · {{ v.firmada ? 'Firmada' : 'Sin firma' }} · {{ v.cobrado | currency:'USD' }} cobrado</span>
+                  @if (v.tieneInforme) { <button type="button" class="btn btn-ghost" (click)="readReport(v)">Ver informe</button> }
+                </div>
+              } @else {
                 <div class="field-card-body">
                   <h2>{{ v.cliente }}</h2>
                   @if (team()) { <small>Técnico · {{ v.tecnico }}</small> }
-                  <p><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>{{ v.direccion }} @if (v.referencia) { · {{ v.referencia }} }</p>
+                  <p><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg><a [href]="maps(v)" target="_blank" rel="noopener">{{ v.direccion }}</a> @if (v.referencia) { · {{ v.referencia }} }</p>
                   @if (v.contacto || v.telefono) { <p><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>{{ v.contacto }} {{ v.telefono }}</p> }
                   <p class="field-description">{{ v.descripcion }}</p>
-                  @if (v.saldo > 0) { <p><strong>Saldo por cobrar · {{ v.saldo | currency:'USD' }}</strong></p> }
+                  @if (v.saldo > 0) { <p><svg [lucideIcon]="icons.dollar" aria-hidden="true"></svg>Saldo por cobrar: <strong> {{ v.saldo | currency:'USD' }}</strong></p> }
                   @if (v.estado === 'Started' && v.llegoEn) { <p>En sitio desde {{ v.llegoEn | date:'HH:mm':'-0500' }}</p> }
                   @if (v.estado !== 'Cancelled') {
                     <div class="field-card-links">
-                      <a class="btn btn-secondary" [href]="maps(v)" target="_blank" rel="noopener">Cómo llegar</a>
-                      @if (v.telefono; as phone) {
-                        <a class="btn btn-secondary" [href]="'tel:' + phone">Llamar</a>
-                        @if (messageLink(phone); as url) { <a class="btn btn-secondary" [href]="url" target="_blank" rel="noopener">WhatsApp</a> }
+                      <a class="btn btn-secondary" [href]="maps(v)" target="_blank" rel="noopener"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>Cómo llegar</a>
+                      @if (contactNumber(v.telefono); as phone) {
+                        <a class="btn btn-secondary" [href]="'tel:' + phone"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a>
+                        <a class="btn btn-secondary" [href]="'https://wa.me/' + phone.slice(1)" target="_blank" rel="noopener"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>WhatsApp</a>
                       }
                       <button class="btn btn-secondary" [disabled]="busy()" (click)="openChange(v, changeSheet)" aria-label="Reprogramar visita"><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg></button>
                       <button class="btn btn-ghost" [disabled]="busy()" (click)="openChange(v, changeSheet, true)">Cancelar visita</button>
@@ -81,7 +81,7 @@
                     @switch (v.estado) {
                       @case ('Traveling') { <button class="btn field-main" data-tone="blue" [disabled]="busy()" (click)="move(v, 'llegar')">Llegué</button> }
                       @case ('Started') { <button class="btn field-main" data-tone="green" [disabled]="busy()" (click)="openFinish(v, finishSheet)">Finalizar visita</button> }
-                      @default { <button class="btn field-main" data-tone="blue" [disabled]="busy()" (click)="move(v, 'salir')">Salir hacia el cliente</button> }
+                      @default { <button class="btn field-main" data-tone="blue" [disabled]="busy()" (click)="move(v, 'salir')"><svg [lucideIcon]="icons.truck" aria-hidden="true"></svg>Salir hacia el cliente</button> }
                     }
                   }
                 </div>
@@ -104,7 +104,7 @@
     <aside class="field-rail">
       @if (visits().length) {
         <section class="field-card field-panel">
-          <h2>Ruta del día</h2>
+          <h2><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>Ruta del día</h2>
           <div class="field-route-actions">
             <button class="btn btn-sm btn-secondary" type="button" [attr.aria-expanded]="showRouteMap()" (click)="toggleRouteMap()">
               {{ showRouteMap() ? 'Ocultar mapa' : 'Ver mapa de Guayaquil' }}
@@ -129,7 +129,7 @@
         </section>
       }
       <section class="field-card field-panel">
-        <h2>Próximos días</h2>
+        <h2><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg>Próximos días</h2>
         @for (v of future.hasValue() ? future.value() : []; track v.id) {
           <button class="field-upcoming" type="button" (click)="choose(v.fecha)">
             <span class="field-pill" [attr.data-tone]="types[v.tipo].tone">{{ v.fecha | date:'EEE d':'UTC' }}</span>

@@ -1,4 +1,5 @@
-﻿import { CurrencyPipe, DatePipe } from '@angular/common';
+﻿import { contactNumber } from '../../shared/contact-number';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { MaterialsUsed } from '../inventory/workshop/materials-used';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
@@ -122,6 +123,14 @@ export class FieldVisitsPage {
   private pointer: number | null = null;
 
   constructor() {
+    const resize = new ResizeObserver(() => centerDay(this.selectedDay()));
+    function centerDay(fecha: string): void {
+      const tab = document.getElementById('visits-day-' + fecha);
+      const strip = tab?.parentElement;
+      if (tab && strip) strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left
+        - (strip.clientWidth - tab.clientWidth) / 2;
+    }
+    inject(DestroyRef).onDestroy(() => resize.disconnect());
     effect(() => {
       const fecha = this.selectedDay();
       if (this.params().get('fecha') !== fecha) {
@@ -129,10 +138,9 @@ export class FieldVisitsPage {
       }
       if (!this.week.hasValue()) return;
       afterNextRender(() => {
-        const tab = document.getElementById('visits-day-' + fecha);
-        const strip = tab?.parentElement;
-        if (tab && strip) strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left
-          - (strip.clientWidth - tab.clientWidth) / 2;
+        const strip = document.getElementById('visits-day-' + fecha)?.parentElement;
+        if (strip) resize.observe(strip);
+        centerDay(fecha);
       }, { injector: this.injector });
     });
     inject(DestroyRef).onDestroy(() => { this.clearPhotos(); this.modal?.close(); });
@@ -153,6 +161,12 @@ export class FieldVisitsPage {
     });
   }
 
+  protected duration(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return [hours && hours + ' h', rest && rest + ' min'].filter(Boolean).join(' ');
+  }
+
   protected choose(date: string): void { this.navigate({ fecha: date, visita: null, accion: null }); }
   protected goWeek(days: number): void { this.choose(shift(this.selectedDay(), days)); }
   protected scope(team: boolean): void { this.navigate({ equipo: team ? 'true' : null }); }
@@ -167,10 +181,7 @@ export class FieldVisitsPage {
   private mapTarget(visit: FieldVisit): string {
     return visit.latitud !== null && visit.longitud !== null ? `${visit.latitud},${visit.longitud}` : `${visit.direccion}, Ecuador`;
   }
-  protected messageLink(phone: string): string | null {
-    const digits = phone.replace(/\D/g, '').replace(/^0(?=\d{9}$)/, '593');
-    return /^593\d{9}$/.test(digits) ? 'https://wa.me/' + digits : null;
-  }
+  protected readonly contactNumber = contactNumber;
 
   protected async move(v: FieldVisit, action: 'salir' | 'llegar' | 'reprogramar' | 'cancelar'): Promise<void> {
     if (this.busy()) return;

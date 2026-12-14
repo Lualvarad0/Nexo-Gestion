@@ -25,7 +25,7 @@
 
 - [x] /app/visitas para todos los técnicos autorizados. Redirigir Mis visitas, renombrar el sidebar con pin y contador de pendientes de hoy. Encabezado verde, subtítulo, Solo mis visitas/Todo el equipo para admin y Agendar con permiso.
 - [x] Selector de siete días con flechas, conteos, Hoy, fecha en URL y chips de visitas, completadas y próxima. Dos columnas con lateral sticky, una por debajo de 1100 px.
-- [ ] Línea de tiempo con hora/duración, tarjeta coloreada según tipo, estado, cliente, dirección, contacto, nota, saldo y próxima. Completadas compactas con firma, cobro e informe.
+- [x] Línea de tiempo con hora/duración, tarjeta coloreada según tipo, estado, cliente, dirección, contacto, nota, saldo y próxima. Completadas compactas con firma, cobro e informe.
 - [ ] Acciones Maps/teléfono/WhatsApp, salida, llegada, finalización, reprogramación y cancelación. Actualización optimista con reversión y toast de estado/aviso.
 - [ ] Ruta del día con mapa y marcadores ordenados, ruta y geocodificación para faltantes. Próximos cuatro días de visitas, enlace a Calendario y estado vacío con Agendar/Servicio en sitio.
 
@@ -74,3 +74,10 @@
 Base 5593753. Sin cambios rastreados. API y Angular compilan. EF sobre nexo-msg-qa vía 127.0.0.1:55481, NEXO_DESIGN_CONNECTION solo de proceso. Sin pendientes hasta 20261212121335_MessageReceipts ni diferencias de modelo.
 - 1366×768 con Marco, /app/visitas ya muestra FieldVisitsPage. Agenda vacía hoy. Frente a la maqueta, la semana ocupa todo el ancho con botones de 84 px frente a 61, chips sin iconos y sin borde, sin cabecera de tipo en completadas. Revisar contador personal y enlaces antiguos. Conservar sidebar agrupado y permisos de agendamiento.
 - 390×844, la semana recorta el domingo seleccionado. El título y controles ocupan más alto. La maqueta apila hora y duración antes de cada tarjeta. /app/visitas/mi-dia da acceso denegado al técnico. Capturas locales en Front/.angular/{actual,maqueta}{1366,390}.png.
+
+## Cierre Parte 1 · Pantalla del técnico
+
+Publicado con docker-compose.qa.yml, proyecto nexo-msg-qa, --no-deps api web. Sin cambios de esquema. Puente temporal de EF retirado. Sin operaciones en público ni Evolution.
+Playwright con Marco y API real en 8081. Ambas rutas antiguas redirigen a /app/visitas?fecha=2026-12-13. Semana siguiente al 20, Hoy vuelve al 13. Cuatro visitas de prueba creadas en QA, tres del día, una completada con ausencia de firma justificada y dos pendientes en el sidebar. La cuarta está agendada para el 14. Enlaces a mapa, tel y wa.me comprobados sin enviar. Dos columnas en 1100 y 1366, una en 1099 y 390, día activo visible. Capturas locales Front/.angular/visitas-1366.png y visitas-390.png. El mapa real se abre a pedido. Agendar depende de permisos.
+
+**Retomar en Parte 2 · Flujo de visita.** Empezar por FieldVisits.cs, FieldVisitEndpoints.cs y FieldVisitsTests.cs. Revisar matriz, permisos, motivo y xmin existentes. Integrar salida con plantillas, cola, enlace público y respaldo de mensajería, además del registro de llamadas M9. Completar verificaciones configurables, materiales con líneas y stock O1, firma, cobro e integración con la orden. No duplicar modelos. Reservar recordatorios, avisos de cierre y PDF público para Parte 3.

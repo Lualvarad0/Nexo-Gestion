@@ -1,3 +1,4 @@
+import { contactNumber } from '../../shared/contact-number';
 import { HostListener } from '@angular/core';
 import { orderMoney, readAmount } from './order-format';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -143,8 +144,7 @@ export class OrderDetailPage {
   }
   protected readonly callNumber = computed(() => {
     const phone = this.order.hasValue() ? this.order.value().customer.phone : null;
-    const digits = phone?.replace(/\D/g, '').replace(/^00/, '').replace(/^0/, '593') ?? '';
-    return /^[1-9]\d{7,14}$/.test(digits) ? '+' + digits : '';
+    return contactNumber(phone);
   });
   protected readonly approvalReminder = linkedSignal(() => this.presupuesto() === 'true' && this.auth.can('Service', 'Edit'));
   protected readonly reminderOpen = linkedSignal(() => this.recordar() === 'true' && this.auth.can('Service', 'Edit'));

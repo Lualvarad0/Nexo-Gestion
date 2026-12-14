@@ -1,5 +1,5 @@
 ﻿:host { display:block; }
-.field-visits, .field-timeline, .field-rail { display:grid; gap:1rem; }
+.field-visits, .field-timeline, .field-rail { display:grid; gap:12px; }
 .field-heading { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:.75rem; align-items:center; }
 .field-heading h1, .field-heading p, h2, .field-card p { margin:0; }
 .field-heading h1 { font-size:1.5rem; }
@@ -17,7 +17,7 @@
 .field-days button[aria-selected=true] small { background:#ffffff30; }
 .field-days button { display:grid; justify-items:center; padding:.45rem; border:1px solid var(--color-line); border-radius:.6rem; background:white; }
 .field-days button[aria-selected='true'] { background:var(--tone-solid,#059669); color:white; }
-.field-days button strong { font-size:1.15rem; }
+.field-days button strong { font-size:16px; }
 .field-summary span { display:inline-flex; align-items:center; gap:6px; background:white; padding:8px 12px; border:1px solid var(--color-line); border-radius:10px; font-size:13px; }
 .field-summary svg { width:16px; height:16px; color:var(--tone-solid); flex:none; }
 .field-pill { display:inline-flex; padding:.2rem .55rem; border-radius:1rem; background:var(--tone-bg); color:var(--tone-text); font-size:.8rem; font-weight:600; }
@@ -25,7 +25,7 @@
 .field-rail { position:sticky; top:1rem; }
 .field-slot { display:grid; grid-template-columns:62px minmax(0,1fr); gap:.55rem; }
 .field-time { display:grid; align-content:start; padding:.5rem .15rem; color:var(--color-ink-3); }
-.field-time span { font-size:.76rem; }
+.field-time span { font-size:11px; white-space:nowrap; }
 .field-card { border:1px solid var(--color-line); border-radius:.75rem; background:white; overflow:hidden; }
 .field-card.field-next { border-color:var(--color-brand); box-shadow:0 0 0 3px var(--color-brand-100); }
 .field-card header, .field-dialog header { padding:.6rem .8rem; display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; background:var(--tone-bg); color:var(--tone-text); }
@@ -39,7 +39,19 @@
 .field-main { color:white; background:var(--tone-text); border-color:var(--tone-text); justify-self:start; }
 .field-main[data-tone='blue'] { background:var(--tone-solid); }
 .field-card-links svg { width:16px; height:16px; }
-.field-finished { display:flex; align-items:center; flex-wrap:wrap; font-size:.85rem; }
+.field-time strong { color:var(--color-ink); font-size:15px; }
+.field-time { text-align:right; }
+.field-layout, .field-card-body, .field-rail, .field-timeline { min-width:0; overflow-wrap:anywhere; }
+.field-card-body { font-size:13px; gap:7px; }
+.field-card-body p a { color:inherit; }
+.field-card-body p a:hover { text-decoration:underline; }
+.field-card-links { border-top:1px solid var(--color-line); padding-top:10px; }
+.field-panel h2 svg, .field-main svg { width:16px; height:16px; vertical-align:middle; margin-right:6px; }
+.field-panel h2 { display:flex; align-items:center; }
+.field-pill.field-priority { background:var(--color-brand); color:white; }
+.field-panel h2 svg { color:var(--color-brand); }
+.field-finished button { min-height:28px; padding:0; font-size:12px; margin-left:auto; color:var(--color-brand); }
+.field-finished { padding:6px 12px; display:flex; align-items:center; flex-wrap:wrap; font-size:12px; }
 .field-panel ol { padding:0; margin:0; list-style:none; display:grid; gap:.45rem; }
 .field-panel li { display:flex; align-items:center; gap:.45rem; }
 .field-panel li a { margin-left:auto; font-size:.75rem; }
