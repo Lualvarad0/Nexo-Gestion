@@ -347,7 +347,7 @@ export class FieldVisitsPage {
     this.remember(v);
     this.chosen.set(v);
     this.dialogError.set('');
-    this.modal = this.dialogs.open(template, { ariaLabel: title, restoreFocus: true, disableClose: wizard, maxWidth: wizard ? '100vw' : undefined,
+    this.modal = this.dialogs.open(template, { ariaLabel: title, restoreFocus: wizard ? true : '#visit-' + v.id + ' .visit-more', disableClose: wizard, maxWidth: wizard ? '100vw' : undefined,
       positionStrategy: window.matchMedia('(max-width: 767px)').matches ? this.overlay.position().global().centerHorizontally().bottom() : undefined });
   }
   protected close(): void { if (!this.busy()) { this.modal?.close(); this.clearPhotos(); } }
