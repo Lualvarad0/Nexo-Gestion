@@ -45,3 +45,14 @@ Cuando falta conexión se ofrece wa.me con el texto preparado y se usa correo si
 ## M9 · registrar el resultado de las llamadas
 
 Se normaliza el número de Ecuador a E.164. Al volver se ofrece Contestó, No contestó, Aprobó y Rechazó. El resultado queda como Llamada en Actividad sin alterar la etapa. Playwright comprobó el enlace de ST-1043, simuló el retorno sin llamar y verificó Contestó en la API real.
+
+## M10 · pruebas de estados, respaldo y permisos de mensajería
+
+Perfil público existente en 8080 conservado, sin recrear contenedores, usuarios ni respaldos. La publicación local de validación usa el proyecto aislado nexo-msg-qa (Compose base y anulación local Front/.angular/msg.yml, archivo de secretos ignorado Front/.angular/msg.env, sin puertos públicos). API real y web en http://localhost:8081 y Mailpit en localhost:8026. No enviar mensajes de prueba a clientes ni a contactos de demostración. Para uso desde otro dispositivo, App:PublicUrl debe ser un dominio accesible por HTTPS.
+
+- [x] ST-1043 en la base de prueba. Playwright comprobó recepción, diagnóstico y envío. Mailpit recibió los dos correos con seguimiento. En ausencia de instancia abierta el enlace wa.me contenía el mismo seguimiento. Al abrir la página, los avisos cambiaron a leído según el criterio manual. La lectura manual se infiere de la visita, no del proveedor de correo.
+- [x] Pruebas con PostgreSQL aislado de credenciales de otra instancia, lectura antes de entrega, error tardío, recepción duplicada, fallo de entrega con recuperación manual y llamada tras 24 horas. Ocho pruebas de integración seleccionadas, 25 de dominio y lint correctos.
+- [x] Desconexión simulada desde la red privada de Evolution (401 sin clave, 200 con la clave por empresa y alertas en Mailpit). Ruta pública del webhook bloqueada. No se usó Meta.
+- [ ] Escanear desde el teléfono de prueba el QR de Configuración → WhatsApp en TecnoSur. Verificar estado abierto y número real, enviar a un segundo contacto de prueba autorizado y contrastar estados y respuesta entrante. No adjuntar códigos QR ni claves al repositorio.
+
+Renovación del QR comprobada al volver a pedirlo. El técnico recibe 403 al consultar estado y plantillas. Capturas locales en Front/.angular/orden/whatsapp.png y avisos.png. Se corrigió el seed de clave para bases nuevas sin ST-1044 usando ST-1036 como referencia alternativa. La vinculación y la prueba del canal real siguen pendientes.

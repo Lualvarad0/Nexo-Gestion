@@ -22,6 +22,7 @@ interface State { connected: boolean; phone?: string; qr?: string }
         @if (state()?.qr; as qr) {
           <p>En WhatsApp, abre Dispositivos vinculados y selecciona Vincular un dispositivo.</p>
           <img [src]="qr" alt="QR para vincular el teléfono del taller" />
+          <p>El QR se renueva mientras esta pestaña esté visible.</p>
         }
         <button class="btn btn-primary" [disabled]="busy()" (click)="load('connect')">{{ state()?.qr ? 'Renovar QR' : 'Mostrar QR' }}</button>
       }
@@ -54,7 +55,10 @@ export class WhatsAppSettings implements OnDestroy {
   protected state = signal<State|null>(null);
   protected busy = signal(false);
   protected error = signal('');
-  private timer = setInterval(() => this.load('state'), 6000);
+  private qrSince = 0;
+  private timer = setInterval(() => {
+    if (!document.hidden) this.load(this.state()?.qr && Date.now() - this.qrSince > 18000 ? 'connect' : 'state');
+  }, 6000);
   protected variables = '{cliente}, {equipo}, {orden}, {total}, {enlace}, {empresa}';
   protected required = '{orden} y {enlace}';
   protected templates: Record<string,string> = {};
@@ -73,6 +77,7 @@ export class WhatsAppSettings implements OnDestroy {
     this.busy.set(true);
     this.api.post<State>('/whatsapp/'+action, {}).subscribe({
       next: s => {
+        if (s.qr && action === 'connect') this.qrSince = Date.now();
         if (s.connected || action !== 'state' || !this.state()?.qr) this.state.set(s);
         this.error.set(action === 'connect' && !s.connected && !s.qr ? 'QR aún no disponible. Vuelve a intentarlo.' : '');
         this.busy.set(false);

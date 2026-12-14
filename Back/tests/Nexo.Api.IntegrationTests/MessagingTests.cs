@@ -13,6 +13,18 @@ namespace Nexo.Api.IntegrationTests;
 public sealed class MessagingTests(NexoApiFactory factory)
 {
     [Fact]
+    public void Only_connected_instances_precede_the_free_fallback()
+    {
+        const string phone = "099 000 0000";
+        Assert.Equal("593990000000", OrderChannels.Phone(phone));
+        Assert.Equal(MessageChannel.Evolution, OrderChannels.Select(true, phone, "test@example.test"));
+        Assert.Equal(MessageChannel.Email, OrderChannels.Select(false, phone, "test@example.test"));
+        Assert.Equal(MessageChannel.Manual, OrderChannels.Select(false, phone, null));
+        Assert.Equal(MessageChannel.Unavailable, OrderChannels.Select(false, null, null));
+        Assert.True(OrderMessages.Valid(new Dictionary<string,string>(OrderMessages.Defaults)));
+    }
+
+    [Fact]
     public async Task Receipts_are_authenticated_monotonic_and_incoming_text_is_unique()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -24,7 +36,12 @@ public sealed class MessagingTests(NexoApiFactory factory)
         notice.Completed = DateTimeOffset.UtcNow;
         notice.Outcome = "WhatsApp · enviado";
         notice.Sent("qa-status","593990000000");
-        db.OrderNotices.Add(notice);
+        var failed = OrderNotice.Schedule(order, "Recibido", DateTimeOffset.UtcNow.AddDays(-2));
+        failed.Completed = failed.Due;
+        failed.Outcome = "WhatsApp · enviado";
+        failed.Body = "Seguimiento de " + order.Code;
+        failed.Sent("qa-fail", "593990000001");
+        db.OrderNotices.AddRange(notice, failed);
         await db.SaveChangesAsync(ct);
 
         using var app = factory.WithWebHostBuilder(b => b.UseSetting("Evolution:Key", "unit-test-wa-local"));
@@ -41,6 +58,18 @@ public sealed class MessagingTests(NexoApiFactory factory)
             using var response = await client.PostAsJsonAsync(url, Update(status), ct);
             response.EnsureSuccessStatusCode();
         }
+        using var wrongCompany = await client.PostAsJsonAsync(url,
+            new { instance = $"nexo-{Guid.NewGuid():N}", @event = "messages.update", data = new { keyId = "qa-fail", status = "READ" } }, ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongCompany.StatusCode);
+        using var failure = await client.PostAsJsonAsync(url,
+            new { instance, @event = "messages.update", data = new { keyId = "qa-fail", status = "ERROR" } }, ct);
+        failure.EnsureSuccessStatusCode();
+        var (owner, _) = await factory.LoginAsync("hmendoza@tecnosur.ec");
+        var detail = await owner.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/v1/service/orders/{order.Id}", ct);
+        var manual = Assert.Single(detail.GetProperty("activity").EnumerateArray(),
+            e => e.TryGetProperty("receipt", out var state) && state.GetString() == "falló");
+        Assert.Equal(failed.Body, manual.GetProperty("manual").GetString());
+        Assert.True(manual.GetProperty("unseen").GetBoolean());
         await db.Entry(notice).ReloadAsync(ct);
         Assert.NotNull(notice.Read);
         Assert.NotNull(notice.Delivered);

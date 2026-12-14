@@ -114,7 +114,7 @@ public sealed partial class DevSeeder(
         if (company is null) return;
         var demo = _db.ServiceOrders.Where(o => o.CompanyId == company.Id);
         if (!await demo.AnyAsync(o => o.SerialNumber == "DEMO-CLAVE", ct) &&
-            await demo.FirstOrDefaultAsync(o => o.Number == 1044, ct) is { } sample)
+            await demo.Where(o => o.Number == 1044 || o.Number == 1036).OrderByDescending(o => o.Number).FirstOrDefaultAsync(ct) is { } sample)
         {
             var now = DateTimeOffset.UtcNow;
             var device = ServiceOrder.Receive(company.Id, await demo.MaxAsync(o => o.Number, ct) + 1,

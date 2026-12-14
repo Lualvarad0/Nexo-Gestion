@@ -7,7 +7,8 @@ public static class OrderChannels
     public static string? Phone(string? raw)
     {
         var digits = string.Concat((raw ?? "").Where(char.IsAsciiDigit));
-        if (digits.StartsWith('0')) digits = "593" + digits[1..];
+        if (digits.StartsWith("00", StringComparison.Ordinal)) digits = digits[2..];
+        else if (digits.StartsWith('0')) digits = "593" + digits[1..];
         return digits.Length is >= 8 and <= 15 && !digits.StartsWith('0') ? digits : null;
     }
 
