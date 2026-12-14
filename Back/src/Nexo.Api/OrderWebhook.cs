@@ -13,7 +13,7 @@ internal static class OrderWebhook
     private static string? Text(JsonNode? data, string key) => data is JsonObject o ? o[key]?.ToString() : null;
 
     internal static async Task<IResult> Receive(HttpRequest request, Evolution evo, ISystemDbContext db,
-        TimeProvider time, CancellationToken ct)
+        TimeProvider time, MessagingAlert alerts, CancellationToken ct)
     {
         if (evo.Key.Length == 0 || !request.Headers.TryGetValue("X-Nexo-Key", out var auth))
             return Results.Unauthorized();
@@ -23,6 +23,12 @@ internal static class OrderWebhook
             !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(auth.ToString()),
                 Encoding.UTF8.GetBytes(Secret(evo.Key, instance)))) return Results.Unauthorized();
         var kind = Text(payload,"event")?.Replace('_','.').ToLowerInvariant();
+        if (kind == "connection.update" && Text(payload["data"], "state") == "close")
+        {
+            await alerts.Notify(tenant, "Se desconectó la instancia del taller", ct);
+            return Results.Ok();
+        }
+        var failures = new HashSet<OrderNotice>();
         var items = payload["data"] is JsonArray list ? list.ToArray() : new[] { payload["data"] };
         var seen = new HashSet<string>();
         foreach (var data in items.OfType<JsonObject>())
@@ -35,7 +41,9 @@ internal static class OrderWebhook
             {
                 var notice = await db.OrderNotices.SingleOrDefaultAsync(n => n.CompanyId == tenant && n.ProviderId == id, ct);
                 if (notice == null) continue;
+                var failed = notice.Failed;
                 notice.UpdateState(Text(data,"status") ?? Text(data["update"],"status") ?? "", now);
+                if (!failed && notice.Failed) failures.Add(notice);
             }
             else if (kind == "messages.upsert" && Text(key,"fromMe")?.ToLowerInvariant() == "false")
             {
@@ -64,6 +72,8 @@ internal static class OrderWebhook
         catch (DbUpdateConcurrencyException) { return Results.StatusCode(503); }
         catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
         { return Results.StatusCode(503); }
+        foreach (var failed in failures.Where(n => n.Failed))
+            await alerts.Notify(tenant, "Falló un aviso de " + failed.Kind, ct);
         return Results.Ok();
     }
 }

@@ -69,6 +69,9 @@ export class OrderDetailPage {
     const d = this.dueDays(date);
     return d === 0 ? 'hoy' : (d < 0 ? 'vencida hace ' : 'en ') + Math.abs(d) + (Math.abs(d) === 1 ? ' día' : ' días');
   }
+  protected manualLink(body: string): string {
+    return 'https://wa.me/' + this.callNumber().replace(/^\+/, '').replace(/^0/, '593') + '?text=' + encodeURIComponent(body);
+  }
   protected contact(o: ServiceOrderDetail): string {
     const phone = this.callNumber().replace(/^\+/, '').replace(/^0/, '593');
     return phone ? 'https://wa.me/' + phone : o.customer.email ? 'mailto:' + o.customer.email : '';

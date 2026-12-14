@@ -67,11 +67,14 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
         var text = OrderMessages.Render(template, row.Order, row.Customer, row.Company, url);
         n.Body = text;
         var evo = sp.GetRequiredService<Evolution>();
+        var attempted = false;
         try
         {
             var state = await evo.State(n.CompanyId, "state", ct);
+            n.Fallback = !state.Connected && OrderChannels.Phone(row.Phone) != null;
             if (OrderChannels.Select(state.Connected, row.Phone, row.Email) == MessageChannel.Evolution)
             {
+                attempted = true;
                 await evo.Configure(n.CompanyId, ct);
                 var sent = await evo.Request(HttpMethod.Post, "message/sendText/" + Evolution.Name(n.CompanyId),
                     new { number = OrderChannels.Phone(row.Phone), text, linkPreview = false }, ct);
@@ -84,18 +87,36 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
+            n.Fallback = true;
+            if (!attempted)
+                await sp.GetRequiredService<MessagingAlert>().Notify(n.CompanyId, "No se pudo consultar WhatsApp para " + row.Order.Code, ct);
             log.LogWarning("Evolution no disponible para el aviso {Id}: {Type}", n.Id, ex.GetType().Name);
         }
+        if (attempted)
+        {
+            n.UpdateState("ERROR", clock.GetUtcNow());
+            n.Fallback = true;
+            await sp.GetRequiredService<MessagingAlert>().Notify(n.CompanyId, "No se pudo enviar el aviso de " + row.Order.Code, ct);
+        }
         var channel = OrderChannels.Select(false, row.Phone, row.Email);
-        if (channel == MessageChannel.Manual) return "WhatsApp · envío manual pendiente";
+        if (channel == MessageChannel.Manual || attempted) return "WhatsApp · envío manual pendiente";
         if (channel == MessageChannel.Unavailable || string.IsNullOrWhiteSpace(row.Email))
         {
             log.LogWarning("Sin canal disponible para {Code} · {Kind}", row.Order.Code, n.Kind);
             return "Sin canal disponible";
         }
-        await sp.GetRequiredService<IEmailSender>().SendAsync(new EmailMessage(row.Email, title + " · " + row.Order.Code,
-            title, [text])
-            { ActionText = "Ver seguimiento", ActionUrl = url, PropagateFailure = true }, ct);
-        return "Correo · enviado";
+        try
+        {
+            await sp.GetRequiredService<IEmailSender>().SendAsync(new EmailMessage(row.Email, title + " · " + row.Order.Code,
+                title, [text]) { ActionText = "Ver seguimiento", ActionUrl = url, PropagateFailure = true }, ct);
+            return "Correo · enviado";
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            n.UpdateState("ERROR", clock.GetUtcNow());
+            n.Fallback = true;
+            await sp.GetRequiredService<MessagingAlert>().Notify(n.CompanyId, "Falló el correo de " + row.Order.Code, ct);
+            return "Correo · fallido";
+        }
     }
 }

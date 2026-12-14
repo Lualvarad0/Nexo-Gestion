@@ -105,6 +105,7 @@ builder.Services.AddOpenTelemetry()
         if (!string.IsNullOrWhiteSpace(otlp)) m.AddOtlpExporter(e => e.Endpoint = new Uri(otlp));
     });
 
+builder.Services.AddScoped<MessagingAlert>();
 builder.Services.AddHostedService<OrderNoticeWorker>();
 builder.Services.AddHttpClient<Evolution>(c =>
 {

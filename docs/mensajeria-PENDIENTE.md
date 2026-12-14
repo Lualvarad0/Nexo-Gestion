@@ -6,7 +6,7 @@
 - [x] M5 Eventos, plantillas y cola
 - [x] M6 Seguimiento público
 - [x] M7 Webhook y estados
-- [ ] M8 Respaldo y alerta administrativa
+- [x] M8 Respaldo y alerta administrativa
 - [ ] M9 Resultado de llamadas
 - [ ] M10 Pruebas, instancia conectada y capturas
 
@@ -37,3 +37,7 @@ Ruta /seguimiento/{numero}#token. Reutiliza la vista, las respuestas y el token 
 ## M7 · autenticar webhooks y mostrar recibos de los avisos
 
 EF aplicó 20261212121335_MessageReceipts. Clave de webhook por instancia derivada de la API key con HMAC, validación en tiempo constante, estado monotónico, mensaje entrante único por empresa e ID externo. La respuesta se vincula por mensaje citado o por el aviso más reciente al mismo teléfono. La prueba de integración con PostgreSQL aislado verificó rechazo sin clave, lectura anterior a entrega, error tardío y duplicados. El perfil público permite el host interno api para Evolution y nginx bloquea el webhook público. Sin lectura tras 24 h se ofrece llamar.
+
+## M8 · respaldo manual y alertas al administrador
+
+Cuando falta conexión se ofrece wa.me con el texto preparado y se usa correo si está disponible. En fallo de envío se ofrece el enlace sin marcarlo como enviado. El navegador no abre una ventana automáticamente. El usuario confirma el envío dentro de WhatsApp. La desconexión y los errores notifican por correo al propietario y a administradores activos.
