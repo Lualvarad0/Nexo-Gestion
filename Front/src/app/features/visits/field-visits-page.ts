@@ -124,9 +124,11 @@ export class FieldVisitsPage {
   protected readonly progress = signal(0);
   protected readonly processing = signal(false);
   protected readonly visitTypes = Object.keys(TYPES) as FieldVisitType[];
+  protected alerts = { reprogramar: false, finalizar: false, recordar: false };
   protected rules: { type: FieldVisitType; text: string; speed: boolean }[] = [];
   protected editRules(template: TemplateRef<unknown>) {
     if (!this.options.hasValue()) return;
+    this.alerts = { ...this.options.value().avisos };
     const saved = this.options.value().tipos;
     this.rules = this.visitTypes.map(type => ({ type, text: saved[type].checks.join('\n'), speed: saved[type].speed }));
     this.dialogError.set('');
@@ -140,7 +142,7 @@ export class FieldVisitsPage {
     }
     this.busy.set(true);
     try {
-      await firstValueFrom(this.api.configure(types));
+      await firstValueFrom(this.api.configure(types, this.alerts));
       this.options.reload();
       this.modal?.close();
     } catch (err) { this.dialogError.set(this.message(err)); }
@@ -238,7 +240,7 @@ export class FieldVisitsPage {
       this.optimistic.set(changed.visita);
       this.departure.set(action === 'salir' ? v.id : null);
       this.done(action === 'salir' ? 'Salida registrada' : action === 'llegar' ? 'Llegada registrada' :
-        action === 'cancelar' ? 'Visita cancelada' : 'Visita reprogramada', changed.whatsapp);
+        action === 'cancelar' ? 'Visita cancelada' : 'Visita reprogramada', changed.whatsapp, changed.aviso);
     } catch (err) {
       this.optimistic.set(null);
       (action === 'cancelar' || action === 'reprogramar' ? this.dialogError : this.error).set(this.message(err));
@@ -412,14 +414,14 @@ export class FieldVisitsPage {
           this.progress.set(Math.round(event.loaded / event.total * 100)); }),
         filter(event => event.type === HttpEventType.Response),
       ));
-      this.done('Visita finalizada', result.body?.whatsapp ?? null);
+      this.done('Visita finalizada', result.body?.whatsapp ?? null, result.body?.aviso);
       this.clearPhotos();
     } catch (err) { this.dialogError.set(this.message(err)); }
     finally { this.busy.set(false); }
   }
 
-  private done(message: string, url: string | null): void {
-    this.notice.set(message);
+  private done(message: string, url: string | null, status?: string): void {
+    this.notice.set(status ? message + ' · ' + status : message);
     if (message !== 'Salida registrada') this.departure.set(null);
     this.whatsapp.set(url);
     this.modal?.close();

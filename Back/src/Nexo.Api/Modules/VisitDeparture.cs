@@ -59,32 +59,4 @@ internal static class VisitDeparture
         }).AllowAnonymous().RequireRateLimiting(EquipmentIntakeEndpoints.PublicLinkRateLimit);
     }
 
-    public static async Task<IResult> Send(Guid id, FieldVisitVersion body, FieldVisits service,
-        ITenantContext tenant, IAppDbContext db, Evolution evo, IDataProtectionProvider protection,
-        IConfiguration config, CancellationToken ct)
-    {
-        var result = await service.Move(id, body.RowVersion, "salir", null, null, ct);
-        if (result.IsFailure) return result.ToHttp();
-        var visit = result.Value.Visita;
-        var company = await db.Companies.SingleAsync(c => c.Id == tenant.CompanyId, ct);
-        var phone = OrderChannels.Phone(visit.Telefono);
-        if (phone == null) return result.ToHttp();
-        var template = company.ReadTechnicalPreferences().OrderTemplates?.GetValueOrDefault("EnCamino") ?? OrderMessages.Defaults["EnCamino"];
-        var url = Link(protection, config, id);
-        var text = OrderMessages.Render(template, visit.Orden ?? visit.Codigo, visit.Tipo, visit.Saldo, visit.Cliente, company.Name, url);
-        try
-        {
-            if ((await evo.State(company.Id, "state", ct)).Connected)
-            {
-                var sent = await evo.Request(HttpMethod.Post, "message/sendText/" + Evolution.Name(company.Id),
-                    new { number = phone, text, linkPreview = false }, ct);
-                if (sent?["key"]?["id"]?.ToString() is { Length: > 0 }) return result.ToHttp();
-            }
-        }
-        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)
-        {
-            // La salida ya quedó registrada. El técnico puede continuar por el enlace manual.
-        }
-        return Results.Ok(result.Value with { Whatsapp = $"https://wa.me/{phone}?text={Uri.EscapeDataString(text)}" });
-    }
 }

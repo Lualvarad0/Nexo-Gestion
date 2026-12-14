@@ -106,6 +106,7 @@ builder.Services.AddOpenTelemetry()
     });
 
 builder.Services.AddScoped<MessagingAlert>();
+builder.Services.AddScoped<VisitMessenger>();
 builder.Services.AddHostedService<OrderNoticeWorker>();
 builder.Services.AddHttpClient<Evolution>(c =>
 {

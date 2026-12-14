@@ -4,7 +4,7 @@
     <div><h1>Visitas en sitio</h1><p>Trabajos en el lugar del cliente: instalaciones, mantenimientos, retiros y entregas</p></div>
     <div class="field-actions">
       @if (admin()) {
-        <button class="btn btn-secondary" [disabled]="!options.hasValue()" (click)="editRules(ruleSheet)">Verificaciones</button>
+        <button class="btn btn-secondary" [disabled]="!options.hasValue()" (click)="editRules(ruleSheet)">Verificaciones y avisos</button>
         <button class="btn btn-secondary scope-filter" [cdkMenuTriggerFor]="scopeMenu"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg>{{ team() ? 'Todas' : 'Solo mis visitas' }} <svg [lucideIcon]="icons.chevronDown"></svg></button>
         <ng-template #scopeMenu><div class="visit-menu" cdkMenu>
           <button cdkMenuItem (cdkMenuItemTriggered)="scope(false)">Solo mis visitas</button>
@@ -84,7 +84,7 @@
                   <h2>{{ v.cliente }}</h2>
                   @if (v.estado === 'Traveling' && departure() === v.id) {
                     <div class="field-notice departure" role="status">
-                      <svg [lucideIcon]="icons.truck" aria-hidden="true"></svg> Salida registrada
+                      <svg [lucideIcon]="icons.truck" aria-hidden="true"></svg> {{ notice() }}
                       @if (whatsapp(); as link) { <a class="btn btn-sm btn-secondary" [href]="link" target="_blank" rel="noopener">Enviar aviso por WhatsApp</a> }
                     </div>
                   }
@@ -168,7 +168,13 @@
   <form class="field-dialog" (ngSubmit)="saveRules()">
     <header data-tone="green"><h2>Verificaciones por tipo de visita</h2></header>
     <div class="field-dialog-body">
-      <p>Escribe una verificación por línea.</p>
+      <fieldset>
+          <legend>Avisos al cliente</legend>
+          <label class="field-check"><input type="checkbox" name="reprogramar" [(ngModel)]="alerts.reprogramar">Al reprogramar</label>
+          <label class="field-check"><input type="checkbox" name="finalizar" [(ngModel)]="alerts.finalizar">Al finalizar, con enlace al informe</label>
+          <label class="field-check"><input type="checkbox" name="recordar" [(ngModel)]="alerts.recordar">Recordatorio el día anterior</label>
+        </fieldset>
+        <p>Escribe una verificación por línea.</p>
       @for (item of rules; track item.type) {
         <label>{{ types[item.type].label }}<textarea class="input" rows="3" [name]="item.type" [(ngModel)]="item.text"></textarea></label>
         <label class="field-check"><input type="checkbox" [name]="item.type + 'Speed'" [(ngModel)]="item.speed">Registrar velocidad (Mbps)</label>
@@ -176,7 +182,7 @@
       @if (dialogError()) { <p role="alert">{{ dialogError() }}</p> }
       <div class="field-card-links">
         <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
-        <button type="submit" class="btn btn-primary" [disabled]="busy()">Guardar verificaciones</button>
+        <button type="submit" class="btn btn-primary" [disabled]="busy()">Guardar configuración</button>
       </div>
     </div>
   </form>
@@ -189,7 +195,9 @@
         @if (!reschedule.cancel) {
           <label>Nueva fecha<input class="input" type="date" name="fecha" [(ngModel)]="reschedule.date" [min]="today" required /></label>
           <label>Nueva hora<input class="input" type="time" name="hora" [(ngModel)]="reschedule.time" required /></label>
-          <label class="field-check"><input type="checkbox" name="avisar" [(ngModel)]="reschedule.notify" />Avisar al cliente</label>
+          @if (options.hasValue() && options.value().avisos.reprogramar) {
+            <label class="field-check"><input type="checkbox" name="avisar" [(ngModel)]="reschedule.notify" />Avisar al cliente</label>
+          }
         }
         <label>Motivo<textarea class="input" name="motivo" [(ngModel)]="reschedule.reason" maxlength="300" required></textarea></label>
         @if (dialogError()) { <p class="alert alert-err" role="alert">{{ dialogError() }}</p> }

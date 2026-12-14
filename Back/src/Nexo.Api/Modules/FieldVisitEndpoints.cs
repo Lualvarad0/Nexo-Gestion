@@ -50,7 +50,9 @@ public static class FieldVisitEndpoints
         group.MapGet("/proximas", async (DateOnly? despues, Guid? tecnicoId, int? limite, FieldVisits service, CancellationToken ct) =>
             (await service.Upcoming(despues, tecnicoId, limite ?? 4, ct)).ToHttp());
         group.MapPut("/configuracion", async (Dictionary<string, Nexo.Domain.Visits.VisitChecklist> types,
-            FieldVisits service, CancellationToken ct) => (await service.Configure(types, ct)).ToHttp());
+            FieldVisits service, bool? reprogramar, bool? finalizar, bool? recordar, CancellationToken ct) =>
+            (await service.Configure(types, ct, reprogramar.HasValue && finalizar.HasValue && recordar.HasValue
+                ? new VisitNotifications(reprogramar.Value, finalizar.Value, recordar.Value) : null)).ToHttp());
         group.MapGet("/configuracion", async (FieldVisits service, CancellationToken ct) => (await service.Options(ct)).ToHttp());
         group.MapGet("/{id:guid}", async (Guid id, FieldVisits service, CancellationToken ct) => (await service.Get(id, ct)).ToHttp());
         group.MapPost("", async (FieldVisitSchedule body, FieldVisits service, ITenantContext tenant, ProfileAlertEmail email, CancellationToken ct) =>
@@ -62,11 +64,13 @@ public static class FieldVisitEndpoints
         });
         group.MapPut("/{id:guid}", async (Guid id, FieldVisitSchedule body, FieldVisits service, CancellationToken ct) =>
             (await service.Schedule(id, body, ct)).ToHttp());
-        group.MapPost("/{id:guid}/salir", VisitDeparture.Send);
+        group.MapPost("/{id:guid}/salir", async (Guid id, FieldVisitVersion body, FieldVisits service, VisitMessenger messenger, CancellationToken ct) =>
+            await messenger.After(await service.Move(id, body.RowVersion, "salir", null, null, ct), "EnCamino", ct));
         group.MapPost("/{id:guid}/llegar", async (Guid id, FieldVisitVersion body, FieldVisits service, CancellationToken ct) =>
             (await service.Move(id, body.RowVersion, "llegar", null, body, ct)).ToHttp());
-        group.MapPost("/{id:guid}/reprogramar", async (Guid id, FieldVisitChange body, FieldVisits service, CancellationToken ct) =>
-            (await service.Move(id, body.RowVersion, "reprogramar", body, null, ct)).ToHttp());
+        group.MapPost("/{id:guid}/reprogramar", async (Guid id, FieldVisitChange body, FieldVisits service, VisitMessenger messenger, CancellationToken ct) =>
+            await messenger.After(await service.Move(id, body.RowVersion, "reprogramar", body, null, ct),
+                body.AvisarCliente ? "VisitaReprogramada" : null, ct));
         group.MapPost("/{id:guid}/cancelar", async (Guid id, FieldVisitChange body, FieldVisits service, CancellationToken ct) =>
             (await service.Move(id, body.RowVersion, "cancelar", body, null, ct)).ToHttp());
         group.MapGet("/{id:guid}/enlace", async (Guid id, FieldVisits service, HttpResponse response,
@@ -93,7 +97,7 @@ public static class FieldVisitEndpoints
         group.MapPost("/{id:guid}/finalizar", Finish).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(84 * 1024 * 1024));
     }
 
-    private static async Task<IResult> Finish(Guid id, HttpRequest request, FieldVisits service, IIntakeImages processor, CancellationToken ct)
+    private static async Task<IResult> Finish(Guid id, HttpRequest request, FieldVisits service, IIntakeImages processor, VisitMessenger messenger, CancellationToken ct)
     {
         if (!request.HasFormContentType) return Error.Validation("visit.form", "Envía el informe como formulario multipart.").ToProblem();
         IFormCollection form;
@@ -118,6 +122,6 @@ public static class FieldVisitEndpoints
             if (output.IsFailure) return output.Error!.ToProblem();
             files.Add(new(output.Value, signature));
         }
-        return (await service.Finish(id, body, files, ct)).ToHttp();
+        return await messenger.After(await service.Finish(id, body, files, ct), "VisitaFinalizada", ct);
     }
 }

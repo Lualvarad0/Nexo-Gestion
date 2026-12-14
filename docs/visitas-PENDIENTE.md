@@ -102,3 +102,6 @@ Publicado en nexo-msg-qa (8081) con docker-compose.qa.yml, up -d --build --no-de
 ## Revisión Parte 2
 - [x] Asistente Trabajo → Verificaciones y fotos → Materiales → Cobro y firma. 390×844 a pantalla completa, bloqueo al omitir trabajo o verificaciones, confirmación de descarte y conservación al retroceder comprobados con Playwright. Selector de tipo y cabecera duplicada retirados en materiales integrados.
 - [x] Etiquetas con tilde para códigos de tipos, revisión del front y semillas sin alterar identificadores ni archivos. Filtro CDK con borde, icono y chevron, número de visita u orden enlazada, salida y enlace manual dentro de la tarjeta. V-322 en QA.
+
+### Parte 3 · Avisos
+- [x] Reprogramación y finalización con preferencias de empresa en Verificaciones y avisos. Reprogramar permite desmarcar el aviso. Plantillas editables, WhatsApp por Evolution y respaldo manual desde la visita, correo si no hay teléfono. El enlace a seguimiento contiene la firma en el fragmento, se valida en servidor y caduca a los siete días. El mismo informe incluye materiales confirmados sin costos internos.

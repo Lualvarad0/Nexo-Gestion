@@ -7,6 +7,9 @@ public static class OrderMessages
 {
     public static readonly IReadOnlyDictionary<string,string> Defaults = new Dictionary<string,string>
     {
+        ["VisitaReprogramada"] = "Hola {cliente}, {empresa} reprogramó la visita {orden}. Consulta la nueva fecha en {enlace}",
+        ["VisitaFinalizada"] = "Hola {cliente}, finalizamos la visita {orden}. Descarga el informe de {empresa} en {enlace}",
+        ["RecordatorioVisita"] = "Hola {cliente}, recuerda que mañana tienes la visita {orden} de {empresa}. Consulta los detalles en {enlace}",
         ["EnCamino"] = "Hola {cliente}, voy en camino para la visita {orden} de {empresa}. Sigue mi visita en {enlace}",
         ["Recibido"] = "Hola {cliente}, en {empresa} recibimos tu {equipo}. Orden {orden}. Sigue el servicio en {enlace}",
         ["Presupuesto"] = "{cliente}, tu presupuesto de {equipo} para la orden {orden} es de {total}. Revísalo en {enlace} · {empresa}",

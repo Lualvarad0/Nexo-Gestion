@@ -28,8 +28,9 @@ public sealed record OnSiteRequest(Guid ClienteId, string? Direccion, string Tip
     Dictionary<string, string>? DatosTrabajo = null, OnSiteMaterial[]? Materiales = null, string? GuardarDireccion = null, double? Latitud = null, double? Longitud = null, bool Recordatorio = false);
 public sealed record OnSiteReserved(string Nombre, decimal Cantidad, string Ubicacion);
 public sealed record OnSiteCreated(Guid OrdenId, Guid VisitaId, string? Codigo = null, string? Whatsapp = null, IReadOnlyList<OnSiteReserved>? Reservas = null);
-public sealed record FieldVisitResponse(FieldVisitDto Visita, string? Whatsapp);
-public sealed record FieldVisitSettings(Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy, IReadOnlyList<RequirementDto> Entrega);
+public sealed record FieldVisitResponse(FieldVisitDto Visita, string? Whatsapp, string? Aviso = null);
+public sealed record VisitNotifications(bool Reprogramar, bool Finalizar, bool Recordar);
+public sealed record FieldVisitSettings(VisitNotifications Avisos, Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy, IReadOnlyList<RequirementDto> Entrega);
 public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files, IReadOnlyList<string> Materials);
 public sealed record FieldVisitImage(IntakeImagePayload Payload, bool Signature);
 
@@ -60,7 +61,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     private static Dictionary<string, VisitChecklist> Checks(TechnicalPreferences prefs) =>
         Defaults.ToDictionary(x => x.Key, x => prefs.FieldVisitChecklists?.GetValueOrDefault(x.Key) ?? x.Value);
 
-    public async Task<Result<FieldVisitSettings>> Configure(Dictionary<string, VisitChecklist> types, CancellationToken ct)
+    public async Task<Result<FieldVisitSettings>> Configure(Dictionary<string, VisitChecklist> types, CancellationToken ct, VisitNotifications? alerts = null)
     {
         if (!Active || !Admin) return Forbidden;
         if (types.Count != Defaults.Count || types.Any(pair => !Defaults.ContainsKey(pair.Key) ||
@@ -69,8 +70,12 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             items.Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != items.Length))
             return Error.Validation("visit.checks", "Usa hasta 20 verificaciones distintas por tipo de hasta 150 caracteres.");
         var company = await Company(ct);
-        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with
+        var prefs = company.ReadTechnicalPreferences();
+        company.SetTechnicalPreferences(prefs with
         {
+            NotifyVisitReschedule = alerts?.Reprogramar ?? prefs.NotifyVisitReschedule,
+            NotifyVisitReport = alerts?.Finalizar ?? prefs.NotifyVisitReport,
+            NotifyVisitReminder = alerts?.Recordar ?? prefs.NotifyVisitReminder,
             FieldVisitChecklists = types.ToDictionary(x => x.Key, x => new VisitChecklist(
                 x.Value.Checks.Select(text => text.Trim()).ToArray(), x.Value.Speed))
         });
@@ -136,7 +141,8 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     {
         if (!Active) return Forbidden;
         var prefs = (await Company(ct)).ReadTechnicalPreferences();
-        return new FieldVisitSettings(Checks(prefs), prefs.EffectivePaymentMethods(), Today,
+        return new FieldVisitSettings(new(prefs.NotifyVisitReschedule, prefs.NotifyVisitReport, prefs.NotifyVisitReminder),
+            Checks(prefs), prefs.EffectivePaymentMethods(), Today,
             await db.DeliveryRequirements.OrderBy(r => r.SortOrder)
                 .Select(r => new RequirementDto(r.Key, r.Title, r.Description, false)).ToListAsync(ct));
     }
@@ -350,15 +356,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }
         var row = (await Rows([visit], ct))[0];
-        if (action != "reprogramar" || change?.AvisarCliente != true) return new FieldVisitResponse(row, null);
-        var company = await Company(ct);
-        var prefs = company.ReadTechnicalPreferences();
-        string? message = action switch
-        {
-            "reprogramar" when prefs.NotifyVisitReschedule => $"Tu visita se reprogramó para el {row.Fecha:dd/MM/yyyy} a las {row.Hora.ToString("HH:mm")}. Motivo: {comment}.",
-            _ => null,
-        };
-        return new FieldVisitResponse(row, message is null ? null : WhatsApp(row.Telefono, message));
+        return new FieldVisitResponse(row, null);
     }
 
     public async Task<Result<FieldVisitResponse>> Finish(Guid id, FieldVisitFinish body, IReadOnlyList<FieldVisitImage> files, CancellationToken ct)

@@ -10,13 +10,13 @@ export interface FieldVisit {
   descripcion: string; saldo: number; estado: VisitStatus; salioEn: string | null; llegoEn: string | null; finalizoEn: string | null;
   rowVersion: number; orden: string | null; ordenId: string | null; firmada: boolean; cobrado: number; tieneInforme: boolean;
 }
-export interface FieldVisitOptions { tipos: Record<FieldVisitType, { checks: string[]; speed: boolean }>; formasPago: string[]; entrega: { key: string; title: string }[]; hoy: string }
+export interface FieldVisitOptions { avisos: { reprogramar: boolean; finalizar: boolean; recordar: boolean }; tipos: Record<FieldVisitType, { checks: string[]; speed: boolean }>; formasPago: string[]; entrega: { key: string; title: string }[]; hoy: string }
 export interface ScheduleFieldVisit {
   latitud?: number; longitud?: number; clienteId: string; direccion: string; ciudad?: string; provincia?: string; tipo: FieldVisitType;
   fecha: string; hora: string; duracionMinutos: number; tecnicoId: string; contacto: string; telefono: string;
   descripcion: string; saldo: number;
 }
-interface Movement { visita: FieldVisit; whatsapp: string | null }
+interface Movement { aviso?: string; visita: FieldVisit; whatsapp: string | null }
 
 @Injectable({ providedIn: 'root' })
 export class FieldVisitsApi {
@@ -43,8 +43,8 @@ export class FieldVisitsApi {
     return this.http.put<FieldVisit>(this.root + '/' + v.id, { ...v, latitud, longitud });
   }
   schedule(body: ScheduleFieldVisit) { return this.http.post<FieldVisit>(this.root, body); }
-  configure(types: FieldVisitOptions['tipos']) {
-    return this.http.put<FieldVisitOptions>(this.root + '/configuracion', types);
+  configure(types: FieldVisitOptions['tipos'], avisos: FieldVisitOptions['avisos']) {
+    return this.http.put<FieldVisitOptions>(this.root + '/configuracion', types, { params: { ...avisos } });
   }
   options() { return this.http.get<FieldVisitOptions>(this.root + '/configuracion'); }
   move(visit: FieldVisit, action: 'salir' | 'llegar' | 'cancelar' | 'reprogramar', body = {}) {
