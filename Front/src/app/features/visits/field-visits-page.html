@@ -10,6 +10,9 @@
     </div>
   </header>
   <div class="field-week">
+    @if (selectedDay() !== today) {
+      <button class="btn field-soft" type="button" (click)="choose(today)">Hoy</button>
+    }
     <button class="btn btn-secondary" type="button" aria-label="Semana anterior" (click)="goWeek(-7)">‹</button>
     <div class="field-days" role="tablist" aria-label="Días de la semana">
       @for (day of week.hasValue() ? week.value() : []; track day.fecha) {
@@ -23,9 +26,9 @@
     <button class="btn btn-secondary" type="button" aria-label="Semana siguiente" (click)="goWeek(7)">›</button>
   </div>
   <div class="field-summary">
-    <span data-tone="blue">{{ visits().length }} {{ visits().length === 1 ? 'visita' : 'visitas' }} {{ selectedDay() === today ? 'hoy' : (selectedDay() | date:'EEE d':'UTC') }}</span>
-    <span data-tone="green">{{ completed() }} {{ completed() === 1 ? 'completada' : 'completadas' }}</span>
-    @if (next(); as upcoming) { <span data-tone="violet">Próxima a las {{ upcoming.hora.slice(0,5) }} · {{ upcoming.cliente }}</span> }
+    <span data-tone="green"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg><b>{{ visits().length }}</b> {{ visits().length === 1 ? 'visita' : 'visitas' }} {{ selectedDay() === today ? 'hoy' : (selectedDay() | date:'EEE d':'UTC') }}</span>
+    <span data-tone="green"><svg [lucideIcon]="icons.ok" aria-hidden="true"></svg><b>{{ completed() }}</b> {{ completed() === 1 ? 'completada' : 'completadas' }}</span>
+    @if (next(); as upcoming) { <span data-tone="blue"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>Próxima a las <b>{{ upcoming.hora.slice(0,5) }}</b> · {{ upcoming.cliente }}</span> }
   </div>
   @if (notice()) {
     <div class="field-notice" role="status">{{ notice() }} @if (whatsapp(); as link) {

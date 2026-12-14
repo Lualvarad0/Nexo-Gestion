@@ -80,7 +80,7 @@ export class FieldVisitsPage {
   protected readonly today = today();
   protected readonly selectedDay = computed(() => {
     const date = this.params().get('fecha') ?? '';
-    return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) ? date : this.today;
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && shift(date, 0) === date ? date : this.today;
   });
   protected readonly weekStart = computed(() => shift(this.selectedDay(), -((new Date(this.selectedDay()).getUTCDay() + 6) % 7)));
   protected readonly canSchedule = computed(() => this.auth.can('Visits', 'Create'));
@@ -122,6 +122,19 @@ export class FieldVisitsPage {
   private pointer: number | null = null;
 
   constructor() {
+    effect(() => {
+      const fecha = this.selectedDay();
+      if (this.params().get('fecha') !== fecha) {
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { fecha }, queryParamsHandling: 'merge', replaceUrl: true });
+      }
+      if (!this.week.hasValue()) return;
+      afterNextRender(() => {
+        const tab = document.getElementById('visits-day-' + fecha);
+        const strip = tab?.parentElement;
+        if (tab && strip) strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left
+          - (strip.clientWidth - tab.clientWidth) / 2;
+      }, { injector: this.injector });
+    });
     inject(DestroyRef).onDestroy(() => { this.clearPhotos(); this.modal?.close(); });
     effect(() => {
       const id = this.params().get('visita');
@@ -140,7 +153,7 @@ export class FieldVisitsPage {
     });
   }
 
-  protected choose(date: string): void { this.navigate({ fecha: date }); }
+  protected choose(date: string): void { this.navigate({ fecha: date, visita: null, accion: null }); }
   protected goWeek(days: number): void { this.choose(shift(this.selectedDay(), days)); }
   protected scope(team: boolean): void { this.navigate({ equipo: team ? 'true' : null }); }
   private navigate(queryParams: Record<string, string | null>): void {
