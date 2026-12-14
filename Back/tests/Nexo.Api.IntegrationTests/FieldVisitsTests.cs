@@ -85,6 +85,8 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
         Assert.True(scheduled.IsSuccessStatusCode, await scheduled.Content.ReadAsStringAsync(ct));
         var visit = (await scheduled.Content.ReadFromJsonAsync<FieldVisitDto>(Json, ct))!;
         Assert.Equal(VisitStatus.Pending, visit.Estado);
+        Assert.Null(visit.OrdenId);
+        Assert.Null(visit.Orden);
         using var leaked = await tech.GetAsync(root + "?tecnicoId=" + Guid.NewGuid(), ct);
         Assert.Equal(HttpStatusCode.Forbidden, leaked.StatusCode);
         var resource = root + "/" + visit.Id;
@@ -161,6 +163,7 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
         var order = await tech.GetFromJsonAsync<ServiceOrderDetail>("/api/v1/service/orders/" + created.OrdenId, Json, ct);
         var visit = await tech.GetFromJsonAsync<FieldVisitDto>("/api/visitas/" + created.VisitaId, Json, ct);
         Assert.Equal("EnSitio", order?.DeviceType);
+        Assert.Equal(created.OrdenId, visit?.OrdenId);
         Assert.Equal(order?.Code, visit?.Orden);
         Assert.Equal(20m, visit?.Saldo);
         Assert.StartsWith("https://wa.me/593", created.Whatsapp);
