@@ -6,7 +6,7 @@ namespace Nexo.Domain.Visits;
 public sealed record VisitVerification(string Text, bool Ok);
 public sealed record VisitChecklist(string[] Checks, bool Speed);
 public sealed record VisitFieldReport(string Work, VisitVerification[] Checks, string? Speed, decimal Paid,
-    string? Payment, string? SignedBy, string? Absence, DateTimeOffset CreatedAt);
+    string? Payment, string? SignedBy, string? Absence, DateTimeOffset CreatedAt, string? SignerId = null);
 
 public sealed partial class Visit
 {

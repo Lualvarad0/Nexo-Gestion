@@ -45,7 +45,7 @@ internal static class VisitDeparture
                 cancelled = row.Status == VisitStatus.Cancelled });
         }).AllowAnonymous().RequireRateLimiting(EquipmentIntakeEndpoints.PublicLinkRateLimit);
 
-        app.MapGet("/api/visitas/seguimiento/informe", async (HttpRequest request, IDataProtectionProvider protection,
+        app.MapGet("/api/visitas/seguimiento/informe", async (HttpRequest request, IConfiguration config, IDataProtectionProvider protection,
             ISystemDbContext db, IUserDirectory directory, CancellationToken ct) =>
         {
             request.HttpContext.Response.Headers.CacheControl = "private, no-store";
@@ -54,7 +54,7 @@ internal static class VisitDeparture
                 db.Companies.Any(c => c.Id == v.CompanyId && c.Status == CompanyStatus.Active), ct);
             if (visit == null) return Results.NotFound();
             var report = await FieldVisits.BuildDocument(db, directory, visit, ct);
-            return report.IsSuccess ? Results.File(FieldVisitPdf.Build(report.Value), "application/pdf", visit.Code + ".pdf")
+            return report.IsSuccess ? Results.File(FieldVisitPdf.Build(report.Value, config["App:PublicUrl"]!.TrimEnd('/') + "/seguimiento/visita#" + request.Headers["X-Quote-Token"]), "application/pdf", visit.Code + ".pdf")
                 : Results.NotFound();
         }).AllowAnonymous().RequireRateLimiting(EquipmentIntakeEndpoints.PublicLinkRateLimit);
     }

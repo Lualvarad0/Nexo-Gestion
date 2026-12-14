@@ -82,11 +82,11 @@ public static class FieldVisitEndpoints
             if (!result.Value.TieneInforme) return Results.NotFound();
             return Results.Ok(new { url = VisitDeparture.Link(protection, config, id) });
         });
-        group.MapGet("/{id:guid}/informe", async (Guid id, HttpContext http, FieldVisits service, CancellationToken ct) =>
+        group.MapGet("/{id:guid}/informe", async (Guid id, HttpContext http, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider protection, IConfiguration config, FieldVisits service, CancellationToken ct) =>
         {
             http.Response.Headers.CacheControl = "private, no-store";
             var result = await service.Document(id, ct);
-            return result.IsSuccess ? Results.File(FieldVisitPdf.Build(result.Value), "application/pdf") : result.Error!.ToProblem();
+            return result.IsSuccess ? Results.File(FieldVisitPdf.Build(result.Value, VisitDeparture.Link(protection, config, id)), "application/pdf") : result.Error!.ToProblem();
         });
         group.MapGet("/{id:guid}/archivos/{archivo:guid}", async (Guid id, Guid archivo, HttpContext http, FieldVisits service, CancellationToken ct) =>
         {

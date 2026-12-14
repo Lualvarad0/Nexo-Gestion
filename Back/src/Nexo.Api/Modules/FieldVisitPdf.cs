@@ -8,7 +8,7 @@ namespace Nexo.Api.Modules;
 
 internal static class FieldVisitPdf
 {
-    public static byte[] Build(FieldVisitDocument doc)
+    public static byte[] Build(FieldVisitDocument doc, string trackingUrl)
     {
         var visit = doc.Visit;
         var report = doc.Report;
@@ -26,11 +26,16 @@ internal static class FieldVisitPdf
         void Band()
         {
             body.Append("0.055 0.13 0.25 rg 0 760 595 82 re f 0.02 0.65 0.48 rg 0 756 595 4 re f\n");
-            Label("SERVICIO EN SITIO", 42, 813, 10, true, "0.5 0.95 0.82");
-            Label("Informe de visita", 42, 782, 23, true, "1 1 1");
-            Label(visit.Codigo, 476, 789, 16, true, "1 1 1");
+            body.Append("1 1 1 rg 42 772 54 54 re f\n");
+            if (doc.Logo is { Length: > 0 }) Picture(doc.Logo, 44, 824, 50, 50);
+            else Label(doc.Initials, 53, 793, 15, true);
+            Label(doc.Company, 110, 810, 15, true, "1 1 1");
+            Label($"RUC {doc.TaxId ?? "—"}   ·   Tel. {doc.Phone ?? "—"}", 110, 793, 10, false, "1 1 1");
+            foreach (var (line, index) in Wrap(doc.Address ?? "Dirección no registrada", 60).Take(2).Select((s,i) => (s,i)))
+                Label(line, 110, 780 - 11 * index, 9, false, "1 1 1");
+            Label("INFORME DE VISITA", 448, 808, 10, true, "0.5 0.95 0.82");
+            Label(visit.Codigo, 448, 782, 18, true, "1 1 1");
         }
-        Band();
         int Add(byte[] bytes) { objects.Add(bytes); return objects.Count; }
 
         void Page()
@@ -59,30 +64,83 @@ internal static class FieldVisitPdf
             }
         }
 
-        Text(doc.Company, 16);
+        Band();
+        Text("Datos del servicio", 13);
         if (visit.Orden != null) Text($"Orden vinculada · {visit.Orden}");
-        Text($"Cliente: {visit.Cliente}");
+        Text($"Cliente: {visit.Cliente}   ·   Tel. {visit.Telefono ?? "—"}");
         Text($"Dirección: {visit.Direccion}");
         Text($"Tipo: {doc.Label} | Técnico: {visit.Tecnico}");
         Text($"Llegada: {Time(visit.LlegoEn)} | Salida: {Time(visit.FinalizoEn)}");
         Text("Trabajo realizado", 13);
         Text(report.Work);
         if (report.Checks.Length > 0 || !string.IsNullOrWhiteSpace(report.Speed)) Text("Verificaciones", 13);
-        foreach (var check in report.Checks) Text($"{(check.Ok ? "[X]" : "[ ]")} {check.Text}");
+        foreach (var check in report.Checks)
+        {
+            if (y < 70) Page();
+            body.Append($"q 1.7 w 1 J 1 0 0 1 42 {y} cm " + (check.Ok
+                ? "0 0.55 0.36 RG 0 4 m 3 1 l 9 8 l S" : "0.8 0.15 0.2 RG 0 0 m 8 8 l 0 8 m 8 0 l S") + " Q\n");
+            foreach (var line in Wrap(check.Text, 72)) { if (y < 65) Page(); Label(line, 60, y); y -= 16; }
+        }
         if (report.Speed is { Length: > 0 }) Text($"Velocidad medida: {report.Speed} Mbps");
-        if (doc.Materials.Count > 0)
+        string Money(decimal amount) => "$" + amount.ToString("N2", CultureInfo.GetCultureInfo("de-DE"));
+        void TableHeader()
         {
             Text("Materiales utilizados", 13);
-            foreach (var line in doc.Materials) Text(line);
+            body.Append($"0.91 0.95 0.98 rg 42 {y-6} 511 20 re f\n");
+            Label("Cantidad", 50, y, 10, true);
+            Label("Descripción", 126, y, 10, true);
+            Label("Precio unitario", 460, y, 10, true);
+            y -= 22;
         }
-        Text("Cobro y conformidad", 13);
-        Text($"Cobrado: ${report.Paid.ToString("N2", CultureInfo.GetCultureInfo("de-DE"))} {report.Payment}");
-        Text(report.Absence is null ? $"Firmado por: {report.SignedBy}" : $"Cliente ausente: {report.Absence}");
-        foreach (var file in doc.Files)
+        if (doc.Materials.Count > 0) TableHeader();
+        foreach (var item in doc.Materials)
         {
-            if (file.Content is not { Length: > 0 } bytes) continue;
+            if (y < 80) { Page(); TableHeader(); }
+            Label(item.Quantity.ToString("0.###", CultureInfo.GetCultureInfo("es-EC")), 50, y, 10);
+            Label(item.Price is decimal price ? Money(price) : "—", 460, y, 10);
+            foreach (var line in Wrap(item.Description, 52))
+            {
+                if (y < 65) { Page(); TableHeader(); }
+                Label(line, 126, y, 10);
+                y -= 15;
+            }
+        }
+        foreach (var row in doc.Files.Where(f => !f.IsSignature && f.Content != null).Chunk(4))
+        {
+            if (y < 185) Page();
+            Text("Fotos de la visita", 13);
+            for (int i = 0; i < row.Length; i++) Picture(row[i].Content!, 42 + i * 129, y + 6, 122, 82);
+            y -= 84;
+        }
+        if (y < 246) Page();
+        Text("Cobro y conformidad", 13);
+        Text($"Cobrado: {Money(report.Paid)} {report.Payment}");
+        if (doc.Warranty is { } until) Text($"Garantía hasta el {until:dd/MM/yyyy}");
+        if (report.Absence != null) Text("Cliente ausente: " + report.Absence);
+        if (y < 200) Page();
+        if (doc.Files.FirstOrDefault(f => f.IsSignature)?.Content is { } signature)
+        {
+            Picture(signature, 42, y, 230, 62);
+            body.Append($"0.42 0.51 0.6 RG 42 {y-64} m 298 {y-64} l S\n");
+            Label(report.SignedBy ?? "", 42, y-80, 11, true);
+            Label("Cédula: " + (string.IsNullOrWhiteSpace(report.SignerId) ? "No registrada" : report.SignerId), 42, y-96, 10);
+        }
+        Label(Time(report.CreatedAt), 42, y-112, 10);
+        using var qr = QRCoder.QRCodeGenerator.GenerateQrCode(trackingUrl, QRCoder.QRCodeGenerator.ECCLevel.M);
+        var n = qr.ModuleMatrix.Count;
+        var scale = (105d / n).ToString("0.######", CultureInfo.InvariantCulture);
+        body.Append($"q {scale} 0 0 {scale} 433 {y-100} cm 0 0 0 rg\n");
+        for (int r = 0; r < n; r++)
+            for (int c = 0; c < n; c++)
+                if (qr.ModuleMatrix[r][c]) body.Append($"{c} {n-1-r} 1 1 re ");
+        body.Append("f Q\n");
+        Label("Seguimiento de la visita", 434, y-112, 9, true);
+
+        void Picture(byte[] bytes, int x, int top, int width, int height)
+        {
             using var image = new MagickImage(bytes);
-            image.Resize(360, 180);
+            image.AutoOrient();
+            image.Resize((uint)width * 3, (uint)height * 3);
             image.BackgroundColor = MagickColors.White;
             image.Alpha(AlphaAction.Remove);
             // El codificador JPEG puede convertir una firma monocroma a un canal.
@@ -95,12 +153,9 @@ internal static class FieldVisitPdf
                 deflate.Write(rgb);
             var name = "Im" + objects.Count;
             var reference = Add(Stream($" /Type /XObject /Subtype /Image /Width {image.Width} /Height {image.Height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode", compressed.ToArray()));
-            var height = (int)image.Height;
-            if (y - height < 82) Page();
             images.Add($"/{name} {reference} 0 R");
-            Text(file.IsSignature ? "Firma" : file.FileName);
-            body.Append($"q {image.Width} 0 0 {image.Height} 42 {y-height} cm /{name} Do Q\n");
-            y -= height + 12;
+            int w = (int)image.Width / 3, h = (int)image.Height / 3;
+            body.Append($"q {w} 0 0 {h} {x+(width-w)/2} {top-(height+h)/2} cm /{name} Do Q\n");
         }
         Page();
         objects[0] = Latin("<< /Type /Catalog /Pages 2 0 R >>");

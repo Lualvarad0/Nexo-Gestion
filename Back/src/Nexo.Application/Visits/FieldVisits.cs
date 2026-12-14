@@ -31,7 +31,9 @@ public sealed record OnSiteCreated(Guid OrdenId, Guid VisitaId, string? Codigo =
 public sealed record FieldVisitResponse(FieldVisitDto Visita, string? Whatsapp, string? Aviso = null);
 public sealed record VisitNotifications(bool Reprogramar, bool Finalizar, bool Recordar);
 public sealed record FieldVisitSettings(VisitNotifications Avisos, Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy, IReadOnlyList<RequirementDto> Entrega);
-public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files, IReadOnlyList<string> Materials);
+public sealed record ReportMaterial(decimal Quantity, string Description, decimal? Price);
+public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files, IReadOnlyList<ReportMaterial> Materials,
+    string? TaxId, string? Address, string? Phone, byte[]? Logo, string Initials, DateOnly? Warranty);
 public sealed record FieldVisitImage(IntakeImagePayload Payload, bool Signature);
 
 public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory directory,
@@ -380,7 +382,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             body.Verificaciones?.Any(c => c.Text == text && c.Ok) == true)).ToArray();
         var absence = string.IsNullOrWhiteSpace(body.MotivoAusencia) ? null : body.MotivoAusencia.Trim();
         var report = new VisitFieldReport(body.Trabajo?.Trim() ?? "", checks, allowed.Speed ? body.Velocidad : null, body.Cobrado,
-            body.Cobrado > 0 ? body.FormaPago : null, absence is null ? body.FirmadoPor?.Trim() : null, absence, now);
+            body.Cobrado > 0 ? body.FormaPago : null, absence is null ? body.FirmadoPor?.Trim() : null, absence, now, absence is null ? body.Cedula?.Trim() : null);
         var attachments = files.Where(f => !f.Signature || absence is null).Select((f, index) => VisitAttachment.FieldFile(
             visit.CompanyId, f.Signature ? "Firma del cliente" : $"Foto {index + 1}", f.Payload.Mime, f.Payload.Bytes, f.Signature, now, user.UserId!.Value)).ToArray();
         if (body.Entregar)
@@ -442,9 +444,11 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                            join product in db.Products on material.ProductId equals product.Id into products
                            from product in products.DefaultIfEmpty()
                            orderby material.Id
-                           select new { material.Quantity, Name = product == null ? material.Description : product.Name }).ToListAsync(ct);
-        return new FieldVisitDocument(company.Name, label, row, report, files,
-            lines.Select(l => l.Quantity.ToString("0.###", System.Globalization.CultureInfo.GetCultureInfo("es-EC")) + " × " + l.Name).ToArray());
+                           select new ReportMaterial(material.Quantity, product == null ? material.Description : product.Name, material.Charged ? material.UnitPrice : null)).ToListAsync(ct);
+        var warranty = await db.ServiceOrders.Where(o => o.Id == visit.ServiceOrderId && o.CompanyId == visit.CompanyId)
+            .Select(o => o.WarrantyUntil).SingleOrDefaultAsync(ct);
+        return new FieldVisitDocument(company.Name, label, row, report, files, lines,
+            company.TaxId, company.Address ?? company.City, company.Phone, company.LogoImage, company.LogoInitials, warranty);
     }
 
     public async Task<Result<VisitAttachment>> File(Guid id, Guid attachment, CancellationToken ct)

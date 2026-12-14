@@ -1,4 +1,4 @@
-﻿<div class="field-visits">
+<div class="field-visits">
   <header class="field-heading">
     <span class="field-icon" data-tone="green"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg></span>
     <div><h1>Visitas en sitio</h1><p>Trabajos en el lugar del cliente: instalaciones, mantenimientos, retiros y entregas</p></div>
@@ -267,6 +267,9 @@
         <label class="field-check"><input type="checkbox" name="ausente" [disabled]="delivery.enabled" [(ngModel)]="report.absent" (change)="eraseSignature(signatureField)" />Cliente ausente</label>
         @if (report.absent) { <label>Motivo de ausencia<textarea class="input" name="ausencia" maxlength="300" [(ngModel)]="report.absence"></textarea></label> }
         <div [hidden]="report.absent">
+          @if (!delivery.enabled) {
+            <label>Cédula de quien firma (opcional)<input name="identificacion" class="input" inputmode="numeric" maxlength="10" [(ngModel)]="delivery.id"></label>
+          }
           <label>Nombre de quien firma<input class="input" name="firmante" [(ngModel)]="report.name" maxlength="120" /></label>
           <canvas #signatureField class="field-signature" aria-label="Área de firma del cliente" (pointerdown)="sign($event, signatureField, true)"
             (pointermove)="sign($event, signatureField)" (pointerup)="endSignature()" (pointercancel)="endSignature()"></canvas>
