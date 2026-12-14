@@ -88,3 +88,5 @@ Playwright con Marco y API real en 8081. Ambas rutas antiguas redirigen a /app/v
 
 ### Parte 2 · Salida
 - [x] Se reutilizan Depart, Arrive, Reschedule, Cancel y FinishField, control de asignación y xmin. Solo tras guardar la salida se intenta Evolution con la plantilla EnCamino. Respaldo wa.me. Seguimiento de la visita en la pantalla pública existente con enlace protegido por siete días. El aviso de salida usa el transporte de Evolution directamente después de la transición. No se registra como aviso de presupuesto ni se crea una orden ficticia.
+
+- [x] Materiales: se conserva nx-materiales-usados, OrderMaterial, las reservas y StockLedger. MayEdit exige En sitio y el informe rechaza líneas guardadas sin confirmar. Se conserva el cobro del informe, firma PNG o ausencia justificada, fotos y notas de trabajo.

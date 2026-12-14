@@ -361,6 +361,10 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         if (found.IsFailure) return found.Error!;
         var visit = found.Value;
         if (visit.RowVersion != body.RowVersion) return Changed;
+        if (visit.Status != VisitStatus.Started)
+            return Error.Conflict("visit.finish", "Registra la llegada antes de finalizar la visita.");
+        if (await db.OrderMaterials.AnyAsync(m => m.VisitId == id && !m.Confirmed, ct))
+            return Error.Conflict("visit.drafts", "Confirma o retira los materiales pendientes antes de finalizar la visita.");
         var now = clock.GetUtcNow();
         var prefs = (await Company(ct)).ReadTechnicalPreferences();
         var checklists = Checks(prefs);

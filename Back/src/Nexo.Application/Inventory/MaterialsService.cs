@@ -268,6 +268,8 @@ public sealed class MaterialsService(IAppDbContext db, InventoryAccess access, S
     {
         if (!access.CanUseMaterials || owner.Order is { } order && !access.CanPrice(order)) return InventoryAccess.Denied;
         if (!access.CanUseAnyOrder && owner.Technician != access.UserId) return NotYours;
+        if (owner.Visit is { Status: not VisitStatus.Started })
+            return Error.Conflict("visit.materials", "Registra los materiales mientras estés en sitio.");
         if (owner.Order is { IsClosed: true }) return Error.Conflict("service.closed", "La orden ya fue entregada y no se puede modificar.");
         return Result.Success();
     }
