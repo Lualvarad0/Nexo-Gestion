@@ -23,5 +23,4 @@ export const VISIT_ROUTES: Routes = [
     component: VisitListPage,
     data: { title: 'Seguimientos de visitas', subtitle: 'Próximas acciones registradas al cerrar visitas', query: { withNextAction: true } },
   },
-  { path: 'mi-dia', title: 'Mis visitas · Nexo Gestión', loadComponent: () => import('./my-visits-page').then((m) => m.MyVisitsPage) },
 ];

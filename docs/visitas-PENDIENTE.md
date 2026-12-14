@@ -23,7 +23,7 @@
 
 ## Fase 3 · Pantalla
 
-- [ ] /app/visitas para todos los técnicos autorizados. Redirigir Mis visitas, renombrar el sidebar con pin y contador de pendientes de hoy. Encabezado verde, subtítulo, Solo mis visitas/Todo el equipo para admin y Agendar con permiso.
+- [x] /app/visitas para todos los técnicos autorizados. Redirigir Mis visitas, renombrar el sidebar con pin y contador de pendientes de hoy. Encabezado verde, subtítulo, Solo mis visitas/Todo el equipo para admin y Agendar con permiso.
 - [ ] Selector de siete días con flechas, conteos, Hoy, fecha en URL y chips de visitas, completadas y próxima. Dos columnas con lateral sticky, una por debajo de 1150 px.
 - [ ] Línea de tiempo con hora/duración, tarjeta coloreada según tipo, estado, cliente, dirección, contacto, nota, saldo y próxima. Completadas compactas con firma, cobro e informe.
 - [ ] Acciones Maps/teléfono/WhatsApp, salida, llegada, finalización, reprogramación y cancelación. Actualización optimista con reversión y toast de estado/aviso.
@@ -68,3 +68,9 @@
 - FieldVisitPdf.cs genera documento autorizado. La firma y las fotos usan el procesador privado de recepción de equipos. Front/nginx.conf permite el multipart en el proxy. Los archivos se respaldan con PostgreSQL.
 - CompanySettings.cs conserva listas y preferencias por empresa. El endpoint de configuración devuelve las listas existentes o los valores iniciales para instalar/mantener. Salida y reprogramación pueden devolver un wa.me si están activadas las preferencias, configurables todavía sin pantalla. Falta el aviso de finalización y la entrega pública del enlace.
 - FieldVisitsTests.cs verificó con PostgreSQL una visita creada por el dueño y operada por el técnico asignado, versiones desactualizadas, 403 al pedir otro técnico, foto de firma y PDF autorizado. La descarga compila y funciona con token del usuario.
+
+## Revisión inicial · Parte 1
+
+Base 5593753. Sin cambios rastreados. API y Angular compilan. EF sobre nexo-msg-qa vía 127.0.0.1:55481, NEXO_DESIGN_CONNECTION solo de proceso. Sin pendientes hasta 20261212121335_MessageReceipts ni diferencias de modelo.
+- 1366×768 con Marco, /app/visitas ya muestra FieldVisitsPage. Agenda vacía hoy. Frente a la maqueta, la semana ocupa todo el ancho con botones de 84 px frente a 61, chips sin iconos y sin borde, sin cabecera de tipo en completadas. Revisar contador personal y enlaces antiguos. Conservar sidebar agrupado y permisos de agendamiento.
+- 390×844, la semana recorta el domingo seleccionado. El título y controles ocupan más alto. La maqueta apila hora y duración antes de cada tarjeta. /app/visitas/mi-dia da acceso denegado al técnico. Capturas locales en Front/.angular/{actual,maqueta}{1366,390}.png.

@@ -114,6 +114,7 @@ export class CompanySidebar {
 
   protected count(route: string): number | undefined {
     if (route === 'servicio') return this.data.openOrders();
+    if (route === 'visitas') return this.data.pendingVisits();
     if (route === 'stock') return this.data.lowStock();
     return undefined;
   }

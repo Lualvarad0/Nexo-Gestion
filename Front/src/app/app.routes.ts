@@ -140,6 +140,7 @@ export const routes: Routes = [
         canActivate: [permissionGuard('Calendar')],
         loadChildren: () => import('./features/calendar/calendar.routes').then((m) => m.CALENDAR_ROUTES),
       },
+      { path: 'visitas/mi-dia', pathMatch: 'full', redirectTo: 'visitas' },
       {
         path: 'visitas',
         pathMatch: 'full',
