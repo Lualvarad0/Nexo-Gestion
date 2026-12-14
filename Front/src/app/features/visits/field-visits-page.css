@@ -1,4 +1,4 @@
-﻿:host { display:block; }
+:host { display:block; }
 .field-visits, .field-timeline, .field-rail { display:grid; gap:12px; }
 .field-heading { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:.75rem; align-items:center; }
 .field-heading h1, .field-heading p, h2, .field-card p { margin:0; }
@@ -103,7 +103,11 @@
   .field-finished { display:grid; grid-template-columns:1fr auto; gap:0 12px; padding:10px 14px 4px; }
   .field-finished :is(strong,span,label) { grid-column:1/-1; }
   .field-finished span { margin-top:5px; }
-  .field-finished button { min-height:40px; }
+  button, .field-finished button, .field-card a, .visit-menu button, .field-dialog .btn { min-height:44px; min-width:44px; }
+  .field-card a { display:inline-flex; align-items:center; }
+  .field-days { overflow-x:auto; }
+  .field-days button { min-width:44px; }
+  .field-dialog :is(input,textarea,select) { font-size:16px; }
   .field-card header { gap:5px; padding:8px 10px; font-size:12px; }
   .field-card header .field-pill { font-size:11px; padding:3px 6px; }
   .field-card-links a { font-size:12px; padding-inline:8px; gap:4px; }

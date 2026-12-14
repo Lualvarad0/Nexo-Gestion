@@ -19,9 +19,9 @@
       <button class="btn field-soft" type="button" (click)="choose(today)">Hoy</button>
     }
     <button class="btn btn-secondary" type="button" aria-label="Semana anterior" (click)="goWeek(-7)">‹</button>
-    <div class="field-days" role="tablist" aria-label="Días de la semana">
+    <div class="field-days" role="tablist" tabindex="-1" (keydown)="navigateDays($event)" aria-label="Días de la semana">
       @for (day of week.hasValue() ? week.value() : []; track day.fecha) {
-        <button type="button" data-tone="green" role="tab" [id]="'visits-day-' + day.fecha" aria-controls="visits-day-content"
+        <button type="button" data-tone="green" role="tab" [attr.tabindex]="selectedDay() === day.fecha ? 0 : -1" [id]="'visits-day-' + day.fecha" aria-controls="visits-day-content"
           [attr.aria-selected]="selectedDay() === day.fecha" (click)="choose(day.fecha)">
           <span>{{ day.fecha === today ? 'Hoy' : (day.fecha | date:'EEE':'UTC') }}</span><strong>{{ day.fecha | date:'d':'UTC' }}</strong>
           <small>{{ day.total === 0 ? '—' : day.total + (day.total === 1 ? ' visita' : ' visitas') }}</small>
@@ -270,10 +270,12 @@
           @if (!delivery.enabled) {
             <label>Cédula de quien firma (opcional)<input name="identificacion" class="input" inputmode="numeric" maxlength="10" [(ngModel)]="delivery.id"></label>
           }
-          <label>Nombre de quien firma<input class="input" name="firmante" [(ngModel)]="report.name" maxlength="120" /></label>
+          <label>Nombre de quien firma<input class="input" name="firmante" (ngModelChange)="eraseSignature(signatureField)" [(ngModel)]="report.name" maxlength="120" /></label>
           <canvas #signatureField class="field-signature" aria-label="Área de firma del cliente" (pointerdown)="sign($event, signatureField, true)"
             (pointermove)="sign($event, signatureField)" (pointerup)="endSignature()" (pointercancel)="endSignature()"></canvas>
+          <button class="btn btn-secondary" type="button" [disabled]="!report.name.trim()" (click)="signByName(signatureField)">Firmar con mi nombre escrito</button>
           <button class="btn btn-secondary" type="button" (click)="eraseSignature(signatureField)">Borrar firma</button>
+          <span role="status">{{ signed() ? 'Firma registrada' : 'Falta la firma' }}</span>
         </div>
       </div>
       <footer>

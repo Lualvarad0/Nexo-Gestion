@@ -207,6 +207,18 @@ export class FieldVisitsPage {
     return [hours && hours + ' h', rest && rest + ' min'].filter(Boolean).join(' ');
   }
 
+  protected navigateDays(event: KeyboardEvent) {
+    const tabs = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role=tab]'));
+    const index = tabs.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
+    const keys: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 };
+    if (!Object.hasOwn(keys, event.key)) return;
+    event.preventDefault();
+    const tab = tabs[(keys[event.key] + tabs.length) % tabs.length];
+    tab.focus();
+    tab.click();
+  }
+
   protected choose(date: string): void { this.navigate({ fecha: date, visita: null, accion: null }); }
   protected goWeek(days: number): void { this.choose(shift(this.selectedDay(), days)); }
   protected scope(team: boolean): void { this.navigate({ equipo: team ? 'true' : null }); }
@@ -361,6 +373,21 @@ export class FieldVisitsPage {
   private clearPhotos(): void {
     this.photos().forEach(photo => URL.revokeObjectURL(photo.url));
     this.photos.set([]);
+  }
+
+  protected signByName(canvas: HTMLCanvasElement) {
+    const name = this.report.name.trim();
+    if (!name) return;
+    canvas.width = 720;
+    canvas.height = 220;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.textAlign = 'center';
+    ctx.font = '42px sans-serif';
+    ctx.fillText(name, 360, 108, 680);
+    ctx.font = '22px sans-serif';
+    ctx.fillText('Conformidad por nombre escrito', 360, 158);
+    this.signed.set(true);
   }
 
   protected sign(event: PointerEvent, canvas: HTMLCanvasElement, start = false): void {
