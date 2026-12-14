@@ -308,6 +308,10 @@
             @for (event of o.activity; track $index) {
               <li>
                 <strong>{{ event.kind }}</strong>
+                @if (event.receipt) {
+                  <span class="ml-2 text-xs" [style.color]="event.receipt === 'falló' ? '#b91c1c' : event.readAt ? '#2563eb' : '#475569'">{{ event.receipt }} {{ event.readAt | date:'HH:mm' }}</span>
+                  @if (event.unseen) { <p class="text-amber-700">No ha visto el aviso @if (callNumber()) { · <a class="underline" [href]="'tel:'+callNumber()">Llamar</a> }</p> }
+                }
                 @if (event.kind === 'Nota') { <small> · {{ event.visible ? 'Visible al cliente' : 'Interna' }}</small> }
                 <div class="whitespace-pre-wrap">{{ event.text }}</div>
                 <div class="when"><time [attr.datetime]="event.at" [title]="(event.at | date:'dd/MM/yyyy HH:mm') || ''">{{ age(event.at) < 7 ? ago(event.at) : (event.at | date:'d MMM yyyy, HH:mm') }}</time> @if (event.by) { · {{ event.by }} }</div>

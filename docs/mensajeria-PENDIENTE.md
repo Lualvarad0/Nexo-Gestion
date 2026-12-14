@@ -5,7 +5,7 @@
 - [x] M4 Evolution privado, QR y configuración
 - [x] M5 Eventos, plantillas y cola
 - [x] M6 Seguimiento público
-- [ ] M7 Webhook y estados
+- [x] M7 Webhook y estados
 - [ ] M8 Respaldo y alerta administrativa
 - [ ] M9 Resultado de llamadas
 - [ ] M10 Pruebas, instancia conectada y capturas
@@ -33,3 +33,7 @@ Solo Recibido, Presupuesto, Listo y Entrega. Se retira el recordatorio automáti
 ## M6 · seguimiento público de la orden
 
 Ruta /seguimiento/{numero}#token. Reutiliza la vista, las respuestas y el token del presupuesto. Dos aperturas verificadas con Playwright en ST-1083 y dos eventos internos. El mismo token para otro número devuelve 404.
+
+## M7 · autenticar webhooks y mostrar recibos de los avisos
+
+EF aplicó 20261212121335_MessageReceipts. Clave de webhook por instancia derivada de la API key con HMAC, validación en tiempo constante, estado monotónico, mensaje entrante único por empresa e ID externo. La respuesta se vincula por mensaje citado o por el aviso más reciente al mismo teléfono. La prueba de integración con PostgreSQL aislado verificó rechazo sin clave, lectura anterior a entrega, error tardío y duplicados. El perfil público permite el host interno api para Evolution y nginx bloquea el webhook público. Sin lectura tras 24 h se ofrece llamar.

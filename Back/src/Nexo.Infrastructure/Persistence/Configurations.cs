@@ -215,6 +215,7 @@ internal sealed class ServiceOrderNoteConfiguration : IEntityTypeConfiguration<S
     public void Configure(EntityTypeBuilder<ServiceOrderNote> b)
     {
         b.ToTable("service_order_notes");
+        b.HasIndex(n => new { n.CompanyId, n.ExternalId }).IsUnique();
         b.Property(x => x.Text).HasMaxLength(2000);
     }
 }

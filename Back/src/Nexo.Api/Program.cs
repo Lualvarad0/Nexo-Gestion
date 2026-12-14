@@ -133,7 +133,7 @@ app.UseMiddleware<ServerErrorLoggingMiddleware>();
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing") && app.Configuration.GetValue("Https:Redirect", true))
 {
     app.UseHsts();
-    app.UseHttpsRedirection();
+    app.UseWhen(c => c.Request.Path != "/api/evolution/events", branch => branch.UseHttpsRedirection());
 }
 
 app.Use(async (context, next) =>
@@ -174,6 +174,7 @@ app.MapCompanyDirectory();
 api.MapCatalog();
 api.MapService();
 Evolution.Map(api);
+app.MapPost("/api/evolution/events", OrderWebhook.Receive).AllowAnonymous();
 api.MapTools();
 api.MapInventory();
 api.MapCustomers();

@@ -23,6 +23,20 @@ internal sealed class Evolution(HttpClient client, IConfiguration config)
         return await response.Content.ReadFromJsonAsync<JsonNode>(ct);
     }
 
+    public async Task Configure(Guid id, CancellationToken ct)
+    {
+        var name = Name(id);
+        await Request(HttpMethod.Post, "webhook/set/" + name, new
+        {
+            webhook = new
+            {
+                enabled = true, url = "http://api:8080/api/evolution/events",
+                headers = new Dictionary<string,string> { ["X-Nexo-Key"] = OrderWebhook.Secret(Key, name) },
+                byEvents = false, base64 = false, events = new[] { "MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE" }
+            }
+        }, ct);
+    }
+
     public async Task<ConnectionInfo> State(Guid company, string action, CancellationToken ct)
     {
         if (Key.Length == 0) return new(false);
@@ -48,6 +62,7 @@ internal sealed class Evolution(HttpClient client, IConfiguration config)
                 instanceName = name, integration = "WHATSAPP-BAILEYS", qrcode = false,
                 groupsIgnore = true, syncFullHistory = false, readMessages = false, readStatus = false
             }, ct);
+        await Configure(company, ct);
         var result = await Request(HttpMethod.Get, "instance/connect/" + name, null, ct);
         return new(false, null, result?["base64"]?.ToString());
     }

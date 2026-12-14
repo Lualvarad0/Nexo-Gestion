@@ -185,8 +185,8 @@ public sealed partial class ServiceOrder : TenantEntity
         return Result.Success();
     }
 
-    public void RecordContact(string text, string channel, DateTimeOffset now, Guid actor = default)
-        => _notes.Add(new ServiceOrderNote(CompanyId, text, now, actor, false, channel));
+    public void RecordContact(string text, string channel, DateTimeOffset now, Guid actor = default, string? externalId = null)
+        => _notes.Add(new ServiceOrderNote(CompanyId, text, now, actor, false, channel) { ExternalId = externalId });
 
     public Result AddNote(string text, Guid by, DateTimeOffset now, bool visible = false, string? channel = null)
     {
@@ -254,6 +254,7 @@ public sealed partial class ServiceOrder : TenantEntity
 
 public sealed class ServiceOrderNote : Entity, ITenantEntity
 {
+    public string? ExternalId { get; init; }
     private ServiceOrderNote() { }
 
     public bool VisibleToCustomer { get; private set; }

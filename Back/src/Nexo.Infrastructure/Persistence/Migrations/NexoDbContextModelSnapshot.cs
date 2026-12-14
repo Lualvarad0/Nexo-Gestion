@@ -3955,6 +3955,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
 
+                    b.Property<string>("Body")
+                        .HasColumnType("text")
+                        .HasColumnName("body");
+
                     b.Property<DateTimeOffset?>("Claim")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("claim");
@@ -3967,9 +3971,26 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed");
 
+                    b.Property<DateTimeOffset?>("Delivered")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered");
+
+                    b.Property<string>("Destination")
+                        .HasColumnType("text")
+                        .HasColumnName("destination");
+
                     b.Property<DateTimeOffset>("Due")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("due");
+
+                    b.Property<bool>("Failed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("failed");
+
+                    b.Property<bool>("Fallback")
+                        .HasColumnType("boolean")
+                        .HasColumnName("fallback");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -3984,6 +4005,15 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("outcome");
 
+                    b.Property<string>("ProviderId")
+                        .HasColumnType("text")
+                        .HasColumnName("provider_id");
+
+                    b.Property<DateTimeOffset?>("Read")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read");
+
                     b.Property<Guid>("Version")
                         .HasColumnType("uuid")
                         .HasColumnName("version");
@@ -3994,6 +4024,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.HasIndex("Due")
                         .HasDatabaseName("ix_order_notices_due")
                         .HasFilter("completed IS NULL");
+
+                    b.HasIndex("CompanyId", "ProviderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_notices_company_id_provider_id");
 
                     b.HasIndex("OrderId", "Version", "Kind")
                         .IsUnique()
@@ -4637,6 +4671,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
 
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("text")
+                        .HasColumnName("external_id");
+
                     b.Property<Guid?>("ServiceOrderId")
                         .HasColumnType("uuid")
                         .HasColumnName("service_order_id");
@@ -4656,6 +4694,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ServiceOrderId")
                         .HasDatabaseName("ix_service_order_notes_service_order_id");
+
+                    b.HasIndex("CompanyId", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_order_notes_company_id_external_id");
 
                     b.ToTable("service_order_notes", (string)null);
                 });

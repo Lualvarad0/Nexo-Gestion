@@ -119,6 +119,9 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
         builder.Entity<OrderNotice>(b =>
         {
             b.ToTable("order_notices");
+            b.HasIndex(n => new { n.CompanyId, n.ProviderId }).IsUnique();
+            b.Property(n => n.Read).IsConcurrencyToken();
+            b.Property(n => n.Delivered).IsConcurrencyToken();
             b.HasIndex(n => new { n.OrderId, n.Version, n.Kind }).IsUnique();
             b.HasIndex(n => n.Due).HasFilter("completed IS NULL");
             b.HasOne<ServiceOrder>().WithMany().HasForeignKey(n => n.OrderId);

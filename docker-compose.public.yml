@@ -28,7 +28,7 @@ services:
       Seed__Enabled: "false"
       Seed__Password: ""
       # Dominio del túnel, sin https:// (p. ej. nexo-pc.tu-tailnet.ts.net o algo.trycloudflare.com).
-      AllowedHosts: ${PUBLIC_HOST:?Define PUBLIC_HOST en .env con el dominio del túnel};localhost
+      AllowedHosts: ${PUBLIC_HOST:?Define PUBLIC_HOST en .env con el dominio del túnel};localhost;api
       Cors__AllowedOrigins__0: https://${PUBLIC_HOST}
       App__PublicUrl: https://${PUBLIC_HOST}
       # El túnel termina TLS: la API ve https por X-Forwarded-Proto y redirige/aplica HSTS solo si llega por http.

@@ -74,7 +74,7 @@ export interface ServiceOrderDetail {
   previous: { id: string; code: string; receivedAt: string; paymentState: string }[];
   photos: { id: string; label: string }[];
   hasSecret: boolean;
-  activity: { at: string; kind: string; text: string; by: string; visible: boolean }[];
+  activity: { at: string; kind: string; text: string; by: string; visible: boolean; receipt?: string; readAt?: string; unseen?: boolean; manual?: string }[];
   totals: QuoteTotals;
   quoteState: string;
   quoteToken: string | null;

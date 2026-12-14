@@ -11,6 +11,39 @@ public sealed class OrderNotice : Entity, ITenantEntity
     public DateTimeOffset Due { get; private set; }
     public DateTimeOffset? Completed { get; set; }
     public string? Outcome { get; set; }
+    public string? ProviderId { get; private set; }
+    public string? Destination { get; private set; }
+    public string? Body { get; set; }
+    public DateTimeOffset? Delivered { get; private set; }
+    public DateTimeOffset? Read { get; private set; }
+    public bool Failed { get; private set; }
+    public bool Fallback { get; set; }
+    public void Sent(string id, string destination)
+    {
+        ProviderId = id;
+        Destination = destination;
+    }
+
+    public void UpdateState(string status, DateTimeOffset at)
+    {
+        if (Read != null) return;
+        switch (status.ToUpperInvariant())
+        {
+            case "READ": case "PLAYED": case "4": case "5":
+                Delivered ??= at;
+                Read = at;
+                Failed = false;
+                break;
+            case "DELIVERY_ACK": case "DELIVERED": case "3":
+                Delivered ??= at;
+                Failed = false;
+                break;
+            case "ERROR": case "FAILED": case "0":
+                if (Delivered == null) Failed = true;
+                break;
+        }
+    }
+
     public DateTimeOffset? Claim { get; set; }
     public int Attempts { get; set; }
 

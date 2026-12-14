@@ -65,15 +65,21 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
         var url = config["App:PublicUrl"]!.TrimEnd('/') + "/seguimiento/" + row.Order.Number + "#" + n.Version;
         var template = row.Settings.ReadTechnicalPreferences().OrderTemplates?.GetValueOrDefault(n.Kind) ?? OrderMessages.Defaults[n.Kind];
         var text = OrderMessages.Render(template, row.Order, row.Customer, row.Company, url);
+        n.Body = text;
         var evo = sp.GetRequiredService<Evolution>();
         try
         {
             var state = await evo.State(n.CompanyId, "state", ct);
             if (OrderChannels.Select(state.Connected, row.Phone, row.Email) == MessageChannel.Evolution)
             {
+                await evo.Configure(n.CompanyId, ct);
                 var sent = await evo.Request(HttpMethod.Post, "message/sendText/" + Evolution.Name(n.CompanyId),
                     new { number = OrderChannels.Phone(row.Phone), text, linkPreview = false }, ct);
-                if (sent?["key"]?["id"] != null) return "WhatsApp · enviado";
+                if (sent?["key"]?["id"]?.ToString() is { Length: > 0 } id)
+                {
+                    n.Sent(id, OrderChannels.Phone(row.Phone)!);
+                    return "WhatsApp · enviado";
+                }
             }
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

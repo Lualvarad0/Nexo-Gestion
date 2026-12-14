@@ -5,7 +5,7 @@ using Nexo.Domain.Service;
 
 namespace Nexo.Application.Service;
 
-public sealed record OrderEvent(DateTimeOffset At, string Kind, string Text, string By, bool Visible = false);
+public sealed record OrderEvent(DateTimeOffset At, string Kind, string Text, string By, bool Visible = false, string? Receipt = null, DateTimeOffset? ReadAt = null, bool Unseen = false, string? Manual = null);
 
 internal static class OrderActivity
 {
@@ -27,7 +27,20 @@ internal static class OrderActivity
             events.Add(new(change.At, "Etapa", label, names.Name(change.ByUserId)));
         }
         var notices = await db.OrderNotices.AsNoTracking().Where(n => n.OrderId == o.Id && n.Completed != null && n.Outcome != null).ToListAsync(ct);
-        events.AddRange(notices.Select(n => new OrderEvent(n.Completed!.Value, n.Outcome!, n.Kind, "")));
+        foreach (var n in notices)
+        {
+            var sentAt = n.Completed!.Value;
+            var opened = o.Notes.Where(x => x.Channel == "Seguimiento" && x.At >= sentAt)
+                .Select(x => (DateTimeOffset?)x.At).Min();
+            var read = n.ProviderId == null ? opened : n.Read;
+            var manual = n.Outcome!.Contains("manual") || n.Failed || n.Fallback;
+            var status = n.Failed || n.Outcome.Contains("fallido") ? "falló" :
+                read != null ? "✓✓ leído" : n.Delivered != null ? "✓✓ entregado" :
+                n.Outcome.Contains("enviado") ? "✓ enviado" : "pendiente";
+            events.Add(new(sentAt, n.Outcome.Split(" · ")[0], n.Kind, "", false, status, read,
+                read == null && DateTimeOffset.UtcNow - sentAt >= TimeSpan.FromHours(24),
+                manual && n.Version == o.QuoteToken ? n.Body : null));
+        }
         foreach (var note in o.Notes)
         {
             var kind = note.Channel ?? (note.Text is "Recordatorio de retiro enviado por correo." or
