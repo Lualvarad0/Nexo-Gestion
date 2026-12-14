@@ -145,7 +145,7 @@ app.Use(async (context, next) =>
     var headers = context.Response.Headers;
     headers.XContentTypeOptions = "nosniff";
     headers.XFrameOptions = "DENY";
-    headers["Referrer-Policy"] = "no-referrer";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
     headers["Cross-Origin-Opener-Policy"] = "same-origin";
     if (!context.Request.Path.StartsWithSegments("/scalar"))

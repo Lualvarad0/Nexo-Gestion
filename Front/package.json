@@ -22,9 +22,11 @@
     "@angular/router": "22.3.2",
     "@angular/service-worker": "22.3.2",
     "@lucide/angular": "1.85.0",
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "@microsoft/signalr": "^10.0.11",
     "@tabler/icons": "^3.58.0",
     "leaflet": "^1.9.4",
+    "maplibre-gl": "^5.24.2",
     "rxjs": "7.8.2",
     "tslib": "2.9.1"
   },

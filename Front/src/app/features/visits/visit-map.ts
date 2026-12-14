@@ -20,9 +20,14 @@ export class VisitMap {
     afterNextRender(() => {
       const el = this.canvas().nativeElement;
       const map = L.map(el, { scrollWheelZoom: false }).setView([-2.19, -79.89], 12);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-      }).addTo(map);
+      void import('@maplibre/maplibre-gl-leaflet').then(({ maplibreGL }) => {
+        if (destroy.destroyed) return;
+        const layer = maplibreGL({
+          style: 'https://tiles.openfreemap.org/styles/liberty',
+          interactive: false
+        });
+        layer.addTo(map);
+      });
       const observer = new ResizeObserver(() => map.invalidateSize());
       observer.observe(el);
       if (this.pick()) map.on('click', ({ latlng }) => {
