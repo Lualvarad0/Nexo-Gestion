@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using Nexo.Application.Visits;
+using Nexo.Domain.Platform;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
@@ -16,6 +19,20 @@ internal static class ProfileNotificationEndpoints
 
     public static void MapProfileNotifications(this RouteGroupBuilder group)
     {
+        group.MapGet("/pendientes", async (UserManager<AppUser> users, ICurrentUser current,
+            IAppDbContext db, ITenantContext tenant, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (current.IsSupportSession || current.Role is not { } role || tenant.CompanyId is not { } company ||
+                await Find(users, current) is not { } user) return Results.Forbid();
+            var zone = await db.Companies.Where(c => c.Id == company && c.Status == CompanyStatus.Active)
+                .Select(c => c.TimeZone).SingleOrDefaultAsync(ct);
+            if (zone == null) return Results.Forbid();
+            var now = clock.GetUtcNow();
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+            var channels = Read(user).Channels;
+            return Results.Ok(await PendingReminders.Read(db, company, user.Id, role, now, today,
+                key => channels.TryGetValue(key, out var channel) && channel.InApp, ct));
+        });
         group.MapGet("/notificaciones", async (UserManager<AppUser> users, ICurrentUser current) =>
         {
             var user = await Find(users, current);
