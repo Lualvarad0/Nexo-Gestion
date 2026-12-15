@@ -141,3 +141,7 @@ docker compose -p nexo-gestion -f docker-compose.yml -f docker-compose.public.ym
 ```
 
 Copia de vez en cuando la carpeta de respaldos a otro disco o a la nube: si falla el disco de esta PC, los respaldos locales se pierden con él.
+
+## Verificación pendiente del perfil público
+
+- [ ] Cuando exista la primera empresa real con su propietario, abrir Configuración en 8080 y comprobar el ancho del contenido, el desplazamiento y el pie del sidebar a 1920×1080, también con escala 1,25, y a 1366×768. La cuenta disponible redirige a Inicio por permisos. El mismo shell ya pasó estas comprobaciones en Configuración en QA 8081. Mantener deshabilitadas las cuentas de demostración en producción.
