@@ -1,4 +1,12 @@
-:host{display:grid;gap:18px;min-width:0;padding:22px 26px 40px;--ink:#141a2b;--mut:#5d6680;--line:#e6e9f0;--acc:var(--color-brand,#2563eb);--b1:#eef4ff;--b2:#d6e4ff;--b3:#2563eb;--b4:#1e3a8a;--a1:#fff6e9;--a2:#fde2b8;--a3:#d97706;--a4:#7a3d00;--v1:#f4f0ff;--v2:#e3d9ff;--v3:#7c3aed;--v4:#4c1d95;--g1:#ecfaf3;--g2:#c9efdc;--g3:#059669;--g4:#065f46;--r1:#fff1f3;--r2:#fecdd6;--r3:#e11d48;--r4:#881337;--t1:#ecfdf8;--t2:#bdeee2;--t3:#0d9488;--t4:#134e4a}
+.top,.top a{display:flex;align-items:center;gap:6px}.top a{font-size:13px;color:var(--mut);text-decoration:none}.top{justify-content:space-between}
+.body{min-width:0;overflow-x:clip}.save{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;margin:4px 0 -24px;flex-wrap:wrap;padding:12px 16px;border-radius:14px 14px 0 0;border:1px solid var(--line);border-bottom:0;box-shadow:0 -6px 20px #0f1a360d;background:#ffffffe8;backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.save .st{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.save .st .d{width:8px;height:8px;border-radius:50%;background:var(--a3)}
+.save .st.ok .d{background:var(--g3)}
+.save .rt{margin-left:auto;display:flex;gap:8px}.save .rt .btn{flex:none}.save .st{flex:1;min-width:0}
+.save .st.ok{color:var(--g3)}.save .alert{width:100%;font-size:13px}.save .btn{min-height:42px}
+.save .btn-primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+:host{display:grid;gap:18px;min-width:0;padding:0 0 32px;--ink:#141a2b;--mut:#5d6680;--line:#e6e9f0;--acc:var(--color-brand,#2563eb);--b1:#eef4ff;--b2:#d6e4ff;--b3:#2563eb;--b4:#1e3a8a;--a1:#fff6e9;--a2:#fde2b8;--a3:#d97706;--a4:#7a3d00;--v1:#f4f0ff;--v2:#e3d9ff;--v3:#7c3aed;--v4:#4c1d95;--g1:#ecfaf3;--g2:#c9efdc;--g3:#059669;--g4:#065f46;--r1:#fff1f3;--r2:#fecdd6;--r3:#e11d48;--r4:#881337;--t1:#ecfdf8;--t2:#bdeee2;--t3:#0d9488;--t4:#134e4a}
 .lay{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start}
 .idx{position:sticky;top:76px;display:flex;flex-direction:column;gap:2px}
 .idx a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--mut);text-decoration:none;font-size:14px}
@@ -39,8 +47,6 @@
 .pills button.on{border-color:var(--acc);background:var(--b1);color:var(--b4);font-weight:500}
 .pfx{position:absolute;left:1px;top:1px;bottom:1px;display:flex;align-items:center;gap:6px;padding:0 12px;border-right:1px solid #e5e8ef;border-radius:10px 0 0 10px;background:#f3f5f9;font-size:13px;color:#4b5468}
 .in.ph input{padding-left:92px}
-.dup{display:flex;gap:10px;align-items:center;margin-top:14px;background:linear-gradient(90deg,var(--a1),#fff);border:1px solid var(--a2);border-radius:12px;padding:11px 14px;font-size:13px;color:var(--a4)}
-.dup b{font-weight:600}.dup .btn{margin-left:auto}
 .opt{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 .oc{display:flex;gap:12px;align-items:flex-start;border:1px solid #e5e8ef;border-radius:13px;padding:13px 14px;cursor:pointer;background:#fff;text-align:left;font:inherit;color:inherit;transition:border-color .15s,background .15s}
 .oc .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:17px;flex:none}
@@ -80,4 +86,4 @@ details.sec[open]>summary{margin-bottom:16px}
 button{cursor:pointer}.oc input{position:absolute;opacity:0;width:1px}.oc:focus-within{outline:2px solid var(--acc)}
 .pp .email{grid-column:2/-2}.sec,.forms,.f,.g2,.in,.pp input,.pp select{min-width:0}.in input[formControlName=number]{padding-right:94px}
 .idx a{text-decoration:none}.adr2+.g2{margin-top:15px}.adr2 div,.mapb div{overflow-wrap:anywhere}
-@media(max-width:760px){:host{padding:14px 14px 40px}.sec{padding:16px}.in input,.in select,.f textarea,.pp input,.pp select{font-size:16px}.pp .email{grid-column:2/-1}.pp .x{grid-column:3;grid-row:1}.pp{grid-template-columns:auto minmax(0,1fr) auto}.opt{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){:host{padding:0 0 40px;grid-template-columns:minmax(0,1fr)}.sec{padding:16px}.in input,.in select,.f textarea,.pp input,.pp select{font-size:16px}.pp .email{grid-column:2/-1}.pp .x{grid-column:3;grid-row:1}.pp{grid-template-columns:auto minmax(0,1fr) auto}.opt{grid-template-columns:minmax(0,1fr)}}

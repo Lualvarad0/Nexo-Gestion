@@ -2,24 +2,24 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ICONS } from '../../shared/icons';
 import { COMPANY_SIZE, PERSON_TYPE, SEGMENT } from '../../shared/labels';
-import type { CompanySizeKey, SegmentKey, CustomerItem } from '../../interfaces/customers';
+import type { CompanySizeKey, SegmentKey } from '../../interfaces/customers';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
-import { CustomerDialog } from './customer-dialogs';
+
 import { CustomersApi } from '../../api/customers';
 
 @Component({
   selector: 'nx-directory-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, CustomerDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Directorio de clientes" subtitle="Personas naturales y empresas que compran, solicitan servicios o reciben visitas" [icon]="icons.users">
       @if (auth.can('Customers', 'Create')) {
-        <button class="btn btn-primary" (click)="creating.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente</button>
+        <button class="btn btn-primary" routerLink="/app/clientes/nuevo"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente</button>
       }
     </nx-page-header>
     <div class="card mb-4 p-3.5">
@@ -98,15 +98,13 @@ import { CustomersApi } from '../../api/customers';
         </nx-empty>
       </div>
     }
-    @if (creating()) {
-      <nx-customer-dialog [initialName]="nuevo() ?? ''" (closed)="closeCreate()" (saved)="opened($event)" />
-    }
+
   `,
 })
 export class DirectoryPage {
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(CustomersApi);
-  private readonly router = inject(Router);
+
   protected readonly icons = ICONS;
   protected readonly sizes = (Object.keys(COMPANY_SIZE) as CompanySizeKey[]).filter((s) => s !== 'None');
   protected readonly sizeLabel = COMPANY_SIZE;
@@ -116,13 +114,13 @@ export class DirectoryPage {
 
   readonly relacion = input<string>();
   readonly tamano = input<string>();
-  readonly nuevo = input<string>();
+
   protected readonly search = signal('');
   protected readonly personType = signal('');
   protected readonly size = linkedSignal(() => this.tamano() ?? '');
   protected readonly relationship = linkedSignal(() => this.relacion() ?? '');
   protected readonly segment = signal('');
-  protected readonly creating = linkedSignal(() => this.nuevo() !== undefined && this.auth.can('Customers', 'Create'));
+
   protected readonly relationships = rxResource({ stream: () => this.api.relationships() });
   protected readonly customers = rxResource({
     params: () => ({ search: this.search(), personType: this.personType(), size: this.size(), relationship: this.relationship(), segment: this.segment() }),
@@ -137,13 +135,4 @@ export class DirectoryPage {
     this.segment.set('');
   }
 
-  protected opened(c: CustomerItem): void {
-    this.creating.set(false);
-    void this.router.navigate(['/app/clientes/directorio', c.id]);
-  }
-
-  protected closeCreate(): void {
-    this.creating.set(false);
-    if (this.nuevo() !== undefined) void this.router.navigateByUrl('/app/clientes/directorio', { replaceUrl: true });
-  }
 }

@@ -37,6 +37,7 @@ builder.Services.AddSingleton<Nexo.Application.Service.IIntakeImages, IntakeImag
 builder.Services.AddSingleton<Nexo.Application.Service.IIntakeSharing, IntakeSharing>();
 builder.Services.AddSingleton<Nexo.Application.Service.IIntakeReceiptRenderer, IntakePdf>();
 builder.Services.AddScoped<Nexo.Application.Customers.CustomerDirectory>();
+builder.Services.AddScoped<Nexo.Application.Customers.CustomerProfiles>();
 builder.Services.AddScoped<Nexo.Application.Customers.DirectoryImport>();
 
 builder.Host.UseSerilog((context, services, logger) => logger

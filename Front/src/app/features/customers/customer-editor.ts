@@ -1,3 +1,7 @@
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormArray, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -11,7 +15,7 @@ import { CustomerVerification } from './customer-verification';
 const labels = { Cedula:'Cédula', RucNatural:'RUC', Ruc:'RUC', Pasaporte:'Pasaporte', Exterior:'Del exterior', ConsumidorFinal:'Consumidor final' };
 @Component({
   selector:'nx-customer-editor',
-  imports:[CustomerPreview, ReactiveFormsModule, LucideDynamicIcon, CustomerVerification, VisitMap],
+  imports:[RouterLink, CustomerPreview, ReactiveFormsModule, LucideDynamicIcon, CustomerVerification, VisitMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl:'./customer-editor.html',
   styleUrl:'./customer-editor.css'
@@ -24,7 +28,7 @@ export class CustomerEditor {
   readonly id = signal<string | undefined>(undefined);
   private readonly fb = inject(NonNullableFormBuilder);
   point() {
-    return this.fb.group({alias:'', address:'', city:'', reference:'', contactName:'', contactPhone:'',
+    return this.fb.group({id:this.fb.control<string|null>(null),alias:'', address:'', city:'', reference:'', contactName:'', contactPhone:'',
       latitude:this.fb.control<number|null>(null), longitude:this.fb.control<number|null>(null)});
   }
   contact() {
@@ -43,6 +47,7 @@ export class CustomerEditor {
   readonly f = this.form.controls;
   private readonly changes = toSignal(this.form.valueChanges);
   readonly v = computed(() => { this.changes(); return this.form.getRawValue(); });
+  readonly addresses = computed(()=>{this.v();return [this.main,...this.branches.controls];});
   readonly name = computed(() => {
     const v=this.v();
     return this.final()?'Consumidor final':(v.company?v.legalName:v.firstNames+' '+v.lastNames).trim();
@@ -76,7 +81,61 @@ export class CustomerEditor {
     ].filter(s=>s.i===1 || (!this.final() && (s.i!==3 || v.company)));
   });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly confirm = inject(ConfirmDialogService);
+  private readonly base = '/api/v1/customers';
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly loaded = signal(false);
+
+  async load(){
+    this.id.set(this.route.snapshot.paramMap.get('id')??undefined);
+    this.http.get<{id:string;name:string}[]>(this.base+'/sellers').subscribe({next:x=>this.people.set(x),error:()=>this.people.set([])});
+    if(this.id()){
+      try{
+        const data = await firstValueFrom(this.http.get<ReturnType<typeof this.v>>(this.base+'/'+this.id()+'/profile'));
+        const {branches,contacts,main,...value}=data;
+        const defined = <T extends object>(source:T) => Object.fromEntries(Object.entries(source).filter(([,v])=>v!=null)) as Partial<T>;
+        this.form.patchValue(defined(value));
+        this.main.patchValue(defined(main));
+        for(const a of branches){const row=this.point();row.patchValue(defined(a));this.branches.push(row);}
+        for(const a of contacts){const row=this.contact();row.patchValue(defined(a));this.contacts.push(row);}
+        this.f.mobile.setValue(this.local(value.mobile??''));
+        this.tags.update(tags=>Array.from(new Set([...tags,...value.tags])));
+      }catch{ this.error.set('No pudimos cargar el cliente. Vuelve al directorio e inténtalo de nuevo.');return; }
+    } else this.f.firstNames.setValue(this.route.snapshot.queryParamMap.get('nuevo')??'');
+    this.loaded.set(true);
+  }
+  async leave(){
+    if(this.busy())return false;
+    return !this.form.dirty || await this.confirm.confirm({title:'¿Salir sin guardar?',message:'Se perderán los cambios de esta ficha.',tone:'warning',confirmText:'Salir sin guardar',cancelText:'Seguir editando'})==='confirm';
+  }
+  async save(intake=false){
+    if(this.busy()||!this.loaded())return;
+    const v=this.v();
+    if(!this.name())return this.error.set('Escribe el nombre o la razón social para reconocer al cliente.');
+    if(v.number.trim()&&!this.doc())return this.error.set('Revisa la identificación antes de guardar.');
+    if(!this.final() && (this.f.email.invalid || (v.company && (this.contacts.invalid||this.f.billingEmail.invalid))))
+      return this.error.set('Revisa el correo y los datos de contacto.');
+    this.busy.set(true);
+    this.error.set('');
+    try{
+      const payload={...v,number:v.number.trim(),birthDate:v.birthDate||null,salespersonId:v.salespersonId||null,
+        contacts:v.company?v.contacts:[],billingEmail:v.company?v.billingEmail:'',branches:v.company||this.id()?v.branches:[]};
+      const url=this.id()?this.base+'/'+this.id()+'/profile':this.base+'/profile';
+      const saved=await firstValueFrom(this.http.request<{id:string}>(this.id()?'PUT':'POST',url,{body:payload}));
+      this.form.markAsPristine();
+      this.busy.set(false);
+      await this.router.navigate(intake?['/app/servicio-tecnico/recepcion']:['/app/clientes/directorio',saved.id],
+        intake?{queryParams:{clienteId:saved.id}}:{});
+    }catch(e){
+      this.error.set((e as {error?:{detail?:string}}).error?.detail??'No pudimos guardar. Revisa los datos e inténtalo de nuevo.');
+    }finally{this.busy.set(false);}
+  }
   constructor(){
+    void this.load();
     const destroy=inject(DestroyRef);
     afterNextRender(()=>{
       const observer=new IntersectionObserver(entries=>{

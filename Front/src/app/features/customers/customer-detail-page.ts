@@ -14,7 +14,7 @@ import { COMPANY_SIZE, ORDER_STATUS, PERSON_TYPE, SALE_PAYMENT_STATUS, SEGMENT, 
 import { SalePaymentDialog } from '../sales/sale-dialogs';
 import { VisitCreateDialog } from '../visits/visit-dialogs';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge, Toaster } from '../../shared/ui';
-import { CustomerDialog, FollowUpDialog } from './customer-dialogs';
+import { FollowUpDialog } from './customer-dialogs';
 import type { CustomerDetail, FollowUp } from '../../interfaces/customers';
 import { CustomersApi } from '../../api/customers';
 import { FollowUpTable } from './follow-ups-page';
@@ -23,7 +23,7 @@ type Tab = 'summary' | 'purchases' | 'payments' | 'service' | 'followups' | 'not
 
 @Component({
   selector: 'nx-customer-detail-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, CustomerDialog, FollowUpDialog, FollowUpTable, SalePaymentDialog, VisitCreateDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, FollowUpDialog, FollowUpTable, SalePaymentDialog, VisitCreateDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="btn btn-sm btn-ghost mb-2" routerLink="/app/clientes/directorio"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Clientes</a>
@@ -35,7 +35,7 @@ type Tab = 'summary' | 'purchases' | 'payments' | 'service' | 'followups' | 'not
       <nx-page-header [title]="c.name" [subtitle]="personLabel[c.personType] + (c.size !== 'None' ? ' · ' + sizeLabel[c.size] : '') + ' · ' + c.relationship" [icon]="icons.user">
         <nx-status [look]="segmentLook[c.segment]" />
         @if (auth.can('Customers', 'Edit')) {
-          <button class="btn btn-secondary" (click)="editing.set(true)"><svg [lucideIcon]="icons.edit" aria-hidden="true"></svg>Editar</button>
+          <button class="btn btn-secondary" [routerLink]="['/app/clientes',c.id,'editar']"><svg [lucideIcon]="icons.edit" aria-hidden="true"></svg>Editar</button>
         }
         @if (auth.can('Visits', 'Create')) {
           <button class="btn btn-secondary" (click)="visiting.set(true)"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>Asignar visita</button>
@@ -218,9 +218,7 @@ type Tab = 'summary' | 'purchases' | 'payments' | 'service' | 'followups' | 'not
           </section>
         }
       }
-      @if (editing()) {
-        <nx-customer-dialog [customer]="c" (closed)="editing.set(false)" (saved)="editing.set(false); customer.reload()" />
-      }
+
       @if (visiting()) {
         <nx-visit-create-dialog [customerId]="c.id" (closed)="visiting.set(false)" (saved)="visiting.set(false)" />
       }
@@ -266,7 +264,7 @@ export class CustomerDetailPage {
     });
   }
   protected readonly tab = signal<Tab>('summary');
-  protected readonly editing = signal(false);
+
   protected readonly followUp = signal(false);
   protected readonly visiting = signal(false);
   protected readonly paying = signal<CustomerDetail['sales'][number] | null>(null);

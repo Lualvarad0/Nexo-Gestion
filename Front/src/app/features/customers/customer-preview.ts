@@ -23,7 +23,7 @@ import { ICONS } from '../../shared/icons';
         </div>
       </div>
       <div class="prog2" aria-live="polite"><span class="tr"><i [style.width.%]="100-missing().length*20"></i></span>
-        <span><b>{{5-missing().length}} de 5</b> <span class="mut">datos para facturar</span></span>
+        <span><b>{{5-missing().length}} de 5</b>&nbsp;<span class="mut">datos para facturar</span></span>
         <span class="mut" id="pMiss">{{missing().length?'Falta: '+missing().join(', '):'✓ Listo para facturar'}}</span>
       </div>
     </section>`

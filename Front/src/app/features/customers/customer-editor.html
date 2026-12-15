@@ -1,3 +1,4 @@
+<div class="top"><a routerLink="/app/clientes/directorio"><svg [lucideIcon]="icons.back"></svg>Clientes</a></div>
 <nx-customer-preview [name]="name()" [company]="v().company" [document]="doc()" [missing]="missing()" (selected)="switchCompany($event)" />
 <div class="lay">
   <nav class="idx" aria-label="Secciones">
@@ -69,7 +70,7 @@
     </section>
     <section class="sec" id="s4" [hidden]="final()">
       <header><span class="ic b"><svg [lucideIcon]="icons.pin"></svg></span><div><h2>{{v().company?'Dirección principal (matriz)':'Dirección'}}</h2><p>Para la factura y la ruta de las visitas en sitio.</p></div></header>
-      @for(a of [main,...branches.controls]; track a; let j=$index){
+      @for(a of addresses(); track a; let j=$index){
         @if(!j||v().company){
           @if(j){
             <div class="adr2"><svg [lucideIcon]="icons.building"></svg><div><b>{{a.controls.alias.value||'Nueva sucursal'}}</b><span>{{a.controls.address.value}} · {{a.controls.city.value}}</span></div>
@@ -119,5 +120,14 @@
         <label class="f full">Notas internas<textarea formControlName="notes"></textarea></label>
       </div>
     </details>
+  </div>
+</div>
+<div class="save">
+  @if(error()){<div class="alert alert-err" role="alert">{{error()}}</div>}
+  <span class="st" [class.ok]="!missing().length"><span class="d"></span>{{missing().length?'Faltan datos para facturar · puedes guardar igual':'Listo para facturar'}}</span>
+  <div class="rt">
+    <a class="btn btn-secondary" routerLink="/app/clientes/directorio">Cancelar</a>
+    <button class="btn btn-secondary hm2" (click)="save(true)" [disabled]="busy()||!loaded()">Guardar y registrar equipo</button>
+    <button class="btn btn-primary" (click)="save()" [disabled]="busy()||!loaded()"><svg [lucideIcon]="icons.check"></svg>{{id()?'Guardar cambios':'Guardar cliente'}}</button>
   </div>
 </div>

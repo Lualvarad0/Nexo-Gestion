@@ -13,6 +13,14 @@ public static class CustomerEndpoints
     {
         var g = api.MapGroup("/customers").WithTags("Clientes");
         const Module m = Module.Customers;
+        g.MapGet("/sellers", (CustomerProfiles profiles, CancellationToken ct) => profiles.Sellers(ct))
+            .RequirePermission(m, PermissionAction.View);
+        g.MapGet("/{id:guid}/profile", async (Guid id, CustomerProfiles profiles, CancellationToken ct) =>
+            (await profiles.Get(id, ct)).ToHttp()).RequirePermission(m, PermissionAction.Edit);
+        g.MapPost("/profile", async (ProfileData body, CustomerProfiles profiles, CancellationToken ct) =>
+            (await profiles.Save(null, body, ct)).ToHttp()).RequirePermission(m, PermissionAction.Create);
+        g.MapPut("/{id:guid}/profile", async (Guid id, ProfileData body, CustomerProfiles profiles, CancellationToken ct) =>
+            (await profiles.Save(id, body, ct)).ToHttp()).RequirePermission(m, PermissionAction.Edit);
 
         g.MapGet("/", (string? search, PersonType? personType, CompanySize? size, string? relationship, CustomerSegment? segment,
                 IHandler<ListCustomersQuery, IReadOnlyList<CustomerListItem>> h, CancellationToken ct) =>

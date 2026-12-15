@@ -7,6 +7,9 @@ public sealed partial class Customer
     private readonly List<CustomerAddress> _siteAddresses = [];
     public IReadOnlyList<CustomerAddress> SiteAddresses => _siteAddresses;
 
+    public void ClearProfileContacts() => _contacts.Clear();
+    public void KeepAddresses(HashSet<Guid> ids) => _siteAddresses.RemoveAll(a => !ids.Contains(a.Id));
+
     public CustomerAddress AddSiteAddress(string alias, string address, string? reference, double? latitude, double? longitude,
         string? contact, string? phone, bool primary, string? city = null)
     {
@@ -29,6 +32,18 @@ public sealed class CustomerAddress : Entity, ITenantEntity
     public double? Longitude { get; private set; }
     public string? ContactName { get; private set; }
     public string? ContactPhone { get; private set; }
+    public void Revise(string? alias, string address, string? city, string? reference, double? latitude, double? longitude, string? contact, string? phone)
+    {
+        Alias = alias ?? Alias;
+        Address = address;
+        City = city;
+        Reference = reference;
+        Latitude = latitude;
+        Longitude = longitude;
+        ContactName = contact;
+        ContactPhone = phone;
+    }
+
     public bool Primary { get; private set; }
 
     internal static CustomerAddress Create(Guid company, Guid customer, string alias, string address, string? reference,

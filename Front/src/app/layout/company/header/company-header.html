@@ -41,7 +41,7 @@
       </a>
     }
     @if (auth.can('Customers', 'Create')) {
-      <a cdkMenuItem routerLink="/app/clientes/directorio" [queryParams]="{ nuevo: '' }">
+      <a cdkMenuItem routerLink="/app/clientes/nuevo">
         <span class="new-menu-icon" data-tone="green"><svg [lucideIcon]="icons.user" aria-hidden="true"></svg></span>Nuevo cliente
       </a>
     }
