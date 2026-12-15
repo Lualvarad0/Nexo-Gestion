@@ -143,6 +143,7 @@ export interface SaleOptions {
 }
 
 export interface CreateSale {
+  finalConsumer?: boolean;
   customerId: string;
   locationId: string;
   paymentMethod: string;

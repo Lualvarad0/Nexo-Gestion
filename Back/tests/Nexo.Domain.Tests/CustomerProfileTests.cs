@@ -5,6 +5,21 @@ namespace Nexo.Domain.Tests;
 public sealed class CustomerProfileTests
 {
     [Fact]
+    public void Display_label_does_not_count_as_invoice_name()
+    {
+        var c = Customer.Create("", "0912345675", PersonType.Natural, null, "Matriz", "0991234567", "qa@example.test", null);
+        c.AssignCompany(Guid.NewGuid());
+        c.EnsureDisplayName();
+        Assert.True(c.MissingInvoiceName);
+        Assert.True(c.Incomplete);
+        Assert.Contains("0912345675", c.Name);
+        c.CompleteInvoice("Andrea Torres", c.IdNumber, IdentificationType.Cedula, c.Mobile!, c.Email!, c.Address!);
+        Assert.Equal("Andrea Torres", c.Name);
+        Assert.False(c.Incomplete);
+        Assert.True(Assert.Single(c.SiteAddresses).Primary);
+    }
+
+    [Fact]
     public void Existing_person_keeps_contact_and_records_consent_separately()
     {
         var c = Customer.Create("Andrea María Luna Castro", "0912345675", PersonType.Natural, "Guayaquil", "Centro",

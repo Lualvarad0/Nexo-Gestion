@@ -51,7 +51,7 @@
             @if (client(); as c) {
               <div class="site-client"><span>{{ initials(c.nombre) }}</span><div><strong>{{ c.nombre }}</strong><small>{{ c.telefono || 'Sin teléfono' }} · {{ c.enTaller }} {{ c.enTaller === 1 ? 'orden abierta' : 'órdenes abiertas' }}</small></div></div>
             }
-            <button type="button" class="site-text-button" (click)="quickError.set(''); quick.set(true)">+ Cliente nuevo</button>
+            <button type="button" class="site-text-button" (click)="newCustomer()">+ Cliente nuevo</button>
             @if (client()) {
               @if (addresses().length) {
                 <label>Dirección<select class="site-input" [value]="addressId()" (change)="switchAddress($any($event.target).value)">
@@ -209,15 +209,3 @@
     </form>
   }
 </section>
-@if (quick()) {
-  <nx-modal title="Cliente nuevo" (closed)="quick.set(false)">
-    <form class="site-step" [formGroup]="quickForm" (ngSubmit)="createClient()">
-      <label>Nombre<input class="site-input" formControlName="nombre" /></label>
-      <label>Cédula o RUC<input class="site-input" formControlName="identificacion" inputmode="numeric" /></label>
-      <label>Teléfono<input class="site-input" formControlName="telefono" type="tel" /></label>
-      <nx-customer-verification [number]="quickForm.controls.identificacion.value ?? ''" [mobile]="quickForm.controls.telefono.value" />
-      @if (quickError()) { <p class="site-error" role="alert">{{ quickError() }}</p> }
-      <button type="submit" class="btn btn-secondary">Guardar cliente</button>
-    </form>
-  </nx-modal>
-}

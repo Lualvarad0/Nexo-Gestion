@@ -1,3 +1,4 @@
+import { CustomerFlow } from '../customers/customer-quick';
 import { contactNumber } from '../../shared/contact-number';
 import { HostListener } from '@angular/core';
 import { orderMoney, readAmount } from './order-format';
@@ -374,11 +375,14 @@ export class OrderDetailPage {
   }
   protected async beginDelivery(o: ServiceOrderDetail, pad: HTMLCanvasElement, paid: boolean): Promise<void> {
     if (!paid && await this.confirm.confirm({title:'¿Entregar sin cobrar?',message:'Quedará un saldo de ' + this.money(o.totals.balance) + '.',tone:'warning',confirmText:'Entregar sin cobrar'}) !== 'confirm') return;
+    const customer = await this.customerFlow.complete(o.customer.id);
+    if(customer==='cancel') return;
     this.signature = pad.toDataURL('image/png').split(',')[1];
     this.openDelivery(o);
     this.delivery.payment = paid ? 'PaidAtCashier' : 'SupervisorAuthorized';
     this.delivery.receiverName = o.customer.name;
-    this.delivery.receiverIdNumber = o.customer.idNumber;
+    const number = typeof customer==='object' ? customer.idNumber : o.customer.idNumber;
+    this.delivery.receiverIdNumber = number.length===10 ? number : '';
   }
   protected printDelivery(o: ServiceOrderDetail): void {
     const win = window.open('','_blank');
@@ -493,7 +497,9 @@ export class OrderDetailPage {
     this.deliveryStep.set(2);
   }
 
+  private readonly customerFlow=inject(CustomerFlow);
   protected async deliver(o: ServiceOrderDetail): Promise<void> {
+
     const d = this.delivery;
     const ok = await this.act(
       () => this.api.deliver(o.id, { checkedKeys: [...d.checks], method:this.method(), amount:d.payment === 'PaidAtCashier' ? this.amount() : 0, signature:this.signature, receiverName: d.receiverName, receiverIdNumber: d.receiverIdNumber, payment: d.payment, note: d.note || null }),

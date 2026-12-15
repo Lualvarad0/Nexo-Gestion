@@ -1,3 +1,4 @@
+import { CustomerFlow } from '../customers/customer-quick';
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -49,6 +50,7 @@ function isoDay(d: Date): string {
                     <option [value]="c.id">{{ c.name }} · {{ c.idNumber }}</option>
                   }
                 </select>
+              <button type="button" class="btn btn-secondary" (click)="newCustomer()">+ Cliente nuevo</button>
                 @if (customer(); as c) {
                   <span class="small muted">{{ c.relationship }} · Saldo {{ c.balance | currency: 'USD' }}</span>
                 }
@@ -211,7 +213,7 @@ function isoDay(d: Date): string {
 
       @if (confirming()) {
         <nx-modal title="Confirmar venta" (closed)="confirming.set(false)">
-          <p class="mt-0">Se registrará la factura para <b>{{ customer()?.name }}</b> por <b>{{ total() | currency: 'USD' }}</b>.</p>
+          <p class="mt-0">Se registrará la factura para <b>{{ finalConsumer?'Consumidor final':customer()?.name }}</b> por <b>{{ total() | currency: 'USD' }}</b>.</p>
           <b>Salida de inventario desde {{ locationName() }}</b>
           @for (it of items(); track it.productId) {
             @let p = product(it.productId);
@@ -231,6 +233,12 @@ function isoDay(d: Date): string {
   `,
 })
 export class NewSalePage {
+  private readonly customerFlow=inject(CustomerFlow);
+  protected async newCustomer(){
+    const c=await this.customerFlow.quick();
+    if(c){this.options.reload();this.setCustomer(c.id);}
+  }
+  protected finalConsumer=false;
   private readonly api = inject(SalesApi);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
@@ -358,13 +366,16 @@ export class NewSalePage {
     this.items.update((list) => list.filter((_, i) => i !== index));
   }
 
-  protected confirm(): void {
+  protected async confirm(): Promise<void> {
     this.error.set(null);
     const short = this.items().find((it) => it.quantity > this.available(it.productId));
     if (short) {
       this.error.set(`Stock insuficiente de ${this.product(short.productId)?.name} en ${this.locationName()}.`);
       return;
     }
+    const choice=await this.customerFlow.complete(this.customerId());
+    if(choice==='cancel')return;
+    this.finalConsumer=choice==='final';
     this.confirming.set(true);
   }
 
@@ -374,6 +385,7 @@ export class NewSalePage {
       const created = await firstValueFrom(
         this.api.create({
           customerId: this.customerId(),
+          finalConsumer:this.finalConsumer,
           locationId: this.locationId(),
           paymentMethod: this.method(),
           lines: this.items().map((it) => ({ productId: it.productId, quantity: it.quantity, serials: parseSerials(it.serials) })),

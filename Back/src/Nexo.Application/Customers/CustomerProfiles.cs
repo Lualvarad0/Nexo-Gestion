@@ -23,8 +23,69 @@ public sealed record ProfileData(bool Company, IdentificationType Type, string N
     string? Source, Guid? SalespersonId, string? Notes);
 public sealed record ProfileSaved(Guid Id, string Name, string IdNumber, string? Phone, bool Incomplete);
 
+public sealed record QuickCustomer(bool Company, string Name, string Mobile, string? Number);
+public sealed record MissingFields(bool Company, IdentificationType Type, bool Number, bool Name, bool Mobile, bool Email, bool Address);
+public sealed record CompleteCustomer(IdentificationType Type, string? Number, string? Name, string? Mobile, string? Email, string? Address);
+
 public sealed class CustomerProfiles(IAppDbContext db, ITenantContext tenant, ICurrentUser actor, IUserDirectory users, TimeProvider clock)
 {
+    public async Task<Result<ProfileSaved>> Quick(QuickCustomer p, CancellationToken ct)
+    {
+        if(tenant.CompanyId is not Guid company) return Guard.NoCompany;
+        var number=p.Number?.Trim()??"";
+        var type=p.Company ? IdentificationType.Ruc : number.Length==13 ? IdentificationType.RucNatural : IdentificationType.Cedula;
+        if(string.IsNullOrWhiteSpace(p.Name)||p.Name.Length>160||Customer.NormalizeMobile(p.Mobile)==null)
+            return Error.Validation("customer.quick","Escribe el nombre y un celular válido.");
+        if(number.Length!=0 && !CustomerIdentification.Check(type,number).Valid)
+            return Error.Validation("customer.document","Revisa la identificación.");
+        if(number.Length!=0 && await Customers.AnyAsync(x=>x.IdNumber==number,ct))
+            return Error.Conflict("customer.exists","Ya existe un cliente con esa identificación.");
+        var c=Customer.Create(p.Name,number,p.Company?PersonType.Legal:PersonType.Natural,null,null,p.Mobile,null,null);
+        c.AssignCompany(company);
+        if(p.Company)c.SetCompany(p.Name,null,TaxpayerType.Sociedad,type,number);
+        db.Customers.Add(c);
+        await db.SaveChangesAsync(ct);
+        return new ProfileSaved(c.Id,c.Name,c.IdNumber,c.Phone,c.Incomplete);
+    }
+
+    private static MissingFields Missing(Customer c)
+    {
+        var final=c.IdentificationType==IdentificationType.ConsumidorFinal;
+        return new(c.PersonType==PersonType.Legal,c.IdentificationType,
+            !final && !CustomerIdentification.Check(c.IdentificationType,c.IdNumber).Valid,
+            !final && c.MissingInvoiceName,!final && string.IsNullOrWhiteSpace(c.Mobile),
+            !final && string.IsNullOrWhiteSpace(c.Email),!final && string.IsNullOrWhiteSpace(c.Address));
+    }
+
+    public async Task<Result<MissingFields>> Missing(Guid id,CancellationToken ct)
+    {
+        var c=await Customers.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==id,ct);
+        if(c==null)return CustomerShared.NotFound;
+        return Missing(c);
+    }
+
+    public async Task<Result<ProfileSaved>> Complete(Guid id,CompleteCustomer data,CancellationToken ct)
+    {
+        var c=await Customers.Include(x=>x.SiteAddresses).SingleOrDefaultAsync(x=>x.Id==id,ct);
+        if(c==null)return CustomerShared.NotFound;
+        var missing=Missing(c);
+        var number=missing.Number?data.Number?.Trim()??"":c.IdNumber;
+        var type=missing.Number?data.Type:c.IdentificationType;
+        var name=missing.Name?data.Name?.Trim():c.Name;
+        var mobile=missing.Mobile?Customer.NormalizeMobile(data.Mobile):c.Mobile;
+        var email=missing.Email?data.Email?.Trim():c.Email;
+        var address=missing.Address?data.Address?.Trim():c.Address;
+        if(type==IdentificationType.ConsumidorFinal || !Enum.IsDefined(type) || missing.Company!=(type is IdentificationType.Exterior or IdentificationType.Ruc)
+            || !CustomerIdentification.Check(type,number).Valid || string.IsNullOrWhiteSpace(name) || name.Length>160 ||
+            mobile==null || string.IsNullOrWhiteSpace(email) || BadEmail(email) || string.IsNullOrWhiteSpace(address) || address.Length>250)
+            return Error.Validation("customer.missing","Revisa los datos para la factura.");
+        if(missing.Number && await Customers.AnyAsync(x=>x.Id!=id && x.IdNumber==number,ct))
+            return Error.Conflict("customer.exists","Ya existe un cliente con esta identificación.");
+        c.CompleteInvoice(name,number,type,mobile,email,address);
+        await db.SaveChangesAsync(ct);
+        return new ProfileSaved(c.Id,c.Name,c.IdNumber,c.Phone,c.Incomplete);
+    }
+
     private IQueryable<Customer> Customers => db.Customers.Where(x => x.CompanyId == tenant.CompanyId);
     private IQueryable<Guid> Team => db.Memberships.Where(x => x.CompanyId == tenant.CompanyId &&
         x.Status == MembershipStatus.Active).Select(x => x.UserId);
@@ -59,8 +120,9 @@ public sealed class CustomerProfiles(IAppDbContext db, ITenantContext tenant, IC
         var number = p.Number?.Trim()??"";
         var final = p.Type==IdentificationType.ConsumidorFinal;
         var name = final ? "Consumidor final" : p.Company ? p.LegalName?.Trim() : $"{p.FirstNames} {p.LastNames}".Trim();
-        if(string.IsNullOrWhiteSpace(name) || name.Length>160)
-            return Error.Validation("customer.name","Indica un nombre o razón social de hasta 160 caracteres.");
+        name ??= "";
+        if(name.Length>160 || name.Length==0 && number.Length==0 && string.IsNullOrWhiteSpace(p.Mobile) && string.IsNullOrWhiteSpace(p.Email))
+            return Error.Validation("customer.name","Indica un nombre, identificación, celular o correo para reconocer al cliente.");
         if(!Enum.IsDefined(p.Type) || p.Company != (p.Type is IdentificationType.Ruc or IdentificationType.Exterior)
             || (final || number.Length>0) && !CustomerIdentification.Check(p.Type,number).Valid)
             return Error.Validation("customer.number","Revisa el tipo y número de identificación.");
@@ -105,6 +167,7 @@ public sealed class CustomerProfiles(IAppDbContext db, ITenantContext tenant, IC
             }
             c.KeepAddresses(retained);
         }
+        c.EnsureDisplayName();
         if(id==null) db.Customers.Add(c);
         await db.SaveChangesAsync(ct);
         return new ProfileSaved(c.Id,c.Name,c.IdNumber,c.Phone,c.Incomplete);

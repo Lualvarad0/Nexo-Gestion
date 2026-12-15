@@ -8,7 +8,7 @@
 - [x] C3 Vista previa, selector Persona/Empresa, progreso de facturación.
 - [x] C4 Índice sticky y secciones, contactos, sucursales, mapa, ventas y más datos.
 - [x] C5 Barra de guardado, rutas de alta y edición, confirmación de cambios.
-- [ ] C6 Versión rápida desde los cuatro flujos y completar faltantes al entregar o facturar.
+- [x] C6 Versión rápida desde los cuatro flujos y completar faltantes al entregar o facturar.
 
 ## Parte 3 · Integración y cierre
 - [ ] C7 Consentimiento de mensajería, llamadas, contactos por rol, lista y filtros.
@@ -48,4 +48,16 @@ QA 8081 con api y web reconstruidos sin dependencias. Playwright con Hernán en 
 
 48 pruebas de dominio y 21 de Angular aprobadas, con los mismos 21 vectores de documentos. 22 pruebas de integración seleccionadas aprobadas en serie con PostgreSQL aislado. La primera ejecución en paralelo tuvo un 409 de sesión y una ficha no disponible. Se ajustaron fixtures de importación, vencimiento y recepción con presupuesto, aprobación, prueba final, pago y firma. Tras publicar se comprobaron de nuevo las dos huellas y los conteos de C1.
 
-Retomar en C6.
+
+## Parte 2 · formulario y alta rápida
+
+- C3 y C4. Vista previa, selector accesible, progreso, índice por intersección y formulario reactivo tipado. Se conservan los campos comunes al alternar tipos. Contactos y sucursales se editan en la página. El mapa de Visitas se carga a pedido.
+- C5. Rutas /app/clientes/nuevo y /app/clientes/:id/editar. API de perfiles por empresa en /api/v1/customers. La ficha incompleta puede guardarse con al menos un dato para reconocerla. Una identificación inválida indicada sí bloquea. El texto provisional «Sin nombre» no cuenta como nombre de facturación. La opción Consumidor final en una venta conserva la ficha original. Se impide convertir una ficha existente con datos en una ficha anónima por accidente.
+- C6. Panel CDK compartido con Registrar equipo, Nueva venta, Servicio en sitio y Agendar visita. El alta sin número conserva el contacto real para completarlo después. El API de faltantes solo devuelve indicadores y permite completar lo que falta. La identidad de quien retira se valida por separado.
+- Sin migraciones adicionales. Se reconstruyeron api y web con --no-deps en nexo-msg-qa. No se intervino el perfil público ni Evolution.
+- Playwright con Hernán en 8081. Alta y edición de empresa con contacto y sucursal. Confirmación en PostgreSQL de las direcciones Principal y Norte después de editar. Los cuatro flujos devolvieron el alta rápida seleccionada. Se dejaron dos perfiles de ensayo y cuatro altas rápidas con prefijo QA en la base de desarrollo. No se emitió una factura ni se entregó una orden de prueba.
+- Evidencia local en Front/.angular/clientes-persona.png, clientes-empresa.png, clientes-rapida.png (1366×768) y clientes-movil.png (390×844). Las pestañas generales de Clientes se omiten en alta y edición. Se conserva el shell agrupado de empresa. Confirmación de salida con cambios y comprobación del ancho en ambos tamaños.
+- En ST-1025 se solicitó únicamente celular. En Nueva venta, para la ficha rápida se solicitó identificación, correo y dirección. Se comprobó el paso a confirmación como consumidor final sin emitir la factura. La prueba de integración comprueba la escritura de faltantes sin sobrescribir el nombre ni el celular.
+- Última ejecución con 49 pruebas de dominio y 28 de integración seleccionadas en serie aprobadas. Angular compiló y lint pasó. Persisten los avisos CommonJS de Leaflet y MapLibre. PostgreSQL conserva los 12 respaldos originales, los 11 vínculos con órdenes con la misma huella de C1 y seis perfiles QA nuevos, 18 en total.
+
+Retomar en C7 tras la revisión de la Parte 2.

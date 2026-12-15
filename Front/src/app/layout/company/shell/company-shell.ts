@@ -82,6 +82,7 @@ export class CompanyShell {
 
   /** Pestañas de la sección actual, filtradas por permiso. Solo se muestran si hay dos o más. */
   protected readonly sections = computed(() => {
+    if (/^app\/clientes\/(nuevo|[^/]+\/editar)$/.test(this.origin())) return [];
     const module = this.current();
     if (!module) return [];
     const visible = module.sections.filter((s) => this.auth.can(s.module ?? module.modules[0]));

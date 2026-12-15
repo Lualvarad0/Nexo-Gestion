@@ -1,3 +1,4 @@
+import { CustomerFlow } from './customer-quick';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -81,7 +82,12 @@ export class CustomerEditor {
     ].filter(s=>s.i===1 || (!this.final() && (s.i!==3 || v.company)));
   });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    private readonly route = inject(ActivatedRoute);
+    private readonly flow=inject(CustomerFlow);
+  async quick(){
+    const c=await this.flow.quick();
+    if(c)await this.router.navigate(['/app/clientes/directorio',c.id]);
+  }
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   private readonly confirm = inject(ConfirmDialogService);
@@ -115,7 +121,8 @@ export class CustomerEditor {
   async save(intake=false){
     if(this.busy()||!this.loaded())return;
     const v=this.v();
-    if(!this.name())return this.error.set('Escribe el nombre o la razón social para reconocer al cliente.');
+    if(!this.name()&&!v.number.trim()&&!v.mobile.trim()&&!v.email.trim())return this.error.set('Indica un nombre, identificación, celular o correo para reconocer al cliente.');
+    if(!this.final()&&v.mobile.trim()&&!/^9\d{8}$/.test(this.local(v.mobile)))return this.error.set('Revisa el celular. Escribe los nueve dígitos después de +593.');
     if(v.number.trim()&&!this.doc())return this.error.set('Revisa la identificación antes de guardar.');
     if(!this.final() && (this.f.email.invalid || (v.company && (this.contacts.invalid||this.f.billingEmail.invalid))))
       return this.error.set('Revisa el correo y los datos de contacto.');

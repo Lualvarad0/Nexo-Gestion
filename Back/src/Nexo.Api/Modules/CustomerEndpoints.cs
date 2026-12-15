@@ -13,6 +13,19 @@ public static class CustomerEndpoints
     {
         var g = api.MapGroup("/customers").WithTags("Clientes");
         const Module m = Module.Customers;
+        static bool CanComplete(ICurrentUser user) => user.HasPermission(Module.Service, PermissionAction.Deliver) ||
+            user.HasPermission(Module.Sales, PermissionAction.Create);
+        g.MapPost("/quick", async (QuickCustomer body, CustomerProfiles profiles, ICurrentUser user, CancellationToken ct) =>
+        {
+            if(!user.HasPermission(m, PermissionAction.Create) && !user.HasPermission(Module.Service, PermissionAction.Create)
+                && !user.HasPermission(Module.Visits, PermissionAction.Create) && !user.HasPermission(Module.Sales, PermissionAction.Create))
+                return Results.Forbid();
+            return (await profiles.Quick(body,ct)).ToHttp();
+        }).RequireAuthorization(NexoPolicies.CompanyMember);
+        g.MapGet("/{id:guid}/missing", async (Guid id, CustomerProfiles profiles, ICurrentUser user, CancellationToken ct) =>
+            CanComplete(user) ? (await profiles.Missing(id,ct)).ToHttp() : Results.Forbid()).RequireAuthorization(NexoPolicies.CompanyMember);
+        g.MapPost("/{id:guid}/missing", async (Guid id, CompleteCustomer body, CustomerProfiles profiles, ICurrentUser user, CancellationToken ct) =>
+            CanComplete(user) ? (await profiles.Complete(id,body,ct)).ToHttp() : Results.Forbid()).RequireAuthorization(NexoPolicies.CompanyMember);
         g.MapGet("/sellers", (CustomerProfiles profiles, CancellationToken ct) => profiles.Sellers(ct))
             .RequirePermission(m, PermissionAction.View);
         g.MapGet("/{id:guid}/profile", async (Guid id, CustomerProfiles profiles, CancellationToken ct) =>

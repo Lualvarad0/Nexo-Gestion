@@ -71,7 +71,7 @@
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'clienteId' }" />
               </div>
               <div class="intake-client-meta">
-                <button type="button" class="btn btn-secondary" (click)="quickError.set(''); quickOpen.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente nuevo</button>
+                <button type="button" class="btn btn-secondary" (click)="newCustomer()"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente nuevo</button>
                 @if (customer(); as selected) {
                   <span>{{ selected.telefono || 'Sin teléfono' }} · {{ selected.enTaller }} {{ selected.enTaller === 1 ? 'equipo' : 'equipos' }} en taller ahora</span>
                 }
@@ -354,18 +354,7 @@
     }
   </div>
 }
-@if (quickOpen()) {
-  <nx-modal title="Registrar cliente nuevo" (closed)="quickOpen.set(false)">
-    <form class="intake-body" [formGroup]="quick" (ngSubmit)="addCustomer()">
-      <label class="service-form-field">Nombre<input class="input" formControlName="nombre" autocomplete="name" /></label>
-      <label class="service-form-field">Cédula o RUC<input class="input" formControlName="identificacion" inputmode="numeric" /></label>
-      <label class="service-form-field">Teléfono<input class="input" formControlName="telefono" type="tel" autocomplete="tel" /></label>
-      <nx-customer-verification [number]="quick.controls.identificacion.value ?? ''" [mobile]="quick.controls.telefono.value" />
-      @if (quickError()) { <p class="intake-error" role="alert">{{ quickError() }}</p> }
-      <button type="submit" class="btn btn-primary" [disabled]="quickBusy()">Guardar cliente</button>
-    </form>
-  </nx-modal>
-}
+
 @if (signatureOpen()) {
   <nx-modal title="Firma del cliente" (closed)="signatureOpen.set(false)">
     <div class="intake-body">

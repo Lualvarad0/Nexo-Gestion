@@ -1,0 +1,32 @@
+<form class="drw" [class.short]="data" [formGroup]="form" (ngSubmit)="save()">
+  <div class="dh">
+    <div class="r"><svg [lucideIcon]="icons.zap"></svg><h3>{{data?'Completa los datos para facturar':'Cliente rápido'}}</h3><button type="button" class="xb" aria-label="Cerrar" [disabled]="busy()" (click)="ref.close()">✕</button></div>
+    @if(!data){<p>Para registrar un equipo o una venta ya. Completas el resto después.</p>}
+  </div>
+  <div class="db">
+    @if(!data){
+      <div class="tsw" role="radiogroup" aria-label="Tipo de cliente">
+        @for(b of [false,true];track b){
+          <button type="button" role="radio" [attr.aria-checked]="company()===b" [class.on]="company()===b" (click)="company.set(b)"><svg [lucideIcon]="b?icons.building:icons.user"></svg>{{b?'Empresa':'Persona'}}</button>
+        }
+      </div>
+    }
+    @if(!data||data.name){<label class="f">{{company()?'Razón social':'Nombre completo'}}<span class="in"><svg [lucideIcon]="company()?icons.building:icons.user"></svg><input formControlName="name" maxlength="160"></span></label>}
+    @if(!data||data.mobile){<label class="f">Celular / WhatsApp<span class="in ph"><span class="pfx">🇪🇨 +593</span><input type="tel" formControlName="mobile" placeholder="99 123 4567"></span></label>}
+    @if(!data||data.number){
+      <label class="f"><span>{{type==='Pasaporte'||type==='Exterior'?'Identificación':company()?'RUC':'Cédula o RUC'}} @if(!data){<span class="op">· opcional</span>}</span>
+        <span class="in"><i>#</i><input formControlName="number" [maxLength]="data?40:13"></span>
+        @if(!data){<small>Vacío = Consumidor final.</small>}
+      </label>
+      <nx-customer-verification [type]="type" [number]="f.number.value" [mobile]="f.mobile.value" [exclude]="data?.id" />
+    }
+    @if(data?.email){<label class="f">Correo<span class="in"><svg [lucideIcon]="icons.mail"></svg><input type="email" formControlName="email"></span></label>}
+    @if(data?.address){<label class="f">Dirección<span class="in"><svg [lucideIcon]="icons.pin"></svg><input formControlName="address"></span></label>}
+    @if(!data){<div class="hint"><svg [lucideIcon]="icons.info"></svg><span>Quedará como <b>Datos incompletos</b>. Al entregar el equipo, Nexo te pedirá lo que falte para facturar.</span></div>}
+    @if(error()){<span class="alert alert-err" role="alert">{{error()}}</span>}
+  </div>
+  <div class="df">
+    <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="ref.close(data?'final':undefined)">{{data?'Seguir como consumidor final':'Cancelar'}}</button>
+    <button class="btn btn-primary" [disabled]="busy()">{{data?'Guardar y continuar':'Crear y continuar'}}</button>
+  </div>
+</form>

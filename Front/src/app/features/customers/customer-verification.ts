@@ -53,7 +53,7 @@ export class CustomerVerification {
       const numero = this.number().trim();
       const celular = this.mobile()?.trim() ?? '';
       const excluir = this.exclude();
-      if (numero.length < 10 && celular.replace(/\D/g, '').length < 9 && !this.type()) return undefined;
+      if ((!numero || (numero.length < 10 && this.kind() !== 'Pasaporte' && this.kind() !== 'Exterior')) && celular.replace(/\D/g, '').length < 9) return undefined;
       return { tipo: this.kind(), numero, celular, ...(excluir ? { excluir } : {}) };
     },
     stream: ({ params }) => timer(350).pipe(switchMap(() =>

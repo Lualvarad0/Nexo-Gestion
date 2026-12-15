@@ -91,6 +91,29 @@ public sealed partial class Customer
         BirthDate = null;
     }
 
+    public bool MissingInvoiceName => string.IsNullOrWhiteSpace(PersonType == PersonType.Legal ? LegalName : FirstNames);
+
+    public void EnsureDisplayName()
+    {
+        if (!string.IsNullOrWhiteSpace(Name)) return;
+        var label = $"Sin nombre · {(IdNumber.Length > 0 ? IdNumber : Mobile ?? Email)}";
+        Name = label[..Math.Min(160, label.Length)];
+    }
+
+    public void CompleteInvoice(string name, string number, IdentificationType type, string mobile, string email, string address)
+    {
+        if (MissingInvoiceName) { Name = name; SplitName(); }
+        IdNumber = number;
+        IdentificationType = type;
+        Email = email;
+        SetPhones(mobile, Landline);
+        Address = address;
+        var primary = SiteAddresses.FirstOrDefault(a => a.Primary);
+        if (primary == null) AddSiteAddress("Principal", address, null, null, null, null, null, true);
+        else if (primary.Address != address)
+            primary.Revise(null, address, City, primary.Reference, primary.Latitude, primary.Longitude, primary.ContactName, primary.ContactPhone);
+    }
+
     public void SetPhones(string? mobile, string? landline)
     {
         Mobile = NormalizeMobile(mobile);

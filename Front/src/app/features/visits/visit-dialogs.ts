@@ -1,4 +1,5 @@
-﻿import { visitLabel } from './visit-label';
+import { CustomerFlow } from '../customers/customer-quick';
+import { visitLabel } from './visit-label';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -40,6 +41,7 @@ export function isoDay(d: Date): string {
                 <option [value]="c.id">{{ c.name }} · {{ c.idNumber }}</option>
               }
             </select>
+              <button type="button" class="btn btn-secondary" (click)="newCustomer()">+ Cliente nuevo</button>
           </div>
           <div class="field">
             <label for="visit-type">Tipo de visita</label>
@@ -104,6 +106,15 @@ export function isoDay(d: Date): string {
   `,
 })
 export class VisitCreateDialog implements OnInit {
+  private readonly customerFlow=inject(CustomerFlow);
+  protected async newCustomer(){
+    const c=await this.customerFlow.quick();
+    if(c){
+      this.setCustomer(c.id);
+      if(this.placeType()==='Customer')this.form.phone=c.telefono??'';
+      this.options.reload();
+    }
+  }
   private readonly api = inject(VisitsApi);
   private readonly toaster = inject(Toaster);
   protected point?: Point;

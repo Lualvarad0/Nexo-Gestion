@@ -1,4 +1,4 @@
-<div class="top"><a routerLink="/app/clientes/directorio"><svg [lucideIcon]="icons.back"></svg>Clientes</a></div>
+<div class="top"><a routerLink="/app/clientes/directorio"><svg [lucideIcon]="icons.back"></svg>Clientes</a><button class="btn btn-secondary" (click)="quick()"><svg [lucideIcon]="icons.zap"></svg>Versión rápida</button></div>
 <nx-customer-preview [name]="name()" [company]="v().company" [document]="doc()" [missing]="missing()" (selected)="switchCompany($event)" />
 <div class="lay">
   <nav class="idx" aria-label="Secciones">
@@ -20,7 +20,7 @@
         </div></div>
         <label class="f full" [class.ok]="result().valida" [class.bad]="v().number&&!result().valida" [class.warn]="result().advertencia">
           Número de {{v().type==='Cedula'?'cédula':labels[v().type]}}
-          <span class="in"><i>#</i><input formControlName="number" [readOnly]="final()" [attr.maxlength]="v().type==='Cedula'?10:v().type.startsWith('Ruc')?13:40" [attr.inputmode]="v().type==='Exterior'||v().type==='Pasaporte'?'text':'numeric'">
+          <span class="in"><i>#</i><input [placeholder]="v().type==='Cedula'?'0912345675':v().type.startsWith('Ruc')?'0992345675001':''" formControlName="number" [readOnly]="final()" [attr.maxlength]="v().type==='Cedula'?10:v().type.startsWith('Ruc')?13:40" [attr.inputmode]="v().type==='Exterior'||v().type==='Pasaporte'?'text':'numeric'">
           @if(v().number){<span class="badge">{{result().advertencia?'Revisar':result().valida?'✓ Válida':'No válida'}}</span>}</span>
           @if(!v().number){<small>{{v().type==='Cedula'?'10 dígitos.':v().type.startsWith('Ruc')?'13 dígitos.':'Hasta 40 caracteres.'}}</small>}
         </label>
@@ -99,7 +99,7 @@
       @if(v().company){<button class="add" (click)="branches.push(point());editing.set(branches.length);form.markAsDirty()">+ Agregar sucursal</button>}
     </section>
     <details class="sec" id="s5" [hidden]="final()">
-      <summary><span class="ic g"><svg [lucideIcon]="icons.dollar"></svg></span><div><h2>Ventas y cobro</h2><p>{{v().terms==='Credito'?'Crédito · '+v().creditDays+' días':'Contado'}} · Lista {{v().priceList}}</p></div><svg class="chev" [lucideIcon]="icons.chevronDown"></svg></summary>
+      <summary><span class="ic g"><svg [lucideIcon]="icons.dollar"></svg></span><div><h2>Ventas y cobro</h2><p>{{v().terms==='Credito'?'Crédito · '+v().creditDays+(v().creditDays===1?' día':' días'):'Contado'}} · Lista {{v().priceList}}</p></div><svg class="chev" [lucideIcon]="icons.chevronDown"></svg></summary>
       <div class="g2">
         <label class="f"><span>Condición de pago</span><span class="in"><svg [lucideIcon]="icons.dollar"></svg><select formControlName="terms"><option>Contado</option><option value="Credito">Crédito</option></select></span></label>
         @if(v().terms==='Credito'){<label class="f"><span>Días de crédito</span><span class="in"><svg [lucideIcon]="icons.calendar"></svg><input formControlName="creditDays" type="number" min="1"></span></label>}
@@ -127,7 +127,7 @@
   <span class="st" [class.ok]="!missing().length"><span class="d"></span>{{missing().length?'Faltan datos para facturar · puedes guardar igual':'Listo para facturar'}}</span>
   <div class="rt">
     <a class="btn btn-secondary" routerLink="/app/clientes/directorio">Cancelar</a>
-    <button class="btn btn-secondary hm2" (click)="save(true)" [disabled]="busy()||!loaded()">Guardar y registrar equipo</button>
+    <button class="btn btn-secondary hm2" (click)="save(true)" [disabled]="busy()||!loaded()"><svg [lucideIcon]="icons.grid"></svg>Guardar y registrar equipo</button>
     <button class="btn btn-primary" (click)="save()" [disabled]="busy()||!loaded()"><svg [lucideIcon]="icons.check"></svg>{{id()?'Guardar cambios':'Guardar cliente'}}</button>
   </div>
 </div>

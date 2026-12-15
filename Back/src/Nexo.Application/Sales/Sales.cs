@@ -1,3 +1,4 @@
+using Nexo.Domain.Customers;
 using System.Globalization;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -76,7 +77,7 @@ public sealed record SaleLineInput(Guid ProductId, int Quantity, IReadOnlyList<s
 /// </summary>
 public sealed record CreateSaleCommand(
     Guid CustomerId, Guid LocationId, string PaymentMethod, IReadOnlyList<SaleLineInput> Lines, decimal? AmountPaid, string? PaidWith,
-    bool PendingPickup, DateOnly? PickupOn, Guid? CustomerOrderId);
+    bool PendingPickup, DateOnly? PickupOn, Guid? CustomerOrderId, bool FinalConsumer = false);
 
 public sealed record SaleCreated(Guid Id, string Invoice, decimal Total, decimal Balance);
 
@@ -407,7 +408,14 @@ internal sealed class CreateSaleHandler(IAppDbContext db, ITenantContext tenant,
         var surcharge = card ? await db.Companies.Where(x => x.Id == companyId).Select(x => x.CardSurchargePercent).FirstOrDefaultAsync(ct) : 0m;
         var now = clock.GetUtcNow();
         var (est, point, sequence) = await SaleShared.NextInvoiceAsync(db, ct);
-        var created = Sale.Create(companyId, est, point, sequence, customer.Id, location.Id, c.PaymentMethod, now, SaleShared.LocalDay(now),
+        var buyer = customer;
+        if (c.FinalConsumer)
+        {
+            buyer = await db.Customers.FirstOrDefaultAsync(x => x.IdNumber == CustomerIdentification.FinalNumber, ct)
+                ?? Customer.Create("Consumidor final", CustomerIdentification.FinalNumber, PersonType.Natural, null, null, null, null, null);
+            if (buyer.CompanyId == Guid.Empty) db.Customers.Add(buyer);
+        }
+        var created = Sale.Create(companyId, est, point, sequence, buyer.Id, location.Id, c.PaymentMethod, now, SaleShared.LocalDay(now),
             user.UserId!.Value, order?.Id,
             requested.Select(l => (l.ProductId, l.Quantity,
                 l.Price ?? (card ? products[l.ProductId].EffectiveCardPrice(surcharge) : products[l.ProductId].CashPrice), l.Serials)));
