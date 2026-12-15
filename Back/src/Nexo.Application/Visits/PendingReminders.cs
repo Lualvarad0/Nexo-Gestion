@@ -8,7 +8,7 @@ using Nexo.Domain.Visits;
 namespace Nexo.Application.Visits;
 
 public sealed record PendingItem(string Kind, string Code, string Title, string Reason, bool Overdue,
-    DateOnly Date, string Route, Guid? VisitId = null);
+    DateOnly Date, string Route, Guid? VisitId = null, string? Decision = null);
 public sealed record PendingList(bool Team, int Total, int Late, IReadOnlyList<PendingItem> Items);
 
 public static class PendingReminders
@@ -30,17 +30,20 @@ public static class PendingReminders
                 join intake in db.ServiceIntakes.Where(i => i.CompanyId == company) on o.Id equals intake.OrderId into matches
                 from i in matches.DefaultIfEmpty()
                 let due = i == null ? o.LegacyPromise : (DateOnly?)i.EstimatedDelivery
-                where due <= today || o.Status == ServiceOrderStatus.ReadyForDelivery ||
+                where (team && o.TechnicianUserId == Guid.Empty) || due <= today || o.Status == ServiceOrderStatus.ReadyForDelivery ||
                     (o.Status == ServiceOrderStatus.PendingApproval && o.StateSince <= limit)
-                select new { o.Number, o.Id, o.Status, c.Name, Due = due }).ToListAsync(ct);
+                select new { o.Number, o.Id, o.TechnicianUserId, o.StateSince, o.Status, c.Name, Due = due }).ToListAsync(ct);
             foreach (var o in orders)
             {
                 var reason = o.Status == ServiceOrderStatus.ReadyForDelivery ? "Listo para entregar" :
                     o.Status == ServiceOrderStatus.PendingApproval ? "Esperando aprobación" : "Entrega prometida";
                 if (o.Due < today) reason += $" · vencida el {o.Due:dd/MM}";
                 else if (o.Due == today) reason += " · hoy";
+                var decision = !team ? null : o.TechnicianUserId == Guid.Empty ? "Asignar técnico" :
+                    o.Status == ServiceOrderStatus.PendingApproval && o.StateSince <= limit ? "Contactar al cliente" :
+                    o.Due < today ? "Revisar entrega vencida" : null;
                 items.Add(new("order", ServiceOrder.FormatCode(o.Number), o.Name, reason, o.Due < today,
-                    o.Due ?? today, "/app/servicio/ordenes/" + o.Id));
+                    o.Due ?? today, "/app/servicio/ordenes/" + o.Id, Decision: decision));
             }
         }
         if ((Can(Module.Visits) || Can(Module.Service)) && enabled("visit"))

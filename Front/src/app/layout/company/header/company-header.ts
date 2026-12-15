@@ -12,7 +12,7 @@ import { SupportLive } from '../../../features/support/support-live';
 
 interface PendingList {
   team: boolean; total: number; late: number;
-  items: { kind: string; code: string; title: string; reason: string; overdue: boolean;
+  items: { decision: string | null; kind: string; code: string; title: string; reason: string; overdue: boolean;
     route: string; date: string; visitId: string | null }[];
 }
 

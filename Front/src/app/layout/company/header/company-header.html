@@ -76,7 +76,8 @@
         <a cdkMenuItem class="pending-row" [class.late]="item.overdue" [routerLink]="item.route"
           [queryParams]="item.visitId ? { visita: item.visitId, fecha: item.date, equipo: list.team } : null">
           <span class="pending-symbol"><svg [lucideIcon]="item.kind === 'visit' ? icons.pin : item.kind === 'tool' ? icons.wrench : icons.clock" aria-hidden="true"></svg></span>
-          <span class="min-w-0"><b>{{ item.code }} · {{ item.title }}</b><small>{{ item.reason }}</small></span>
+          <span class="min-w-0"><b>{{ item.code }} · {{ item.title }}</b><small>{{ item.reason }}</small>
+            @if (item.decision) { <strong class="decision">{{ item.decision }}</strong> }</span>
         </a>
       } @empty {
         <p class="small muted px-3 py-2">No tienes pendientes para hoy.</p>
