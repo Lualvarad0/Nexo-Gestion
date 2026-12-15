@@ -219,6 +219,20 @@ app.MapInventario();
 app.MapServiceBoard();
 app.MapOwnerHome();
 
+// Previsualización local sin alterar la marca de envío diario ni inicializar datos.
+if (args.Contains("--preview-digest"))
+{
+    if (!app.Environment.IsDevelopment() || app.Configuration["Email:Host"] != "mailpit" ||
+        app.Configuration["App:PublicUrl"] != "http://localhost:8081" || !Console.IsInputRedirected)
+        throw new InvalidOperationException("Solo disponible en QA con Mailpit.");
+    await using var scope = app.Services.CreateAsyncScope();
+    var recipient = scope.ServiceProvider.GetRequiredService<PendingDigestRecipient>();
+    var sent = await recipient.SendAsync(Guid.Parse(Console.ReadLine()!), Guid.Parse(Console.ReadLine()!),
+        CancellationToken.None, preview: true);
+    Console.WriteLine(sent ? "Vista previa enviada a Mailpit." : "Sin pendientes para el resumen.");
+    return;
+}
+
 var bootstrapOnly = args.Contains("--bootstrap-only");
 if (bootstrapOnly)
 {

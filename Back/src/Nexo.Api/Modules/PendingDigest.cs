@@ -53,7 +53,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
 {
     private const string Action = PendingDigest.Action;
 
-    public async Task<bool> SendAsync(Guid companyId, Guid userId, CancellationToken ct)
+    public async Task<bool> SendAsync(Guid companyId, Guid userId, CancellationToken ct, bool preview = false)
     {
         var membership = await db.Memberships.AsNoTracking().SingleOrDefaultAsync(m => m.CompanyId == companyId &&
             m.UserId == userId && m.Status == MembershipStatus.Active, ct);
@@ -72,7 +72,8 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
             TimeOnly.ParseExact(options.End, "HH:mm", CultureInfo.InvariantCulture))) return false;
         var today = DateOnly.FromDateTime(local.DateTime);
         var key = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (await db.AuditLogs.AnyAsync(a => a.CompanyId == companyId && a.UserId == userId && a.Action == Action && a.EntityId == key, ct))
+        if (preview && config["Email:Host"] != "mailpit") return false;
+        if (!preview && await db.AuditLogs.AnyAsync(a => a.CompanyId == companyId && a.UserId == userId && a.Action == Action && a.EntityId == key, ct))
             return false;
 
         var list = await PendingReminders.Read(db, companyId, userId, membership.Role, now, today, _ => true, ct, digest: true);
@@ -80,7 +81,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
         var count = list.Total == 1 ? "1 pendiente" : $"{list.Total} pendientes";
         var late = list.Late == 1 ? "1 vencido" : $"{list.Late} vencidos";
         var title = list.Team ? "Pendientes de la empresa" : "Mis pendientes";
-        await sender.SendAsync(new EmailMessage(user.Email, $"Resumen diario · {company.Name} · {today:dd/MM/yyyy}",
+        await sender.SendAsync(new EmailMessage(user.Email, $"Resumen diario · {company.Name} · {today:dd/MM/yyyy}" + (preview ? " · Vista previa QA" : ""),
             title, [$"{company.Name} · {today:dd/MM/yyyy}", $"{count} · {late}"])
         {
             PropagateFailure = true,
@@ -89,6 +90,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
             Note = list.Total > 10 ? "Se muestran los primeros 10. Abre la campana en Nexo para consultar el resto." : null,
             ActionUrl = config["App:PublicUrl"]!.TrimEnd('/') + "/app/inicio", ActionText = "Abrir Nexo"
         }, ct);
+        if (preview) return true;
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Company, AuditCategory.Administrative, companyId, now, userId,
             user.FullName, Action, "Resumen diario enviado por correo", "PendingDigest", key));
         await db.SaveChangesAsync(ct);
