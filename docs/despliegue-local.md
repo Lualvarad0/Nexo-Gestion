@@ -70,6 +70,8 @@ Crea `.env.qa` a partir de `.env.example` para una instalación nueva. Define va
 
 Si ya existe el volumen de QA, conserva sus credenciales originales. En esta PC se usaba `Front/.angular/msg.env`. Si aún no tienes `.env.qa`, copia ese archivo con `Copy-Item Front/.angular/msg.env .env.qa`. No regeneres secretos ni borres el volumen. Tanto `.env` como `.env.qa` están excluidos de Git.
 
+Solo en QA, `QA_LOGIN_PER_MINUTE` en `.env.qa` permite ajustar el límite de login por IP para Playwright (120 por minuto por defecto). Recrea la API para aplicar el cambio. El perfil público conserva 10 por minuto. El bloqueo por credenciales incorrectas sigue vigente.
+
 Inicia los servicios de QA sin arrancar ni recrear Evolution. El correo queda en http://localhost:8026.
 
 ```powershell
