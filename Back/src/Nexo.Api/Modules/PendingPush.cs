@@ -1,0 +1,138 @@
+using System.Globalization;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Hangfire;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Nexo.Api.Identity;
+using Nexo.Application.Common;
+using Nexo.Application.Visits;
+using Nexo.Domain.Identity;
+using Nexo.Domain.Platform;
+using Nexo.Infrastructure.Identity;
+using Nexo.Infrastructure.Persistence;
+
+namespace Nexo.Api.Modules;
+
+// Web Push sin carga útil. El navegador muestra un texto fijo, sin datos del taller.
+public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users, TimeProvider clock,
+    IDataProtectionProvider protection, IConfiguration config, ILogger<PendingPush> logger)
+{
+    private const string Provider = "PendingPush";
+    private readonly IDataProtector protector = protection.CreateProtector(Provider);
+    private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+        { Timeout = TimeSpan.FromSeconds(10) };
+    public sealed record Registration(string? Endpoint);
+    private sealed record Device(string Endpoint, string[] Seen);
+
+    internal static bool Allowed(Uri u) => u.Scheme == "https" && u.IsDefaultPort && u.UserInfo == "" && u.Fragment == "" &&
+        u.AbsolutePath.Length > 1 && (u.Host is "fcm.googleapis.com" or "updates.push.services.mozilla.com" or "web.push.apple.com"
+        || u.Host.EndsWith(".notify.windows.com", StringComparison.Ordinal));
+
+    private ECDsa? SigningKey()
+    {
+        if (string.IsNullOrWhiteSpace(config["Push:Key"])) return null;
+        var key = ECDsa.Create();
+        key.ImportPkcs8PrivateKey(Convert.FromBase64String(config["Push:Key"]!), out _);
+        return key;
+    }
+
+    private static string PublicKey(ECDsa key)
+    {
+        var q = key.ExportParameters(false).Q;
+        return WebEncoders.Base64UrlEncode(new byte[] { 4 }.Concat(q.X!).Concat(q.Y!).ToArray());
+    }
+
+    public static void Map(RouteGroupBuilder group)
+    {
+        group.MapGet("/push", (PendingPush push, ICurrentUser user, ITenantContext tenant) =>
+        {
+            if (user.IsSupportSession || tenant.CompanyId == null) return Results.Forbid();
+            using var key = push.SigningKey();
+            return Results.Ok(new { key = key == null ? null : PublicKey(key) });
+        });
+        group.MapPost("/push", async (Registration input, PendingPush push, ICurrentUser current, ITenantContext tenant) =>
+        {
+            if (current.IsSupportSession || tenant.CompanyId is not { } company || current.UserId is not { } id ||
+                await push.Find(id) is not { } user) return Results.Forbid();
+            var name = company.ToString("N");
+            if (input.Endpoint == null)
+                return (await push.Remove(user, name)).Succeeded ? Results.NoContent() : Results.Conflict();
+            using var key = push.SigningKey();
+            if (key == null || input.Endpoint.Length > 2048 || !Uri.TryCreate(input.Endpoint, UriKind.Absolute, out var uri)
+                || !Allowed(uri)) return Results.BadRequest();
+            return (await push.Save(user, name, new Device(uri.AbsoluteUri, []))).Succeeded ? Results.NoContent() : Results.Conflict();
+        });
+    }
+
+    private Task<AppUser?> Find(Guid id) => users.FindByIdAsync(id.ToString());
+    private Task<IdentityResult> Remove(AppUser user, string name) => users.RemoveAuthenticationTokenAsync(user, Provider, name);
+    private Task<IdentityResult> Save(AppUser user, string name, Device value) =>
+        users.SetAuthenticationTokenAsync(user, Provider, name, protector.Protect(JsonSerializer.Serialize(value)));
+
+    [DisableConcurrentExecution(120)]
+    public async Task RunAsync(CancellationToken ct)
+    {
+        using var key = SigningKey();
+        if (key == null) return;
+        var tokens = await ((NexoDbContext)db).Set<IdentityUserToken<Guid>>().AsNoTracking()
+            .Where(t => t.LoginProvider == Provider).ToListAsync(ct);
+        foreach (var token in tokens)
+        {
+            try
+            {
+                var device = JsonSerializer.Deserialize<Device>(protector.Unprotect(token.Value!))!;
+                var company = Guid.ParseExact(token.Name, "N");
+                var member = await db.Memberships.AsNoTracking().SingleOrDefaultAsync(m => m.UserId == token.UserId &&
+                    m.CompanyId == company && m.Status == MembershipStatus.Active, ct);
+                if (member == null || await Find(token.UserId) is not { } user || await users.IsLockedOutAsync(user)) continue;
+                var zone = await db.Companies.Where(c => c.Id == company && c.Status == CompanyStatus.Active)
+                    .Select(c => c.TimeZone).SingleOrDefaultAsync(ct);
+                if (zone == null || !TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var tz)) continue;
+                var now = clock.GetUtcNow();
+                var local = TimeZoneInfo.ConvertTime(now, tz).DateTime;
+                var options = ProfileNotificationEndpoints.Read(user);
+                if (options.Quiet && TimeOnly.FromDateTime(local).IsBetween(
+                    TimeOnly.ParseExact(options.Start, "HH:mm", CultureInfo.InvariantCulture),
+                    TimeOnly.ParseExact(options.End, "HH:mm", CultureInfo.InvariantCulture))) continue;
+                var list = await PendingReminders.Read(db, company, user.Id, member.Role, now, DateOnly.FromDateTime(local),
+                    k => options.Channels.TryGetValue(k, out var ch) && ch.InApp, ct);
+                var active = list.Items.Select(i => i.Key).ToArray();
+                if (active.Except(device.Seen).Any())
+                {
+                    var uri = new Uri(device.Endpoint);
+                    if (!Allowed(uri)) continue;
+                    using var request = CreateRequest(key, uri, now);
+                    using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+                    if (response.StatusCode is HttpStatusCode.Gone or HttpStatusCode.NotFound)
+                    {
+                        await Remove(user, token.Name);
+                        continue;
+                    }
+                    response.EnsureSuccessStatusCode();
+                }
+                if (!active.SequenceEqual(device.Seen)) await Save(user, token.Name, device with { Seen = active });
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                logger.LogWarning("No se pudo enviar Web Push ({Type})", ex.GetType().Name);
+            }
+        }
+    }
+
+    internal static HttpRequestMessage CreateRequest(ECDsa key, Uri endpoint, DateTimeOffset now)
+    {
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new { aud = endpoint.GetLeftPart(UriPartial.Authority),
+            exp = now.AddHours(1).ToUnixTimeSeconds(), sub = "mailto:soporte@nexogestion.app" });
+        var data = "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9." + WebEncoders.Base64UrlEncode(payload);
+        var sig = key.SignData(System.Text.Encoding.ASCII.GetBytes(data), HashAlgorithmName.SHA256,
+            DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+        request.Headers.TryAddWithoutValidation("Authorization", $"vapid t={data}.{WebEncoders.Base64UrlEncode(sig)}, k={PublicKey(key)}");
+        request.Headers.Add("TTL", "300");
+        return request;
+    }
+}

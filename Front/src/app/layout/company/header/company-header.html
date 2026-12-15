@@ -66,6 +66,13 @@
         {{ unread === 1 ? '1 ticket requiere tu atención' : unread + ' tickets requieren tu atención' }}
       </a>
     }
+    @if (pushAvailable) {
+      <button cdkMenuItem [cdkMenuItemDisabled]="pushBusy()" (click)="togglePush()">
+        <svg [lucideIcon]="icons.bell" aria-hidden="true"></svg>
+        {{ pushBusy() ? 'Actualizando…' : subscribed() ? 'Desactivar Web Push' : 'Activar Web Push' }}
+      </button>
+      @if (pushMessage()) { <small role="status">{{ pushMessage() }}</small> }
+    }
     @if (failed()) { <p role="alert">No se pudo actualizar el pendiente. Revisa la lista.</p> }
     @if (pending.error()) {
       <button cdkMenuItem (click)="pending.reload()">No pudimos cargar los pendientes. Reintentar</button>

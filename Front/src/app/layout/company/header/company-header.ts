@@ -1,4 +1,4 @@
-import { timer } from 'rxjs';
+import { firstValueFrom, timer } from 'rxjs';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { Api } from '../../../api/core';
 import { FieldVisitsApi } from '../../../api/visits/field-visits-api';
@@ -40,6 +40,51 @@ export class CompanyHeader {
   });
   protected readonly count = computed(() =>
     (this.pending.hasValue() ? this.pending.value().total : 0) + this.support.unread());
+
+  protected readonly pushAvailable = typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
+  protected readonly pushBusy = signal(false);
+  protected readonly pushMessage = signal('');
+  private readonly pushRevision = signal(0);
+  private readonly pushId = computed(() => 'nexo.push.' + this.auth.workspace()?.id + '.' + this.auth.user()?.id);
+  protected readonly subscribed = computed(() => {
+    this.pushRevision();
+    return this.pushAvailable && localStorage.getItem(this.pushId()) === 'yes';
+  });
+
+  protected async togglePush() {
+    if (this.pushBusy()) return;
+    this.pushBusy.set(true);
+    this.pushMessage.set('');
+    try {
+      if (this.subscribed()) {
+        await firstValueFrom(this.api.post('/profile/push', { endpoint: null }));
+        const sw = await navigator.serviceWorker.getRegistration('/pending/' + this.pushId() + '/');
+        await (await sw?.pushManager.getSubscription())?.unsubscribe();
+        localStorage.removeItem(this.pushId());
+      } else {
+        if (await Notification.requestPermission() !== 'granted') {
+          this.pushMessage.set('Permite las notificaciones en el navegador para activarlas.');
+          return;
+        }
+        const { key } = await firstValueFrom(this.api.get<{ key: string | null }>('/profile/push'));
+        if (!key) { this.pushMessage.set('Web Push no está configurado en este entorno.'); return; }
+        const sw = await navigator.serviceWorker.register('/pending-sw.js', { scope: '/pending/' + this.pushId() + '/' });
+        const worker = sw.installing ?? sw.waiting;
+        if (!sw.active && worker) await new Promise<void>((resolve, reject) => {
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'activated') resolve();
+            if (worker.state === 'redundant') reject();
+          });
+        });
+        const sub = await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        await firstValueFrom(this.api.post('/profile/push', { endpoint: sub.endpoint }));
+        localStorage.setItem(this.pushId(), 'yes');
+      }
+      this.pushRevision.update(n => n + 1);
+    } catch {
+      this.pushMessage.set('No se pudo actualizar Web Push. Revisa el permiso y la conexión.');
+    } finally { this.pushBusy.set(false); }
+  }
 
   protected readonly failed = signal(false);
   protected dismiss(key: string, action: 'visto' | 'posponer') {

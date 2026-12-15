@@ -20,6 +20,7 @@ internal static class ProfileNotificationEndpoints
 
     public static void MapProfileNotifications(this RouteGroupBuilder group)
     {
+        Nexo.Api.Modules.PendingPush.Map(group);
         group.MapGet("/pendientes", async (UserManager<AppUser> users, ICurrentUser current,
             IAppDbContext db, ITenantContext tenant, TimeProvider clock, CancellationToken ct) =>
         {

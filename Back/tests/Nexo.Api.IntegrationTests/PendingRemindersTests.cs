@@ -27,6 +27,21 @@ public sealed class PendingRemindersTests(NexoApiFactory factory)
     }
 
     [Fact]
+    public void Push_is_signed_for_the_provider_and_contains_no_customer_data()
+    {
+        Assert.False(PendingPush.Allowed(new Uri("https://localhost/")));
+        Assert.False(PendingPush.Allowed(new Uri("https://fcm.googleapis.com.example.org/send")));
+        var endpoint = new Uri("https://fcm.googleapis.com/send/example");
+        Assert.True(PendingPush.Allowed(endpoint));
+        using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        using var request = PendingPush.CreateRequest(key, endpoint, DateTimeOffset.UtcNow);
+        var jwt = request.Headers.GetValues("Authorization").Single().Split(',')[0]["vapid t=".Length..].Split('.');
+        Assert.True(key.VerifyData(System.Text.Encoding.ASCII.GetBytes(jwt[0] + "." + jwt[1]),
+            Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlDecode(jwt[2]), System.Security.Cryptography.HashAlgorithmName.SHA256));
+        Assert.Null(request.Content);
+    }
+
+    [Fact]
     public async Task Bell_respects_assignment_and_company()
     {
         var ct = TestContext.Current.CancellationToken;
