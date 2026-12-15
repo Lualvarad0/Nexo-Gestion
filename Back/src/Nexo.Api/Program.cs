@@ -108,6 +108,8 @@ builder.Services.AddOpenTelemetry()
 builder.Services.AddScoped<MessagingAlert>();
 builder.Services.AddScoped<VisitMessenger>();
 builder.Services.AddScoped<VisitReminderJob>();
+builder.Services.AddScoped<PendingDigest>();
+builder.Services.AddScoped<PendingDigestRecipient>();
 builder.Services.AddHostedService<OrderNoticeWorker>();
 builder.Services.AddHttpClient<Evolution>(c =>
 {
@@ -215,6 +217,10 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Application.Support.CloseResolvedTicketsJob>(
         Nexo.Application.Support.CloseResolvedTicketsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingDigest>(
+        "company.pending-digest", job => job.RunAsync(CancellationToken.None), "0 * * * *", new RecurringJobOptions());
+    if (app.Environment.IsDevelopment() && app.Configuration["Email:Host"] == "mailpit")
+        app.Services.GetRequiredService<IBackgroundJobClient>().Enqueue<PendingDigest>(job => job.RunAsync(CancellationToken.None));
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<VisitReminderJob>(
         "visits.reminders", job => job.RunAsync(CancellationToken.None), "0 9-18 * * *",
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });

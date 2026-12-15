@@ -4,7 +4,7 @@ Primera entrega en Desarrollo/QA (8081). Sin cambios en el perfil público ni en
 
 - [x] R1 Consultar pendientes por empresa y permiso. Técnico solo asignaciones propias. Propietario y administrador ven la empresa. Excluir cancelados, entregados, visitas finalizadas y herramientas devueltas.
 - [x] R2 Ampliar la campana de empresa con conteo, vencidos primero y enlaces. Conservar soporte. Actualizar al abrir y al cambiar de empresa, respetando canales de Mi perfil.
-- [ ] R3 Compartir la consulta con un resumen diario por correo a las 08:00 locales. Respetar No molestar. Omitir listas vacías y evitar repetir el correo por empresa, usuario y fecha.
+- [x] R3 Compartir la consulta con un resumen diario por correo a las 08:00 locales. Respetar No molestar. Omitir listas vacías y evitar repetir el correo por empresa, usuario y fecha.
 - [ ] R4 Probar con Marco y Hernán, verificar el resumen en Mailpit y guardar capturas.
 
 ## Criterios iniciales
