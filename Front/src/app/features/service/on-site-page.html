@@ -1,4 +1,4 @@
-﻿<section class="site-wizard">
+<section class="site-wizard">
   <a routerLink="/app/visitas" class="site-back"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Visitas en sitio</a>
   <h1>Nuevo servicio en sitio</h1>
   <p class="site-muted">Agenda un trabajo en el lugar del cliente.</p>
@@ -215,6 +215,7 @@
       <label>Nombre<input class="site-input" formControlName="nombre" /></label>
       <label>Cédula o RUC<input class="site-input" formControlName="identificacion" inputmode="numeric" /></label>
       <label>Teléfono<input class="site-input" formControlName="telefono" type="tel" /></label>
+      <nx-customer-verification [number]="quickForm.controls.identificacion.value ?? ''" [mobile]="quickForm.controls.telefono.value" />
       @if (quickError()) { <p class="site-error" role="alert">{{ quickError() }}</p> }
       <button type="submit" class="btn btn-secondary">Guardar cliente</button>
     </form>

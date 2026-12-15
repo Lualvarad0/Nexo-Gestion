@@ -1,4 +1,4 @@
-﻿<ng-template #fieldError let-key>
+<ng-template #fieldError let-key>
   @if (errorFor(key); as message) { <p class="intake-field-error" [id]="'intake-error-' + key">{{ message }}</p> }
 </ng-template>
 
@@ -360,6 +360,7 @@
       <label class="service-form-field">Nombre<input class="input" formControlName="nombre" autocomplete="name" /></label>
       <label class="service-form-field">Cédula o RUC<input class="input" formControlName="identificacion" inputmode="numeric" /></label>
       <label class="service-form-field">Teléfono<input class="input" formControlName="telefono" type="tel" autocomplete="tel" /></label>
+      <nx-customer-verification [number]="quick.controls.identificacion.value ?? ''" [mobile]="quick.controls.telefono.value" />
       @if (quickError()) { <p class="intake-error" role="alert">{{ quickError() }}</p> }
       <button type="submit" class="btn btn-primary" [disabled]="quickBusy()">Guardar cliente</button>
     </form>

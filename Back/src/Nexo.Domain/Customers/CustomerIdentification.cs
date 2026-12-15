@@ -17,6 +17,9 @@ public static class CustomerIdentification
         _ => IdentificationType.Pasaporte
     };
 
+    public static bool ValidLocal(string value) =>
+        value.Length is 10 or 13 && Check(Infer(value), value).Valid;
+
     public static DocumentCheck Check(IdentificationType type, string? value)
     {
         var n = value?.Trim() ?? "";

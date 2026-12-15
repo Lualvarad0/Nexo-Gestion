@@ -1,3 +1,4 @@
+import { CustomerVerification } from './customer-verification';
 import { DatePipe, isPlatformBrowser } from '@angular/common';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, ElementRef, untracked, Injector, PLATFORM_ID, afterNextRender,
@@ -37,7 +38,7 @@ const SIZE_KEY = 'nexo.service-directory.page-size';
 
 @Component({
   selector: 'nx-service-customers-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, FormsModule, RouterLink,
+  imports: [CustomerVerification, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, FormsModule, RouterLink,
     LucideDynamicIcon, EmptyState, Modal, CustomerDrawer, DirectoryImportDialog],
   templateUrl: './service-customers-page.html',
   styleUrls: ['./directory-presentation.css', './service-customers-page.css'],

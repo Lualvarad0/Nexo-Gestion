@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+using Nexo.Application.Common;
+using Nexo.Domain.Customers;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Nexo.Api.Common;
@@ -13,6 +15,17 @@ public static class DirectoryEndpoints
 {
     public static void MapCustomerDirectory(this WebApplication app)
     {
+        app.MapGet("/api/clientes/verificar", async (IdentificationType tipo, string? numero, string? celular,
+            Guid? excluir, CustomerDirectory directory, ICurrentUser user, HttpContext http, CancellationToken ct) =>
+        {
+            if (!user.HasPermission(Module.Customers, PermissionAction.View) &&
+                !user.HasPermission(Module.Service, PermissionAction.Create) &&
+                !user.HasPermission(Module.Sales, PermissionAction.Create) &&
+                !user.HasPermission(Module.Visits, PermissionAction.Create)) return Results.Forbid();
+            http.Response.Headers.CacheControl = "private, no-store";
+            return (await directory.Verify(tipo, numero, celular, excluir, ct)).ToHttp();
+        }).RequireAuthorization(NexoPolicies.CompanyMember);
+
         var group = app.MapGroup("/api/clientes").WithTags("Directorio de servicio")
             .RequirePermission(Module.Service, PermissionAction.View)
             .RequireAuthorization(policy => policy.RequireRole(nameof(CompanyRole.Technician)));

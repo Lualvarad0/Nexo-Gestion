@@ -46,6 +46,12 @@ public sealed partial class Customer : TenantEntity
 
     public void UpdateContact(string name, string idNumber, string? city, string? address, string? phone, string? email, string? contactName)
     {
+        if (idNumber.Trim() == CustomerIdentification.FinalNumber)
+        {
+            SetPerson("Consumidor final", null, null, IdentificationType.ConsumidorFinal, idNumber);
+            City = Address = Phone = Mobile = Landline = Email = ContactName = null;
+            return;
+        }
         if (Name != name.Trim())
         {
             Name = name.Trim();
@@ -71,6 +77,7 @@ public sealed partial class Customer : TenantEntity
     /// <summary>Una persona natural no tiene tamaño de empresa.</summary>
     public void Classify(PersonType personType, CompanySize size, string relationship, CustomerSegment segment)
     {
+        if (IdentificationType == IdentificationType.ConsumidorFinal) personType = PersonType.Natural;
         if (PersonType != personType)
         {
             PersonType = personType;

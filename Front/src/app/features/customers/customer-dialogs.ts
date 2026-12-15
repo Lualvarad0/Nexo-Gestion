@@ -1,3 +1,4 @@
+import { CustomerVerification } from './customer-verification';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ import { CustomersApi } from '../../api/customers';
 /** Registrar o editar un cliente. Las clasificaciones son independientes y se combinan. */
 @Component({
   selector: 'nx-customer-dialog',
-  imports: [Modal, FormsModule, LucideDynamicIcon],
+  imports: [CustomerVerification, Modal, FormsModule, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let e = errors();
@@ -74,6 +75,7 @@ import { CustomersApi } from '../../api/customers';
         <div class="field"><label for="k8">Persona de contacto</label><input id="k8" class="input" [(ngModel)]="form.contactName" /></div>
         <div class="field full"><label for="k9">Dirección</label><input id="k9" class="input" [(ngModel)]="form.address" /></div>
         <div class="field"><label for="k10">Teléfono</label><input id="k10" class="input" [(ngModel)]="form.phone" /></div>
+        <nx-customer-verification #verification [number]="form.idNumber" [mobile]="form.phone" [exclude]="customer()?.id" />
         <div class="field">
           <label for="k11">Correo</label>
           <input id="k11" class="input" type="email" [(ngModel)]="form.email" [attr.aria-invalid]="!!e['email']" />
@@ -84,7 +86,7 @@ import { CustomersApi } from '../../api/customers';
       </div>
       <ng-container footer>
         <button class="btn btn-secondary" (click)="closed.emit()">Cancelar</button>
-        <button class="btn btn-primary" [disabled]="busy()" (click)="save()">{{ customer() ? 'Guardar cambios' : 'Registrar cliente' }}</button>
+        <button class="btn btn-primary" [disabled]="busy() || !verification.local().valida" (click)="save()">{{ customer() ? 'Guardar cambios' : 'Registrar cliente' }}</button>
       </ng-container>
     </nx-modal>
   `,

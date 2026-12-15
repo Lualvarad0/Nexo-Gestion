@@ -2,7 +2,7 @@
 
 ## Parte 1 · Datos
 - [x] C1 Modelo, migración de esquema y datos, conservación de vínculos y conteos.
-- [ ] C2 Validación de documentos en .NET y Angular, comprobación de duplicados por empresa, debounce y pruebas.
+- [x] C2 Validación de documentos en .NET y Angular, comprobación de duplicados por empresa, debounce y pruebas.
 
 ## Parte 2 · Formulario
 - [ ] C3 Vista previa, selector Persona/Empresa, progreso de facturación.
@@ -38,4 +38,12 @@ Aplicada a nexo-msg-qa por EF en Windows. Se conserva PersonType (Natural = Pers
 
 Después: 4 cédulas, 1 RUC natural, 7 RUC de empresa, 4 móviles E.164 y 7 fijos. Ninguna diferencia en las dos huellas anteriores, ni en empresa, calle o ciudad de las 11 direcciones trasladadas. EF sin cambios pendientes de modelo, compilación correcta y 27 pruebas de dominio aprobadas. EF CLI 10.0.11 advirtió de la diferencia con runtime 10.0.16.
 
-Siguiente tarea C2.
+## C2 · identificación y duplicados
+
+GET /api/clientes/verificar?tipo=Cedula&numero=... admite celular y excluir (UUID del cliente en edición). Busca dentro de la empresa actual y cuenta órdenes por cliente. El número de consumidor final se excluye de la búsqueda por documento. Las comprobaciones son locales, sin consulta de identidad al SRI. En sociedades y entidades públicas un fallo de módulo 11 permite continuar con aviso. Los errores de estructura y de módulo 10 bloquean.
+
+QA 8081 con api y web reconstruidos sin dependencias. Playwright con Hernán en el modal existente a 1366×768 comprobó 0912345674 bloqueada, 0992345674001 con advertencia, 0912345675 y 0992345675001 aceptados. Cinco cambios rápidos generaron una sola petición tras 350 ms. Se encontró la misma ficha por cédula y por teléfono local, con el texto «1 orden» y navegación a la ficha. Captura Front/.angular/clientes-duplicado.png. La cédula de prueba 0923456781 ya existía y no pasa el módulo 10. El aviso de duplicado funciona aun así. No se modificaron clientes para probar.
+
+48 pruebas de dominio y 21 de Angular aprobadas, con los mismos 21 vectores de documentos. 22 pruebas de integración seleccionadas aprobadas en serie con PostgreSQL aislado. La primera ejecución en paralelo tuvo un 409 de sesión y una ficha no disponible. Se ajustaron fixtures de importación, vencimiento y recepción con presupuesto, aprobación, prueba final, pago y firma. Tras publicar se comprobaron de nuevo las dos huellas y los conteos de C1.
+
+Retomar en C3 con la vista previa y selector. Los formularios actuales conservan su diseño hasta la Parte 2.

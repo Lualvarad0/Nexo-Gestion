@@ -440,7 +440,7 @@ internal sealed class ImportCustomersHandler(IAppDbContext db, ITenantContext te
         var rows = SettingsShared.ParseCsv(c.Csv);
         if (rows.Count == 0) return Error.Validation("import.empty", "El archivo no tiene filas con datos.");
         if (rows.Count > 5000) return Error.Validation("import.too_many", "Importa hasta 5.000 filas a la vez.");
-        var existing = await db.Customers.ToDictionaryAsync(x => x.IdNumber, ct);
+        var existing = await db.Customers.Where(x => x.IdNumber != CustomerIdentification.FinalNumber && x.IdNumber != "").ToDictionaryAsync(x => x.IdNumber, ct);
         int created = 0, updated = 0;
         var errors = new List<ImportRowError>();
         for (var i = 0; i < rows.Count; i++)
@@ -449,7 +449,7 @@ internal sealed class ImportCustomersHandler(IAppDbContext db, ITenantContext te
             var name = SettingsShared.Get(row, "nombre", "razon_social", "cliente");
             var id = new string([.. SettingsShared.Get(row, "identificacion", "cedula", "ruc", "cedula_o_ruc").Where(char.IsDigit)]);
             if (name.Length == 0) { errors.Add(new ImportRowError(i + 2, "Falta el nombre.")); continue; }
-            if (id.Length is not (10 or 13)) { errors.Add(new ImportRowError(i + 2, $"La identificación de «{name}» debe tener 10 o 13 dígitos.")); continue; }
+            if (!CustomerIdentification.ValidLocal(id)) { errors.Add(new ImportRowError(i + 2, $"Revisa la identificación de «{name}».")); continue; }
             var type = SettingsShared.Normalize(SettingsShared.Get(row, "tipo", "tipo_de_persona")).StartsWith('j') || id.Length == 13 && id[2] is '6' or '9'
                 ? PersonType.Legal : PersonType.Natural;
             if (c.CreateOnly && (name.Length > 160 ||
@@ -479,7 +479,7 @@ internal sealed class ImportCustomersHandler(IAppDbContext db, ITenantContext te
             {
                 customer = Customer.Create(name, id, type, Opt("ciudad"), Opt("direccion"), Opt("telefono", "celular"), email, Opt("contacto"));
                 db.Customers.Add(customer);
-                existing[id] = customer;
+                if (id != CustomerIdentification.FinalNumber) existing[id] = customer;
                 created++;
             }
         }

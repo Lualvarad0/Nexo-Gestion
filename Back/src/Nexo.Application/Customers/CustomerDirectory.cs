@@ -26,6 +26,9 @@ public sealed record DirectoryNotes(string? Notas, string? Anteriores);
 public sealed record DirectoryContact(string? Nombre, string? Telefono, string? Correo, string? Direccion,
     bool CambiarTelefono, bool CambiarCorreo, bool CambiarDireccion);
 
+public sealed record DuplicateCustomer(Guid Id, string Nombre, int Ordenes, bool Identificacion, bool Celular);
+public sealed record CustomerVerification(bool Valida, bool Advertencia, string? Mensaje, IReadOnlyList<DuplicateCustomer> Duplicados);
+
 public sealed class CustomerDirectory(IAppDbContext db, ITenantContext tenant, TimeProvider clock)
 {
     internal const string Accents = "áàâäãåéèêëíìîïóòôöõúùûüñç";
@@ -153,17 +156,35 @@ public sealed class CustomerDirectory(IAppDbContext db, ITenantContext tenant, T
             .OrderByDescending(e => e.Fecha).ThenByDescending(e => e.Id).Take(limit).ToArray();
     }
 
+    public async Task<Result<CustomerVerification>> Verify(IdentificationType type, string? number, string? phone, Guid? exclude, CancellationToken ct)
+    {
+        if (tenant.CompanyId is not { } company) return Guard.NoCompany;
+        if (!Enum.IsDefined(type)) return Error.Validation("customer.type", "Tipo de identificación no válido.");
+        var doc = number?.Trim() ?? "";
+        var check = CustomerIdentification.Check(type, doc);
+        var lookup = doc.Length is > 0 and <= 40 && doc != CustomerIdentification.FinalNumber;
+        var mobile = Customer.NormalizeMobile(phone);
+        var matches = await db.Customers.AsNoTracking()
+            .Where(c => c.CompanyId == company && c.Id != exclude &&
+                (lookup && c.IdNumber == doc || mobile != null && c.Mobile == mobile))
+            .OrderByDescending(c => c.IdNumber == doc).ThenBy(c => c.Name).Take(10)
+            .Select(c => new DuplicateCustomer(c.Id, c.Name, db.ServiceOrders.Count(o => o.CompanyId == company && o.CustomerId == c.Id),
+                lookup && c.IdNumber == doc, mobile != null && c.Mobile == mobile))
+            .ToListAsync(ct);
+        return new CustomerVerification(check.Valid, check.Warning, check.Message, matches);
+    }
+
     public async Task<Result<Guid>> Create(DirectoryCreate input, CancellationToken ct)
     {
         if (tenant.CompanyId is null) return Guard.NoCompany;
         var name = input.Nombre?.Trim() ?? "";
         var doc = input.Identificacion?.Trim() ?? "";
         if (!Enum.IsDefined(input.Tipo) || name.Length is < 1 or > 160 || doc.Length is not (10 or 13) ||
-            !doc.All(char.IsAsciiDigit) || input.Tipo == PersonType.Legal && doc.Length != 13)
+            !CustomerIdentification.ValidLocal(doc) || (input.Tipo == PersonType.Legal) != (CustomerIdentification.Infer(doc) == IdentificationType.Ruc))
             return Error.Validation("customer.invalid", "Escribe un nombre y una identificación válidos para el tipo de cliente.");
         if (!ValidContact(input.Telefono, input.Correo, input.Direccion))
             return Error.Validation("customer.contact", "Revisa el teléfono, el correo y la dirección.");
-        if (await db.Customers.AnyAsync(c => c.IdNumber == doc, ct))
+        if (doc != CustomerIdentification.FinalNumber && await db.Customers.AnyAsync(c => c.IdNumber == doc, ct))
             return Error.Conflict("customer.id_taken", "Ya existe un cliente con esa identificación.");
         var customer = Customer.Create(name, doc, input.Tipo, null, input.Direccion, input.Telefono, input.Correo, null);
         db.Customers.Add(customer);

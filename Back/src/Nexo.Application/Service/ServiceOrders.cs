@@ -374,7 +374,7 @@ internal sealed class ReceiveEquipmentValidator : AbstractValidator<ReceiveEquip
         {
             RuleFor(x => x.NewCustomer!.Name).NotEmpty().WithMessage("Escribe el nombre del cliente.");
             RuleFor(x => x.NewCustomer!.IdNumber).NotEmpty().WithMessage("Escribe la cédula o RUC del cliente.")
-                .Matches("^[0-9]{10}([0-9]{3})?$").WithMessage("La cédula tiene 10 dígitos y el RUC 13.");
+                .Must(id => id != null && CustomerIdentification.ValidLocal(id.Trim())).WithMessage("Revisa la cédula o el RUC.");
             RuleFor(x => x.NewCustomer!.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.NewCustomer!.Email))
                 .WithMessage("El correo no es válido.");
         });
@@ -405,7 +405,7 @@ internal sealed class ReceiveEquipmentHandler(IAppDbContext db, ITenantContext t
         else
         {
             var n = c.NewCustomer!;
-            if (await db.Customers.AnyAsync(x => x.IdNumber == n.IdNumber.Trim(), ct))
+            if (n.IdNumber.Trim() != CustomerIdentification.FinalNumber && await db.Customers.AnyAsync(x => x.IdNumber == n.IdNumber.Trim(), ct))
                 return Error.Conflict("customer.id_taken", "Ya existe un cliente con esa cédula o RUC.");
             customer = Customer.Create(n.Name, n.IdNumber, n.PersonType, n.City, null, n.Phone, n.Email, null);
             db.Customers.Add(customer);

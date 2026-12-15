@@ -106,7 +106,7 @@ public sealed class SettingsTests(NexoApiFactory factory)
         var suffix = Random.Shared.Next(10_000_000, 99_999_999).ToString();
         var customers = await owner.PostAsJsonAsync("/api/v1/settings/import/customers", new
         {
-            csv = $"Nombre;Identificación;Tipo;Ciudad;Correo\nTaller Importado;09{suffix};Natural;Guayaquil;taller@ejemplo.test\nSin cédula;123;Natural;Quito;\n",
+            csv = $"Nombre;Identificación;Tipo;Ciudad;Correo\nTaller Importado;3012345678;Natural;Guayaquil;taller@ejemplo.test\nSin cédula;123;Natural;Quito;\n",
         }, Ct);
         customers.EnsureSuccessStatusCode();
         var result = await customers.Content.ReadFromJsonAsync<JsonElement>(Ct);

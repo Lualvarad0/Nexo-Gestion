@@ -62,6 +62,13 @@ public sealed partial class Customer
         PersonType = PersonType.Natural;
         IdentificationType = type;
         IdNumber = type == IdentificationType.ConsumidorFinal ? CustomerIdentification.FinalNumber : number.Trim();
+        if (type == IdentificationType.ConsumidorFinal)
+        {
+            firstNames = "Consumidor final";
+            lastNames = null;
+            birthDate = null;
+            City = Address = Phone = Mobile = Landline = Email = ContactName = null;
+        }
         FirstNames = Clean(firstNames);
         LastNames = Clean(lastNames);
         BirthDate = birthDate;

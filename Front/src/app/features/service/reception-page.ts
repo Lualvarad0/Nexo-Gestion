@@ -1,4 +1,5 @@
-﻿import { CurrencyPipe, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
+import { CustomerVerification } from '../customers/customer-verification';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, PLATFORM_ID, afterNextRender,
@@ -32,7 +33,7 @@ const trimmedIssue: ValidatorFn = control => String(control.value).trim().length
 
 @Component({
   selector: 'nx-reception-page',
-  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [CustomerVerification, ReactiveFormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CdkDropList, CdkDrag, CdkDragHandle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reception-page.html',
   styleUrls: ['./service-form.css', './reception-page.css'],

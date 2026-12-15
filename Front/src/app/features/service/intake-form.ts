@@ -1,4 +1,5 @@
-﻿import { FormControl, FormRecord, Validators, type ValidatorFn } from '@angular/forms';
+import { checkDocument, inferDocument } from '../customers/identification';
+import { FormControl, FormRecord, Validators, type ValidatorFn } from '@angular/forms';
 import type { IntakeField, IntakeType } from '../../api/service/intake-api';
 
 export const PHOTO_LABELS = ['Frontal', 'Etiqueta de serie', 'Daños', 'Trasera', 'Otra'] as const;
@@ -23,22 +24,7 @@ export function validImei(value: string): boolean {
 }
 
 export function validEcuadorDocument(value: string): boolean {
-  const id = value.trim();
-  if (!/^\d{10}(?:\d{3})?$/.test(id)) return false;
-  const province = Number(id.slice(0, 2));
-  if ((province < 1 || province > 24) && province !== 30) return false;
-  const third = Number(id[2]);
-  if (third <= 5) {
-    const sum = Array.from(id.slice(0, 9)).reduce((s, d, i) => {
-      const weighted = Number(d) * (i % 2 ? 1 : 2);
-      return s + (weighted > 9 ? weighted - 9 : weighted);
-    }, 0);
-    return (10 - sum % 10) % 10 === Number(id[9]) && (id.length === 10 || id.slice(10) !== '000');
-  }
-  if (id.length !== 13 || (third !== 6 && third !== 9)) return false;
-  const weights = third === 6 ? [3, 2, 7, 6, 5, 4, 3, 2] : [4, 3, 2, 7, 6, 5, 4, 3, 2];
-  const sum = weights.reduce((s, weight, i) => s + weight * Number(id[i]), 0);
-  return (11 - sum % 11) % 11 === Number(id[weights.length]) && /[1-9]/.test(id.slice(weights.length + 1));
+  return checkDocument(inferDocument(value.trim()), value).valida;
 }
 
 function fieldValidator(field: IntakeField): ValidatorFn {

@@ -198,9 +198,9 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         var id = input.Identificacion?.Trim() ?? "";
         if (!DirectoryImport.ValidDocument(id) || input.Nombre?.Trim().Length is not (>= 1 and <= 160) || input.Telefono?.Length > 40)
             return Error.Validation("intake.customer", "Escribe el nombre y una cédula o RUC ecuatoriano válido.");
-        if (await db.Customers.AnyAsync(c => c.IdNumber == id, ct))
+        if (id != CustomerIdentification.FinalNumber && await db.Customers.AnyAsync(c => c.IdNumber == id, ct))
             return Error.Conflict("customer.id_taken", "Ya existe un cliente con esa identificación.");
-        var type = id.Length == 13 && id[2] is '6' or '9' ? PersonType.Legal : PersonType.Natural;
+        var type = CustomerIdentification.Infer(id) == IdentificationType.Ruc ? PersonType.Legal : PersonType.Natural;
         var customer = Customer.Create(input.Nombre, id, type, null, null, input.Telefono, null, null);
         db.Customers.Add(customer);
         await db.SaveChangesAsync(ct);

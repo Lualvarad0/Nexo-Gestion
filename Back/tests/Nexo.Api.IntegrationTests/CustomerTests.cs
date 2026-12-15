@@ -54,7 +54,7 @@ public sealed class CustomerTests(NexoApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync($"/api/v1/customers/{id}/notes", new { text = "Prefiere pagar por transferencia." }, Ct)).StatusCode);
         var followUp = await client.PostAsJsonAsync("/api/v1/customers/follow-ups", new
         {
-            customerId = id, description = "Llamar para presentar catálogo", responsibleId = auth.Session.User.Id, dueOn = "2026-12-10",
+            customerId = id, description = "Llamar para presentar catálogo", responsibleId = auth.Session.User.Id, dueOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)),
         }, Ct);
         Assert.Equal(HttpStatusCode.NoContent, followUp.StatusCode);
 

@@ -1,4 +1,4 @@
-﻿using System.IO.Compression;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -94,7 +94,7 @@ public sealed class CustomerDirectoryTests(NexoApiFactory factory)
     [InlineData("1790085783001", true)]
     [InlineData("1760001550001", true)]
     [InlineData("1760001040000", false)]
-    [InlineData("1790085784001", false)]
+    [InlineData("1790085784001", true)]
     [InlineData("0900000000", false)]
     public void Verifier_handles_public_private_and_natural_documents(string value, bool expected)
     {

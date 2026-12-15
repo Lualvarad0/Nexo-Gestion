@@ -1,4 +1,4 @@
-﻿<div class="directory" [inert]="!!customerId()">
+<div class="directory" [inert]="!!customerId()">
   <header class="directory-heading">
     <div class="directory-title">
       <span class="directory-title-icon"><svg [lucideIcon]="icons.users" aria-hidden="true"></svg></span>
@@ -239,6 +239,7 @@
       <label class="field">Identificación<input class="input mono" name="identificacion" [(ngModel)]="draft.identificacion" required inputmode="numeric" pattern="[0-9]{10}([0-9]{3})?" maxlength="13" /></label>
       <label class="field">Tipo<select class="input" name="tipo" [(ngModel)]="draft.tipo"><option value="Natural">Persona</option><option value="Legal">Empresa</option></select></label>
       <label class="field">Teléfono<input class="input" type="tel" name="telefono" [(ngModel)]="draft.telefono" maxlength="40" /></label>
+      <nx-customer-verification [number]="draft.identificacion" [mobile]="draft.telefono" />
       <label class="field">Correo<input class="input" type="email" name="correo" [(ngModel)]="draft.correo" maxlength="256" /></label>
       <label class="field full">Dirección<input class="input" name="direccion" [(ngModel)]="draft.direccion" maxlength="250" /></label>
       @if (actionError()) { <p class="field-error full" role="alert">{{ actionError() }}</p> }

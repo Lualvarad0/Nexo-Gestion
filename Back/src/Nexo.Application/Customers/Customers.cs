@@ -158,7 +158,7 @@ internal sealed class SaveCustomerValidator : AbstractValidator<SaveCustomerComm
     {
         RuleFor(x => x.Name).NotEmpty().WithMessage("El nombre es obligatorio.").MaximumLength(160);
         RuleFor(x => x.IdNumber).NotEmpty().WithMessage("Escribe la cédula o RUC.")
-            .Matches("^[0-9]{10}([0-9]{3})?$").WithMessage("La cédula tiene 10 dígitos y el RUC 13.");
+            .Must(id => id != null && CustomerIdentification.ValidLocal(id.Trim())).WithMessage("Revisa la cédula o el RUC.");
         RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email) && x.Email != "—").WithMessage("El correo no es válido.");
         RuleFor(x => x.Relationship).NotEmpty().WithMessage("Selecciona la relación comercial.").MaximumLength(60);
         RuleFor(x => x.Phone).MaximumLength(40);
@@ -172,7 +172,7 @@ internal sealed class SaveCustomerHandler(IAppDbContext db, ITenantContext tenan
     {
         if (tenant.CompanyId is null) return Guard.NoCompany;
         var idNumber = c.IdNumber.Trim();
-        if (await db.Customers.AnyAsync(x => x.IdNumber == idNumber && x.Id != c.Id, ct))
+        if (idNumber != CustomerIdentification.FinalNumber && await db.Customers.AnyAsync(x => x.IdNumber == idNumber && x.Id != c.Id, ct))
             return Error.Conflict("customer.id_taken", "Ya existe un cliente con esa cédula o RUC.");
 
         Customer customer;
