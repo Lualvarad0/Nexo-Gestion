@@ -149,9 +149,16 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     {
         b.ToTable("customers");
         b.HasMany(x => x.SiteAddresses).WithOne().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
-        b.HasIndex(x => new { x.CompanyId, x.IdNumber }).IsUnique().HasFilter("is_deleted = false");
+        b.HasIndex(x => new { x.CompanyId, x.IdNumber }).IsUnique()
+            .HasFilter("is_deleted = false AND id_number NOT IN ('', '9999999999999')");
+        b.HasIndex(x => new { x.CompanyId, x.Mobile });
+        b.HasMany(x => x.Contacts).WithOne().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Mobile).HasMaxLength(16);
+        b.Property(x => x.PriceList).HasMaxLength(100).HasDefaultValue("General");
+        b.Property(x => x.Terms).HasDefaultValue(CustomerTerms.Contado);
+        b.Property(x => x.IdentificationType).HasDefaultValue(IdentificationType.Cedula);
         b.Property(x => x.Name).HasMaxLength(160);
-        b.Property(x => x.IdNumber).HasMaxLength(13);
+        b.Property(x => x.IdNumber).HasMaxLength(40);
         b.Property(x => x.DirectoryNotes).HasMaxLength(4000).HasDefaultValue("").IsConcurrencyToken();
         b.Property<string>("DirectoryName").HasComputedColumnSql(
             "translate(lower(normalize(name)), 'áàâäãåéèêëíìîïóòôöõúùûüñç', 'aaaaaaeeeeiiiiooooouuuunc')", stored: true);
@@ -400,6 +407,18 @@ internal sealed class InventoryCountLineConfiguration : IEntityTypeConfiguration
 }
 
 
+internal sealed class CustomerContactConfiguration : IEntityTypeConfiguration<CustomerContact>
+{
+    public void Configure(EntityTypeBuilder<CustomerContact> b)
+    {
+        b.ToTable("customer_contacts");
+        b.HasIndex(x => new { x.CompanyId, x.CustomerId });
+        b.Property(x => x.Name).HasMaxLength(160);
+        b.Property(x => x.Mobile).HasMaxLength(16);
+        b.Property(x => x.Email).HasMaxLength(256);
+    }
+}
+
 internal sealed class CustomerAddressConfiguration : IEntityTypeConfiguration<CustomerAddress>
 {
     public void Configure(EntityTypeBuilder<CustomerAddress> b)
@@ -408,7 +427,8 @@ internal sealed class CustomerAddressConfiguration : IEntityTypeConfiguration<Cu
         b.HasIndex(x => new { x.CompanyId, x.CustomerId });
         b.HasIndex(x => new { x.CompanyId, x.CustomerId, x.Primary }).IsUnique().HasFilter("\"primary\" = true");
         b.Property(x => x.Alias).HasMaxLength(80);
-        b.Property(x => x.Address).HasMaxLength(200);
+        b.Property(x => x.City).HasMaxLength(80);
+        b.Property(x => x.Address).HasMaxLength(250);
         b.Property(x => x.Reference).HasMaxLength(200);
         b.Property(x => x.ContactName).HasMaxLength(120);
         b.Property(x => x.ContactPhone).HasMaxLength(40);

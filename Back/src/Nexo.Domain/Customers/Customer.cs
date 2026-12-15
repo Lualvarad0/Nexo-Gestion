@@ -39,19 +39,31 @@ public sealed partial class Customer : TenantEntity
     public static Customer Create(string name, string idNumber, PersonType personType, string? city, string? address,
         string? phone, string? email, string? contactName)
     {
-        var customer = new Customer();
+        var customer = new Customer { PersonType = personType };
         customer.UpdateContact(name, idNumber, city, address, phone, email, contactName);
-        customer.PersonType = personType;
         return customer;
     }
 
     public void UpdateContact(string name, string idNumber, string? city, string? address, string? phone, string? email, string? contactName)
     {
-        Name = name.Trim();
-        IdNumber = idNumber.Trim();
+        if (Name != name.Trim())
+        {
+            Name = name.Trim();
+            SplitName();
+        }
+        if (IdNumber != idNumber.Trim())
+        {
+            IdNumber = idNumber.Trim();
+            IdentificationType = CustomerIdentification.Infer(IdNumber);
+        }
         City = Clean(city);
         Address = Clean(address);
-        Phone = Clean(phone);
+        if (Phone != Clean(phone))
+        {
+            Phone = Clean(phone);
+            Mobile = NormalizeMobile(Phone);
+            Landline = Mobile == null ? Phone : null;
+        }
         Email = Clean(email)?.ToLowerInvariant();
         ContactName = Clean(contactName);
     }
@@ -59,7 +71,11 @@ public sealed partial class Customer : TenantEntity
     /// <summary>Una persona natural no tiene tamaño de empresa.</summary>
     public void Classify(PersonType personType, CompanySize size, string relationship, CustomerSegment segment)
     {
-        PersonType = personType;
+        if (PersonType != personType)
+        {
+            PersonType = personType;
+            SplitName();
+        }
         Size = personType == PersonType.Natural ? CompanySize.None : size;
         Relationship = string.IsNullOrWhiteSpace(relationship) ? DefaultRelationship : relationship.Trim();
         Segment = segment;

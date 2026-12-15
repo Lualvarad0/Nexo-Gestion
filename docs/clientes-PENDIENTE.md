@@ -1,0 +1,41 @@
+# Clientes · creación y edición
+
+## Parte 1 · Datos
+- [x] C1 Modelo, migración de esquema y datos, conservación de vínculos y conteos.
+- [ ] C2 Validación de documentos en .NET y Angular, comprobación de duplicados por empresa, debounce y pruebas.
+
+## Parte 2 · Formulario
+- [ ] C3 Vista previa, selector Persona/Empresa, progreso de facturación.
+- [ ] C4 Índice sticky y secciones, contactos, sucursales, mapa, ventas y más datos.
+- [ ] C5 Barra de guardado, rutas de alta y edición, confirmación de cambios.
+- [ ] C6 Versión rápida desde los cuatro flujos y completar faltantes al entregar o facturar.
+
+## Parte 3 · Integración y cierre
+- [ ] C7 Consentimiento de mensajería, llamadas, contactos por rol, lista y filtros.
+- [ ] C8 Recorrido Playwright y comparación visual con maqueta en escritorio y móvil.
+
+## Antes de editar · QA 8081 · be3be08
+
+- Customer usa Name, IdNumber, PersonType (Natural/Legal), Size, Relationship, Segment, City, Address, Phone, Email, ContactName, Notes y DirectoryNotes. Índice único por empresa e identificación para activos. CustomerAddress ya tiene principal, alias, dirección, referencia, coordenadas y contacto de sucursal. No tiene ciudad. Las direcciones de los clientes de QA están solo en customers.
+- Clientes usa CustomerDialog desde directorio?nuevo y el formulario de clientes de servicio. Registrar equipo usa el alta rápida de recepción. Servicio en sitio tiene alta rápida propia. Nueva venta y Agendar visita tienen selector de clientes existentes sin alta integrada. También escriben clientes las importaciones y la recepción heredada.
+- 12 clientes, 0 eliminados. TecnoSur 9 (5 empresas, 8 direcciones) y Climatec Andina 3 (2 empresas, 3 direcciones). Cuatro identificaciones de 10 dígitos y ocho de 13. Cero duplicados en la empresa. 11 teléfonos (4 móviles y 7 fijos), 11 direcciones en clientes, 0 en customer_addresses. Huella MD5 de los campos originales ordenados por UUID 7b0baccff30d4a2bafab7428741cccc2. 11 órdenes con huella de id y customer_id 46c25d22f403bcba0f9ea9f403c0fb31.
+- Playwright/Chrome a 1366×768 con Hernán. Capturas en Front/.angular/clientes-antes.png y clientes-maqueta.png. El formulario actual es modal, sin índice ni progreso. En la maqueta se alternaron Persona y Empresa, cédula 0912345675 y RUC 0992345675001 válidos. Versión rápida abre panel con foco. Evidencia cliente-p.png, cliente-e.png y cliente-quick.png. CSS con radio 16 px, secciones con padding 20×22, índice a 76 px y corte 1100 px, móvil 760 px. El JS renumera secciones, recalcula cinco datos y cambia las píldoras por tipo.
+- EF Windows con NEXO_DESIGN_CONNECTION solo en proceso, puente TCP temporal 127.0.0.1:55481 al contenedor nexo-msg-qa-db-1. Última migración previa MessageReceipts sin pendientes.
+
+## C1 · migración 20261215025118_CustomerProfiles
+
+Aplicada a nexo-msg-qa por EF en Windows. Se conserva PersonType (Natural = Persona, Legal = Empresa), Name, IdNumber, Phone y DirectoryNotes. Se agregan OriginalName, campos fiscales, móviles normalizados, consentimiento sin presumir, condiciones comerciales y contactos con RLS forzada. CustomerAddress incorpora ciudad y se amplía a 250 caracteres. Separación aproximada en el primer espacio y, desde cuatro palabras, se toman las dos últimas como apellidos. La comprobación de identificación en el dominio permite calcular Incomplete. No se corrigen documentos históricos de forma automática.
+
+| Control | Antes | Después |
+|---|---:|---:|
+| Clientes TecnoSur / Climatec | 9 / 3 | 9 / 3 |
+| Personas / empresas | 5 / 7 | 5 / 7 |
+| Órdenes vinculadas | 11 | 11 |
+| Direcciones en customers / principales en customer_addresses | 11 / 0 | 11 / 11 |
+| Nombres originales / respaldos | 12 / 0 | 12 / 12 |
+| Teléfonos heredados | 11 | 11 |
+| Duplicados de identificación | 0 | 0 |
+
+Después: 4 cédulas, 1 RUC natural, 7 RUC de empresa, 4 móviles E.164 y 7 fijos. Ninguna diferencia en las dos huellas anteriores, ni en empresa, calle o ciudad de las 11 direcciones trasladadas. EF sin cambios pendientes de modelo, compilación correcta y 27 pruebas de dominio aprobadas. EF CLI 10.0.11 advirtió de la diferencia con runtime 10.0.16.
+
+Siguiente tarea C2.

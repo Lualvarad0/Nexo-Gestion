@@ -8,9 +8,9 @@ public sealed partial class Customer
     public IReadOnlyList<CustomerAddress> SiteAddresses => _siteAddresses;
 
     public CustomerAddress AddSiteAddress(string alias, string address, string? reference, double? latitude, double? longitude,
-        string? contact, string? phone, bool primary)
+        string? contact, string? phone, bool primary, string? city = null)
     {
-        var entry = CustomerAddress.Create(CompanyId, Id, alias, address, reference, latitude, longitude, contact, phone, primary);
+        var entry = CustomerAddress.Create(CompanyId, Id, alias, address, reference, latitude, longitude, contact, phone, primary, city ?? (primary ? City : null));
         _siteAddresses.Add(entry);
         return entry;
     }
@@ -23,6 +23,7 @@ public sealed class CustomerAddress : Entity, ITenantEntity
     public Guid CustomerId { get; private set; }
     public string Alias { get; private set; } = "";
     public string Address { get; private set; } = "";
+    public string? City { get; private set; }
     public string? Reference { get; private set; }
     public double? Latitude { get; private set; }
     public double? Longitude { get; private set; }
@@ -31,9 +32,9 @@ public sealed class CustomerAddress : Entity, ITenantEntity
     public bool Primary { get; private set; }
 
     internal static CustomerAddress Create(Guid company, Guid customer, string alias, string address, string? reference,
-        double? latitude, double? longitude, string? contact, string? phone, bool primary) => new()
+        double? latitude, double? longitude, string? contact, string? phone, bool primary, string? city) => new()
     {
-        CompanyId = company, CustomerId = customer, Alias = alias, Address = address, Reference = reference,
+        CompanyId = company, CustomerId = customer, Alias = alias, Address = address, City = city, Reference = reference,
         Latitude = latitude, Longitude = longitude, ContactName = contact, ContactPhone = phone, Primary = primary,
     };
 }
