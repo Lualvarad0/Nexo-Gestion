@@ -12,7 +12,7 @@
       </div>
     }
     @if(!data||data.name){<label class="f">{{company()?'Razón social':'Nombre completo'}}<span class="in"><svg [lucideIcon]="company()?icons.building:icons.user"></svg><input formControlName="name" maxlength="160"></span></label>}
-    @if(!data||data.mobile){<label class="f">Celular / WhatsApp<span class="in ph"><span class="pfx">🇪🇨 +593</span><input type="tel" formControlName="mobile" placeholder="99 123 4567"></span></label>}
+    @if(!data||data.mobile){<label class="f">Celular / WhatsApp<span class="in ph"><span class="pfx">+593</span><input type="tel" formControlName="mobile" placeholder="99 123 4567"></span></label>}
     @if(!data||data.number){
       <label class="f"><span>{{type==='Pasaporte'||type==='Exterior'?'Identificación':company()?'RUC':'Cédula o RUC'}} @if(!data){<span class="op">· opcional</span>}</span>
         <span class="in"><i>#</i><input formControlName="number" [maxLength]="data?40:13"></span>

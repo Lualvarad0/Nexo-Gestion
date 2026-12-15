@@ -21,7 +21,7 @@
         <label class="f full" [class.ok]="result().valida" [class.bad]="v().number&&!result().valida" [class.warn]="result().advertencia">
           Número de {{v().type==='Cedula'?'cédula':labels[v().type]}}
           <span class="in"><i>#</i><input [placeholder]="v().type==='Cedula'?'0912345675':v().type.startsWith('Ruc')?'0992345675001':''" formControlName="number" [readOnly]="final()" [attr.maxlength]="v().type==='Cedula'?10:v().type.startsWith('Ruc')?13:40" [attr.inputmode]="v().type==='Exterior'||v().type==='Pasaporte'?'text':'numeric'">
-          @if(v().number){<span class="badge">{{result().advertencia?'Revisar':result().valida?'✓ Válida':'No válida'}}</span>}</span>
+          @if(v().number){<span class="badge">{{badge()}}</span>}</span>
           @if(!v().number){<small>{{v().type==='Cedula'?'10 dígitos.':v().type.startsWith('Ruc')?'13 dígitos.':'Hasta 40 caracteres.'}}</small>}
         </label>
         <nx-customer-verification [type]="v().type" [number]="v().number" [mobile]="final()?'':v().mobile" [exclude]="id()" />
@@ -39,7 +39,7 @@
     <section class="sec" id="s2" [hidden]="final()">
       <header><span class="ic b"><svg [lucideIcon]="icons.phone"></svg></span><div><h2>Contacto</h2><p>Por aquí recibe los avisos de sus equipos.</p></div></header>
       <div class="g2">
-        <label class="f">Celular / WhatsApp<span class="in ph"><span class="pfx">🇪🇨 +593</span><input formControlName="mobile" type="tel" placeholder="99 123 4567"></span></label>
+        <label class="f">Celular / WhatsApp<span class="in ph"><span class="pfx">+593</span><input formControlName="mobile" type="tel" placeholder="99 123 4567"></span></label>
         <label class="f"><span>Teléfono fijo <span class="op">· opcional</span></span><span class="in"><svg [lucideIcon]="icons.phone"></svg><input formControlName="landline" type="tel"></span></label>
         <label class="f full"><span>Correo</span><span class="in"><svg [lucideIcon]="icons.mail"></svg><input formControlName="email" type="email"></span><small>Le llega la factura electrónica y el enlace de seguimiento.</small></label>
       </div>

@@ -15,7 +15,7 @@
 .in input:focus,.in select:focus,.f textarea:focus{outline:none;border-color:var(--acc);background:#fff;box-shadow:0 0 0 4px #2563eb1c}
 .f small{font-weight:400;font-size:12px;color:#8a93a6}
 .pfx{position:absolute;left:1px;top:1px;bottom:1px;display:flex;align-items:center;gap:6px;padding:0 12px;border-right:1px solid #e5e8ef;border-radius:10px 0 0 10px;background:#f3f5f9;font-size:13px;color:#4b5468}
-.in.ph input{padding-left:92px}
+.in.ph input{padding-left:68px}
 .drw{position:absolute;right:0;top:0;bottom:0;width:440px;max-width:100%;background:#fff;display:flex;flex-direction:column;box-shadow:-10px 0 40px #0003;border-radius:18px 0 0 18px;overflow:hidden}
 .drw .dh{padding:20px 22px 14px;background:linear-gradient(135deg,var(--b1),#fff)}
 .drw .dh .r{display:flex;align-items:center;gap:10px}

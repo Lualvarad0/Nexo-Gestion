@@ -1,4 +1,4 @@
-﻿import { DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -110,7 +110,7 @@ type Tab = typeof TABS[number]['id'];
                 <div class="field">
                   <label for="pf4">Teléfono celular</label>
                   <div class="profile-phone">
-                    <span aria-hidden="true">🇪🇨 +593</span>
+                    <span aria-hidden="true">+593</span>
                     <input id="pf4" class="input" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16"
                       [value]="phoneDraft()" [readOnly]="!!phoneChallenge()" [attr.aria-invalid]="!!phoneError()"
                       aria-describedby="pf4h" (input)="editPhone($any($event.target).value)" />

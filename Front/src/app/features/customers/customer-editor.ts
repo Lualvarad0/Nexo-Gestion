@@ -56,6 +56,11 @@ export class CustomerEditor {
   readonly types = computed<IdentificationType[]>(()=>this.v().company?['Ruc','Exterior']:['Cedula','RucNatural','Pasaporte','ConsumidorFinal']);
   readonly final = computed(()=>this.v().type==='ConsumidorFinal');
   readonly result = computed(()=>checkDocument(this.v().type,this.v().number));
+  readonly badge = computed(() => {
+    if (this.result().advertencia) return 'Revisar';
+    const feminine = ['Cedula', 'Pasaporte'].includes(this.v().type);
+    return this.result().valida ? (feminine ? '✓ Válida' : '✓ Válido') : (feminine ? 'No válida' : 'No válido');
+  });
   readonly doc = computed(()=>this.result().valida?labels[this.v().type]+' '+this.v().number:'');
   readonly missing = computed(()=>{
     const v=this.v();

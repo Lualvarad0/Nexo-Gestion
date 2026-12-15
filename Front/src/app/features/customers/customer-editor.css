@@ -44,7 +44,7 @@
 .pills button{border:1px solid #dfe3ec;background:#fff;border-radius:20px;padding:7px 13px;font:inherit;font-size:13px;color:#4b5468;cursor:pointer;display:flex;gap:6px;align-items:center}
 .pills button.on{border-color:var(--acc);background:var(--b1);color:var(--b4);font-weight:500}
 .pfx{position:absolute;left:1px;top:1px;bottom:1px;display:flex;align-items:center;gap:6px;padding:0 12px;border-right:1px solid #e5e8ef;border-radius:10px 0 0 10px;background:#f3f5f9;font-size:13px;color:#4b5468}
-.in.ph input{padding-left:92px}
+.in.ph input{padding-left:68px}
 .opt{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 .oc{display:flex;gap:12px;align-items:flex-start;border:1px solid #e5e8ef;border-radius:13px;padding:13px 14px;cursor:pointer;background:#fff;text-align:left;font:inherit;color:inherit;transition:border-color .15s,background .15s}
 .oc .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:17px;flex:none}
