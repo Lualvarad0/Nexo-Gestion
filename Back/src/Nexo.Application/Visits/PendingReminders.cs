@@ -8,7 +8,11 @@ using Nexo.Domain.Visits;
 namespace Nexo.Application.Visits;
 
 public sealed record PendingItem(string Kind, string Code, string Title, string Reason, bool Overdue,
-    DateOnly Date, string Route, Guid? VisitId = null, string? Decision = null);
+    DateOnly Date, string Route, Guid? VisitId = null, string? Decision = null, string Version = "")
+{
+    public string Key => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Encoding.UTF8.GetBytes($"{Kind}|{Code}|{VisitId}|{Route}|{Reason}|{Date:yyyyMMdd}|{Version}")));
+}
 public sealed record PendingList(bool Team, int Total, int Late, IReadOnlyList<PendingItem> Items);
 
 public static class PendingReminders
@@ -43,7 +47,7 @@ public static class PendingReminders
                     o.Status == ServiceOrderStatus.PendingApproval && o.StateSince <= limit ? "Contactar al cliente" :
                     o.Due < today ? "Revisar entrega vencida" : null;
                 items.Add(new("order", ServiceOrder.FormatCode(o.Number), o.Name, reason, o.Due < today,
-                    o.Due ?? today, "/app/servicio/ordenes/" + o.Id, Decision: decision));
+                    o.Due ?? today, "/app/servicio/ordenes/" + o.Id, Decision: decision, Version: $"{o.Status}-{o.StateSince:O}"));
             }
         }
         if ((Can(Module.Visits) || Can(Module.Service)) && enabled("visit"))
@@ -53,14 +57,14 @@ public static class PendingReminders
                     && v.Status != VisitStatus.Cancelled && v.Status != VisitStatus.Done
                 join c in customers on v.CustomerId equals c.Id
                 orderby v.Date, v.Time
-                select new { v.AssignedUserId, v.Id, v.Number, v.Date, v.Time, c.Name }).ToListAsync(ct);
+                select new { v.AssignedUserId, v.Id, v.Number, v.Date, v.Time, v.Status, c.Name }).ToListAsync(ct);
             var next = new HashSet<Guid>();
             foreach (var v in visits)
             {
                 if (!digest && v.Date == today && !next.Add(v.AssignedUserId)) continue;
                 items.Add(new("visit", $"V-{v.Number:D3}", v.Name,
                     (v.Date < today ? $"Visita vencida · {v.Date:dd/MM}" : "Visita hoy") + $" · {v.Time:HH:mm}",
-                    v.Date < today, v.Date, "/app/visitas", v.Id));
+                    v.Date < today, v.Date, "/app/visitas", v.Id, Version: v.Status.ToString()));
             }
         }
         if (Can(Module.Tools) && enabled("tool"))
@@ -72,6 +76,12 @@ public static class PendingReminders
                 items.Add(new("tool", t.Code, t.Name, t.DueOn < today ? $"Devolución vencida · {t.DueOn:dd/MM}" : "Devolver hoy",
                     t.DueOn < today, t.DueOn!.Value, "/app/inventario/herramientas"));
         }
+        var day = today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        var since = now.AddHours(-1);
+        var hidden = await db.AuditLogs.AsNoTracking().Where(a => a.CompanyId == company && a.UserId == user &&
+            a.EntityType == "PendingReminder" && (a.Action == "PendingSeen" + day ||
+            (a.Action == "PendingSnooze" && a.OccurredAt > since))).Select(a => a.EntityId).ToListAsync(ct);
+        items.RemoveAll(i => hidden.Contains(i.Key));
         return new(team, items.Count, items.Count(x => x.Overdue),
             items.OrderByDescending(x => x.Overdue).ThenBy(x => x.Date).ToArray());
     }

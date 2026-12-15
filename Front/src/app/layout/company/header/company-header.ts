@@ -12,7 +12,7 @@ import { SupportLive } from '../../../features/support/support-live';
 
 interface PendingList {
   team: boolean; total: number; late: number;
-  items: { decision: string | null; kind: string; code: string; title: string; reason: string; overdue: boolean;
+  items: { key: string; decision: string | null; kind: string; code: string; title: string; reason: string; overdue: boolean;
     route: string; date: string; visitId: string | null }[];
 }
 
@@ -38,6 +38,14 @@ export class CompanyHeader {
   });
   protected readonly count = computed(() =>
     (this.pending.hasValue() ? this.pending.value().total : 0) + this.support.unread());
+
+  protected readonly failed = signal(false);
+  protected dismiss(key: string, action: 'visto' | 'posponer') {
+    this.failed.set(false);
+    this.api.post<void>('/profile/pendientes/' + key + '/' + action).subscribe({
+      next: () => this.pending.reload(), error: () => { this.failed.set(true); this.pending.reload(); },
+    });
+  }
 
   readonly sectionLabel = input('');
   readonly mobile = input(false);

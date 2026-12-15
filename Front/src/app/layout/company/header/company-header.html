@@ -66,6 +66,7 @@
         {{ unread === 1 ? '1 ticket requiere tu atención' : unread + ' tickets requieren tu atención' }}
       </a>
     }
+    @if (failed()) { <p role="alert">No se pudo actualizar el pendiente. Revisa la lista.</p> }
     @if (pending.error()) {
       <button cdkMenuItem (click)="pending.reload()">No pudimos cargar los pendientes. Reintentar</button>
     } @else if (!pending.hasValue() && pending.isLoading()) {
@@ -79,6 +80,10 @@
           <span class="min-w-0"><b>{{ item.code }} · {{ item.title }}</b><small>{{ item.reason }}</small>
             @if (item.decision) { <strong class="decision">{{ item.decision }}</strong> }</span>
         </a>
+        <div class="reminder-actions">
+          <button cdkMenuItem (click)="dismiss(item.key,'posponer')">Posponer 1 h</button>
+          <button cdkMenuItem (click)="dismiss(item.key,'visto')" title="Ocultar por hoy">Ya lo vi</button>
+        </div>
       } @empty {
         <p class="small muted px-3 py-2">No tienes pendientes para hoy.</p>
       }

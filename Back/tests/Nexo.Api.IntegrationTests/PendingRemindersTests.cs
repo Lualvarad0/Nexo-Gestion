@@ -38,6 +38,12 @@ public sealed class PendingRemindersTests(NexoApiFactory factory)
         Assert.False(mine.Team);
         Assert.All(mine.Items, item => Assert.Null(item.Decision));
         Assert.True(team.Team);
+        Assert.NotEmpty(mine.Items);
+        var first = mine.Items[0];
+        var response = await tech.PostAsync($"{path}/{first.Key}/posponer", null, ct);
+        response.EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await tech.GetFromJsonAsync<PendingList>(path, ct))!.Items, i => i.Key == first.Key);
+        Assert.Contains((await owner.GetFromJsonAsync<PendingList>(path, ct))!.Items, i => i.Key == first.Key);
         Assert.All(mine.Items, item => Assert.Contains(team.Items, other => other with { Decision = null } == item));
         Assert.Equal(team.Items.Count(x => x.Overdue), team.Late);
         Assert.Equal(team.Total, team.Items.Select(x => (x.Kind, x.Code)).Distinct().Count());

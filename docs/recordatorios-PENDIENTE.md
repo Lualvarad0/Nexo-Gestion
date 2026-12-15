@@ -27,3 +27,4 @@ Primera entrega en Desarrollo/QA (8081). Sin cambios en el perfil público ni en
 - Canceladas por API con motivo y versión, sin avisar al cliente, V-088, V-089, V-309 y V-311 a V-315. Cero abiertas del 1 al 3 de diciembre. No se simuló trabajo realizado.
 - [x] R5 Menos ruido. Los avisos de aprobación sin vencimiento esperan 24 h. Las visitas de hoy se agrupan por técnico en la agenda y la campana prioriza solo la próxima de cada técnico, además de todas las vencidas. El correo conserva la agenda completa.
 - [x] R6 Propietario y administración ven una acción por orden en campana y correo para asignación, aprobación demorada o entrega vencida. No se duplican filas.
+- [x] R7 Posponer una hora y Ya lo vi hasta el siguiente día local, por usuario, empresa y versión del pendiente. Auditoría reutilizada. Se aplican también al resumen. Pruebas de aislamiento y correo en PostgreSQL aprobadas.
