@@ -1,4 +1,4 @@
-﻿<header class="top company-top">
+<header class="top company-top">
   <div class="header-context">
     @if (mobile()) {
       <button #menuToggle type="button" class="icon-btn shrink-0" aria-label="Abrir menú"
@@ -21,9 +21,9 @@
         <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg><span>Nuevo</span>
       </button>
     }
-    <button class="icon-btn relative" [cdkMenuTriggerFor]="notifications" aria-label="Notificaciones">
+    <button class="icon-btn relative" [cdkMenuTriggerFor]="notifications" (cdkMenuOpened)="pending.reload()" aria-label="Notificaciones">
       <svg [lucideIcon]="icons.bell" aria-hidden="true"></svg>
-      @if (support.unread()) { <span class="absolute right-1 top-1 size-2 rounded-full bg-err" role="img" aria-label="Notificaciones sin leer"></span> }
+      @if (count()) { <span class="pending-count">{{ count() > 99 ? '99+' : count() }}</span> }
     </button>
 </div>
 </header>
@@ -54,14 +54,33 @@
 </ng-template>
 
 <ng-template #notifications>
-  <div class="menu-panel w-[320px]" cdkMenu>
-    <p class="m-0 px-2 py-1 font-semibold">Notificaciones</p>
+  <div class="menu-panel pending-panel" cdkMenu aria-label="Notificaciones">
+    <div class="pending-title">
+      <strong>{{ pending.hasValue() && pending.value().team ? 'Pendientes de la empresa' : 'Mis pendientes' }}</strong>
+      @if (pending.hasValue() && pending.value().late; as late) {
+        <span>{{ late }} {{ late === 1 ? 'vencido' : 'vencidos' }}</span>
+      }
+    </div>
     @if (support.unread(); as unread) {
       <a cdkMenuItem routerLink="/app/soporte"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>
-        {{ unread === 1 ? '1 ticket requiere tu atenci?n' : unread + ' tickets requieren tu atenci?n' }}
+        {{ unread === 1 ? '1 ticket requiere tu atención' : unread + ' tickets requieren tu atención' }}
       </a>
-    } @else {
-      <div class="small muted px-2 pb-2">No tienes notificaciones nuevas.</div>
     }
+    @if (pending.error()) {
+      <button cdkMenuItem (click)="pending.reload()">No pudimos cargar los pendientes. Reintentar</button>
+    } @else if (!pending.hasValue() && pending.isLoading()) {
+      <p role="status">Consultando pendientes…</p>
+    } @else if (pending.hasValue()) {
+      @let list = pending.value();
+      @for (item of list.items; track item.kind + item.code) {
+        <a cdkMenuItem class="pending-row" [class.late]="item.overdue" [routerLink]="item.route"
+          [queryParams]="item.visitId ? { visita: item.visitId, fecha: item.date, equipo: list.team } : null">
+          <span class="pending-symbol"><svg [lucideIcon]="item.kind === 'visit' ? icons.pin : item.kind === 'tool' ? icons.wrench : icons.clock" aria-hidden="true"></svg></span>
+          <span class="min-w-0"><b>{{ item.code }} · {{ item.title }}</b><small>{{ item.reason }}</small></span>
+        </a>
+      } @empty {
+        <p class="small muted px-3 py-2">No tienes pendientes para hoy.</p>
+      }
+    } @else if (!support.unread()) { <p>No tienes notificaciones nuevas.</p> }
   </div>
 </ng-template>

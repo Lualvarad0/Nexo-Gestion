@@ -108,3 +108,16 @@ kbd,
   color: var(--tone-text);
 }
 .new-menu-icon svg { color: inherit; }
+
+.pending-count { position:absolute; top:-6px; right:-6px; background:var(--color-err); color:white; font-size:11px; font-weight:700; border-radius:1rem; padding:1px 5px; }
+.pending-panel { width:min(398px, calc(100vw - 24px)); max-height:min(530px, 75dvh); overflow-y:auto; overscroll-behavior:contain; padding:0 8px 8px; }
+.pending-title { display:flex; align-items:center; justify-content:space-between; padding:15px 8px; border-bottom:1px solid var(--color-line); position:sticky; top:0; background:var(--color-surface); }
+.pending-title strong { font-size:16px; }
+.pending-title span { font-size:12px; border-radius:20px; padding:3px 8px; background:#fff1ed; color:#ad3719; }
+.pending-panel .pending-row { padding:11px 8px; gap:12px; border-bottom:1px solid var(--color-line); white-space:normal; scroll-margin-top:58px; }
+.pending-symbol { flex:none; width:34px; height:34px; display:grid; place-items:center; border-radius:10px; background:var(--color-brand-50); color:var(--color-brand); }
+.pending-row b, .pending-row small { display:block; overflow-wrap:anywhere; }
+.pending-row b { font-size:13px; }
+.pending-row small { font-size:12px; color:var(--color-ink-2); margin-top:3px; }
+.pending-row.late small, .late .pending-symbol { color:#b33d25; }
+.late .pending-symbol { background:#fff1ed; }

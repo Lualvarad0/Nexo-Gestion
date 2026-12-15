@@ -1,4 +1,7 @@
-﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Api } from '../../../api/core';
+import { FieldVisitsApi } from '../../../api/visits/field-visits-api';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -6,6 +9,12 @@ import { AuthStore } from '../../../core/auth/auth-store';
 import { ICONS } from '../../../shared/icons';
 import { SearchPalette } from './search-palette';
 import { SupportLive } from '../../../features/support/support-live';
+
+interface PendingList {
+  team: boolean; total: number; late: number;
+  items: { kind: string; code: string; title: string; reason: string; overdue: boolean;
+    route: string; date: string; visitId: string | null }[];
+}
 
 @Component({
   selector: 'nx-company-header',
@@ -20,6 +29,16 @@ export class CompanyHeader {
   private readonly router = inject(Router);
   protected readonly icons = ICONS;
   protected readonly support = inject(SupportLive);
+  private readonly api = inject(Api);
+  private readonly visits = inject(FieldVisitsApi);
+  protected readonly pending = rxResource({
+    params: () => this.auth.workspace() && !this.auth.support()
+      ? { workspace: this.auth.workspace(), user: this.auth.user()?.id, revision: this.visits.revision() } : undefined,
+    stream: () => this.api.get<PendingList>('/profile/pendientes'),
+  });
+  protected readonly count = computed(() =>
+    (this.pending.hasValue() ? this.pending.value().total : 0) + this.support.unread());
+
   readonly sectionLabel = input('');
   readonly mobile = input(false);
   readonly drawerOpen = input(false);
