@@ -138,7 +138,10 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
         using var download = await guest.GetAsync(shared, ct);
         Assert.Equal("application/pdf", download.Content.Headers.ContentType?.MediaType);
         Assert.True(download.Headers.CacheControl?.NoStore);
-        Assert.StartsWith("%PDF-", System.Text.Encoding.Latin1.GetString(await pdf.Content.ReadAsByteArrayAsync(ct)));
+        var content = System.Text.Encoding.Latin1.GetString(await pdf.Content.ReadAsByteArrayAsync(ct));
+        Assert.StartsWith("%PDF-", content);
+        Assert.DoesNotContain("Cédula:", content);
+        Assert.DoesNotContain("No registrada", content);
     }
 
     [Fact]
