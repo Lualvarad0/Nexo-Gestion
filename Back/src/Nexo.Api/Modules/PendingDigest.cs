@@ -86,7 +86,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
         {
             PropagateFailure = true,
             Greeting = $"Hola, {user.FullName}",
-            Details = list.Items.Take(10).Select(i => new EmailDetail(i.Code, $"{i.Title} · {i.Reason}" + (i.Decision == null ? "" : $" · {i.Decision}"))).ToArray(),
+            Details = list.Items.Take(10).Select(i => new EmailDetail(i.Code, $"{i.Title} · {i.Reason}")).ToArray(),
             Note = list.Total > 10 ? "Se muestran los primeros 10. Abre la campana en Nexo para consultar el resto." : null,
             ActionUrl = config["App:PublicUrl"]!.TrimEnd('/') + "/app/inicio", ActionText = "Abrir Nexo"
         }, ct);

@@ -78,6 +78,9 @@ public sealed partial class Company
 
     public string? TechnicalPreferencesJson { get; private set; }
 
+    public int? EffectiveUserLimit() => ReadTechnicalPreferences().InvitationUserLimit ??
+        (Plan switch { CompanyPlan.Basic => 10, CompanyPlan.Professional => 12, _ => null });
+
     public TechnicalPreferences ReadTechnicalPreferences() => TechnicalPreferencesJson is { } json
         ? JsonSerializer.Deserialize<TechnicalPreferences>(json) ?? TechnicalPreferences.Empty
         : TechnicalPreferences.Empty;

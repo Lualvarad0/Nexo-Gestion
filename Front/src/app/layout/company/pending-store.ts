@@ -7,7 +7,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { SupportLive } from '../../features/support/support-live';
 interface PendingList {
   team: boolean; total: number; late: number;
-  items: { key: string; decision: string | null; kind: string; code: string; title: string; reason: string; overdue: boolean;
+  items: { key: string; upcoming: boolean; filter: string | null; units: number; decision: string | null; kind: string; code: string; title: string; reason: string; overdue: boolean;
     route: string; date: string; visitId: string | null }[];
 }
 
@@ -24,6 +24,6 @@ export class PendingStore {
     stream: () => this.api.get<PendingList>('/profile/pendientes'),
   });
   count(kind: string) {
-    return this.pending.hasValue() ? this.pending.value().items.filter(item => item.kind === kind).length : 0;
+    return this.pending.hasValue() ? this.pending.value().items.reduce((sum, item) => sum + (item.kind === kind ? item.units : 0), 0) : 0;
   }
 }

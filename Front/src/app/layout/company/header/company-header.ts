@@ -25,6 +25,17 @@ export class CompanyHeader {
   protected readonly support = inject(SupportLive);
   private readonly api = inject(Api);
   protected readonly pending = inject(PendingStore).pending;
+  protected readonly sections = computed(() => {
+    if (!this.pending.hasValue()) return [];
+    const { items, team } = this.pending.value();
+    return [
+      { name: 'Necesita tu decisión', tone: 'decision', rows: items.filter(i => team && i.decision) },
+      { name: 'Vencidos', tone: 'late', rows: items.filter(i => !i.decision && i.overdue) },
+      { name: 'Hoy', tone: 'today', rows: items.filter(i => !i.decision && !i.overdue && !i.upcoming) },
+      { name: 'Esta semana', tone: 'week', rows: items.filter(i => !i.decision && i.upcoming) },
+    ].filter(section => section.rows.length);
+  });
+
   protected readonly count = computed(() =>
     (this.pending.hasValue() ? this.pending.value().total : 0) + this.support.unread());
 

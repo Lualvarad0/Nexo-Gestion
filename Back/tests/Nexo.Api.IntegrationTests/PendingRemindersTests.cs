@@ -53,16 +53,29 @@ public sealed class PendingRemindersTests(NexoApiFactory factory)
         Assert.False(mine.Team);
         Assert.All(mine.Items, item => Assert.Null(item.Decision));
         Assert.True(team.Team);
+        Assert.All(team.Items.Where(i => i.Kind == "visit"), i => Assert.Matches("Visita · (vence|venció) ", i.Reason));
         Assert.NotEmpty(mine.Items);
         var first = mine.Items[0];
         var response = await tech.PostAsync($"{path}/{first.Key}/posponer", null, ct);
         response.EnsureSuccessStatusCode();
         Assert.DoesNotContain((await tech.GetFromJsonAsync<PendingList>(path, ct))!.Items, i => i.Key == first.Key);
-        Assert.Contains((await owner.GetFromJsonAsync<PendingList>(path, ct))!.Items, i => i.Key == first.Key);
-        Assert.All(mine.Items, item => Assert.Contains(team.Items, other => other with { Decision = null } == item));
+        var after = (await owner.GetFromJsonAsync<PendingList>(path, ct))!;
+        Assert.Equal(team.Total, after.Total);
+        Assert.All(mine.Items.Where(i => i.Kind != "order"), item => Assert.Contains(item, team.Items));
+        Assert.Contains(team.Items, item => item.Decision == "stock" && item.Filter == "Low");
+        Assert.Contains(team.Items, item => item.Decision == "plan");
         Assert.Equal(team.Items.Count(x => x.Overdue), team.Late);
         Assert.Equal(team.Total, team.Items.Select(x => (x.Kind, x.Code)).Distinct().Count());
-        Assert.Equal(team.Items.OrderByDescending(x => x.Overdue).ThenBy(x => x.Date), team.Items);
+        Assert.Equal(team.Items.OrderBy(x => x.Decision != null ? 0 : x.Overdue ? 1 : 2).ThenBy(x => x.Decision == null ? x.Date : default), team.Items);
+    }
+
+    [Fact]
+    public void Relative_dates_use_local_calendar_days()
+    {
+        var today = new DateOnly(2026, 12, 15);
+        Assert.Equal("vence hoy 14:00", PendingReminders.Relative(today, today, new TimeOnly(14, 0)));
+        Assert.Equal("venció ayer", PendingReminders.Relative(today.AddDays(-1), today));
+        Assert.Equal("venció hace 21 días", PendingReminders.Relative(today.AddDays(-21), today));
     }
 
     [Fact]

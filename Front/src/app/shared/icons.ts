@@ -5,6 +5,7 @@ import {
   LucideBell,
   LucideCamera,
   LucideMapPin,
+  LucideSmartphone,
   LucidePhone,
   LucidePlay,
   LucideCircleDollarSign,
@@ -119,6 +120,7 @@ export const ICONS = {
   receipt: LucideReceipt.icon,
   camera: LucideCamera.icon,
   pin: LucideMapPin.icon,
+  smartphone: LucideSmartphone.icon,
   phone: LucidePhone.icon,
   play: LucidePlay.icon,
 } satisfies Record<string, LucideIconData>;

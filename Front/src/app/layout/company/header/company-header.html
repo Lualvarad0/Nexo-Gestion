@@ -57,21 +57,12 @@
   <div class="menu-panel pending-panel" cdkMenu aria-label="Notificaciones">
     <div class="pending-title">
       <strong>{{ pending.hasValue() && pending.value().team ? 'Pendientes de la empresa' : 'Mis pendientes' }}</strong>
-      @if (pending.hasValue() && pending.value().late; as late) {
-        <span>{{ late }} {{ late === 1 ? 'vencido' : 'vencidos' }}</span>
-      }
+      @if (pending.hasValue()) { <span>{{ pending.value().total }}</span> }
     </div>
     @if (support.unread(); as unread) {
       <a cdkMenuItem routerLink="/app/soporte"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>
         {{ unread === 1 ? '1 ticket requiere tu atención' : unread + ' tickets requieren tu atención' }}
       </a>
-    }
-    @if (pushAvailable) {
-      <button cdkMenuItem [cdkMenuItemDisabled]="pushBusy()" (click)="togglePush()">
-        <svg [lucideIcon]="icons.bell" aria-hidden="true"></svg>
-        {{ pushBusy() ? 'Actualizando…' : subscribed() ? 'Desactivar Web Push' : 'Activar Web Push' }}
-      </button>
-      @if (pushMessage()) { <small role="status">{{ pushMessage() }}</small> }
     }
     @if (failed()) { <p role="alert">No se pudo actualizar el pendiente. Revisa la lista.</p> }
     @if (pending.error()) {
@@ -80,20 +71,44 @@
       <p role="status">Consultando pendientes…</p>
     } @else if (pending.hasValue()) {
       @let list = pending.value();
-      @for (item of list.items; track item.kind + item.code) {
-        <a cdkMenuItem class="pending-row" [class.late]="item.overdue" [routerLink]="item.route"
-          [queryParams]="item.visitId ? { visita: item.visitId, fecha: item.date, equipo: list.team } : null">
-          <span class="pending-symbol"><svg [lucideIcon]="item.kind === 'visit' ? icons.pin : item.kind === 'tool' ? icons.wrench : icons.clock" aria-hidden="true"></svg></span>
-          <span class="min-w-0"><b>{{ item.code }} · {{ item.title }}</b><small>{{ item.reason }}</small>
-            @if (item.decision) { <strong class="decision">{{ item.decision }}</strong> }</span>
-        </a>
-        <div class="reminder-actions">
-          <button cdkMenuItem (click)="dismiss(item.key,'posponer')">Posponer 1 h</button>
-          <button cdkMenuItem (click)="dismiss(item.key,'visto')" title="Ocultar por hoy">Ya lo vi</button>
-        </div>
-      } @empty {
-        <p class="small muted px-3 py-2">No tienes pendientes para hoy.</p>
-      }
+      @for (section of sections(); track section.tone) {
+        <section [attr.data-group]="section.tone">
+          <h3>{{ section.name }} <span>{{ section.rows.length }}</span></h3>
+          @for (item of section.rows; track item.key) {
+            <div class="reminder">
+              <a cdkMenuItem class="pending-row" [routerLink]="item.route"
+                [queryParams]="item.visitId ? { visita: item.visitId, fecha: item.date, equipo: list.team } : item.filter ? { estado: item.filter } : null">
+                <span class="pending-symbol"><svg [lucideIcon]="item.kind === 'stock' ? icons.package : item.kind === 'plan' ? icons.users :
+                  item.kind === 'visit' ? icons.pin : item.kind === 'tool' ? icons.wrench : item.filter === 'PendingApproval' ? icons.mail : icons.clock" aria-hidden="true"></svg></span>
+                <span class="min-w-0"><b>{{ item.filter || item.kind === 'plan' ? '' : item.code + ' · ' }}{{ item.title }}</b>
+                  <small>{{ item.reason }}</small></span>
+              </a>
+              <div class="reminder-actions">
+                <button cdkMenuItem (click)="dismiss(item.key,'posponer')">Posponer 1 h</button>
+                <button cdkMenuItem (click)="dismiss(item.key,'visto')" title="Ocultar por hoy">Ya lo vi</button>
+              </div>
+              <button class="reminder-more" cdkMenuItem [cdkMenuTriggerFor]="actions" [attr.aria-label]="'Acciones de ' + item.title">
+                <svg [lucideIcon]="icons.more" aria-hidden="true"></svg>
+              </button>
+              <ng-template #actions>
+                <div class="menu-panel mobile-actions" cdkMenu>
+                  <button cdkMenuItem (click)="dismiss(item.key,'posponer')">Posponer 1 h</button>
+                  <button cdkMenuItem (click)="dismiss(item.key,'visto')">Ya lo vi</button>
+                </div>
+              </ng-template>
+            </div>
+          }
+        </section>
+      } @empty { <p class="small muted px-3 py-2">No tienes pendientes esta semana.</p> }
     } @else if (!support.unread()) { <p>No tienes notificaciones nuevas.</p> }
+    @if (pushAvailable) {
+      <div class="device">
+        <button cdkMenuItem [cdkMenuItemDisabled]="pushBusy()" (click)="togglePush()">
+          <svg [lucideIcon]="icons.smartphone" aria-hidden="true"></svg>
+          {{ pushBusy() ? 'Actualizando…' : subscribed() ? 'Avisos activos en este dispositivo · Desactivar' : 'Recibir avisos en este dispositivo' }}
+        </button>
+        @if (pushMessage()) { <small role="status">{{ pushMessage() }}</small> }
+      </div>
+    }
   </div>
 </ng-template>

@@ -110,18 +110,39 @@ kbd,
 .new-menu-icon svg { color: inherit; }
 
 .pending-count { position:absolute; top:-6px; right:-6px; background:var(--color-err); color:white; font-size:11px; font-weight:700; border-radius:1rem; padding:1px 5px; }
-.pending-panel { width:min(398px, calc(100vw - 24px)); max-height:min(530px, 75dvh); overflow-y:auto; overscroll-behavior:contain; padding:0 8px 8px; }
-.pending-title { display:flex; align-items:center; justify-content:space-between; padding:15px 8px; border-bottom:1px solid var(--color-line); position:sticky; top:0; background:var(--color-surface); }
+.pending-panel {
+  width:min(398px, calc(100vw - 24px)); max-height:min(670px, calc(100dvh - 84px));
+  overflow-y:auto; overscroll-behavior:contain; padding:0 10px; scroll-padding-block:62px;
+}
+.pending-title,.device { position:sticky; z-index:2; background:var(--color-surface); }
+.pending-title { top:0; padding:15px 8px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--color-line); }
 .pending-title strong { font-size:16px; }
-.pending-title span { font-size:12px; border-radius:20px; padding:3px 8px; background:#fff1ed; color:#ad3719; }
-.pending-panel .pending-row { padding:11px 8px; gap:12px; border-bottom:1px solid var(--color-line); white-space:normal; scroll-margin-top:58px; }
+.pending-title span, .pending-panel h3 span { border-radius:20px; padding:2px 8px; font-size:12px; background:var(--color-brand-50); color:var(--color-brand); }
+.pending-panel h3 { margin:14px 8px 5px; display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--color-ink-2); }
+.pending-panel [data-group="decision"] h3 { color:var(--color-brand); }
+.pending-panel [data-group="late"] h3,.pending-panel [data-group="late"] small { color:#b33d25; }
+.pending-panel [data-group="late"] h3 span,[data-group="late"] .pending-symbol { color:#b33d25; background:#fff1ed; }
+.reminder { display:flex; align-items:center; border-bottom:1px solid var(--color-line); position:relative; }
+.pending-panel .pending-row { flex:1; min-width:0; padding:8px; gap:10px; white-space:normal; }
 .pending-symbol { flex:none; width:34px; height:34px; display:grid; place-items:center; border-radius:10px; background:var(--color-brand-50); color:var(--color-brand); }
-.reminder-actions { display:flex; padding-left:48px; border-bottom:1px solid var(--color-line); }
-.pending-panel .reminder-actions button { width:auto; min-height:36px; padding:4px 10px; color:var(--color-brand); font-size:12px; }
-.pending-panel .pending-row { border-bottom:0; padding-bottom:2px; }
-.decision { display:block; margin-top:4px; font-size:12px; color:var(--color-brand); }
+.pending-symbol svg { color:inherit; }
 .pending-row b, .pending-row small { display:block; overflow-wrap:anywhere; }
 .pending-row b { font-size:13px; }
-.pending-row small { font-size:12px; color:var(--color-ink-2); margin-top:3px; }
-.pending-row.late small, .late .pending-symbol { color:#b33d25; }
-.late .pending-symbol { background:#fff1ed; }
+.pending-row small { font-size:12px; color:var(--color-ink-2); margin-top:2px; }
+.reminder-actions { display:flex; position:absolute; bottom:1px; left:50px; opacity:0; pointer-events:none; }
+.pending-panel .reminder-actions button { font-size:12px; color:var(--color-brand); padding:2px 5px; width:auto; min-height:24px; }
+.reminder-actions button:focus-visible { outline:2px solid var(--color-brand); }
+.pending-panel .reminder-more { display:none; }
+.device { bottom:0; border-top:1px solid var(--color-line); padding:5px 0; }
+.pending-panel .device button { font-size:13px; color:var(--color-brand); min-height:40px; }
+.device svg { color:inherit; flex:none; }
+@media (hover:hover) and (pointer:fine) and (min-width:768px) {
+  .reminder:is(:hover,:has(:focus-visible)) .reminder-actions { opacity:1; pointer-events:auto; }
+  .reminder:is(:hover,:has(:focus-visible)) small { visibility:hidden; }
+}
+@media (hover:none), (pointer:coarse), (max-width:767px) {
+  .reminder-actions { display:none; }
+  .pending-panel .reminder-more { display:flex; width:44px; height:44px; justify-content:center; }
+  .mobile-actions { min-width:170px; }
+  .mobile-actions button { min-height:44px; }
+}

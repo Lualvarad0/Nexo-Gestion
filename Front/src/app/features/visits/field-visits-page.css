@@ -7,6 +7,7 @@
 .field-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:.55rem; background:var(--tone-solid); color:white; flex:none; }
 .field-icon svg { width:20px; height:20px; }
 .field-actions, .field-card-links, .field-summary { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.field-actions .btn { white-space:normal; height:auto; min-height:40px; }
 .field-actions .input { width:auto; }
 .field-soft { background:var(--color-brand-50); color:var(--color-brand-700); border-color:var(--color-brand-100); }
 .field-week { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.4rem; align-items:center; }
