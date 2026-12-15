@@ -14,6 +14,7 @@ import type { NavModule } from '../../../core/navigation';
 import { ICONS } from '../../../shared/icons';
 import { Toaster } from '../../../shared/ui';
 import { CompleteRows } from '../../../shared/ui/complete-rows';
+import { PendingStore } from '../pending-store';
 import { SidebarData } from './sidebar-data';
 import { SupportLive } from '../../../features/support/support-live';
 
@@ -112,9 +113,11 @@ export class CompanySidebar {
     }
   }
 
+  private readonly reminders = inject(PendingStore);
   protected count(route: string): number | undefined {
-    if (route === 'servicio') return this.data.openOrders();
-    if (route === 'visitas') return this.data.pendingVisits();
+    if (route === 'servicio') return this.reminders.count('order');
+    if (route === 'visitas') return this.reminders.count('visit');
+    if (route === 'inventario') return this.reminders.count('tool');
     if (route === 'stock') return this.data.lowStock();
     return undefined;
   }
