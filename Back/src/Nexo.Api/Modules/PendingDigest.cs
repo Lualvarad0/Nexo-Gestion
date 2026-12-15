@@ -75,7 +75,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
         if (await db.AuditLogs.AnyAsync(a => a.CompanyId == companyId && a.UserId == userId && a.Action == Action && a.EntityId == key, ct))
             return false;
 
-        var list = await PendingReminders.Read(db, companyId, userId, membership.Role, now, today, _ => true, ct);
+        var list = await PendingReminders.Read(db, companyId, userId, membership.Role, now, today, _ => true, ct, digest: true);
         if (list.Total == 0) return false;
         var count = list.Total == 1 ? "1 pendiente" : $"{list.Total} pendientes";
         var late = list.Late == 1 ? "1 vencido" : $"{list.Late} vencidos";

@@ -20,3 +20,9 @@ Primera entrega en Desarrollo/QA (8081). Sin cambios en el perfil público ni en
 - API y Angular compilaron, lint sin errores. PostgreSQL de integración, 7 pruebas aprobadas entre PendingRemindersTests y FieldVisitsTests. Incluyen permisos, empresa ajena, orden de prioridad, fallo de correo con reintento y segundo envío omitido.
 - Evidencia de QA en Front/.angular, archivos campana-tecnico.png, campana-propietario.png, resumen-mailpit.png y Visita-V-322-final.pdf. Los archivos de QA no se versionan.
 - Mailpit en 8026 recibió 9 resúmenes únicos en QA. Tras recrear la API se conservaron los mismos 9, incluido un solo resumen para Hernán con 16 pendientes y 10 vencidos. Se verificó la ejecución al arrancar, sin esperar al horario de la mañana.
+
+## Segunda entrega · QA del 15/12/2026
+
+- Recuperación automática de PostgreSQL completada tras el apagado. Fin del WAL con longitud 0, redo y checkpoint completados, sin PANIC ni avisos de corrupción de páginas. pg_dump completo a /dev/null correcto (lectura, sin generar copia). 41 migraciones aplicadas hasta CustomerProfiles, sin pendientes. Cero índices inválidos. 21 clientes y 13 órdenes, mismas huellas de los 12 clientes y 11 vínculos de C1. Visitas no tenía totales históricos. Línea base de IDs ordenados y unidos por coma en MD5 para 17 visitas f7eed9e587a2c0bdd0b40d5051384018 y 131 movimientos de stock 63ed9b91537ca83c54061f81402b2618.
+- Canceladas por API con motivo y versión, sin avisar al cliente, V-088, V-089, V-309 y V-311 a V-315. Cero abiertas del 1 al 3 de diciembre. No se simuló trabajo realizado.
+- [x] R5 Menos ruido. Los avisos de aprobación sin vencimiento esperan 24 h. Las visitas de hoy se agrupan por técnico en la agenda y la campana prioriza solo la próxima de cada técnico, además de todas las vencidas. El correo conserva la agenda completa.

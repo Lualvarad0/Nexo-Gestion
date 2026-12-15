@@ -14,7 +14,7 @@ public sealed record PendingList(bool Team, int Total, int Late, IReadOnlyList<P
 public static class PendingReminders
 {
     public static async Task<PendingList> Read(IAppDbContext db, Guid company, Guid user, CompanyRole role,
-        DateTimeOffset now, DateOnly today, Func<string, bool> enabled, CancellationToken ct)
+        DateTimeOffset now, DateOnly today, Func<string, bool> enabled, CancellationToken ct, bool digest = false)
     {
         bool Can(Module module) => RolePermissions.Has(role, module, PermissionAction.View);
         var team = role is CompanyRole.CompanyOwner or CompanyRole.CompanyAdmin;
@@ -50,11 +50,15 @@ public static class PendingReminders
                     && v.Status != VisitStatus.Cancelled && v.Status != VisitStatus.Done
                 join c in customers on v.CustomerId equals c.Id
                 orderby v.Date, v.Time
-                select new { v.Id, v.Number, v.Date, v.Time, c.Name }).ToListAsync(ct);
+                select new { v.AssignedUserId, v.Id, v.Number, v.Date, v.Time, c.Name }).ToListAsync(ct);
+            var next = new HashSet<Guid>();
             foreach (var v in visits)
+            {
+                if (!digest && v.Date == today && !next.Add(v.AssignedUserId)) continue;
                 items.Add(new("visit", $"V-{v.Number:D3}", v.Name,
                     (v.Date < today ? $"Visita vencida · {v.Date:dd/MM}" : "Visita hoy") + $" · {v.Time:HH:mm}",
                     v.Date < today, v.Date, "/app/visitas", v.Id));
+            }
         }
         if (Can(Module.Tools) && enabled("tool"))
         {
