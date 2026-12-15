@@ -28,3 +28,4 @@ Primera entrega en Desarrollo/QA (8081). Sin cambios en el perfil público ni en
 - [x] R5 Menos ruido. Los avisos de aprobación sin vencimiento esperan 24 h. Las visitas de hoy se agrupan por técnico en la agenda y la campana prioriza solo la próxima de cada técnico, además de todas las vencidas. El correo conserva la agenda completa.
 - [x] R6 Propietario y administración ven una acción por orden en campana y correo para asignación, aprobación demorada o entrega vencida. No se duplican filas.
 - [x] R7 Posponer una hora y Ya lo vi hasta el siguiente día local, por usuario, empresa y versión del pendiente. Auditoría reutilizada. Se aplican también al resumen. Pruebas de aislamiento y correo en PostgreSQL aprobadas.
+- [x] R8 SignalR avisa al grupo de empresa tras escrituras correctas de la API. Solo transmite una invalidación, cada usuario vuelve a consultar sus propios pendientes. Refresco adicional al reconectar y cada minuto para plazos y cambios de fondo.

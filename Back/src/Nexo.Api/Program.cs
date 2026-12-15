@@ -163,6 +163,23 @@ app.UseMiddleware<Nexo.Api.Identity.SupportReadOnlyAccess>();
 app.UseMiddleware<Nexo.Api.Modules.InventoryCountAccess>();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.Use(async (context, next) =>
+{
+    await next();
+    if (context.Request.Method is not ("POST" or "PUT" or "PATCH" or "DELETE") ||
+        context.Response.StatusCode is < 200 or >= 300 || !context.Request.Path.StartsWithSegments("/api") ||
+        context.Request.Path.StartsWithSegments("/api/v1/auth")) return;
+    if (context.RequestServices.GetRequiredService<ITenantContext>().CompanyId is not { } company) return;
+    var hub = context.RequestServices.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<SupportHub>>();
+    try
+    {
+        await hub.Clients.Group(SupportHub.PendingInbox(company)).SendCoreAsync("PendientesActualizados", []);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "No se pudo refrescar la campana en directo");
+    }
+});
 
 if (app.Environment.IsDevelopment())
 {

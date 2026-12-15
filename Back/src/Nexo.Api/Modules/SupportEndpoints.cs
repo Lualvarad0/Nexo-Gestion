@@ -150,6 +150,7 @@ public sealed class SupportHub(TicketService tickets, ICurrentUser user, ITenant
     internal static int ActiveConnections => Volatile.Read(ref activeConnections);
     private bool Admin => user.IsPlatformAdmin && tenant.CompanyId is null && !user.IsSupportSession;
     internal const string AdminInbox = "support:admin";
+    internal static string PendingInbox(Guid company) => $"pending:{company}";
     internal static string UserInbox(Guid company, Guid userId) => $"support:user:{company}:{userId}";
     internal static string Room(Guid id, bool admin) => $"support:ticket:{id}:{admin}";
 
@@ -157,7 +158,10 @@ public sealed class SupportHub(TicketService tickets, ICurrentUser user, ITenant
     {
         if (Admin) await Groups.AddToGroupAsync(Context.ConnectionId, AdminInbox);
         else if (!user.IsSupportSession && tenant.CompanyId is { } company && user.UserId is { } id)
+        {
             await Groups.AddToGroupAsync(Context.ConnectionId, UserInbox(company, id));
+            await Groups.AddToGroupAsync(Context.ConnectionId, PendingInbox(company));
+        }
         else Context.Abort();
         Interlocked.Increment(ref activeConnections);
         await base.OnConnectedAsync();

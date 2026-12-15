@@ -1,4 +1,5 @@
-import { rxResource } from '@angular/core/rxjs-interop';
+import { timer } from 'rxjs';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { Api } from '../../../api/core';
 import { FieldVisitsApi } from '../../../api/visits/field-visits-api';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -31,9 +32,10 @@ export class CompanyHeader {
   protected readonly support = inject(SupportLive);
   private readonly api = inject(Api);
   private readonly visits = inject(FieldVisitsApi);
+  private readonly tick = toSignal(timer(60000, 60000));
   protected readonly pending = rxResource({
     params: () => this.auth.workspace() && !this.auth.support()
-      ? { workspace: this.auth.workspace(), user: this.auth.user()?.id, revision: this.visits.revision() } : undefined,
+      ? { workspace: this.auth.workspace(), user: this.auth.user()?.id, revision: this.visits.revision(), live: this.support.pendingVersion(), tick: this.tick() } : undefined,
     stream: () => this.api.get<PendingList>('/profile/pendientes'),
   });
   protected readonly count = computed(() =>
