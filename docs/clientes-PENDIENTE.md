@@ -5,13 +5,15 @@
 - [x] C2 Validación de documentos en .NET y Angular, comprobación de duplicados por empresa, debounce y pruebas.
 
 ## Parte 2 · Formulario
-- [ ] C3 Vista previa, selector Persona/Empresa, progreso de facturación.
+- [x] C3 Vista previa, selector Persona/Empresa, progreso de facturación.
 - [ ] C4 Índice sticky y secciones, contactos, sucursales, mapa, ventas y más datos.
 - [ ] C5 Barra de guardado, rutas de alta y edición, confirmación de cambios.
 - [ ] C6 Versión rápida desde los cuatro flujos y completar faltantes al entregar o facturar.
 
 ## Parte 3 · Integración y cierre
 - [ ] C7 Consentimiento de mensajería, llamadas, contactos por rol, lista y filtros.
+  - [ ] Si falta consentimiento al pasar un aviso de orden o visita a manual, preguntar en la orden «¿El cliente acepta recibir avisos por WhatsApp?» con «Sí, acepta» / «No». Guardar fecha y usuario y habilitar Evolution desde la aceptación. Persistir la negativa para no repetir la pregunta y permitir cambios en la ficha.
+  - [ ] Filtro «Sin consentimiento de WhatsApp» en Clientes.
 - [ ] C8 Recorrido Playwright y comparación visual con maqueta en escritorio y móvil.
 
 ## Antes de editar · QA 8081 · be3be08
@@ -46,4 +48,4 @@ QA 8081 con api y web reconstruidos sin dependencias. Playwright con Hernán en 
 
 48 pruebas de dominio y 21 de Angular aprobadas, con los mismos 21 vectores de documentos. 22 pruebas de integración seleccionadas aprobadas en serie con PostgreSQL aislado. La primera ejecución en paralelo tuvo un 409 de sesión y una ficha no disponible. Se ajustaron fixtures de importación, vencimiento y recepción con presupuesto, aprobación, prueba final, pago y firma. Tras publicar se comprobaron de nuevo las dos huellas y los conteos de C1.
 
-Retomar en C3 con la vista previa y selector. Los formularios actuales conservan su diseño hasta la Parte 2.
+Retomar en C4.

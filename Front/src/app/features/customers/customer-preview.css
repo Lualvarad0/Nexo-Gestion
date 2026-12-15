@@ -1,0 +1,22 @@
+:host{display:block;--hc1:#dbeafe;--hc2:var(--color-brand,#2563eb);--g3:#059669}
+.company{--hc1:#ede9fe;--hc2:#7c3aed}
+.hero2{position:relative;border-radius:16px;overflow:hidden;background:#fff;border:1px solid var(--line)}
+.hero2 .bg{height:84px;background:linear-gradient(120deg,var(--hc1),var(--hc2));transition:background .3s}
+.hero2 .in{position:relative;display:flex;align-items:flex-end;gap:18px;padding:0 22px 18px;margin-top:-42px;flex-wrap:wrap}
+.bigav{width:84px;height:84px;border-radius:22px;background:#fff;display:grid;place-items:center;font-size:28px;font-weight:600;color:var(--hc2);box-shadow:0 6px 20px #0f1a3620;border:4px solid #fff;flex:none;transition:color .3s}
+.bigav svg{width:34px;height:34px;opacity:.6}
+.hn{flex:1;min-width:220px;padding:50px 0 2px}
+.hn h1{margin:0;font-size:22px;font-weight:600;line-height:1.2}
+.hn p{margin:4px 0 0;font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tsw{display:inline-flex;background:#f2f4f8;border-radius:12px;padding:4px;gap:4px}
+.tsw button{border:0;background:none;padding:9px 16px;border-radius:9px;font:inherit;font-size:14px;font-weight:500;color:var(--mut);display:flex;gap:8px;align-items:center;cursor:pointer}
+.tsw svg{width:18px;height:18px}
+.tsw button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px #0f1a3618}
+.prog2{display:flex;align-items:center;gap:12px;padding:12px 22px;border-top:1px solid var(--line);background:#fafbfd;font-size:13px}
+.prog2 .tr{flex:1;max-width:320px;height:7px;border-radius:5px;background:#e8ebf2;overflow:hidden}
+.prog2 .tr i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--g3),#34d399);border-radius:5px;transition:width .3s}
+.prog2 b{font-weight:600}
+.prog2 .mut{color:var(--mut)}
+.hn{overflow-wrap:anywhere}.pill{display:inline-flex;align-items:center;gap:4px;background:var(--hc1);color:var(--hc2);border-radius:20px;font-size:12px;padding:4px 9px;font-weight:600}.pill svg{width:14px;height:14px}
+#pMiss{margin-left:auto}
+@media(max-width:760px){.prog2{flex-wrap:wrap}.prog2 .tr{flex:1 1 100%;max-width:none}#pMiss{margin-left:0}.hero2 .in{padding:10px 16px 16px;gap:12px}.hn{min-width:140px;padding-top:36px}.hn h1{font-size:18px}.tsw{width:100%}.tsw button{flex:1;justify-content:center}}
