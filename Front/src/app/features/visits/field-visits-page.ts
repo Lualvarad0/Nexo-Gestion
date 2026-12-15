@@ -1,3 +1,4 @@
+import { WhatsAppConsent } from '../customers/whatsapp-consent';
 import { Toaster } from '../../shared/toaster';
 import { contactNumber } from '../../shared/contact-number';
 import { CurrencyPipe, DatePipe } from '@angular/common';
@@ -41,7 +42,7 @@ function shift(value: string, days: number): string {
 
 @Component({
   selector: 'nx-field-visits-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, VisitMap, VisitPicker, CurrencyPipe, DatePipe, FormsModule, LucideDynamicIcon, RouterLink, MaterialsUsed],
+  imports: [WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, VisitMap, VisitPicker, CurrencyPipe, DatePipe, FormsModule, LucideDynamicIcon, RouterLink, MaterialsUsed],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './field-visits-page.html',
   styleUrls: ['./field-visits-page.css', './visit-wizard.css'],
@@ -116,6 +117,7 @@ export class FieldVisitsPage {
   protected readonly next = computed(() => this.visits().find(v => v.estado === 'Pending' || v.estado === 'Rescheduled'));
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly pendingConsent = signal<FieldVisit|null>(null);
   protected readonly departure = signal<string | null>(null);
   protected readonly notice = signal('');
   protected readonly whatsapp = signal<string | null>(null);
@@ -463,6 +465,8 @@ export class FieldVisitsPage {
     this.notice.set(status ? message + ' · ' + status : message);
     if (message !== 'Salida registrada') this.departure.set(null);
     this.whatsapp.set(url);
+    const visit = this.optimistic();
+    this.pendingConsent.set(url && visit && !visit.acceptsWhatsApp && !visit.consentAnswered ? visit : null);
     this.modal?.close();
     if (this.day.hasValue()) this.day.set(this.visits());
     this.optimistic.set(null);

@@ -42,6 +42,11 @@ export interface Requirement {
 }
 
 export interface CustomerRef {
+  acceptsWhatsApp: boolean;
+  consentAnswered: boolean;
+  prefersCall: boolean;
+  receivers: string[];
+  approverEmails: string[];
   id: string;
   name: string;
   idNumber: string;
@@ -58,6 +63,7 @@ export interface QuoteVersion {
   lines: { description: string; quantity: number; unitPrice: number; amount: number; labor: boolean }[];
 }
 export interface ServiceOrderDetail {
+  noticePending: boolean;
   promised: string | null;
   priority: 'Normal' | 'Urgente';
   cancellationReason: string | null;
@@ -74,7 +80,7 @@ export interface ServiceOrderDetail {
   previous: { id: string; code: string; receivedAt: string; paymentState: string }[];
   photos: { id: string; label: string }[];
   hasSecret: boolean;
-  activity: { at: string; kind: string; text: string; by: string; visible: boolean; receipt?: string; readAt?: string; trackingOpenedAt?: string; unseen?: boolean; manual?: string }[];
+  activity: { at: string; kind: string; text: string; by: string; visible: boolean; receipt?: string; readAt?: string; trackingOpenedAt?: string; unseen?: boolean; manualPhone?: string; manual?: string }[];
   totals: QuoteTotals;
   quoteState: string;
   quoteToken: string | null;

@@ -121,6 +121,15 @@ public sealed partial class Customer
         Phone = Mobile ?? Landline;
     }
 
+    public bool AnswerWhatsApp(bool accepted, Guid actor, DateTimeOffset now)
+    {
+        if (WhatsAppConsentAt.HasValue || AcceptsWhatsApp) return false;
+        AcceptsWhatsApp = accepted;
+        WhatsAppConsentAt = now;
+        WhatsAppConsentBy = actor;
+        return true;
+    }
+
     public void SetPreferences(bool acceptsWhatsApp, bool prefersCall, Guid actor, DateTimeOffset now)
     {
         if (AcceptsWhatsApp != acceptsWhatsApp)

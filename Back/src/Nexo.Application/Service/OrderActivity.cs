@@ -5,7 +5,7 @@ using Nexo.Domain.Service;
 
 namespace Nexo.Application.Service;
 
-public sealed record OrderEvent(DateTimeOffset At, string Kind, string Text, string By, bool Visible = false, string? Receipt = null, DateTimeOffset? ReadAt = null, bool Unseen = false, string? Manual = null, DateTimeOffset? TrackingOpenedAt = null);
+public sealed record OrderEvent(DateTimeOffset At, string Kind, string Text, string By, bool Visible = false, string? Receipt = null, DateTimeOffset? ReadAt = null, bool Unseen = false, string? Manual = null, DateTimeOffset? TrackingOpenedAt = null, string? ManualPhone = null);
 
 internal static class OrderActivity
 {
@@ -37,9 +37,9 @@ internal static class OrderActivity
             var status = n.Failed || n.Outcome.Contains("fallido") ? "falló" :
                 read != null ? "✓✓ leído" : n.Delivered != null ? "✓✓ entregado" :
                 n.Outcome.Contains("enviado") ? "✓ enviado" : "pendiente";
-            events.Add(new(sentAt, n.Outcome.Split(" · ")[0], n.Kind, "", false, status, read,
+            events.Add(new(sentAt, n.Outcome.Split(" · ")[0], n.EventKind, "", false, status, read,
                 read == null && opened == null && DateTimeOffset.UtcNow - sentAt >= TimeSpan.FromHours(24),
-                manual && n.Version == o.QuoteToken ? n.Body : null, opened));
+                manual && n.Version == o.QuoteToken ? n.Body : null, opened, manual ? n.Destination : null));
         }
         foreach (var note in o.Notes)
         {

@@ -15,6 +15,8 @@ public static class CustomerEndpoints
         const Module m = Module.Customers;
         static bool CanComplete(ICurrentUser user) => user.HasPermission(Module.Service, PermissionAction.Deliver) ||
             user.HasPermission(Module.Sales, PermissionAction.Create);
+        g.MapPost("/{id:guid}/whatsapp-consent", async (Guid id, ConsentAnswer body, CustomerProfiles profiles, CancellationToken ct) =>
+            (await profiles.Answer(id, body, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
         g.MapPost("/quick", async (QuickCustomer body, CustomerProfiles profiles, ICurrentUser user, CancellationToken ct) =>
         {
             if(!user.HasPermission(m, PermissionAction.Create) && !user.HasPermission(Module.Service, PermissionAction.Create)

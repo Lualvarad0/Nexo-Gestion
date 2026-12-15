@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -32,8 +32,8 @@ import { CustomersApi } from '../../api/customers';
           <span class="field-label">Tipo de persona</span>
           <div class="chips" role="group" aria-label="Tipo de persona">
             <button class="chip" [class.on]="!personType()" (click)="personType.set('')">Todos</button>
-            <button class="chip" [class.on]="personType() === 'Natural'" (click)="personType.set('Natural')">Natural</button>
-            <button class="chip" [class.on]="personType() === 'Legal'" (click)="personType.set('Legal')">Jurídica</button>
+            <button class="chip" [class.on]="personType() === 'Natural'" (click)="personType.set('Natural')">Persona</button>
+            <button class="chip" [class.on]="personType() === 'Legal'" (click)="personType.set('Legal')">Empresa</button>
           </div>
         </div>
         <div class="field">
@@ -65,20 +65,24 @@ import { CustomersApi } from '../../api/customers';
         </div>
       </div>
     </div>
+    <div class="chips mb-4 flex-wrap" role="group" aria-label="Datos del cliente">
+      <button class="chip" [class.on]="incomplete()" [attr.aria-pressed]="incomplete()" (click)="incomplete.set(!incomplete())">Datos incompletos</button>
+      <button class="chip" [class.on]="withoutConsent()" [attr.aria-pressed]="withoutConsent()" (click)="withoutConsent.set(!withoutConsent())">Sin consentimiento de WhatsApp</button>
+    </div>
     @if (customers.isLoading() && !customers.hasValue()) {
       <nx-loading />
     } @else if (customers.error()) {
       <nx-load-error message="No pudimos cargar los clientes." />
-    } @else if (customers.value()?.length) {
+    } @else if (filtered().length) {
       <div class="table-wrap">
         <table class="data stack">
           <thead><tr><th>Cliente</th><th>Identificación</th><th>Tipo</th><th>Relación comercial</th><th>Segmento</th><th class="num">Comprado</th><th class="num">Saldo</th></tr></thead>
           <tbody>
-            @for (c of customers.value(); track c.id) {
+            @for (c of filtered(); track c.id) {
               <tr>
                 <td data-label="Cliente"><div class="flex items-center gap-3">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 font-bold text-brand" aria-hidden="true">{{ c.name.slice(0, 2).toUpperCase() }}</span>
-                  <span><a [routerLink]="['/app/clientes/directorio', c.id]"><b>{{ c.name }}</b></a><span class="sub">{{ c.city ?? '' }}</span></span>
+                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 font-bold text-brand" aria-hidden="true"><svg [lucideIcon]="c.personType==='Legal'?icons.building:icons.user"></svg></span>
+                  <span><a [routerLink]="['/app/clientes/directorio', c.id]"><b>{{ c.name }}</b></a> @if(c.incomplete){<span class="ml-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">Datos incompletos</span>}<span class="sub">{{ c.city ?? '' }}</span></span>
                 </div></td>
                 <td data-label="Identificación" class="mono">{{ c.idNumber }}</td>
                 <td data-label="Tipo"><span>{{ personLabel[c.personType] }}@if (c.size !== 'None') {<span class="sub">{{ sizeLabel[c.size] }} empresa</span>}</span></td>
@@ -127,7 +131,14 @@ export class DirectoryPage {
     stream: ({ params }) => this.api.list(params),
   });
 
+  protected readonly incomplete = signal(false);
+  protected readonly withoutConsent = signal(false);
+  protected readonly filtered = computed(() => (this.customers.value() ?? []).filter(c =>
+    (!this.incomplete() || c.incomplete) && (!this.withoutConsent() || !c.acceptsWhatsApp)));
+
   protected clear(): void {
+    this.incomplete.set(false);
+    this.withoutConsent.set(false);
     this.search.set('');
     this.personType.set('');
     this.size.set('');

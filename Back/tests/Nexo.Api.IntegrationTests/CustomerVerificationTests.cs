@@ -1,10 +1,40 @@
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Nexo.Application.Common;
+using Nexo.Domain.Service;
 using Nexo.Application.Customers;
 
 namespace Nexo.Api.IntegrationTests;
 
 public sealed class CustomerVerificationTests(NexoApiFactory factory)
 {
+    [Fact]
+    public async Task Consent_refusal_is_audited_once_and_profile_can_change_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (client, auth) = await factory.LoginAsync("hmendoza@tecnosur.ec");
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ISystemDbContext>();
+        var order = await db.ServiceOrders.AsNoTracking().FirstAsync(o => o.Number == 1036, ct);
+        var url = $"/api/v1/customers/{order.CustomerId}/whatsapp-consent";
+        var no = new { orderId = order.Id, accepted = false };
+        var mismatch = await client.PostAsJsonAsync(url, new { orderId = Guid.NewGuid(), accepted = true }, ct);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, mismatch.StatusCode);
+        (await client.PostAsJsonAsync(url, no, ct)).EnsureSuccessStatusCode();
+        var retry = await client.PostAsJsonAsync(url, new { orderId = order.Id, accepted = true }, ct);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, retry.StatusCode);
+        var c = await db.Customers.AsNoTracking().SingleAsync(x => x.Id == order.CustomerId, ct);
+        Assert.False(c.AcceptsWhatsApp);
+        Assert.NotNull(c.WhatsAppConsentAt);
+        Assert.Equal(auth.Session.User.Id, c.WhatsAppConsentBy);
+        c.SetPreferences(true, true, auth.Session.User.Id, DateTimeOffset.UtcNow);
+        Assert.True(c.AcceptsWhatsApp);
+        Assert.True(c.PrefersCall);
+        Assert.Equal(OrderNotice.QuoteRecipientKey("0991234567", null),
+            OrderNotice.QuoteRecipientKey("+593991234567", "example@example.test"));
+    }
+
     [Fact]
     public async Task Quick_customer_preserves_contact_when_completing_invoicing_fields()
     {

@@ -18,6 +18,17 @@ public sealed class OrderNotice : Entity, ITenantEntity
     public DateTimeOffset? Read { get; private set; }
     public bool Failed { get; private set; }
     public bool Fallback { get; set; }
+    // La clave única (orden, versión, tipo) distingue destinatarios sin guardar datos personales en el tipo.
+    public string EventKind => Kind.Split('/')[0];
+    public static string QuoteRecipientKey(string? phone, string? email)
+    {
+        var target = OrderChannels.Phone(phone) ?? email!.Trim().ToLowerInvariant();
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(target));
+        return "Presupuesto/" + Convert.ToHexString(hash);
+    }
+
+    public void Manual(string phone) => Destination = phone;
+
     public void Sent(string id, string destination)
     {
         ProviderId = id;
@@ -51,7 +62,7 @@ public sealed class OrderNotice : Entity, ITenantEntity
         new() { CompanyId = order.CompanyId, OrderId = order.Id, Version = order.QuoteToken!.Value, Kind = kind, Due = due };
 
     public bool Applicable(ServiceOrder order) => Version == order.QuoteToken && order.CancellationReason == null &&
-        Kind switch
+        EventKind switch
         {
             "Recibido" => true,
             "Presupuesto" => order.QuoteState is "Enviado" or "Aprobado" or "Rechazado",

@@ -35,7 +35,7 @@ internal sealed class VisitMessenger(ISystemDbContext db, Evolution evo, IEmailS
                          join c in db.Companies on entry.CompanyId equals c.Id
                          join customer in db.Customers on entry.CustomerId equals customer.Id
                          where entry.Id == id && c.Status == CompanyStatus.Active && customer.CompanyId == entry.CompanyId
-                         select new { Visit = entry, Company = c, Customer = customer.Name, customer.Email,
+                         select new { Visit = entry, Company = c, Customer = customer.Name, customer.Email, customer.AcceptsWhatsApp,
                              Phone = entry.ContactPhone ?? customer.Phone }).SingleOrDefaultAsync(ct);
         if (row == null) return (null, null);
         var v = row.Visit;
@@ -57,7 +57,23 @@ internal sealed class VisitMessenger(ISystemDbContext db, Evolution evo, IEmailS
         var text = OrderMessages.Render(template, v.Code, "servicio en sitio", v.CollectBalance, row.Customer, company.Name, url);
         if (kind is "VisitaReprogramada" or "RecordatorioVisita")
             text = $"Visita del {v.Date:dd/MM/yyyy} a las {v.Time:HH:mm}. " + text;
-        if (phone != null)
+        // El recordatorio programado conserva el correo de respaldo cuando no hay operador.
+        var scheduledEmail = kind == "RecordatorioVisita" && !string.IsNullOrWhiteSpace(row.Email);
+        if (!row.AcceptsWhatsApp && phone != null && !scheduledEmail)
+        {
+            if (v.ServiceOrderId is { } orderId)
+            {
+                var order = await db.ServiceOrders.SingleOrDefaultAsync(o => o.CompanyId == company.Id &&
+                    o.Id == orderId && o.CustomerId == v.CustomerId, ct);
+                if (order != null)
+                {
+                    order.RecordContact($"{v.Code} · Aviso manual pendiente", "Visita · WhatsApp manual", DateTimeOffset.UtcNow);
+                    await db.SaveChangesAsync(ct);
+                }
+            }
+            return ($"https://wa.me/{phone}?text={Uri.EscapeDataString(text)}", "El cliente no aceptó avisos por WhatsApp");
+        }
+        if (phone != null && row.AcceptsWhatsApp)
         {
             try
             {

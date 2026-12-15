@@ -32,7 +32,8 @@ public sealed record AttachmentDto(Guid Id, string FileName, DateTimeOffset At, 
 
 public sealed record RequirementDto(string Key, string Title, string Description, bool Done);
 
-public sealed record CustomerDto(Guid Id, string Name, string IdNumber, string? Phone, string? Email, string? City);
+public sealed record CustomerDto(Guid Id, string Name, string IdNumber, string? Phone, string? Email, string? City,
+    bool AcceptsWhatsApp, bool ConsentAnswered, bool PrefersCall, string[] Receivers, string[] ApproverEmails);
 
 public sealed record PreviousService(Guid Id, string Code, DateTimeOffset ReceivedAt, string PaymentState);
 public sealed record IntakePhoto(Guid Id, string Label);
@@ -48,7 +49,7 @@ public sealed record ServiceOrderDetail(
     DateOnly? Promised, IntakePriority Priority, string? CancellationReason, bool WaitingForParts, uint Revision,
     DateTimeOffset? OpenedAt, DateOnly? WarrantyUntil, string[] Steps, IReadOnlyList<string> PaymentMethods,
     string? Method, decimal? ReceivedAmount, bool HasSignature,
-    DateTimeOffset CustomerSince, PreviousService[] Previous, IntakePhoto[] Photos, bool HasSecret);
+    DateTimeOffset CustomerSince, PreviousService[] Previous, IntakePhoto[] Photos, bool HasSecret, bool NoticePending);
 
 public sealed record ListServiceOrdersQuery(string? Search, ServiceOrderStatus? Status, Guid? TechnicianId, bool Mine, string? Serial);
 
@@ -193,7 +194,11 @@ internal static class ServiceShared
             o.ReceivedAt, o.DeliveredAt))];
     }
 
-    public static CustomerDto ToDto(this Customer c) => new(c.Id, c.Name, c.IdNumber, c.Phone, c.Email, c.City);
+    public static CustomerDto ToDto(this Customer c) => new(c.Id, c.Name, c.IdNumber, c.Phone, c.Email, c.City,
+        c.AcceptsWhatsApp, c.WhatsAppConsentAt.HasValue, c.PrefersCall,
+        [.. c.Contacts.Where(x => x.Role == CustomerContactRole.RecibeEquipos).Select(x => x.Name)],
+        [.. c.Contacts.Where(x => x.Role == CustomerContactRole.ApruebaPresupuestos && !string.IsNullOrWhiteSpace(x.Email))
+            .Select(x => x.Email!).Distinct(StringComparer.OrdinalIgnoreCase)]);
 
     public static async Task<Result<Done>> SaveAsync(IAppDbContext db, Result result, CancellationToken ct)
     {
@@ -269,7 +274,7 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
         if (loaded.IsFailure) return loaded.Error!;
         var o = loaded.Value;
 
-        var customer = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).FirstAsync(c => c.Id == o.CustomerId, ct);
+        var customer = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).Include(x => x.Contacts).FirstAsync(c => c.Id == o.CustomerId, ct);
         var productIds = o.Parts.Select(p => p.ProductId).ToList();
         var products = await db.Products.IgnoreQueryFilters(["SoftDelete"]).Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, p => (p.Code, p.Name), ct);
@@ -332,7 +337,8 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
             intake?.EstimatedDelivery ?? o.LegacyPromise, intake?.Priority ?? o.LegacyPriority, o.CancellationReason, o.WaitingForParts, o.RowVersion,
             o.QuoteOpenedAt, o.WarrantyUntil, [.. o.Checks.Select(x => x.Key)],
             (await db.Companies.SingleAsync(x => x.Id == o.CompanyId, ct)).ReadTechnicalPreferences().EffectivePaymentMethods(),
-            o.BoardPaymentMethod, o.ReceivedAmount, o.DeliverySignature != null, customer.CreatedAt, previous, photos, hasSecret);
+            o.BoardPaymentMethod, o.ReceivedAmount, o.DeliverySignature != null, customer.CreatedAt, previous, photos, hasSecret,
+            await db.OrderNotices.AnyAsync(n => n.OrderId == o.Id && n.Completed == null, ct));
     }
 }
 

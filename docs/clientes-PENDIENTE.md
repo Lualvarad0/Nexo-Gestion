@@ -11,9 +11,9 @@
 - [x] C6 Versión rápida desde los cuatro flujos y completar faltantes al entregar o facturar.
 
 ## Parte 3 · Integración y cierre
-- [ ] C7 Consentimiento de mensajería, llamadas, contactos por rol, lista y filtros.
-  - [ ] Si falta consentimiento al pasar un aviso de orden o visita a manual, preguntar en la orden «¿El cliente acepta recibir avisos por WhatsApp?» con «Sí, acepta» / «No». Guardar fecha y usuario y habilitar Evolution desde la aceptación. Persistir la negativa para no repetir la pregunta y permitir cambios en la ficha.
-  - [ ] Filtro «Sin consentimiento de WhatsApp» en Clientes.
+- [x] C7 Consentimiento de mensajería, llamadas, contactos por rol, lista y filtros.
+  - [x] Si falta consentimiento al pasar un aviso de orden o visita a manual, preguntar en la orden «¿El cliente acepta recibir avisos por WhatsApp?» con «Sí, acepta» / «No». Guardar fecha y usuario y habilitar Evolution desde la aceptación. Persistir la negativa para no repetir la pregunta y permitir cambios en la ficha.
+  - [x] Filtro «Sin consentimiento de WhatsApp» en Clientes.
 - [ ] C8 Recorrido Playwright y comparación visual con maqueta en escritorio y móvil.
 
 ## Antes de editar · QA 8081 · be3be08
@@ -60,4 +60,12 @@ QA 8081 con api y web reconstruidos sin dependencias. Playwright con Hernán en 
 - En ST-1025 se solicitó únicamente celular. En Nueva venta, para la ficha rápida se solicitó identificación, correo y dirección. Se comprobó el paso a confirmación como consumidor final sin emitir la factura. La prueba de integración comprueba la escritura de faltantes sin sobrescribir el nombre ni el celular.
 - Última ejecución con 49 pruebas de dominio y 28 de integración seleccionadas en serie aprobadas. Angular compiló y lint pasó. Persisten los avisos CommonJS de Leaflet y MapLibre. PostgreSQL conserva los 12 respaldos originales, los 11 vínculos con órdenes con la misma huella de C1 y seis perfiles QA nuevos, 18 en total.
 
-Retomar en C7 tras la revisión de la Parte 2.
+## C7 · integración
+
+- Revisión 5cf0e84. «Válida» para cédula y pasaporte, «Válido» para RUC y exterior. +593 sin emoji en alta, panel rápido y perfil.
+- Se reutilizan WhatsAppConsentAt y WhatsAppConsentBy para guardar también la negativa. No se reenvía automáticamente lo pendiente. La pregunta se muestra para el aviso manual de la orden o visita, con comprobación de empresa y vínculo. Una visita vinculada deja constancia en la orden. El recordatorio programado mantiene el correo de respaldo cuando existe.
+- El presupuesto se distribuye a los contactos de aprobación con un evento por destino distinto. Se conserva el índice de orden, versión y tipo mediante una clave de destinatario derivada del teléfono o correo. No hay migraciones. Si no hay destinatarios por rol se usa el contacto principal.
+- ST-1046 de QA. Recibido manual para el cliente y dos presupuestos manuales para dos aprobadores, sin ID de proveedor. Verificados «Llamar», negativa persistente tras recargar y «QA Retira» como receptor seleccionable. Filtros de datos incompletos y consentimiento en los dos directorios, con Hernán y Marco. Capturas c7-consent.png, c7-receiver.png y c7-filters.png en Front/.angular.
+- API y web de QA reconstruidas. 32 pruebas de integración seleccionadas en serie pasaron con PostgreSQL temporal. Sin envío real de WhatsApp. Tras una caída por espacio en C: se recuperó Docker Desktop sin borrar datos y se levantaron solo los servicios de QA. No se operó Evolution ni el perfil público.
+
+Retomar en C8.

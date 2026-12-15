@@ -4,6 +4,7 @@ import type { VisitStatus } from '../../interfaces/visits';
 
 export type FieldVisitType = 'Instalacion' | 'Mantenimiento' | 'RetiroEntrega' | 'RevisionCotizacion';
 export interface FieldVisit {
+  acceptsWhatsApp: boolean; consentAnswered: boolean; prefersCall: boolean;
   id: string; codigo: string; clienteId: string; cliente: string; contacto: string | null; telefono: string | null;
   tecnicoId: string; tecnico: string; tipo: FieldVisitType; fecha: string; hora: string; duracionMinutos: number;
   direccion: string; referencia: string | null; latitud: number | null; longitud: number | null;

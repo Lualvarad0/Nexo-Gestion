@@ -88,8 +88,8 @@ public static class ServiceEndpoints
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
             .RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/approval-reminder",
-            (Guid id, IHandler<SendApprovalReminderCommand, Done> h, CancellationToken ct) =>
-                h.Run(new SendApprovalReminderCommand(id), ct)).RequirePermission(m, PermissionAction.Edit);
+            (Guid id, IConfiguration config, IHandler<SendApprovalReminderCommand, Done> h, CancellationToken ct) =>
+                h.Run(new SendApprovalReminderCommand(id, config["App:PublicUrl"]!), ct)).RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/pickup-reminder", (Guid id, IHandler<SendServicePickupReminderCommand, Done> h, CancellationToken ct) =>
             h.Run(new SendServicePickupReminderCommand(id), ct)).RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/parts", (Guid id, AddServicePartCommand body, IHandler<AddServicePartCommand, Done> h,

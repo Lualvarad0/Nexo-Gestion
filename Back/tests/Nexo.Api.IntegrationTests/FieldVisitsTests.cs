@@ -34,7 +34,7 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
         var (tech, auth) = await factory.LoginAsync("mvelez@tecnosur.ec");
         var customers = (await tech.GetFromJsonAsync<IntakeCustomer[]>("/api/servicio/recepcion/clientes", Json, ct))!;
         var today = (await tech.GetFromJsonAsync<FieldVisitSettings>("/api/visitas/configuracion", Json, ct))!.Hoy;
-        var body = new OnSiteRequest(customers[0].Id, "Punto de prueba", "Instalación de red",
+        var body = new OnSiteRequest(customers.Single(c => c.Identificacion == "0923456781").Id, "Punto de prueba", "Instalación de red",
             today.AddDays(1), new TimeOnly(16, 30), 30, auth.Session.User.Id,
             "Configurar el equipo de red", 25, "Prueba", "0991234567", Recordatorio: true);
         var created = await tech.PostAsJsonAsync("/api/servicio/en-sitio", body, Json, ct);

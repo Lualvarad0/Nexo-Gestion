@@ -9,7 +9,8 @@ namespace Nexo.Application.Customers;
 
 public sealed record CustomerListItem(
     Guid Id, string Name, string IdNumber, PersonType PersonType, CompanySize Size, string Relationship, CustomerSegment Segment,
-    string? City, DateTimeOffset CreatedAt, decimal Purchased = 0, decimal Balance = 0, DateTimeOffset? LastPurchase = null);
+    string? City, DateTimeOffset CreatedAt, decimal Purchased = 0, decimal Balance = 0, DateTimeOffset? LastPurchase = null,
+    bool Incomplete = false, bool AcceptsWhatsApp = false);
 
 public sealed record CustomerNoteDto(string Text, DateTimeOffset At, string By);
 
@@ -75,7 +76,7 @@ internal static class CustomerShared
     public static Error NotFound => Error.NotFound("customer.not_found", "No encontramos el cliente.");
 
     public static CustomerListItem ToItem(this Customer c) =>
-        new(c.Id, c.Name, c.IdNumber, c.PersonType, c.Size, c.Relationship, c.Segment, c.City, c.CreatedAt);
+        new(c.Id, c.Name, c.IdNumber, c.PersonType, c.Size, c.Relationship, c.Segment, c.City, c.CreatedAt, Incomplete: c.Incomplete, AcceptsWhatsApp: c.AcceptsWhatsApp);
 
     public static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(-5)).DateTime);
 

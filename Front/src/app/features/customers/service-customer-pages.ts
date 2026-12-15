@@ -93,7 +93,7 @@ export class ServiceCustomersPage {
     return {
       q: (params.get('q') ?? '').slice(0, 160),
       tipo: TYPES.find(item => item.id === tipo)?.id ?? 'todos',
-      filtro: METRICS.find(item => item.filter === filtro)?.filter ?? '',
+      filtro: filtro === 'incompletos' || filtro === 'sinwhatsapp' ? filtro : METRICS.find(item => item.filter === filtro)?.filter ?? '',
       orden: SORTS.find(item => item.id === orden)?.id ?? 'az',
       pagina: Number.isSafeInteger(pagina) && pagina > 0 ? pagina : 1,
       tamano: SIZES.includes(tamano) ? tamano : this.defaultSize,

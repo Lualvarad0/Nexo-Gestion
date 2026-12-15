@@ -23,12 +23,30 @@ public sealed record ProfileData(bool Company, IdentificationType Type, string N
     string? Source, Guid? SalespersonId, string? Notes);
 public sealed record ProfileSaved(Guid Id, string Name, string IdNumber, string? Phone, bool Incomplete);
 
+public sealed record ConsentAnswer(bool Accepted, Guid? OrderId, Guid? VisitId);
 public sealed record QuickCustomer(bool Company, string Name, string Mobile, string? Number);
 public sealed record MissingFields(bool Company, IdentificationType Type, bool Number, bool Name, bool Mobile, bool Email, bool Address);
 public sealed record CompleteCustomer(IdentificationType Type, string? Number, string? Name, string? Mobile, string? Email, string? Address);
 
 public sealed class CustomerProfiles(IAppDbContext db, ITenantContext tenant, ICurrentUser actor, IUserDirectory users, TimeProvider clock)
 {
+    public async Task<Result<Done>> Answer(Guid id, ConsentAnswer answer, CancellationToken ct)
+    {
+        if (tenant.CompanyId is not Guid company || actor.UserId is not Guid user) return Guard.NoCompany;
+        var allowed = answer.OrderId is Guid order && actor.HasPermission(Module.Service, PermissionAction.View) &&
+            await db.ServiceOrders.AnyAsync(o => o.CompanyId == company && o.Id == order && o.CustomerId == id, ct)
+            || answer.VisitId is Guid visit && actor.HasPermission(Module.Visits, PermissionAction.View) &&
+            await db.Visits.AnyAsync(v => v.CompanyId == company && v.Id == visit && v.CustomerId == id &&
+                (actor.Role != CompanyRole.Technician || v.AssignedUserId == user), ct);
+        if (!allowed) return Error.Forbidden("customer.consent", "No puedes registrar esta respuesta.");
+        var c = await Customers.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (c == null) return CustomerShared.NotFound;
+        if (!c.AnswerWhatsApp(answer.Accepted, user, clock.GetUtcNow()))
+            return Error.Conflict("customer.answered", "La respuesta ya está registrada. Puedes cambiarla desde la ficha.");
+        await db.SaveChangesAsync(ct);
+        return new Done();
+    }
+
     public async Task<Result<ProfileSaved>> Quick(QuickCustomer p, CancellationToken ct)
     {
         if(tenant.CompanyId is not Guid company) return Guard.NoCompany;

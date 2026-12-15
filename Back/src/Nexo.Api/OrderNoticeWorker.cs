@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
 using Nexo.Domain.Platform;
 using Nexo.Domain.Service;
+using Nexo.Domain.Customers;
 
 internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvider clock,
     IConfiguration config, ILogger<OrderNoticeWorker> log) : BackgroundService
@@ -51,9 +52,36 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
                          join company in db.Companies on order.CompanyId equals company.Id
                          where order.Id == n.OrderId && order.CompanyId == n.CompanyId && customer.CompanyId == n.CompanyId &&
                                company.Status == CompanyStatus.Active
-                         select new { Order = order, customer.Email, customer.Phone, Customer = customer.Name, Company = company.Name, Settings = company }).SingleOrDefaultAsync(ct);
+                         select new { Order = order, customer.Email, customer.Phone, customer.AcceptsWhatsApp, Customer = customer.Name, Company = company.Name, Settings = company }).SingleOrDefaultAsync(ct);
         if (row == null || !n.Applicable(row.Order)) return null;
-        var title = n.Kind switch
+        var phone = row.Phone;
+        var email = row.Email;
+        var recipient = row.Customer;
+        if (n.EventKind == "Presupuesto")
+        {
+            var contacts = await db.Customers.AsNoTracking()
+                .Where(c => c.Id == row.Order.CustomerId && c.CompanyId == n.CompanyId)
+                .SelectMany(c => c.Contacts)
+                .Where(x => x.CompanyId == n.CompanyId && x.Role == CustomerContactRole.ApruebaPresupuestos)
+                .OrderBy(x => x.Id).ToListAsync(ct);
+            var approvers = contacts.Where(x => x.Mobile != null || !string.IsNullOrWhiteSpace(x.Email))
+                .DistinctBy(x => OrderNotice.QuoteRecipientKey(x.Mobile, x.Email)).ToList();
+            if (n.Kind == "Presupuesto" && approvers.Count > 0)
+            {
+                // Encolar cada envío por separado conserva la pausa y el recibo de cada contacto.
+                foreach (var contact in approvers)
+                    db.OrderNotices.Add(OrderNotice.Schedule(row.Order,
+                        OrderNotice.QuoteRecipientKey(contact.Mobile, contact.Email), clock.GetUtcNow()));
+                return null;
+            }
+            if (n.Kind != "Presupuesto")
+            {
+                var contact = approvers.Find(x => OrderNotice.QuoteRecipientKey(x.Mobile, x.Email) == n.Kind);
+                if (contact == null) return null;
+                (phone, email, recipient) = (contact.Mobile, contact.Email, contact.Name);
+            }
+        }
+        var title = n.EventKind switch
         {
             "Presupuesto" when row.Order.QuoteState != "Enviado" => "Copia de tu presupuesto",
             "Listo" when row.Order.Status == ServiceOrderStatus.Delivered => "Tu equipo quedó listo y ya se entregó",
@@ -63,24 +91,30 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
             _ => "Revisa y aprueba tu presupuesto"
         };
         var url = config["App:PublicUrl"]!.TrimEnd('/') + "/seguimiento/" + row.Order.Number + "#" + n.Version;
-        var template = row.Settings.ReadTechnicalPreferences().OrderTemplates?.GetValueOrDefault(n.Kind) ?? OrderMessages.Defaults[n.Kind];
-        var text = OrderMessages.Render(template, row.Order, row.Customer, row.Company, url);
+        var template = row.Settings.ReadTechnicalPreferences().OrderTemplates?.GetValueOrDefault(n.EventKind) ?? OrderMessages.Defaults[n.EventKind];
+        var text = OrderMessages.Render(template, row.Order, recipient, row.Company, url);
         n.Body = text;
+        if (!row.AcceptsWhatsApp && OrderChannels.Phone(phone) is { } manualPhone)
+        {
+            n.Manual(manualPhone);
+            return "WhatsApp · envío manual pendiente";
+        }
         var evo = sp.GetRequiredService<Evolution>();
         var attempted = false;
+        if (row.AcceptsWhatsApp && OrderChannels.Phone(phone) != null)
         try
         {
             var state = await evo.State(n.CompanyId, "state", ct);
-            n.Fallback = !state.Connected && OrderChannels.Phone(row.Phone) != null;
-            if (OrderChannels.Select(state.Connected, row.Phone, row.Email) == MessageChannel.Evolution)
+            n.Fallback = !state.Connected && OrderChannels.Phone(phone) != null;
+            if (OrderChannels.Select(state.Connected, phone, email) == MessageChannel.Evolution)
             {
                 attempted = true;
                 await evo.Configure(n.CompanyId, ct);
                 var sent = await evo.Request(HttpMethod.Post, "message/sendText/" + Evolution.Name(n.CompanyId),
-                    new { number = OrderChannels.Phone(row.Phone), text, linkPreview = false }, ct);
+                    new { number = OrderChannels.Phone(phone), text, linkPreview = false }, ct);
                 if (sent?["key"]?["id"]?.ToString() is { Length: > 0 } id)
                 {
-                    n.Sent(id, OrderChannels.Phone(row.Phone)!);
+                    n.Sent(id, OrderChannels.Phone(phone)!);
                     return "WhatsApp · enviado";
                 }
             }
@@ -98,16 +132,17 @@ internal sealed class OrderNoticeWorker(IServiceScopeFactory scopes, TimeProvide
             n.Fallback = true;
             await sp.GetRequiredService<MessagingAlert>().Notify(n.CompanyId, "No se pudo enviar el aviso de " + row.Order.Code, ct);
         }
-        var channel = OrderChannels.Select(false, row.Phone, row.Email);
+        if (OrderChannels.Phone(phone) is { } fallbackPhone) n.Manual(fallbackPhone);
+        var channel = OrderChannels.Select(false, phone, email);
         if (channel == MessageChannel.Manual || attempted) return "WhatsApp · envío manual pendiente";
-        if (channel == MessageChannel.Unavailable || string.IsNullOrWhiteSpace(row.Email))
+        if (channel == MessageChannel.Unavailable || string.IsNullOrWhiteSpace(email))
         {
             log.LogWarning("Sin canal disponible para {Code} · {Kind}", row.Order.Code, n.Kind);
             return "Sin canal disponible";
         }
         try
         {
-            await sp.GetRequiredService<IEmailSender>().SendAsync(new EmailMessage(row.Email, title + " · " + row.Order.Code,
+            await sp.GetRequiredService<IEmailSender>().SendAsync(new EmailMessage(email, title + " · " + row.Order.Code,
                 title, [text]) { ActionText = "Ver seguimiento", ActionUrl = url, PropagateFailure = true }, ct);
             return "Correo · enviado";
         }

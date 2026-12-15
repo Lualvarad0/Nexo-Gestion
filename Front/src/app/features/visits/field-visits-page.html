@@ -39,6 +39,9 @@
     <div class="field-notice" role="status">{{ notice() }} @if (whatsapp(); as link) {
       <a [href]="link" target="_blank" rel="noopener">Enviar aviso por WhatsApp</a>
     }</div>
+    @if (pendingConsent(); as contact) {
+      <nx-whatsapp-consent [customerId]="contact.clienteId" [visitId]="contact.id" (saved)="pendingConsent.set(null);day.reload()" />
+    }
   }
   @if (error()) { <p class="alert alert-err" role="alert">{{ error() }}</p> }
 
@@ -91,6 +94,9 @@
                       <svg [lucideIcon]="icons.truck" aria-hidden="true"></svg> {{ notice() }}
                       @if (whatsapp(); as link) { <a class="btn btn-sm btn-secondary" [href]="link" target="_blank" rel="noopener">Enviar aviso por WhatsApp</a> }
                     </div>
+                    @if (pendingConsent()?.id === v.id) {
+                      <nx-whatsapp-consent [customerId]="v.clienteId" [visitId]="v.id" (saved)="pendingConsent.set(null);day.reload()" />
+                    }
                   }
                   @if (editing() === v.id) { <nx-visit-picker (marked)="locate(v, $event)" /> }
                   @if (team()) { <small>Técnico · {{ v.tecnico }}</small> }
@@ -103,7 +109,7 @@
                     <div class="field-card-links">
                       <a class="btn btn-secondary" (click)="remember(v)" [href]="maps(v)" target="_blank" rel="noopener"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg>Cómo llegar</a>
                       @if (contactNumber(v.telefono); as phone) {
-                        <a class="btn btn-secondary" (click)="remember(v)" [href]="'tel:' + phone"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a>
+                        <a class="btn" [class.btn-primary]="v.prefersCall" [class.btn-secondary]="!v.prefersCall" (click)="remember(v)" [href]="'tel:' + phone"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>Llamar</a>
                         <a class="btn btn-secondary" (click)="remember(v)" [href]="'https://wa.me/' + phone.slice(1)" target="_blank" rel="noopener"><img src="/icons/brand-whatsapp.svg" width="17" height="17" alt="">WhatsApp</a>
                       }
 

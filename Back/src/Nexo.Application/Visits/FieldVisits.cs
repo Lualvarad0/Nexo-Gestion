@@ -14,7 +14,7 @@ public sealed record FieldVisitDto(Guid Id, string Codigo, Guid ClienteId, strin
     Guid TecnicoId, string Tecnico, string Tipo, DateOnly Fecha, TimeOnly Hora, int DuracionMinutos, string Direccion,
     string? Referencia, double? Latitud, double? Longitud, string Descripcion, decimal Saldo, VisitStatus Estado,
     DateTimeOffset? SalioEn, DateTimeOffset? LlegoEn, DateTimeOffset? FinalizoEn, uint RowVersion, string? Orden,
-    bool Firmada, decimal Cobrado, bool TieneInforme, Guid? OrdenId);
+    bool Firmada, decimal Cobrado, bool TieneInforme, Guid? OrdenId, bool PrefersCall, bool AcceptsWhatsApp, bool ConsentAnswered);
 public sealed record FieldVisitDay(DateOnly Fecha, int Total);
 public sealed record FieldVisitVersion(uint RowVersion, double? Latitud = null, double? Longitud = null);
 public sealed record FieldVisitChange(uint RowVersion, string? Motivo, DateOnly? Fecha, TimeOnly? Hora, bool AvisarCliente = false);
@@ -122,7 +122,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         if (visits.Count == 0) return [];
         var cid = visits.Select(v => v.CustomerId).Distinct().ToArray();
         var clients = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).Where(c => cid.Contains(c.Id))
-            .ToDictionaryAsync(c => c.Id, c => new { c.Name, c.ContactName, c.Phone }, ct);
+            .ToDictionaryAsync(c => c.Id, c => new { c.Name, c.ContactName, c.Phone, c.PrefersCall, c.AcceptsWhatsApp, c.WhatsAppConsentAt }, ct);
         var ids = visits.Where(v => v.ServiceOrderId.HasValue).Select(v => v.ServiceOrderId!.Value).ToArray();
         var orders = await db.ServiceOrders.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Number, ct);
         var people = await directory.GetAsync(visits.Select(v => v.AssignedUserId).Distinct(), ct);
@@ -135,7 +135,8 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                 Type(v.VisitType), v.Date, v.Time, v.DurationMinutes, v.Address, v.Reference, v.Latitude, v.Longitude,
                 v.Reason, v.CollectBalance, v.Status, v.DepartedAt, v.ArrivedAt ?? v.StartedAt, v.CompletedAt, v.RowVersion,
                 v.ServiceOrderId is { } order && orders.TryGetValue(order, out var number) ? ServiceOrder.FormatCode(number) : null,
-                report?.SignedBy is not null && report.Absence is null, report?.Paid ?? 0, report is not null, v.ServiceOrderId);
+                report?.SignedBy is not null && report.Absence is null, report?.Paid ?? 0, report is not null, v.ServiceOrderId,
+                c?.PrefersCall == true, c?.AcceptsWhatsApp == true, c?.WhatsAppConsentAt != null);
         }).ToArray();
     }
 

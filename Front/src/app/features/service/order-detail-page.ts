@@ -1,3 +1,4 @@
+import { WhatsAppConsent } from '../customers/whatsapp-consent';
 import { CustomerFlow } from '../customers/customer-quick';
 import { contactNumber } from '../../shared/contact-number';
 import { HostListener } from '@angular/core';
@@ -31,7 +32,7 @@ const DAY = 86_400_000;
 
 @Component({
   selector: 'nx-order-detail-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
+  imports: [WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
   styleUrls: ['./service-form.css', './order-budget.css', './order-detail.css'],
@@ -72,8 +73,8 @@ export class OrderDetailPage {
     const d = this.dueDays(date);
     return d === 0 ? 'hoy' : (d < 0 ? 'vencida hace ' : 'en ') + Math.abs(d) + (Math.abs(d) === 1 ? ' día' : ' días');
   }
-  protected manualLink(body: string): string {
-    return 'https://wa.me/' + this.callNumber().replace(/^\+/, '').replace(/^0/, '593') + '?text=' + encodeURIComponent(body);
+  protected manualLink(body: string, phone?: string): string {
+    return 'https://wa.me/' + (phone || this.callNumber()).replace(/^\+/, '').replace(/^0/, '593') + '?text=' + encodeURIComponent(body);
   }
   protected contact(o: ServiceOrderDetail): string {
     const phone = this.callNumber().replace(/^\+/, '').replace(/^0/, '593');
@@ -188,7 +189,14 @@ export class OrderDetailPage {
       }
     });
   }
+  protected readonly manualNotice = computed(() => this.order.value()?.activity.some(event =>
+    !!event.manual || event.kind === 'Visita · WhatsApp manual'));
   constructor() {
+    effect(cleanup => {
+      if (!this.order.hasValue() || !this.order.value().noticePending || this.order.isLoading()) return;
+      const timer = setTimeout(() => this.order.reload(), 8000);
+      cleanup(() => clearTimeout(timer));
+    });
     effect(() => {
       this.id();
       this.secretsOrder.set('');

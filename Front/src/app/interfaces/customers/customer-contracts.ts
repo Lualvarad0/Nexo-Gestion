@@ -1,6 +1,8 @@
 import type { ServiceStatus } from '../service';
 
 export interface CustomerItem {
+  incomplete: boolean;
+  acceptsWhatsApp: boolean;
   id: string;
   name: string;
   idNumber: string;

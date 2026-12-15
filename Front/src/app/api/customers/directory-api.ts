@@ -1,9 +1,9 @@
-﻿import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { ServiceStatus } from '../../interfaces/service';
 
 export type DirectoryType = 'Natural' | 'Legal';
-export type DirectoryFilter = '' | 'total' | 'taller' | 'nuevos' | 'sincontacto';
+export type DirectoryFilter = '' | 'total' | 'taller' | 'nuevos' | 'sincontacto' | 'incompletos' | 'sinwhatsapp';
 export type DirectoryOrder = 'az' | 'za' | 'servicio' | 'recientes';
 export interface DirectoryQuery {
   q: string;
@@ -14,6 +14,7 @@ export interface DirectoryQuery {
   tamano: number;
 }
 export interface DirectoryItem {
+  incomplete: boolean;
   id: string;
   nombre: string;
   tipo: DirectoryType;

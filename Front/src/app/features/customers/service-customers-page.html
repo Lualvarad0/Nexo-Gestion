@@ -63,6 +63,10 @@
       }
     </div>
 
+    <div class="chips flex-wrap px-4 pb-3">
+      <button class="chip" [class.on]="request().filtro==='incompletos'" [attr.aria-pressed]="request().filtro==='incompletos'" (click)="filter('incompletos')">Datos incompletos</button>
+      <button class="chip" [class.on]="request().filtro==='sinwhatsapp'" [attr.aria-pressed]="request().filtro==='sinwhatsapp'" (click)="filter('sinwhatsapp')">Sin consentimiento de WhatsApp</button>
+    </div>
     @if (customers.error()) {
       <nx-empty [icon]="icons.error" title="No pudimos cargar el directorio">
         <button type="button" class="btn btn-secondary" (click)="reload()">Reintentar</button>
@@ -99,10 +103,10 @@
                   (keydown.enter)="rowKey(customer, $event)">
                   <td>
                     <div class="customer-person">
-                      <span class="customer-avatar" [attr.data-tone]="avatarTone(customer.id)" aria-hidden="true">{{ initials(customer.nombre) }}</span>
+                      <span class="customer-avatar" [attr.data-tone]="avatarTone(customer.id)" aria-hidden="true"><svg [lucideIcon]="customer.tipo==='Legal'?icons.building:icons.user"></svg></span>
                       <span class="min-w-0">
                         <strong class="block truncate" [title]="customer.nombre">{{ customer.nombre }}</strong>
-                        <span class="subtext">{{ customer.tipo === 'Legal' ? 'Empresa' : 'Persona' }}</span>
+                        <span class="subtext">{{ customer.tipo === 'Legal' ? 'Empresa' : 'Persona' }}</span> @if(customer.incomplete){<span class="text-xs text-amber-800">Datos incompletos</span>}
                       </span>
                     </div>
                   </td>
@@ -175,10 +179,10 @@
         <div class="directory-mobile">
           @for (customer of result.items; track customer.id) {
             <button type="button" class="mobile-customer" (click)="show(customer, $event)">
-              <span class="customer-avatar" [attr.data-tone]="avatarTone(customer.id)" aria-hidden="true">{{ initials(customer.nombre) }}</span>
+              <span class="customer-avatar" [attr.data-tone]="avatarTone(customer.id)" aria-hidden="true"><svg [lucideIcon]="customer.tipo==='Legal'?icons.building:icons.user"></svg></span>
               <span class="mobile-customer-info">
                 <strong class="truncate">{{ customer.nombre }}</strong>
-                <span class="subtext"><span class="mono">{{ customer.identificacion }}</span> · {{ customer.tipo === 'Legal' ? 'Empresa' : 'Persona' }}</span>
+                <span class="subtext"><span class="mono">{{ customer.identificacion }}</span> · {{ customer.tipo === 'Legal' ? 'Empresa' : 'Persona' }}</span> @if(customer.incomplete){<span class="text-xs text-amber-800">Datos incompletos</span>}
                 <span class="subtext">{{ customer.telefono || (customer.correo ? 'Sin teléfono' : 'Sin contacto') }}</span>
                 <span class="mobile-pills">
                   @if (customer.equiposEnTaller) { <span class="directory-pill" data-tone="amber">{{ customer.equiposEnTaller }} en taller</span> }

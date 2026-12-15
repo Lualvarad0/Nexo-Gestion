@@ -1,4 +1,4 @@
-﻿<a class="btn btn-sm btn-ghost mb-2" routerLink="/app/servicio/ordenes"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Bandeja de servicio técnico</a>
+<a class="btn btn-sm btn-ghost mb-2" routerLink="/app/servicio/ordenes"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Bandeja de servicio técnico</a>
 
 @if (order.isLoading() && !order.hasValue()) {
   <nx-loading />
@@ -37,6 +37,9 @@
     </div>
     <div class="order-actions">
       <button class="btn btn-secondary" (click)="ticketOpen.set(true)"><svg [lucideIcon]="printer" aria-hidden="true"></svg>Imprimir</button>
+      @if (o.customer.prefersCall && callNumber()) {
+        <a class="btn btn-primary" (click)="calling()" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone"></svg>Llamar</a>
+      }
       @if (contact(o); as url) {
         <a class="btn btn-secondary" [href]="url" target="_blank" rel="noopener noreferrer"><svg [lucideIcon]="chat" aria-hidden="true"></svg>Escribir al cliente</a>
       } @else { <button class="btn btn-secondary" disabled title="Sin teléfono ni correo">Escribir al cliente</button> }
@@ -81,6 +84,11 @@
       </li>
     }
   </ol>
+  @if (!o.customer.acceptsWhatsApp && manualNotice()) {
+    @if (!o.customer.consentAnswered) {
+      <nx-whatsapp-consent [customerId]="o.customer.id" [orderId]="o.id" (saved)="order.reload()" />
+    } @else { <p class="card mb-4 p-3 text-sm">El cliente no aceptó avisos por WhatsApp</p> }
+  }
   @if (llamar() === 'true') {
     <div class="card mb-4 px-5 py-4">
       @if (callNumber()) {
@@ -326,8 +334,8 @@
                       Abrió el seguimiento {{ opened | date:'HH:mm' }}
                     </span>
                   }
-                  @if (event.manual && !event.readAt && !event.trackingOpenedAt && callNumber()) {
-                    <a class="btn btn-secondary btn-sm ml-2" [href]="manualLink(event.manual)" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+                  @if (event.manual && !event.readAt && !event.trackingOpenedAt && (event.manualPhone || callNumber())) {
+                    <a class="btn btn-secondary btn-sm ml-2" [href]="manualLink(event.manual,event.manualPhone)" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp @if(event.manualPhone){ · +{{event.manualPhone}} }</a>
                   }
                   @if (event.unseen) { <p class="text-amber-700">No ha visto el aviso @if (callNumber()) { · <a class="underline" (click)="calling()" [href]="'tel:'+callNumber()">Llamar</a> }</p> }
                 }
@@ -420,7 +428,7 @@
           }
         }
         @if (callNumber()) {
-          <div class="client-links"><a class="btn btn-secondary" (click)="calling()" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone"></svg>Llamar</a>
+          <div class="client-links"><a class="btn" [class.btn-primary]="o.customer.prefersCall" [class.btn-secondary]="!o.customer.prefersCall" (click)="calling()" [href]="'tel:'+callNumber()"><svg [lucideIcon]="icons.phone"></svg>Llamar</a>
             <a class="btn btn-secondary" [href]="contact(o)" target="_blank" rel="noopener noreferrer"><svg [lucideIcon]="chat"></svg>WhatsApp</a></div>
         }
         @if (o.customer.email) { <a class="doc-row" [href]="'mailto:'+o.customer.email">Correo · {{ o.customer.email }}</a> }
@@ -458,7 +466,12 @@
           <h3>Datos de entrega</h3>
         </header>
         <div class="form-grid service-form-body">
-        <div class="service-form-field"><label for="dv1">Nombre de quien retira <span class="req">*</span></label><input id="dv1" class="input" [(ngModel)]="delivery.receiverName" /></div>
+        <div class="service-form-field"><label for="dv1">Nombre de quien retira <span class="req">*</span></label>@if (o.customer.receivers.length) {
+          <div class="chips mb-2">@for(person of o.customer.receivers; track $index){
+            <button class="chip" type="button" (click)="delivery.receiverName=person;delivery.receiverIdNumber=''">{{person}}</button>
+          }</div>
+        }
+        <input id="dv1" class="input" [(ngModel)]="delivery.receiverName" /></div>
         <div class="service-form-field"><label for="dv2">Cédula <span class="req">*</span></label><input id="dv2" class="input mono" inputmode="numeric" maxlength="10" [(ngModel)]="delivery.receiverIdNumber" /></div>
         <p>{{ paymentLabel[delivery.payment] }}</p>
         <div class="service-form-field"><label for="dv4">Observación de entrega</label><input id="dv4" class="input" placeholder="Opcional" [(ngModel)]="delivery.note" /></div>
@@ -489,14 +502,14 @@
   }
   @if (approvalReminder() && o.status === 'PendingApproval') {
     <nx-modal title="Recordatorio de aprobación" [subtitle]="o.code" (closed)="approvalReminder.set(false)">
-      @if (o.customer.email; as email) {
+      @if (o.customer.approverEmails.join(', ') || o.customer.email; as email) {
         <p>Se enviará un correo a <strong>{{ email }}</strong> para pedir que confirme el presupuesto de esta orden.</p>
       } @else {
         <p>El cliente no tiene un correo registrado.</p>
       }
       <ng-container footer>
         <button type="button" class="btn btn-secondary" (click)="approvalReminder.set(false)">Cancelar</button>
-        <button type="button" class="btn btn-primary" [disabled]="busy() || !o.customer.email" (click)="sendApprovalReminder(o)">Enviar correo</button>
+        <button type="button" class="btn btn-primary" [disabled]="busy() || (!o.customer.email && !o.customer.approverEmails.length)" (click)="sendApprovalReminder(o)">Enviar correo</button>
       </ng-container>
     </nx-modal>
   }

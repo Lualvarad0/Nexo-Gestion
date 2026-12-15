@@ -13,7 +13,7 @@ public sealed record DirectoryFilters(string? Q = null, string? Tipo = null, str
 public sealed record DirectoryServiceStamp(ServiceOrderStatus Estado, DateTimeOffset Fecha);
 public sealed record DirectoryItem(Guid Id, string Nombre, PersonType Tipo, string Identificacion,
     string TipoIdentificacion, string? Telefono, string? Correo, int EquiposEnTaller,
-    DirectoryServiceStamp? UltimoServicio, DateTimeOffset CreadoEn);
+    DirectoryServiceStamp? UltimoServicio, DateTimeOffset CreadoEn, bool Incomplete);
 public sealed record DirectoryPage(IReadOnlyList<DirectoryItem> Items, int Total, int Pagina, int Tamano);
 public sealed record DirectorySummary(int Total, int ConEquiposEnTaller, int NuevosMes, int SinContacto);
 public sealed record DirectoryEquipment(Guid Id, string Codigo, string Equipo, ServiceOrderStatus Estado, DateTimeOffset IngresadoEn);
@@ -54,6 +54,7 @@ public sealed class CustomerDirectory(IAppDbContext db, ITenantContext tenant, T
     private IQueryable<Customer> Filter(DirectoryFilters filter)
     {
         var query = Customers();
+        if (filter.Filtro == "sinwhatsapp") query = query.Where(c => !c.AcceptsWhatsApp);
         if (filter.Tipo is "personas") query = query.Where(c => c.PersonType == PersonType.Natural);
         if (filter.Tipo is "empresas") query = query.Where(c => c.PersonType == PersonType.Legal);
         if (filter.Filtro is "taller")
@@ -95,13 +96,24 @@ public sealed class CustomerDirectory(IAppDbContext db, ITenantContext tenant, T
                     o.StatusChanges.Select(change => (DateTimeOffset?)change.At).Max() ?? o.ReceivedAt })
                 .OrderByDescending(o => o.Date).ThenByDescending(o => o.Number)
                 .Select(o => new DirectoryServiceStamp(o.Status, o.Date)).FirstOrDefault(),
-            c.CreatedAt));
+            c.CreatedAt, c.Incomplete));
     }
 
     public async Task<Result<DirectoryPage>> List(DirectoryFilters filters, CancellationToken ct)
     {
         if (tenant.CompanyId is null) return Guard.NoCompany;
         var query = Filter(filters);
+        if (filters.Filtro == "incompletos")
+        {
+            // El dígito verificador se calcula en el dominio antes de paginar.
+            var candidates = await query.Where(c => !string.IsNullOrWhiteSpace(c.Mobile) &&
+                !string.IsNullOrWhiteSpace(c.Email) && !string.IsNullOrWhiteSpace(c.Address) &&
+                !string.IsNullOrWhiteSpace(c.PersonType == PersonType.Legal ? c.LegalName : c.FirstNames))
+                .Select(c => new { c.Id, c.IdentificationType, c.IdNumber }).ToListAsync(ct);
+            var complete = candidates.Where(c => CustomerIdentification.Check(c.IdentificationType, c.IdNumber).Valid)
+                .Select(c => c.Id).ToArray();
+            query = query.Where(c => !complete.Contains(c.Id));
+        }
         var total = await query.CountAsync(ct);
         var size = filters.Tamano is 10 or 25 or 50 ? filters.Tamano : 10;
         var page = Math.Clamp(filters.Pagina, 1, Math.Max(1, (total - 1) / size + 1));
@@ -229,7 +241,12 @@ public sealed class CustomerDirectory(IAppDbContext db, ITenantContext tenant, T
         return new Done();
     }
 
-    public IAsyncEnumerable<DirectoryItem> Export(DirectoryFilters filters) => Project(Filter(filters), filters.Orden).AsAsyncEnumerable();
+    public async IAsyncEnumerable<DirectoryItem> Export(DirectoryFilters filters,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await foreach (var row in Project(Filter(filters), filters.Orden).AsAsyncEnumerable().WithCancellation(ct))
+            if (filters.Filtro != "incompletos" || row.Incomplete) yield return row;
+    }
 
     internal static bool ValidContact(string? phone, string? email, string? address) =>
         phone?.Length is not > 40 && address?.Length is not > 250 && email?.Length is not > 256 &&
