@@ -1,0 +1,123 @@
+<nx-customer-preview [name]="name()" [company]="v().company" [document]="doc()" [missing]="missing()" (selected)="switchCompany($event)" />
+<div class="lay">
+  <nav class="idx" aria-label="Secciones">
+    @for(s of sections();track s.i){
+      <a [href]="'#s'+s.i" (click)="$event.preventDefault();scroll(s.i)" [class.on]="active()===s.i" [class.done]="s.done">
+        <span class="n">{{s.done?'✓':$index+1}}</span>{{s.name}} @if(s.i>4){<span class="op2">opcional</span>}
+      </a>
+    }
+    <div class="tip"><b>Para facturar (SRI)</b> se necesitan identificación, nombre, dirección y correo. Sin cédula ni RUC la venta sale como <b>Consumidor final</b>.</div>
+  </nav>
+  <div class="forms" [formGroup]="form">
+    <section class="sec" id="s1">
+      <header><span class="ic g"><svg [lucideIcon]="icons.clipboard"></svg></span><div><h2>Identificación</h2><p>Con este número se emite la factura electrónica.</p></div></header>
+      <div class="g2">
+        <div class="f full">Tipo de documento<div class="pills">
+          @for(t of types();track t){
+            <button [class.on]="v().type===t" [attr.aria-pressed]="v().type===t" (click)="choose(t)"><svg [lucideIcon]="t==='Cedula'?icons.user:t.startsWith('Ruc')?icons.building:icons.file"></svg>{{labels[t]}}</button>
+          }
+        </div></div>
+        <label class="f full" [class.ok]="result().valida" [class.bad]="v().number&&!result().valida" [class.warn]="result().advertencia">
+          Número de {{v().type==='Cedula'?'cédula':labels[v().type]}}
+          <span class="in"><i>#</i><input formControlName="number" [readOnly]="final()" [attr.maxlength]="v().type==='Cedula'?10:v().type.startsWith('Ruc')?13:40" [attr.inputmode]="v().type==='Exterior'||v().type==='Pasaporte'?'text':'numeric'">
+          @if(v().number){<span class="badge">{{result().advertencia?'Revisar':result().valida?'✓ Válida':'No válida'}}</span>}</span>
+          @if(!v().number){<small>{{v().type==='Cedula'?'10 dígitos.':v().type.startsWith('Ruc')?'13 dígitos.':'Hasta 40 caracteres.'}}</small>}
+        </label>
+        <nx-customer-verification [type]="v().type" [number]="v().number" [mobile]="final()?'':v().mobile" [exclude]="id()" />
+        @if(v().company){
+          <label class="f full"><span>Razón social</span><span class="in"><svg [lucideIcon]="icons.building"></svg><input formControlName="legalName" placeholder="Comercial Megaredes S.A." maxlength="160"></span><small>Tal como aparece en el RUC.</small></label>
+          <label class="f"><span>Nombre comercial <span class="op">· opcional</span></span><span class="in"><svg [lucideIcon]="icons.building"></svg><input formControlName="tradeName" placeholder="Megaredes"></span></label>
+          <label class="f"><span>Tipo de contribuyente</span><span class="in"><svg [lucideIcon]="icons.receipt"></svg><select formControlName="taxpayerType"><option>Sociedad</option><option value="ContribuyenteEspecial">Contribuyente especial</option><option value="EntidadPublica">Entidad pública</option><option value="RimpeEmprendedor">RIMPE · Emprendedor</option><option value="RimpeNegocioPopular">RIMPE · Negocio popular</option></select></span></label>
+        } @else if(!final()){
+          <label class="f"><span>Nombres</span><span class="in"><svg [lucideIcon]="icons.user"></svg><input formControlName="firstNames" placeholder="Andrea Carolina"></span></label>
+          <label class="f"><span>Apellidos</span><span class="in"><svg [lucideIcon]="icons.user"></svg><input formControlName="lastNames" placeholder="Bajaña Torres"></span></label>
+          <label class="f"><span>Fecha de nacimiento <span class="op">· opcional</span></span><span class="in"><svg [lucideIcon]="icons.calendar"></svg><input formControlName="birthDate" type="date"></span></label>
+        }
+      </div>
+    </section>
+    <section class="sec" id="s2" [hidden]="final()">
+      <header><span class="ic b"><svg [lucideIcon]="icons.phone"></svg></span><div><h2>Contacto</h2><p>Por aquí recibe los avisos de sus equipos.</p></div></header>
+      <div class="g2">
+        <label class="f">Celular / WhatsApp<span class="in ph"><span class="pfx">🇪🇨 +593</span><input formControlName="mobile" type="tel" placeholder="99 123 4567"></span></label>
+        <label class="f"><span>Teléfono fijo <span class="op">· opcional</span></span><span class="in"><svg [lucideIcon]="icons.phone"></svg><input formControlName="landline" type="tel"></span></label>
+        <label class="f full"><span>Correo</span><span class="in"><svg [lucideIcon]="icons.mail"></svg><input formControlName="email" type="email"></span><small>Le llega la factura electrónica y el enlace de seguimiento.</small></label>
+      </div>
+      <div class="opt">
+        @for(k of ['acceptsWhatsApp','prefersCall'];track k){
+          <label class="oc" [class.on]="form.get(k)?.value"><input type="checkbox" role="switch" [formControlName]="k">
+            <span class="ic g"><svg [lucideIcon]="k==='prefersCall'?icons.phone:icons.send"></svg></span>
+            <div><b>{{k==='prefersCall'?'Prefiere que lo llamen':'Acepta avisos por WhatsApp'}}</b><span>{{k==='prefersCall'?'“Llamar” será la acción principal.':'Estado del equipo, presupuestos y recordatorios.'}}</span></div><i class="sw2"></i>
+          </label>
+        }
+      </div>
+    </section>
+    <section class="sec" id="s3" [hidden]="!v().company">
+      <header><span class="ic v"><svg [lucideIcon]="icons.users"></svg></span><div><h2>Personas de contacto</h2><p>Quién aprueba presupuestos, quién paga y quién recibe los equipos.</p></div></header>
+      <div class="ppl">
+        @for(c of contacts.controls;track c){
+          <div class="pp" [formGroup]="c">
+            <span class="av8">{{initials(c.controls.name.value)}}</span>
+            <input aria-label="Nombre del contacto" formControlName="name" placeholder="Nombre">
+            <select formControlName="role" aria-label="Rol"><option value="ApruebaPresupuestos">Aprueba presupuestos</option><option>Pagos</option><option value="RecibeEquipos">Recibe equipos</option><option>Sistemas</option></select>
+            <input class="cel" aria-label="Celular del contacto" formControlName="mobile" placeholder="Celular">
+            <button class="x" aria-label="Quitar contacto" (click)="contacts.removeAt($index);form.markAsDirty()">×</button>
+            <input class="email" type="email" aria-label="Correo del contacto" formControlName="email" placeholder="Correo">
+          </div>
+        }
+      </div>
+      <button class="add" (click)="contacts.push(contact());form.markAsDirty()">+ Agregar persona</button>
+    </section>
+    <section class="sec" id="s4" [hidden]="final()">
+      <header><span class="ic b"><svg [lucideIcon]="icons.pin"></svg></span><div><h2>{{v().company?'Dirección principal (matriz)':'Dirección'}}</h2><p>Para la factura y la ruta de las visitas en sitio.</p></div></header>
+      @for(a of [main,...branches.controls]; track a; let j=$index){
+        @if(!j||v().company){
+          @if(j){
+            <div class="adr2"><svg [lucideIcon]="icons.building"></svg><div><b>{{a.controls.alias.value||'Nueva sucursal'}}</b><span>{{a.controls.address.value}} · {{a.controls.city.value}}</span></div>
+              <button class="btn" (click)="editing.set(editing()===j?-1:j)">{{editing()===j?'Listo':'Editar'}}</button>
+              <button class="btn" aria-label="Quitar sucursal" (click)="branches.removeAt(j-1);editing.set(-1);map.set(-2);form.markAsDirty()">×</button>
+            </div>
+          }
+          @if(!j||editing()===j){
+            <div class="g2" [formGroup]="a">
+              @if(j){<label class="f full"><span>Nombre de sucursal</span><span class="in"><svg [lucideIcon]="icons.building"></svg><input formControlName="alias" ></span></label>
+                <label class="f"><span>Contacto</span><span class="in"><svg [lucideIcon]="icons.user"></svg><input formControlName="contactName" ></span></label><label class="f"><span>Teléfono</span><span class="in"><svg [lucideIcon]="icons.phone"></svg><input formControlName="contactPhone" ></span></label>}
+              <label class="f full"><span>Dirección</span><span class="in"><svg [lucideIcon]="icons.pin"></svg><input formControlName="address" maxlength="250"></span></label>
+              <label class="f"><span>Ciudad</span><span class="in"><svg [lucideIcon]="icons.building"></svg><input formControlName="city" ></span></label><label class="f"><span>Referencia <span class="op">· opcional</span></span><span class="in"><svg [lucideIcon]="icons.pin"></svg><input formControlName="reference" ></span></label>
+              <div class="mapb full"><span class="mi"><svg [lucideIcon]="icons.pin"></svg></span><div><b>Ubicación en el mapa</b>{{a.controls.latitude.value===null?'Sin marcar · ayuda al técnico a llegar':a.controls.latitude.value+', '+a.controls.longitude.value}}</div>
+                <button class="btn" (click)="map.set(map()===j?-2:j)">Marcar</button>
+              </div>
+              @if(map()===j){
+                @defer (on immediate) {
+                  <nx-visit-map class="full" [pick]="true" [stops]="[{cliente:name(),latitud:a.controls.latitude.value,longitud:a.controls.longitude.value}]" (marked)="a.patchValue({latitude:$event.latitud,longitude:$event.longitud});form.markAsDirty();map.set(-2)"/>
+                }
+              }
+            </div>
+          }
+        }
+      }
+      @if(v().company){<button class="add" (click)="branches.push(point());editing.set(branches.length);form.markAsDirty()">+ Agregar sucursal</button>}
+    </section>
+    <details class="sec" id="s5" [hidden]="final()">
+      <summary><span class="ic g"><svg [lucideIcon]="icons.dollar"></svg></span><div><h2>Ventas y cobro</h2><p>{{v().terms==='Credito'?'Crédito · '+v().creditDays+' días':'Contado'}} · Lista {{v().priceList}}</p></div><svg class="chev" [lucideIcon]="icons.chevronDown"></svg></summary>
+      <div class="g2">
+        <label class="f"><span>Condición de pago</span><span class="in"><svg [lucideIcon]="icons.dollar"></svg><select formControlName="terms"><option>Contado</option><option value="Credito">Crédito</option></select></span></label>
+        @if(v().terms==='Credito'){<label class="f"><span>Días de crédito</span><span class="in"><svg [lucideIcon]="icons.calendar"></svg><input formControlName="creditDays" type="number" min="1"></span></label>}
+        <label class="f"><span>Lista de precios</span><span class="in"><svg [lucideIcon]="icons.list"></svg><select formControlName="priceList"><option>General</option><option>Mayorista</option><option>Convenio empresas</option></select></span></label>
+        @if(v().company){<label class="f"><span>Correo para facturas · si es distinto</span><span class="in"><svg [lucideIcon]="icons.mail"></svg><input formControlName="billingEmail" type="email"></span></label>}
+      </div>
+    </details>
+    <details class="sec" id="s6" [hidden]="final()">
+      <summary><span class="ic v"><svg [lucideIcon]="icons.more"></svg></span><div><h2>Más datos</h2><p>{{v().tags.join(', ')||'Etiquetas, origen, vendedor y notas internas'}}</p></div><svg class="chev" [lucideIcon]="icons.chevronDown"></svg></summary>
+      <div class="g2">
+        <div class="f full">Etiquetas<div class="tags">
+          @for(t of tags();track t){<button class="tag" [class.on]="v().tags.includes(t)" (click)="toggle(t)">{{t}}</button>}
+          @if(adding()){<input #tag aria-label="Etiqueta nueva" (keydown.enter)="addTag(tag.value)"><button class="tag" (click)="addTag(tag.value)">Agregar</button>}
+          @else{<button class="tag new" (click)="adding.set(true)">+ Nueva</button>}
+        </div></div>
+        <label class="f"><span>¿Cómo nos conoció?</span><span class="in"><svg [lucideIcon]="icons.help"></svg><select formControlName="source"><option value="">Sin dato</option><option>Recomendación</option><option>Redes sociales</option><option>Pasó por el local</option><option>Google</option></select></span></label>
+        <label class="f"><span>Vendedor asignado</span><span class="in"><svg [lucideIcon]="icons.user"></svg><select formControlName="salespersonId"><option value="">Sin asignar</option>@for(p of people();track p.id){<option [value]="p.id">{{p.name}}</option>}</select></span></label>
+        <label class="f full">Notas internas<textarea formControlName="notes"></textarea></label>
+      </div>
+    </details>
+  </div>
+</div>
