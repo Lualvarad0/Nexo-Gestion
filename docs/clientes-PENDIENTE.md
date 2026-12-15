@@ -14,7 +14,7 @@
 - [x] C7 Consentimiento de mensajería, llamadas, contactos por rol, lista y filtros.
   - [x] Si falta consentimiento al pasar un aviso de orden o visita a manual, preguntar en la orden «¿El cliente acepta recibir avisos por WhatsApp?» con «Sí, acepta» / «No». Guardar fecha y usuario y habilitar Evolution desde la aceptación. Persistir la negativa para no repetir la pregunta y permitir cambios en la ficha.
   - [x] Filtro «Sin consentimiento de WhatsApp» en Clientes.
-- [ ] C8 Recorrido Playwright y comparación visual con maqueta en escritorio y móvil.
+- [x] C8 Recorrido Playwright y comparación visual con maqueta en escritorio y móvil.
 
 ## Antes de editar · QA 8081 · be3be08
 
@@ -68,4 +68,11 @@ QA 8081 con api y web reconstruidos sin dependencias. Playwright con Hernán en 
 - ST-1046 de QA. Recibido manual para el cliente y dos presupuestos manuales para dos aprobadores, sin ID de proveedor. Verificados «Llamar», negativa persistente tras recargar y «QA Retira» como receptor seleccionable. Filtros de datos incompletos y consentimiento en los dos directorios, con Hernán y Marco. Capturas c7-consent.png, c7-receiver.png y c7-filters.png en Front/.angular.
 - API y web de QA reconstruidas. 32 pruebas de integración seleccionadas en serie pasaron con PostgreSQL temporal. Sin envío real de WhatsApp. Tras una caída por espacio en C: se recuperó Docker Desktop sin borrar datos y se levantaron solo los servicios de QA. No se operó Evolution ni el perfil público.
 
-Retomar en C8.
+## C8 · Cierre en QA 8081
+
+- Playwright con API real. Cédulas 0912345675 válida y 0912345674 inválida, duplicado 0923456781, pasaporte X12345 y exterior EC-0123. RUC 0992345675001 válido, 0992345674001 con advertencia y 0992345675000 bloqueado. Alta de Consumidor final sin datos del comprador.
+- Alta rápida desde Registrar equipo. Se usó la API para preparar ST-1047 hasta Listo. En pantalla se completaron solo identificación, correo y dirección, conservando nombre y celular. Firma, cobro de 5,75 USD y entrega con saldo cero. Cuatro avisos manuales sin envío externo. Se aceptó con auditoría y se retiró el consentimiento de prueba tras verificar el filtro.
+- Edición reversible de Comercial Megaredes con la misma dirección principal. Se conservaron las huellas de los 12 clientes y 11 vínculos originales de C1. Los registros nuevos de prueba permanecen en QA.
+- Cuatro pruebas Playwright seleccionadas correctas tras repetir dos accesos limitados por HTTP 429. Comparativa local en Front/.angular/comparar-clientes.html con 18 PNG de Persona, Empresa y versión rápida a 1920×1000, 1366×768 y 390×844. Sin desbordamiento horizontal. Se conserva el shell agrupado. Tras ajustar espacios y barra móvil, Identificación empieza 1 px más abajo en escritorio y 3 px en móvil. Barra alineada en los tres tamaños.
+
+Clientes cerrado. Tras la revisión, retomar Recordatorios R5–R11 y las visitas vencidas del 1 al 3 de diciembre en QA.

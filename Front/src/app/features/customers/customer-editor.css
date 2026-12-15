@@ -1,6 +1,6 @@
 .top,.top a{display:flex;align-items:center;gap:6px}.top a{font-size:13px;color:var(--mut);text-decoration:none}.top{justify-content:space-between}.top .btn{height:30px;min-height:30px;font-size:12px;padding:5px 10px}
 .sec>header h2,.sec>header p{line-height:1.35}
-@media(min-width:761px){:host{margin-top:-4px}}
+@media(min-width:761px){:host{margin-top:-7px}}
 .save{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;margin:4px 0 -24px;flex-wrap:wrap;padding:12px 16px;border-radius:14px 14px 0 0;border:1px solid var(--line);border-bottom:0;box-shadow:0 -6px 20px #0f1a360d;background:#ffffffe8;backdrop-filter:blur(8px);border-top:1px solid var(--line)}
 .save .st{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
 .save .st .d{width:8px;height:8px;border-radius:50%;background:var(--a3)}
@@ -78,9 +78,9 @@ details.sec[open]>summary{margin-bottom:16px}
 .tag.on{background:var(--v1);border-color:var(--v2);color:var(--v4);font-weight:500}
 .tag.new{border-style:dashed;color:var(--acc)}
 @media (max-width:1100px){.lay{grid-template-columns:1fr}.idx{display:none}}
-@media (max-width:760px){.g2,.opt{grid-template-columns:1fr}.pp select,.pp .cel{grid-column:2/-1}.save{margin:4px 0 -32px;padding:10px}.save .st{display:none}.save .rt{width:100%}.save .rt .btn{flex:1;justify-content:center}.save .rt .hm2{display:none}}
+@media (max-width:760px){.g2,.opt{grid-template-columns:1fr}.pp select,.pp .cel{grid-column:2/-1}.save{margin:4px 0 -32px;padding:10px 14px}.save .st{display:none}.save .rt{width:100%}.save .rt .btn{flex:1;justify-content:center}.save .rt .hm2{display:none}}
 [hidden]{display:none!important}svg{width:17px;height:17px;flex:none}.g{background:var(--g1);color:var(--g3)}.b{background:var(--b1);color:var(--b3)}.v{background:var(--v1);color:var(--v3)}
 button{cursor:pointer}.oc input{position:absolute;opacity:0;width:1px}.oc:focus-within{outline:2px solid var(--acc)}
 .pp .email{grid-column:2/-2}.sec,.forms,.f,.g2,.in,.pp input,.pp select{min-width:0}.in input[formControlName=number]{padding-right:94px}
 .adr2+.g2{margin-top:15px}.adr2 div,.mapb div{overflow-wrap:anywhere}
-@media(max-width:760px){:host{padding:0 0 40px;grid-template-columns:minmax(0,1fr)}.sec{padding:16px}.in input,.in select,.f textarea,.pp input,.pp select{font-size:16px}.pp .email{grid-column:2/-1}.pp .x{grid-column:3;grid-row:1}.pp{grid-template-columns:auto minmax(0,1fr) auto}.opt{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){:host{margin-top:-6px;padding:0 0 40px;grid-template-columns:minmax(0,1fr)}.sec{padding:20px 22px}.in input,.in select,.f textarea,.pp input,.pp select{font-size:16px}.pp .email{grid-column:2/-1}.pp .x{grid-column:3;grid-row:1}.pp{grid-template-columns:auto minmax(0,1fr) auto}.opt{grid-template-columns:minmax(0,1fr)}}

@@ -14,16 +14,42 @@ test.describe('Clientes', () => {
     await expect(page.getByRole('link', { name: 'Clínica Santa Lucía' })).toHaveCount(0);
   });
 
+  test('valida documentos, conserva el contacto y abre la versión rápida sin desbordamiento', async ({ page }) => {
+    await page.goto('/app/clientes/nuevo');
+    const number = page.locator('input[formcontrolname="number"]');
+    const badge = page.locator('nx-customer-editor .badge');
+    await number.fill('0912345674');
+    await expect(badge).toHaveText('No válida');
+    await number.fill('0912345675');
+    await expect(badge).toHaveText('✓ Válida');
+    await page.locator('input[formcontrolname="mobile"]').first().fill('991234567');
+    await page.getByRole('radio', { name: 'Empresa' }).click();
+    await number.fill('0992345674001');
+    await expect(badge).toHaveText('Revisar');
+    await number.fill('0992345675001');
+    await expect(badge).toHaveText('✓ Válido');
+    await expect(page.locator('input[formcontrolname="mobile"]').first()).toHaveValue('991234567');
+    for (const [width, height] of [[1920, 1000], [1366, 768], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.getByText('Versión rápida', { exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Cliente rápido' })).toBeVisible();
+      await expect(page.locator('.drw .pfx')).toHaveText('+593');
+      expect(await page.locator('main, nx-customer-editor, .drw').evaluateAll(nodes =>
+        nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
+      await page.keyboard.press('Escape');
+    }
+  });
+
   test('registra un cliente, agrega una nota y un seguimiento', async ({ page }) => {
-    const id = `09${Date.now().toString().slice(-8)}`;
+    const id = `QA${Date.now()}`;
     await page.goto('/app/clientes/directorio');
     await page.getByRole('button', { name: 'Registrar cliente' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Nombre o razón social').fill(`Cliente E2E ${id}`);
-    await dialog.getByLabel('Cédula o RUC').fill(id);
-    await dialog.getByLabel('Tipo de persona').selectOption('Natural');
-    await expect(dialog.getByLabel('Tamaño de empresa')).toBeDisabled();
-    await dialog.getByRole('button', { name: 'Registrar cliente' }).click();
+    await expect(page).toHaveURL(/\/clientes\/nuevo$/);
+    await page.getByRole('button', { name: 'Pasaporte' }).click();
+    await page.getByLabel('Nombres', { exact: true }).fill(`Cliente E2E ${id}`);
+    await page.locator('input[formcontrolname="number"]').fill(id);
+    await page.getByRole('button', { name: 'Guardar cliente' }).click();
+    await expect(page).toHaveURL(/\/clientes\/directorio\//);
 
     await expect(page.getByRole('heading', { name: `Cliente E2E ${id}` })).toBeVisible();
     await page.getByRole('button', { name: 'Notas' }).click();

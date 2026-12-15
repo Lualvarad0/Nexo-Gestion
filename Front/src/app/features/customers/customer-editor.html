@@ -126,7 +126,7 @@
   @if(error()){<div class="alert alert-err" role="alert">{{error()}}</div>}
   <span class="st" [class.ok]="!missing().length"><span class="d"></span>{{missing().length?'Faltan datos para facturar · puedes guardar igual':'Listo para facturar'}}</span>
   <div class="rt">
-    <a class="btn btn-secondary" routerLink="/app/clientes/directorio">Cancelar</a>
+    <a class="btn btn-secondary hm2" routerLink="/app/clientes/directorio">Cancelar</a>
     <button class="btn btn-secondary hm2" (click)="save(true)" [disabled]="busy()||!loaded()"><svg [lucideIcon]="icons.grid"></svg>Guardar y registrar equipo</button>
     <button class="btn btn-primary" (click)="save()" [disabled]="busy()||!loaded()"><svg [lucideIcon]="icons.check"></svg>{{id()?'Guardar cambios':'Guardar cliente'}}</button>
   </div>

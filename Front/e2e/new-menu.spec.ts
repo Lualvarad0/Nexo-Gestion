@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { login, users } from './support';
 
 test('distingue recepción y servicio en sitio y permite descartar el borrador', async ({ page }) => {
@@ -32,7 +32,7 @@ test('distingue recepción y servicio en sitio y permite descartar el borrador',
   await expect(page.getByRole('button', { name: 'Recuperar borrador' })).toHaveCount(0);
 });
 
-test('abre los modales existentes de cliente y visita desde rutas distintas', async ({ page }) => {
+test('abre el formulario de cliente y el diálogo de visita desde rutas distintas', async ({ page }) => {
   await login(page, users.owner);
   await page.locator('nx-company-header').getByRole('button', { name: 'Nuevo', exact: true }).click();
   const menu = page.getByRole('menu');
@@ -40,8 +40,8 @@ test('abre los modales existentes de cliente y visita desde rutas distintas', as
   expect(hrefs).toHaveLength(4);
   expect(new Set(hrefs).size).toBe(4);
   await menu.getByRole('menuitem', { name: 'Nuevo cliente', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Registrar cliente' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/clientes\/nuevo$/);
+  await expect(page.getByRole('heading', { name: 'Nuevo cliente' })).toBeVisible();
   await page.locator('nx-company-header').getByRole('button', { name: 'Nuevo', exact: true }).click();
   await menu.getByRole('menuitem', { name: 'Agendar visita', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Asignar visita' })).toBeVisible();
