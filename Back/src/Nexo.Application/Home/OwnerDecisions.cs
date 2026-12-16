@@ -36,7 +36,7 @@ internal sealed class OwnerDecisionsHandler(IAppDbContext db, ITenantContext ten
                 where (order.Status == ServiceOrderStatus.PendingApproval && order.QuoteState == "Enviado" &&
                        order.QuoteSentAt < quoteCutoff && order.QuoteAnsweredAt == null) ||
                       (order.Status == ServiceOrderStatus.ReadyForDelivery && order.ReadyAt < pickupCutoff)
-                select new { order.Id, order.Number, order.Status, order.QuoteSentAt, order.ReadyAt, customer.Name })
+                select new { order.Id, order.Number, order.Prefix, order.Status, order.QuoteSentAt, order.ReadyAt, customer.Name })
                 .ToListAsync(ct);
 
             foreach (var row in pending.OrderBy(r => r.QuoteSentAt ?? r.ReadyAt))
@@ -46,7 +46,7 @@ internal sealed class OwnerDecisionsHandler(IAppDbContext db, ITenantContext ten
                 var days = (int)(now - since).TotalDays;
                 decisions.Add(new OwnerDecision(quote ? "quote" : "pickup", row.Id,
                     quote ? "Presupuesto sin respuesta" : "Equipo sin retirar",
-                    $"{ServiceOrder.FormatCode(row.Number)} · {row.Name} · {days} días"));
+                    $"{ServiceOrder.FormatCode(row.Number, row.Prefix)} · {row.Name} · {days} días"));
             }
         }
 

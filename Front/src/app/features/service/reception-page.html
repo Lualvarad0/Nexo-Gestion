@@ -289,7 +289,7 @@
             <div class="service-form-body">
               <div class="intake-fields three">
                 <label class="service-form-field">Valor estimado ($)<input class="input" formControlName="valorEstimado" inputmode="decimal" placeholder="0,00" [attr.aria-invalid]="!!errorFor('valorEstimado')" [attr.aria-describedby]="'intake-error-valorEstimado'" (input)="dismissError('valorEstimado')" /><small>Puede cambiar tras el diagnóstico.</small><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'valorEstimado' }" /></label>
-                <label class="service-form-field">Abono recibido ($)<input class="input" formControlName="abono" inputmode="decimal" placeholder="0,00" [readonly]="snapshot().cancelado" [attr.aria-invalid]="!!errorFor('abono')" [attr.aria-describedby]="'intake-error-abono'" (input)="dismissError('abono')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'abono' }" /></label>
+                <label class="service-form-field">Abono recibido ($) @if(config()?.abonoSugerido){<small>Sugerido: $ {{config()?.abonoSugerido}}</small>}<input class="input" formControlName="abono" inputmode="decimal" placeholder="0,00" [readonly]="snapshot().cancelado" [attr.aria-invalid]="!!errorFor('abono')" [attr.aria-describedby]="'intake-error-abono'" (input)="dismissError('abono')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'abono' }" /></label>
                 <label class="service-form-field">Forma de pago
                   <select class="input" formControlName="formaPago" [attr.aria-invalid]="!!errorFor('formaPago')" aria-describedby="intake-error-formaPago"
                     (change)="changePayment(); dismissError('formaPago')">

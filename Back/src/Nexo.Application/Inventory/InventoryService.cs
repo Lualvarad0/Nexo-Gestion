@@ -32,7 +32,7 @@ public sealed class InventoryService(IAppDbContext db, InventoryAccess access, S
         var rows = await RowsAsync(null, ct);
         var workshop = rows.Where(r => WorkshopKinds.Contains(r.Tipo) && r.Activo).ToList();
         var waiting = await db.ServiceOrders.AsNoTracking().Where(o => o.WaitingForParts && o.Status != ServiceOrderStatus.Delivered)
-            .OrderBy(o => o.Number).Select(o => new { o.Id, o.Number, o.WaitingForPartsNote }).ToListAsync(ct);
+            .OrderBy(o => o.Number).Select(o => new { o.Id, o.Number, o.Prefix, o.WaitingForPartsNote }).ToListAsync(ct);
         var today = Today;
         var overdue = (await db.Tools.AsNoTracking().Where(t => t.DueOn != null && t.DueOn < today).ToListAsync(ct)).Count(t => t.IsOverdue(today));
         var myKit = await MyKitIdAsync(ct);
@@ -41,7 +41,7 @@ public sealed class InventoryService(IAppDbContext db, InventoryAccess access, S
             ? Math.Round(await db.StockLevels.Join(db.Products, s => s.ProductId, p => p.Id, (s, p) => s.Quantity * p.Cost).SumAsync(ct), 2)
             : null;
         return new InventarioResumen(workshop.Count, workshop.Count(r => r.Estado != "Ok"), workshop.Count(r => r.Reservado > 0), value,
-            [.. waiting.Select(o => new OrdenEsperando(o.Id, ServiceOrder.FormatCode(o.Number), o.WaitingForPartsNote))],
+            [.. waiting.Select(o => new OrdenEsperando(o.Id, ServiceOrder.FormatCode(o.Number, o.Prefix), o.WaitingForPartsNote))],
             overdue, kitMissing, new InventarioPermisos(access.CanManage, access.CanSeeCosts, access.CanManageTools, myKit));
     }
 
@@ -214,7 +214,7 @@ public sealed class InventoryService(IAppDbContext db, InventoryAccess access, S
         var locations = await db.Locations.IgnoreQueryFilters([QueryFilterNames.SoftDelete]).ToDictionaryAsync(l => l.Id, l => l.Name, ct);
         var orderIds = rows.Where(r => r.ServiceOrderId != null).Select(r => r.ServiceOrderId!.Value).Distinct().ToList();
         var orders = await db.ServiceOrders.IgnoreQueryFilters([QueryFilterNames.SoftDelete]).Where(o => orderIds.Contains(o.Id))
-            .ToDictionaryAsync(o => o.Id, o => o.Number, ct);
+            .ToDictionaryAsync(o => o.Id, o => ServiceOrder.FormatCode(o.Number, o.Prefix), ct);
         var people = await users.GetAsync(rows.Where(r => r.ByUserId != null).Select(r => r.ByUserId!.Value), ct);
         string? Loc(Guid? id) => id is { } x ? locations.GetValueOrDefault(x) : null;
 
@@ -225,7 +225,7 @@ public sealed class InventoryService(IAppDbContext db, InventoryAccess access, S
             return new MovimientoFila(m.Id, m.At, m.Type, m.ProductId, p?.Name ?? "Artículo", p?.Code ?? "", p?.Unit ?? UnitOfMeasure.Unit,
                 signed, Loc(m.FromLocationId), Loc(m.ToLocationId), m.Reason, m.Reference,
                 m.ByUserId is { } u && people.TryGetValue(u, out var who) ? who.FullName : "Sistema",
-                m.ServiceOrderId, m.ServiceOrderId is { } o && orders.TryGetValue(o, out var n) ? ServiceOrder.FormatCode(n) : null, m.VisitId);
+                m.ServiceOrderId, m.ServiceOrderId is { } o && orders.TryGetValue(o, out var n) ? n : null, m.VisitId);
         })]);
     }
 
@@ -385,10 +385,10 @@ public sealed class InventoryService(IAppDbContext db, InventoryAccess access, S
             .Join(db.Locations.Where(l => l.IsActive), s => s.LocationId, l => l.Id, (s, l) => new { s.ProductId, l.Id, l.Name, l.Type, s.Quantity, s.Reserved })
             .ToListAsync(ct);
         var waiting = await db.StockReservations.AsNoTracking().Where(r => r.Status == ReservationStatus.Active && productIds.Contains(r.ProductId))
-            .Join(db.ServiceOrders.Where(o => o.WaitingForParts), r => r.ServiceOrderId, o => o.Id, (r, o) => new { r.ProductId, o.Number })
+            .Join(db.ServiceOrders.Where(o => o.WaitingForParts), r => r.ServiceOrderId, o => o.Id, (r, o) => new { r.ProductId, o.Number, o.Prefix })
             .ToListAsync(ct);
         var waitingNotes = await db.ServiceOrders.AsNoTracking().Where(o => o.WaitingForParts && o.WaitingForPartsNote != null)
-            .Select(o => new { o.Number, o.WaitingForPartsNote }).ToListAsync(ct);
+            .Select(o => new { o.Number, o.Prefix, o.WaitingForPartsNote }).ToListAsync(ct);
         var showCosts = access.CanSeeCosts;
 
         return [.. products.Select(p =>
@@ -397,9 +397,9 @@ public sealed class InventoryService(IAppDbContext db, InventoryAccess access, S
             var stock = mine.Sum(l => l.Quantity);
             var reserved = mine.Sum(l => l.Reserved);
             var status = stock <= 0 ? "Agotado" : stock < p.MinStock ? "Bajo" : "Ok";
-            var orders = waiting.Where(w => w.ProductId == p.Id).Select(w => ServiceOrder.FormatCode(w.Number))
+            var orders = waiting.Where(w => w.ProductId == p.Id).Select(w => ServiceOrder.FormatCode(w.Number, w.Prefix))
                 .Concat(waitingNotes.Where(w => w.WaitingForPartsNote!.Contains(p.Name, StringComparison.OrdinalIgnoreCase))
-                    .Select(w => ServiceOrder.FormatCode(w.Number)))
+                    .Select(w => ServiceOrder.FormatCode(w.Number, w.Prefix)))
                 .Distinct().ToList();
             return new ArticuloFila(p.Id, p.Code, p.Name, p.Category, p.Kind, p.Unit, p.AllowsDecimals, p.ChargedPerUnit, p.Icon, p.IsActive,
                 p.TracksSerial, p.MinStock, stock, reserved, stock - reserved, showCosts ? Math.Round(p.Cost, 4) : null,

@@ -308,8 +308,8 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
         var intake = await db.ServiceIntakes.SingleOrDefaultAsync(x => x.OrderId == o.Id, ct);
         var earlier = await db.ServiceOrders.AsNoTracking().Where(x => x.CustomerId == o.CustomerId && x.ReceivedAt < o.ReceivedAt &&
             x.CancellationReason == null).OrderByDescending(x => x.ReceivedAt)
-            .Select(x => new { x.Id, x.Number, x.ReceivedAt, x.Payment, x.AdvancePaid, x.ServiceCost, x.MaterialsCharged }).ToListAsync(ct);
-        var previous = earlier.Select(x => new PreviousService(x.Id, ServiceOrder.FormatCode(x.Number), x.ReceivedAt,
+            .Select(x => new { x.Id, x.Number, x.Prefix, x.ReceivedAt, x.Payment, x.AdvancePaid, x.ServiceCost, x.MaterialsCharged }).ToListAsync(ct);
+        var previous = earlier.Select(x => new PreviousService(x.Id, ServiceOrder.FormatCode(x.Number, x.Prefix), x.ReceivedAt,
             x.Payment == DeliveryPayment.Warranty ? "Garantía" : x.Payment == DeliveryPayment.PaidAtCashier ||
             x.AdvancePaid > 0 && x.AdvancePaid >= x.ServiceCost + x.MaterialsCharged ? "Pagada" :
             x.AdvancePaid > 0 ? "Abonada" : "Sin pago registrado")).ToArray();
@@ -417,7 +417,7 @@ internal sealed class ReceiveEquipmentHandler(IAppDbContext db, ITenantContext t
             db.Customers.Add(customer);
         }
 
-        var number = await EquipmentIntakeService.NextNumber(db, ct);
+        var number = await EquipmentIntakeService.NextNumber(db, companyId, ct);
         var order = ServiceOrder.Receive(companyId, number, customer.Id, c.BranchId, c.DeviceType, c.Brand, c.Model, c.SerialNumber,
             c.Accessories ?? "", c.Condition ?? "", c.ReportedIssue, me, c.TechnicianId, clock.GetUtcNow());
         var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == companyId, ct);
@@ -426,6 +426,7 @@ internal sealed class ReceiveEquipmentHandler(IAppDbContext db, ITenantContext t
             return Error.Validation("service.payment_method", "Elige una forma de pago habilitada por tu empresa.");
         var terms = order.SetReceptionTerms(c.EstimatedCost, c.AdvancePaid ?? 0, c.AdvanceMethod, c.Observations);
         if (terms.IsFailure) return terms.Error!;
+        order.SetPrefix(preferences.Workshop?.Prefix ?? "ST-");
         order.SetReviewFee(preferences.FeeFor(c.DeviceType));
         db.ServiceOrders.Add(order);
         await db.SaveChangesAsync(ct);

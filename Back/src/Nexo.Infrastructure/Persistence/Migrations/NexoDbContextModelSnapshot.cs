@@ -4558,6 +4558,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("payment");
 
+                    b.Property<string>("Prefix")
+                        .HasColumnType("text")
+                        .HasColumnName("prefix");
+
                     b.Property<DateTimeOffset?>("QuoteAnsweredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("quote_answered_at");

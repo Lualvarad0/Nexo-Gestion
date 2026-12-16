@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Nexo.Domain.Common;
 
 namespace Nexo.Domain.Service;
@@ -11,6 +11,7 @@ public enum IntakePriority { Normal, Urgente }
 public sealed class EquipmentType : Entity
 {
     private EquipmentType() { }
+    public void Configure(string name, bool active) { Name = name.Trim(); Active = active; }
 
     public Guid? CompanyId { get; private set; }
     public string Code { get; private set; } = "";

@@ -72,7 +72,10 @@ public sealed partial class ServiceOrder : TenantEntity
     public IReadOnlyList<ServiceOrderAttachment> Attachments => _attachments;
     public IReadOnlyList<ServiceOrderCheck> Checks => _checks;
 
-    public string Code => FormatCode(Number);
+    public string? Prefix { get; private set; }
+    public void SetPrefix(string prefix) => Prefix = prefix;
+    public string Code => FormatCode(Number, Prefix);
+    public static string FormatCode(int number, string? prefix) => $"{prefix ?? "ST-"}{number:D4}";
 
     public static string FormatCode(int number) => $"ST-{number:D4}";
 

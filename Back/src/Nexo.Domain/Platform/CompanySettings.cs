@@ -46,9 +46,12 @@ public sealed record BranchContact(string Phone, string Manager);
 public sealed record CompanyDetails(string WhatsApp, string Website, string Hours, Guid MainBranch,
     Dictionary<Guid, BranchContact> Contacts);
 
+public sealed record WorkshopRules(string Prefix = "ST-", int Next = 1001, int AbandonmentDays = 90,
+    decimal StorageFee = 0, decimal? RepairLimit = null, decimal MinimumDeposit = 0, bool? ChargeDiagnosis = null, decimal DiagnosisFee = 0);
+
 public sealed record TechnicalPreferences(decimal? GeneralReviewFee, IReadOnlyList<ReviewFee> DeviceFees, string? TicketLogo,
     PickupReminder? Reminder = null, IReadOnlyList<string>? PaymentMethods = null,
-    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false, CompanyDetails? Details = null)
+    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false, CompanyDetails? Details = null, WorkshopRules? Workshop = null)
 {
     public static TechnicalPreferences Empty { get; } = new(null, [], null);
 
@@ -57,6 +60,7 @@ public sealed record TechnicalPreferences(decimal? GeneralReviewFee, IReadOnlyLi
     public IReadOnlyList<string> EffectivePaymentMethods() => PaymentMethods ?? ["Efectivo", "Transferencia", "Tarjeta"];
 
     public decimal? FeeFor(string deviceType) =>
+        Workshop?.ChargeDiagnosis is bool charge ? (charge ? Workshop.DiagnosisFee : 0m) :
         DeviceFees.FirstOrDefault(f => string.Equals(f.DeviceType, deviceType.Trim(), StringComparison.OrdinalIgnoreCase))?.Amount
         ?? GeneralReviewFee;
 }

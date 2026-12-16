@@ -129,7 +129,7 @@ internal sealed class GetCustomerHandler(IAppDbContext db, ITenantContext tenant
         if (c is null) return CustomerShared.NotFound;
         var people = await users.GetAsync(c.Notes.Select(n => n.ByUserId), ct);
         var orders = await db.ServiceOrders.AsNoTracking().Where(o => o.CustomerId == c.Id).OrderByDescending(o => o.ReceivedAt)
-            .Select(o => new { o.Id, o.Number, o.DeviceType, o.Brand, o.Model, o.ReportedIssue, o.ReceivedAt, o.Status }).ToListAsync(ct);
+            .Select(o => new { o.Id, o.Number, o.Prefix, o.DeviceType, o.Brand, o.Model, o.ReportedIssue, o.ReceivedAt, o.Status }).ToListAsync(ct);
         var today = CustomerShared.Today(clock);
         var followUps = await CustomerShared.FollowUpsAsync(db, users, db.FollowUps.Where(f => f.CustomerId == c.Id), today, ct);
         var sales = await db.Sales.AsNoTracking().Include(s => s.Lines).Include(s => s.Payments).Where(s => s.CustomerId == c.Id)
@@ -141,7 +141,7 @@ internal sealed class GetCustomerHandler(IAppDbContext db, ITenantContext tenant
         return new CustomerDetail(c.Id, c.Name, c.IdNumber, c.PersonType, c.Size, c.Relationship, c.Segment, c.City, c.Address, c.Phone, c.Email,
             c.ContactName, c.CreatedAt,
             [.. c.Notes.OrderByDescending(n => n.At).Select(n => new CustomerNoteDto(n.Text, n.At, people.TryGetValue(n.ByUserId, out var u) ? u.FullName : "Usuario"))],
-            [.. orders.Select(o => new CustomerServiceOrder(o.Id, ServiceOrder.FormatCode(o.Number), $"{o.DeviceType} {o.Brand} {o.Model}".Trim(),
+            [.. orders.Select(o => new CustomerServiceOrder(o.Id, ServiceOrder.FormatCode(o.Number, o.Prefix), $"{o.DeviceType} {o.Brand} {o.Model}".Trim(),
                 o.ReportedIssue, o.ReceivedAt, o.Status))],
             followUps, sales.Sum(s => s.Total), sales.Sum(s => s.Balance),
             [.. sales.Select(s => new CustomerSaleRow(s.Id, s.Invoice, s.SoldAt,

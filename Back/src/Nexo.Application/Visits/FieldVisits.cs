@@ -124,7 +124,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         var clients = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).Where(c => cid.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => new { c.Name, c.ContactName, c.Phone, c.PrefersCall, c.AcceptsWhatsApp, c.WhatsAppConsentAt }, ct);
         var ids = visits.Where(v => v.ServiceOrderId.HasValue).Select(v => v.ServiceOrderId!.Value).ToArray();
-        var orders = await db.ServiceOrders.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Number, ct);
+        var orders = await db.ServiceOrders.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => ServiceOrder.FormatCode(o.Number, o.Prefix), ct);
         var people = await directory.GetAsync(visits.Select(v => v.AssignedUserId).Distinct(), ct);
         return visits.Select(v =>
         {
@@ -134,7 +134,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                 v.ContactPhone ?? c?.Phone, v.AssignedUserId, people.GetValueOrDefault(v.AssignedUserId)?.FullName ?? "Técnico",
                 Type(v.VisitType), v.Date, v.Time, v.DurationMinutes, v.Address, v.Reference, v.Latitude, v.Longitude,
                 v.Reason, v.CollectBalance, v.Status, v.DepartedAt, v.ArrivedAt ?? v.StartedAt, v.CompletedAt, v.RowVersion,
-                v.ServiceOrderId is { } order && orders.TryGetValue(order, out var number) ? ServiceOrder.FormatCode(number) : null,
+                v.ServiceOrderId is { } order && orders.TryGetValue(order, out var number) ? number : null,
                 report?.SignedBy is not null && report.Absence is null, report?.Paid ?? 0, report is not null, v.ServiceOrderId,
                 c?.PrefersCall == true, c?.AcceptsWhatsApp == true, c?.WhatsAppConsentAt != null);
         }).ToArray();
@@ -284,9 +284,12 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         var orderId = v.ServiceOrderId;
         if (onSiteWork is not null)
         {
-            var order = ServiceOrder.ScheduleOnSite(v.CompanyId, await EquipmentIntakeService.NextNumber(db, ct),
+            var order = ServiceOrder.ScheduleOnSite(v.CompanyId, await EquipmentIntakeService.NextNumber(db, v.CompanyId, ct),
                 v.CustomerId, user.UserId!.Value, v.AssignedUserId, onSiteWork, body.Descripcion, estimate, clock.GetUtcNow());
             v.SetOnSiteWork(workCode ?? onSiteWork, workData ?? [], reminder);
+            var workshop = (await Company(ct)).ReadTechnicalPreferences();
+            order.SetPrefix(workshop.Workshop?.Prefix ?? "ST-");
+            order.SetReviewFee(workshop.FeeFor(order.DeviceType));
             order.SetServiceType(workCode ?? onSiteWork);
             var terms = order.SetReceptionTerms(estimate, advance, advance > 0 ? "Efectivo" : null, null);
             if (terms.IsFailure) return terms.Error!;

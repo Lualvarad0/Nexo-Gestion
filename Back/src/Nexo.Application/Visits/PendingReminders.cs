@@ -67,7 +67,7 @@ public static class PendingReminders
                 let due = i == null ? o.LegacyPromise : (DateOnly?)i.EstimatedDelivery
                 where (team && o.TechnicianUserId == Guid.Empty) || due <= end || o.Status == ServiceOrderStatus.ReadyForDelivery ||
                     (o.Status == ServiceOrderStatus.PendingApproval && o.StateSince <= limit)
-                select new { o.Number, o.Id, o.TechnicianUserId, o.StateSince, o.Status, c.Name, Due = due }).ToListAsync(ct);
+                select new { o.Number, o.Prefix, o.Id, o.TechnicianUserId, o.StateSince, o.Status, c.Name, Due = due }).ToListAsync(ct);
             if (team)
             {
                 foreach (var status in new[] { ServiceOrderStatus.PendingApproval, ServiceOrderStatus.ReadyForDelivery })
@@ -94,7 +94,7 @@ public static class PendingReminders
                     ? o.Due < today ? o.Due.Value : today : o.Due ?? today;
                 reason += " · " + (o.Due == due ? Relative(due, today) : Age(now - o.StateSince));
                 var decision = team && o.TechnicianUserId == Guid.Empty ? "Asignar técnico" : null;
-                items.Add(new("order", ServiceOrder.FormatCode(o.Number), o.Name, reason, due < today,
+                items.Add(new("order", ServiceOrder.FormatCode(o.Number, o.Prefix), o.Name, reason, due < today,
                     due, "/app/servicio/ordenes/" + o.Id, Decision: decision, Version: $"{o.Status}-{o.StateSince:O}", Upcoming: due > today));
             }
         }

@@ -71,9 +71,9 @@ public sealed class IntakeReceipts(IAppDbContext db, ISystemDbContext system, IT
             join order in db.ServiceOrders.AsNoTracking() on receipt.OrderId equals order.Id
             join customer in db.Customers.AsNoTracking().IgnoreQueryFilters(["SoftDelete"]) on order.CustomerId equals customer.Id
             where receipt.OrderId == id && receipt.CompanyId == company
-            select new { order.Number, customer.Phone }).SingleOrDefaultAsync(ct);
+            select new { order.Number, order.Prefix, customer.Phone }).SingleOrDefaultAsync(ct);
         if (row is null) return Missing;
-        return new IntakeShareInfo(company, id, Domain.Service.ServiceOrder.FormatCode(row.Number), row.Phone);
+        return new IntakeShareInfo(company, id, Domain.Service.ServiceOrder.FormatCode(row.Number, row.Prefix), row.Phone);
     }
 
     public static string? WhatsAppNumber(string? phone)

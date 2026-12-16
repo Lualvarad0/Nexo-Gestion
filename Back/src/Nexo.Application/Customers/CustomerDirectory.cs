@@ -140,12 +140,12 @@ public sealed class CustomerDirectory(IAppDbContext db, ITenantContext tenant, T
         var total = await orders.CountAsync(ct);
         var open = await orders.Where(o => o.Status != ServiceOrderStatus.Delivered)
             .OrderByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Number)
-            .Select(o => new { o.Id, o.Number, o.DeviceType, o.Brand, o.Model, o.Status, o.ReceivedAt }).ToListAsync(ct);
+            .Select(o => new { o.Id, o.Number, o.Prefix, o.DeviceType, o.Brand, o.Model, o.Status, o.ReceivedAt }).ToListAsync(ct);
         var billed = await db.Sales.Where(s => s.CustomerId == id).SelectMany(s => s.Lines)
             .SumAsync(line => Math.Round(line.Quantity * line.UnitPrice, 2), ct);
         return new DirectoryDetail(customer.Id, customer.Name, customer.PersonType, customer.IdNumber, IdType(customer.IdNumber),
             customer.Phone, customer.Email, customer.Address, customer.CreatedAt, customer.DirectoryNotes, total, billed,
-            open.Select(o => new DirectoryEquipment(o.Id, ServiceOrder.FormatCode(o.Number),
+            open.Select(o => new DirectoryEquipment(o.Id, ServiceOrder.FormatCode(o.Number, o.Prefix),
                 $"{o.DeviceType} {o.Brand} {o.Model}".Trim(), o.Status, o.ReceivedAt)).ToArray());
     }
 

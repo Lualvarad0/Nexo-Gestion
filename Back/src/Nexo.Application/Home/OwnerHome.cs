@@ -139,11 +139,11 @@ internal sealed class OwnerHomeHandler(IAppDbContext db, ITenantContext tenant, 
                 (o.Payment == null || o.Payment != DeliveryPayment.Warranty))
                 .Select(o => new
                 {
-                    o.Id, o.Number, o.CustomerId,
+                    o.Id, o.Number, o.Prefix, o.CustomerId,
                     Balance = (o.ServiceCost > 0 ? o.ServiceCost : o.EstimatedCost ?? 0) + o.MaterialsCharged - o.AdvancePaid,
                 }).Where(o => o.Balance > 0).ToListAsync(ct);
             var names = await Names(delivered.Select(o => o.CustomerId), ct);
-            debts.AddRange(delivered.Select(o => new OwnerHomeDebt(o.Id, ServiceOrder.FormatCode(o.Number),
+            debts.AddRange(delivered.Select(o => new OwnerHomeDebt(o.Id, ServiceOrder.FormatCode(o.Number, o.Prefix),
                 names.GetValueOrDefault(o.CustomerId, "Cliente"), o.Balance, true)));
         }
 

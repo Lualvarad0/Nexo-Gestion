@@ -12,6 +12,31 @@ public sealed class SettingsTests(NexoApiFactory factory)
     private const string Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
     [Fact]
+    public async Task Configuration_validates_concurrency_logo_and_workshop()
+    {
+        const string url = "/api/v1/settings/configuration";
+        var ct = TestContext.Current.CancellationToken;
+        var (tech, _) = await factory.LoginAsync("mvelez@tecnosur.ec");
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync(url, ct)).StatusCode);
+        var (owner, _) = await factory.LoginAsync("hmendoza@tecnosur.ec");
+        var payload = await owner.GetFromJsonAsync<System.Text.Json.Nodes.JsonObject>(url, ct);
+        var version = payload!["rowVersion"]!.GetValue<uint>();
+        var invalid = await owner.PostAsJsonAsync(url + "/logo", new { rowVersion = version, logo = "not an image" }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var workshop = payload["workshop"]!;
+        var red = workshop["red"]!.GetValue<int>();
+        workshop["red"] = workshop["amber"]!.GetValue<int>();
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, payload, ct)).StatusCode);
+        workshop["red"] = red;
+        var next = workshop["rules"]!["next"]!.GetValue<int>();
+        workshop["rules"]!["next"] = workshop["last"]!.GetValue<int>();
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, payload, ct)).StatusCode);
+        workshop["rules"]!["next"] = next;
+        (await owner.PutAsJsonAsync(url, payload, ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync(url, payload, ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Owner_updates_identity_logo_and_service_ticket()
     {
         var (owner, _) = await factory.LoginAsync("hmendoza@tecnosur.ec");

@@ -19,7 +19,7 @@ public sealed record IntakeFieldDto(string Clave, string Etiqueta, IntakeFieldKi
 public sealed record IntakeTypeDto(Guid Id, string Codigo, string Nombre, string Icono, string[] MarcasSugeridas,
     string[] Accesorios, string[] Danos, string[] ProblemasFrecuentes, string? PlaceholderModelo, IReadOnlyList<IntakeFieldDto> Campos);
 public sealed record IntakeCatalog(IReadOnlyList<IntakeTypeDto> Tipos, int DiasEntregaPorDefecto, string Hoy,
-    IReadOnlyList<PersonRef> Tecnicos, IReadOnlyList<string> FormasPago);
+    IReadOnlyList<PersonRef> Tecnicos, IReadOnlyList<string> FormasPago, decimal AbonoSugerido = 0);
 public sealed record IntakeCustomer(Guid Id, string Nombre, string Identificacion, string? Telefono, int EnTaller);
 public sealed record QuickOrder(string Codigo, string Trabajo, DateTimeOffset Fecha);
 public sealed record QuickHistory(int Ingresos, QuickOrder? UltimaOrden, DateOnly? GarantiaVigenteHasta);
@@ -126,7 +126,7 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         return new IntakeCatalog(orderedTypes.Select(t => TypeRow(t, fields[t.Id])).ToArray(),
             prefs.DefaultDeliveryDays, Today(company).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             names.Values.OrderBy(n => n.FullName).Select(n => new PersonRef(n.Id, n.FullName)).ToArray(),
-            prefs.EffectivePaymentMethods().Where(PaymentMethods.Contains).ToArray());
+            prefs.EffectivePaymentMethods().Where(PaymentMethods.Contains).ToArray(), prefs.Workshop?.MinimumDeposit ?? 0);
     }
 
     public async Task<Result<IntakeTypeDto>> AddType(IntakeCatalogUpdate input, CancellationToken ct)
@@ -217,20 +217,24 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         var count = await query.CountAsync(ct);
         if (count == 0) return new QuickHistory(0, null, null);
         var last = await query.OrderByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Number)
-            .Select(o => new { o.Number, o.WorkPerformed, o.ReceivedAt }).FirstAsync(ct);
+            .Select(o => new { o.Number, o.Prefix, o.WorkPerformed, o.ReceivedAt }).FirstAsync(ct);
         var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == companyId, ct);
         var today = Today(company);
         var warranty = await query.Where(o => o.WarrantyUntil >= today).Select(o => o.WarrantyUntil).MaxAsync(ct);
-        return new QuickHistory(count, new QuickOrder(ServiceOrder.FormatCode(last.Number), last.WorkPerformed, last.ReceivedAt), warranty);
+        return new QuickHistory(count, new QuickOrder(ServiceOrder.FormatCode(last.Number, last.Prefix), last.WorkPerformed, last.ReceivedAt), warranty);
     }
 
-    public static async Task<int> NextNumber(IAppDbContext db, CancellationToken ct) =>
-        (await db.ServiceOrders.IgnoreQueryFilters(["SoftDelete"]).MaxAsync(o => (int?)o.Number, ct) ?? 1000) + 1;
+    public static async Task<int> NextNumber(IAppDbContext db, Guid company, CancellationToken ct)
+    {
+        var prefs = (await db.Companies.AsNoTracking().SingleAsync(x => x.Id == company, ct)).ReadTechnicalPreferences();
+        return Math.Max(prefs.Workshop?.Next ?? 1001, await Nexo.Application.Settings.WorkshopConfiguration.LastUsed(db, company, ct) + 1);
+    }
 
     public async Task<Result<string>> Next(CancellationToken ct)
     {
         if (tenant.CompanyId is null) return Guard.NoCompany;
-        return ServiceOrder.FormatCode(await NextNumber(db, ct));
+        var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == tenant.CompanyId, ct);
+        return ServiceOrder.FormatCode(await NextNumber(db, company.Id, ct), company.ReadTechnicalPreferences().Workshop?.Prefix);
     }
 
     public Task<Result<IntakeCreated>> Receive(IntakeUpload input, IReadOnlyList<IntakeImagePayload> photos,
@@ -295,11 +299,12 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
 
         var now = clock.GetUtcNow();
         var accessories = Clean(input.Accesorios);
-        var order = ServiceOrder.Receive(companyId, await NextNumber(db, ct), input.ClienteId, null, type!.Name,
+        var order = ServiceOrder.Receive(companyId, await NextNumber(db, companyId, ct), input.ClienteId, null, type!.Name,
             input.Marca ?? "", input.Modelo ?? "", input.Serie ?? "", string.Join(", ", accessories), input.EstadoFisico ?? "",
             input.FallaReportada!, actor, input.TecnicoId, now);
         var pricing = order.SetReceptionTerms(input.ValorEstimado, input.Abono, input.FormaPago, input.Observaciones);
         if (pricing.IsFailure) return pricing.Error!;
+        order.SetPrefix(prefs.Workshop?.Prefix ?? "ST-");
         order.SetReviewFee(prefs.FeeFor(type.Name));
         db.ServiceOrders.Add(order);
         var receipt = ServiceIntake.Create(order, type.Id, input.SolicitudId, input.EnciendeAlRecibir, input.Prioridad,

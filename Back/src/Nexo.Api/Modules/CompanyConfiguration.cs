@@ -1,4 +1,5 @@
 using ImageMagick;
+using Nexo.Application.Settings;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
 using Nexo.Domain.Customers;
@@ -13,7 +14,7 @@ internal static class CompanyConfiguration
     internal record Office(Guid? Id, string Name, string Address, string Phone, string Manager, bool Main);
     internal record Identity(string Name, string LegalName, string TaxId, string Address, string City, string Phone,
         string WhatsApp, string Email, string Website, string Hours, string Zone, Office[] Branches);
-    internal record Draft(uint RowVersion, Identity Identity, string? Logo = null, bool RemoveLogo = false);
+    internal record Draft(uint RowVersion, Identity Identity, string? Logo = null, bool RemoveLogo = false, WorkshopConfiguration? Workshop = null);
     internal record LogoChange(uint RowVersion, string Logo);
 
     public static void Map(RouteGroupBuilder settings)
@@ -50,7 +51,14 @@ internal static class CompanyConfiguration
         var offices = await db.Branches.Where(x => x.CompanyId == id && x.IsActive).OrderBy(x => x.Id).ToListAsync(ct);
         var main = prefs.Details?.MainBranch ?? offices.FirstOrDefault(b => b.Name.StartsWith("Matriz", StringComparison.OrdinalIgnoreCase))?.Id
             ?? offices.FirstOrDefault()?.Id ?? Guid.Empty;
-        if (draft != null)
+        if (draft?.Workshop != null)
+        {
+            var invalid = await draft.Workshop.Apply(db, c, ct);
+            if (invalid != null) return Invalid(invalid);
+            db.Entry(c).Property(x => x.TechnicalPreferencesJson).IsModified = true;
+            prefs = c.ReadTechnicalPreferences();
+        }
+        else if (draft != null)
         {
             var d = draft.Identity;
             if (d == null || string.IsNullOrWhiteSpace(d.Name) || d.Name.Length > 120 || string.IsNullOrWhiteSpace(d.LegalName)
@@ -103,11 +111,12 @@ internal static class CompanyConfiguration
         }
         if (version.HasValue) await db.SaveChangesAsync(ct);
         var rowVersion = await db.Database.SqlQuery<long>($"SELECT xmin::text::bigint AS \"Value\" FROM companies WHERE id={id}").SingleAsync(ct);
+        var workshop = await WorkshopConfiguration.Read(db, id, prefs, ct);
         await transaction.CommitAsync(ct);
         var extra = prefs.Details;
         return Results.Ok(new
         {
-            rowVersion, c.Slug,
+            rowVersion, c.Slug, workshop,
             logo = c.LogoImage == null ? null : $"data:{c.LogoContentType};base64,{Convert.ToBase64String(c.LogoImage)}",
             identity = new Identity(c.Name, c.LegalName, c.TaxId ?? "", c.Address ?? "", c.City ?? "", c.Phone ?? "",
                 extra?.WhatsApp ?? "", c.ContactEmail, extra?.Website ?? "", extra?.Hours ?? "", c.TimeZone,

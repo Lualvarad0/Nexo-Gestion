@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, Injectable, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { CdkDropList, CdkDrag, CdkDragHandle, moveItemInArray } from '@angular/cdk/drag-drop';
+import { IntakeField } from '../../api/service/intake-api';
 import { firstValueFrom } from 'rxjs';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { Api, ApiError } from '../../api/core';
@@ -16,7 +18,13 @@ interface Identity {
   name:string; legalName:string; taxId:string; address:string; city:string; phone:string;
   whatsApp:string; email:string; website:string; hours:string; zone:string; branches:Office[];
 }
-interface Draft { rowVersion:number; slug:string; logo:string|null; identity:Identity }
+interface Equipment {id:string|null; name:string; global:boolean; active:boolean; fields:IntakeField[]; source?:string|null}
+interface Workshop {
+  rules:{prefix:string;next:number;abandonmentDays:number;storageFee:number;repairLimit:number|null;
+    minimumDeposit:number;chargeDiagnosis:boolean|null;diagnosisFee:number};
+  deliveryDays:number;warrantyDays:number;amber:number;red:number;allowRepair:boolean;last:number;types:Equipment[];
+}
+interface Draft { workshop:Workshop; rowVersion:number; slug:string; logo:string|null; identity:Identity }
 const endpoint = '/settings/configuration';
 @Injectable({providedIn:'root'})
 class CompanyCache {
@@ -35,7 +43,7 @@ class CompanyCache {
 }
 
 @Component({
-  selector:'nx-company-config', imports:[ReactiveFormsModule, RouterLink, LucideDynamicIcon],
+  selector:'nx-company-config', imports:[CdkDropList,CdkDrag,CdkDragHandle,ReactiveFormsModule, RouterLink, LucideDynamicIcon],
   templateUrl:'./company-config.html', styleUrl:'./company-config.css',
   changeDetection:ChangeDetectionStrategy.OnPush,
   host:{ '(window:beforeunload)':'leaving($event)' },
@@ -55,6 +63,37 @@ export class CompanyConfig {
     ['recordatorios','Recordatorios',ICONS.bell],['ventas','Ventas e impuestos',ICONS.receipt],['plan','Plan y límites',ICONS.users],
   ] as const;
   readonly legacy:Record<string,string> = {documentos:'comprobante',mensajes:'whatsapp',recordatorios:'recordatorios',ventas:'pagos', 'servicio-tecnico':'ordenes'};
+  readonly catalogOpen=signal(false);
+  readonly selected=signal(0);
+  readonly types=signal<Equipment[]>([]);
+  readonly workshop=this.fb.group({
+    deliveryDays:3,warrantyDays:90,amber:3,red:7,allowRepair:false,
+    rules:this.fb.group({prefix:'ST-',next:1001,abandonmentDays:90,storageFee:0,repairLimit:this.fb.control<number|null>(null),
+      minimumDeposit:0,chargeDiagnosis:this.fb.control<boolean|null>(null),diagnosisFee:0}),
+  });
+  readonly rules=this.workshop.controls.rules;
+  private workshopData(){
+    return {...this.workshop.getRawValue(),types:this.types(),last:this.original()?.workshop.last ?? 0};
+  }
+  editTypes(){
+    this.types.update(v=>[...v]);
+    this.changed.set(true);
+  }
+  addType(source?:Equipment){
+    this.selected.set(this.types().length);
+    this.types.update(v=>[...v,{id:null,global:false,source:source?.id??null,name:source?source.name+' · copia':'',active:true,fields:structuredClone(source?.fields??[])}]);
+    this.editTypes();
+  }
+  addField(t:Equipment){
+    t.fields.push({clave:'campo_'+crypto.randomUUID().replaceAll('-',''),etiqueta:'',tipo:'Texto',formato:null,opciones:[],placeholder:null,ayuda:null,obligatorio:false});
+    this.editTypes();
+  }
+  sort(t:Equipment,a:number,b:number){moveItemInArray(t.fields,a,b);this.editTypes();}
+  async deleteType(t:Equipment){
+    if(await this.dialogs.confirm({title:'¿Quitar este tipo?',message:t.name,tone:'danger',confirmText:'Quitar'})==='confirm'){
+      this.selected.set(0);this.types.update(items=>items.filter(x=>x!==t));this.editTypes();
+    }
+  }
   readonly branches = this.fb.array<ReturnType<typeof this.office>>([]);
   readonly identity = this.fb.group({
     name:['',Validators.required],legalName:['',Validators.required],taxId:'',address:'',city:'',phone:'',whatsApp:'',
@@ -78,6 +117,7 @@ export class CompanyConfig {
   private readonly number = signal('');
   private readonly company = this.auth.workspace()!.id;
   constructor(){
+    this.workshop.valueChanges.subscribe(()=>this.changed.set(true));
     this.identity.valueChanges.subscribe(() => this.refreshChanges());
     void this.load();
   }
@@ -100,6 +140,8 @@ export class CompanyConfig {
   discardDraft(){
     const d=this.original();
     if(!d) return;
+    this.workshop.reset(d.workshop,{emitEvent:false});
+    this.types.set(structuredClone(d.workshop.types));
     this.branches.clear({emitEvent:false});
     d.identity.branches.forEach(o=>this.branches.push(this.office(o),{emitEvent:false}));
     this.identity.reset(d.identity,{emitEvent:false});
@@ -125,12 +167,17 @@ export class CompanyConfig {
     const d=this.original();
     if(!d || this.busy() || this.auth.workspace()?.id!==this.company)return;
     this.error.set('');
-    if(this.identity.invalid || this.ruc()?.valida===false){
+    const w=this.workshopData();
+    if(this.section==='servicio-tecnico'){
+      if(w.red<=w.amber){this.error.set('El umbral rojo debe superar al ámbar.');return;}
+      if(w.rules.next<=w.last){this.error.set('El siguiente número debe superar al último registrado.');return;}
+    }
+    if(this.section==='empresa' && (this.identity.invalid || this.ruc()?.valida===false)){
       this.identity.markAllAsTouched();this.error.set('Revisa los datos de la empresa y las sucursales.');return;
     }
     this.busy.set(true);
     try {
-      const saved=await this.cache.save(this.company,{rowVersion:d.rowVersion,identity:this.identity.getRawValue(),
+      const saved=await this.cache.save(this.company,{rowVersion:d.rowVersion,workshop:this.section==='servicio-tecnico'?w:null,identity:this.identity.getRawValue(),
         logo:this.logo()!==d.logo?this.logo():null,removeLogo:!!d.logo&&!this.logo()});
       this.original.set(saved);this.discardDraft();this.brand.revision.update(n=>n+1);
       this.toast.show('Configuración guardada.');

@@ -221,10 +221,14 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         if (o.IsClosed) return Changed;
         var transition = Transitions[o.Status].FirstOrDefault(t => t.Hacia == request.Hacia);
         if (transition is null) return Error.Conflict("service.transition", "La orden no puede pasar a ese estado desde su estado actual.");
-        var settings = Settings(await Company(company, ct));
+        var configuration = await Company(company, ct);
+        var settings = Settings(configuration);
+        var preferences = configuration.ReadTechnicalPreferences();
+        var exceedsLimit = preferences.Workshop?.RepairLimit is decimal limit &&
+            Math.Max(o.CalculateQuote(preferences.ServiceVat ?? 15).Total, o.EstimatedCost ?? 0) > limit;
         if (request.Hacia == ServiceOrderStatus.Repairing &&
             (o.Status == ServiceOrderStatus.PendingApproval ? o.QuoteState != "Aprobado" :
-                !settings.PermiteRepararSinAprobacion && !(o.ServiceValue == 0 && await HasWarranty(o, ct))))
+                (!settings.PermiteRepararSinAprobacion || exceedsLimit) && !(o.ServiceValue == 0 && await HasWarranty(o, ct))))
             return Error.Conflict("service.approval_required", "Registra la aprobación del presupuesto antes de reparar.");
         if (o.Status == ServiceOrderStatus.PendingApproval && request.Hacia == ServiceOrderStatus.ReadyForDelivery && o.QuoteState != "Rechazado")
             return Error.Conflict("service.rejection_required", "Registra el rechazo del presupuesto antes de devolver el equipo sin reparar.");

@@ -7,7 +7,7 @@ Se conserva lo ya implementado en perfil-PENDIENTE, mensajeria-PENDIENTE, record
 
 ## Parte 1
 - [x] K1 Navegación por URL y permisos, caché por empresa, cambios y conflicto, identidad, logo y sucursales.
-- [ ] K2 Numeración, plazos, reglas, tipos y campos de equipo.
+- [x] K2 Numeración, plazos, reglas, tipos y campos de equipo.
 - [ ] K3 IVA, precios, redondeo, pagos y listas en presupuesto, ventas y caja. Verificar ST-1049 y logo en PDF.
 ## Parte 2
 - [ ] K4 Comprobantes adaptables, 12 opciones, variables, vista previa y PDF de prueba, entrega e informe.
@@ -21,4 +21,6 @@ Se conserva lo ya implementado en perfil-PENDIENTE, mensajeria-PENDIENTE, record
 - [ ] K11 Pruebas de integración y Playwright de permisos, concurrencia, validaciones y formatos.
 - [ ] K12 Capturas, inventario de cambios y cuatro PDF de ST-1043.
 
-K1 · GET y PUT settings/configuration, POST y DELETE logo, xmin en transacción y bloqueo por empresa. Logo QA de prueba diseñado para TecnoSur (no había archivo), recorte validado en 400 px en menú y en /ingresar?empresa=ws-tecnosur. Seguimiento usa el slug del token. V-322 muestra el logo en el PDF. Versión obsoleta devolvió 409. Matriz Guayaquil protegida y bajas lógicas. El RUC de demostración genera advertencia de módulo 11. Entradas anteriores disponibles para importaciones y ajustes aún sin trasladar. Retomar en K2.
+K1 · GET y PUT settings/configuration, POST y DELETE logo, xmin en transacción y bloqueo por empresa. Logo QA de prueba diseñado para TecnoSur (no había archivo), recorte validado en 400 px en menú y en /ingresar?empresa=ws-tecnosur. Seguimiento usa el slug del token. V-322 muestra el logo en el PDF. Versión obsoleta devolvió 409. Matriz Guayaquil protegida y bajas lógicas. El RUC de demostración genera advertencia de módulo 11. Entradas anteriores disponibles para importaciones y ajustes aún sin trasladar. 
+
+K2 · EF Windows sobre QA (puente ef a 127.0.0.1:55481). Aplicadas 20261216063614_OrderPrefixSnapshot y 20261216064743_TenantEquipmentDelete. Se conserva ST- en órdenes antiguas, se fija el prefijo al crear cada orden. Se mantienen las políticas de filas del catálogo. Se probó alta de tipo temporal con campo secreto, desactivación y baja, quedan los 7 tipos anteriores. TecnoSur tenía garantía guardada de 90 días, se ajustó a 30 por petición expresa. Último número 1047 antes de la prueba, configurado 1049, creada ST-1049 y verificado siguiente 1050. Se rechazaron umbrales inválidos, numeración repetida y técnico (403). Pasaron 11 pruebas de ajustes y recepción. Retomar en K3.
