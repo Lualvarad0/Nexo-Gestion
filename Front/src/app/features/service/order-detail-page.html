@@ -260,8 +260,8 @@
             <button class="btn btn-primary" [disabled]="busy() || !partQty || (partType === 'stock' ? !partId : !description.trim())">Agregar</button>
           </form>
         }
-        <div class="budget-scroll"><table>
-          <thead><tr><th>Concepto</th><th>Cant.</th><th>Precio</th><th>Subtotal</th>@if (priceLines()) { <th aria-label="Acciones"></th> }</tr></thead>
+        <div class="budget-scroll"><table nxResponsiveTable="Presupuesto de la orden">
+          <thead><tr><th data-rt="titulo">Concepto</th><th data-rt="secundario">Cant.</th><th data-rt="oculta">Precio</th><th data-rt="importe">Subtotal</th>@if (priceLines()) { <th data-rt="accion" aria-label="Acciones"></th> }</tr></thead>
           <tbody>
             @for (p of o.parts; track p.id) {
               <tr><td>
@@ -274,7 +274,7 @@
                     @else { Sin stock suficiente }
                   </small>
                 }
-              </td><td>{{ p.quantity }}</td><td>{{ money(p.unitPrice) }}</td><td>{{ money(p.amount) }}</td>
+              </td><td>{{ p.quantity }}<span class="rt-only"> × {{ money(p.unitPrice) }}</span></td><td>{{ money(p.unitPrice) }}</td><td>{{ money(p.amount) }}</td>
               @if (priceLines()) { <td>@if (!p.confirmed) {
                 <button class="btn btn-sm btn-ghost" [disabled]="busy()" [attr.aria-label]="'Quitar ' + p.name" (click)="changePart(p.id, false)">×</button>
               }</td> }</tr>

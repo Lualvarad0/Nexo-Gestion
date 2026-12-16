@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ import { CustomersApi } from '../../api/customers';
 
 @Component({
   selector: 'nx-segments-page',
-  imports: [PageHeader, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Segmentos" subtitle="Clasificaciones independientes que se combinan: tipo de persona, tamaño de empresa y relación comercial" [icon]="icons.grid">
@@ -48,8 +49,9 @@ import { CustomersApi } from '../../api/customers';
       <section class="card">
         <div class="card-hd"><h3>Combinaciones: relación comercial × tamaño</h3></div>
         <div class="overflow-x-auto">
-          <table class="data">
-            <thead><tr><th>Relación</th>@for (s of sizes; track s) {<th class="num">{{ sizeLabel[s] }}</th>}<th class="num">Persona natural</th></tr></thead>
+          <div class="hidden max-[769px]:block p-4 font-semibold">Total de clientes · {{ totalClients() }}</div>
+          <table class="data" nxResponsiveTable="Clientes por segmento">
+            <thead><tr><th data-rt="titulo" data-rt-icon="users">Relación</th>@for (s of sizes; track s) {<th class="num" data-rt="dato">{{ sizeLabel[s] }}</th>}<th class="num" data-rt="dato">Persona natural</th></tr></thead>
             <tbody>
               @for (r of d.relationships; track r) {
                 <tr>
@@ -106,6 +108,10 @@ export class SegmentsPage {
 
   protected pct(v: NamedValue, all: NamedValue[]): number {
     return (v.value / Math.max(1, ...all.map((x) => x.value))) * 100;
+  }
+
+  protected totalClients(): number {
+    return this.data.value()?.matrix.reduce((sum, entry) => sum + entry.count, 0) ?? 0;
   }
 
   protected count(relationship: string, size: CompanySizeKey | null): number {

@@ -155,7 +155,11 @@ export class ResponsiveTable {
       const icon = cell.dataset['rtIcon'] ?? icons[index];
       const label = labels[index] ?? '';
       index += Math.max(1, cell.colSpan);
-      if (role === 'dato' && ++data > MAX_DATA) role = 'oculta';
+      if (role === 'dato' && ++data > MAX_DATA) {
+        role = 'oculta';
+        this.prefix(cell, null, label, true);
+        cell.classList.add('rt-extra');
+      }
       if (!explicit) {
         cell.dataset['rt'] = role;
         cell.setAttribute('data-rt-auto', '');
@@ -170,6 +174,30 @@ export class ResponsiveTable {
         if (icon) this.prefixIcon(cell, icon);
       }
       if (role === 'accion') actions = cell;
+    }
+    const extra = cells.filter(cell => cell.classList.contains('rt-extra'));
+    if (extra.length) {
+      const holder = document.createElement('td');
+      holder.dataset['rtInjected'] = '';
+      holder.className = 'rt-accion';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-secondary';
+      button.textContent = 'Ver detalle';
+      button.setAttribute('aria-expanded','false');
+      button.addEventListener('click', event => {
+        event.stopPropagation();
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.firstChild!.nodeValue = open ? 'Ocultar detalle' : 'Ver detalle';
+        button.setAttribute('aria-expanded', String(open));
+        for (const item of extra) {
+          item.classList.toggle('rt-oculta', !open);
+          item.classList.toggle('rt-bloque', open);
+        }
+      });
+      button.dataset['rtInjected'] = '';
+      (actions ?? holder).append(button);
+      if (!actions) row.append(holder);
     }
     // Tarjeta tocable: la fila que ya abre algo al hacer clic, o el primer enlace del título.
     const opener = row.classList.contains('clickable') || row.hasAttribute('data-rt-open');

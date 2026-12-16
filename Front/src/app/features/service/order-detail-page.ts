@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { WhatsAppConsent } from '../customers/whatsapp-consent';
 import { CustomerFlow } from '../customers/customer-quick';
 import { contactNumber } from '../../shared/contact-number';
@@ -32,7 +33,7 @@ const DAY = 86_400_000;
 
 @Component({
   selector: 'nx-order-detail-page',
-  imports: [WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
+  imports: [ResponsiveTable, WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
   styleUrls: ['./service-form.css', './order-budget.css', './order-detail.css'],

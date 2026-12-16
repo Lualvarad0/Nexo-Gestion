@@ -39,3 +39,11 @@
   .budget :is(th,td):last-child{padding-right:12px}
   .budget .line-type{display:table;margin-bottom:3px}
 }
+
+@media(max-width:768px){
+  .budget-scroll{overflow:visible;padding:0 12px}
+  .budget table.rt-cards td.rt-titulo{display:block;min-width:0}
+  .budget table.rt-cards .line-type{display:table;margin:0 0 5px}
+  .budget table.rt-cards td.rt-secundario{display:block}
+  .budget .budget-totals{width:100%;max-width:100%;margin-inline:0}
+}
