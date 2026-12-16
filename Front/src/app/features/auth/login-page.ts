@@ -21,6 +21,8 @@ export class LoginPage {
   private readonly router = inject(Router);
   protected readonly icons = ICONS;
 
+  readonly empresa = input<string>();
+  protected readonly noLogo = signal(false);
   readonly volver = input<string>();
   readonly motivo = input<string>();
 

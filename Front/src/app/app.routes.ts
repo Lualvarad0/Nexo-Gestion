@@ -1,6 +1,13 @@
 import { Routes } from '@angular/router';
-import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
+import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, settingsMatch, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
 import { confirmUnsavedChanges } from './shared/unsaved-changes.guard';
+
+const configSections: Routes = ['empresa','servicio-tecnico','documentos','mensajes','recordatorios','ventas','plan'].map(section => ({
+  path: 'configuracion/' + section, pathMatch: 'full', canMatch: [settingsMatch], data: { section },
+  title: 'Configuración de la empresa · Nexo Gestión',
+  canDeactivate: [confirmUnsavedChanges({title:'¿Salir sin guardar?', message:'Se perderán los cambios en esta sección.', tone:'warning', confirmText:'Salir sin guardar'})],
+  loadComponent: () => import('./features/settings/company-config').then(m => m.CompanyConfig),
+}));
 
 const confirmProfileExit = confirmUnsavedChanges({
   title: '¿Salir de Mi perfil?',
@@ -186,20 +193,17 @@ export const routes: Routes = [
         pathMatch: 'full',
         redirectTo: 'configuracion/servicio-tecnico',
       },
+      ...configSections,
+      { path: 'configuracion', pathMatch: 'full', redirectTo: 'configuracion/empresa' },
       {
-        path: 'configuracion/servicio-tecnico',
-        pathMatch: 'full',
-        redirectTo: 'configuracion/servicio-tecnico/comprobante',
-      },
-      {
-        path: 'configuracion/servicio-tecnico/:seccion',
+        path: 'configuracion/servicio-tecnico/:seccion', canMatch: [settingsMatch],
         title: 'Configuración técnica · Nexo Gestión',
         canActivate: [technicalSettingsGuard],
         data: { technical: true },
         loadComponent: () => import('./features/settings/settings-page').then(m => m.SettingsPage),
       },
       {
-        path: 'configuracion',
+        path: 'configuracion/avanzada', canMatch: [settingsMatch],
         title: 'Configuración · Nexo Gestión',
         canActivate: [technicalSettingsGuard],
         data: { technical: false },

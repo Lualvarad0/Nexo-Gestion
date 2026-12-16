@@ -1,4 +1,4 @@
-﻿import { inject } from '@angular/core';
+import { inject } from '@angular/core';
 import { CanActivateFn, CanMatchFn, PRIMARY_OUTLET, RedirectCommand, Router, UrlTree } from '@angular/router';
 import type { Module, PermissionAction } from '../../interfaces/auth';
 import { AuthStore } from './auth-store';
@@ -142,6 +142,14 @@ export const serviceCustomersGuard: CanActivateFn = () => {
   if (auth.workspace()?.role === 'Technician' && auth.can('Service')) return true;
   const router = inject(Router);
   return returnFallback(router, auth) ?? new RedirectCommand(router.parseUrl('/app/sin-acceso'), { skipLocationChange: true });
+};
+
+export const settingsMatch: CanMatchFn = async () => {
+  const auth = inject(AuthStore), router = inject(Router), toast = inject(Toaster);
+  if (!(await ensureSession(auth))) return router.parseUrl('/ingresar');
+  if (canManageTechnicalSettings(auth)) return true;
+  toast.show('403 · Solo el propietario o un administrador puede configurar la empresa.', 'err');
+  return router.parseUrl('/app/sin-acceso');
 };
 
 export const technicalSettingsGuard: CanActivateFn = () => {

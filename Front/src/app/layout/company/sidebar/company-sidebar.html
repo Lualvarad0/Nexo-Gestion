@@ -18,7 +18,7 @@
       [attr.title]="collapsed() ? 'Cambiar de empresa' : null"
       aria-label="Cambiar de empresa"
     >
-        <nx-company-logo [initials]="ws.logoInitials" [background]="ws.logoBackground" />
+        <nx-company-logo [slug]="ws.slug" [initials]="ws.logoInitials" [background]="ws.logoBackground" />
         @if (!collapsed()) {
           <span class="identity">
             <span class="truncate font-semibold">{{ ws.name }}</span>
@@ -156,8 +156,7 @@
           </div>
           <a cdkMenuItem routerLink="/app/perfil" routerLinkActive="account-current" ariaCurrentWhenActive="page" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>Mi perfil</a>
           <a cdkMenuItem routerLink="/app/perfil/preferencias" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg>Preferencias</a>
-          <a *nxSiRol="administratorRoles" cdkMenuItem routerLink="/app/configuracion" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg>Datos y módulos de la empresa</a>
-          <a *nxSiRol="administratorRoles" cdkMenuItem routerLink="/app/configuracion/servicio-tecnico" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg>Configuración de la empresa</a>
+          <a *nxSiRol="administratorRoles" cdkMenuItem routerLink="/app/configuracion" (click)="onLinkClick($event)"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg>Configuración de la empresa</a>
           <button cdkMenuItem type="button" aria-keyshortcuts="?" (cdkMenuItemTriggered)="shortcuts()"><svg [lucideIcon]="icons.help" aria-hidden="true"></svg>Atajos de teclado <kbd>?</kbd></button>
           <hr />
           <button cdkMenuItem type="button" class="account-logout" (cdkMenuItemTriggered)="logout()"><svg [lucideIcon]="icons.logout" aria-hidden="true"></svg>Cerrar sesión</button>
@@ -176,7 +175,7 @@
         [disabled]="w.status !== 'Active' || switching()"
         (cdkMenuItemTriggered)="switchTo(w.id)"
       >
-        <nx-company-logo [initials]="w.logoInitials" [background]="w.logoBackground" size="sm" />
+        <nx-company-logo [slug]="w.slug" [initials]="w.logoInitials" [background]="w.logoBackground" size="sm" />
         <span class="min-w-0 flex-1"
           ><b class="block truncate">{{ w.name }}</b
           ><span class="small muted">{{

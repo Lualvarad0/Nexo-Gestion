@@ -1,0 +1,62 @@
+<h1>Configuración de la empresa</h1>
+<p class="muted">{{original()?.identity?.name}} · Administra los ajustes de tu empresa</p>
+<div class="settings">
+  <nav aria-label="Configuración">
+    @for(tab of tabs;track tab[0]){
+      <a [routerLink]="['/app/configuracion',tab[0]]" [attr.aria-current]="section===tab[0]?'page':null">
+        <svg [lucideIcon]="tab[2]" aria-hidden="true"></svg>{{tab[1]}}
+      </a>
+    }
+  </nav>
+  <div class="content">
+    @if(original();as data){
+      @if(section==='empresa'){
+        <form [formGroup]="identity">
+          <section>
+            <h2><svg [lucideIcon]="icons.building"></svg>Datos de la empresa</h2>
+            <div class="brand">
+              @if(logo()){<img [src]="logo()" alt="Logo de la empresa">}
+              @else{<span>{{identity.controls.name.value.slice(0,2).toUpperCase()}}</span>}
+              <div><b>Logo de la empresa</b><small>PNG, JPG o WebP · Hasta 300 KB · Recorte cuadrado de 400 px</small></div>
+              <input hidden #file type="file" accept="image/png,image/jpeg,image/webp" (change)="choose(file)">
+              <button type="button" class="btn btn-secondary" (click)="file.click()">{{logo()?'Cambiar':'Subir logo'}}</button>
+              @if(logo()){<button class="remove" type="button" (click)="remove()">Quitar</button>}
+            </div>
+            <div class="grid-fields">
+              @for(field of fields;track field[0]){
+                <label [class.wide]="field[0]==='address'">{{field[1]}}
+                  <input [formControlName]="field[0]" [type]="field[0]==='email'?'email':'text'" [placeholder]="field[0]==='website'?'https://':''">
+                  @if(field[0]==='taxId' && ruc()?.mensaje){<small [class.remove]="!ruc()?.valida">{{ruc()?.mensaje}}</small>}
+                </label>
+              }
+              <label>Zona horaria<select formControlName="zone">@for(zone of zones;track zone){<option>{{zone}}</option>}</select></label>
+            </div>
+          </section>
+          <section formArrayName="branches">
+            <h2><svg [lucideIcon]="icons.pin"></svg>Sucursales</h2>
+            @for(b of branches.controls;track b;let i=$index){
+              <div class="office" [formGroupName]="i">
+                <label>{{b.controls.main.value?'Principal':'Sucursal'}}<input formControlName="name"></label>
+                <label>Dirección<input formControlName="address"></label>
+                <label>Teléfono<input formControlName="phone"></label>
+                <label>Encargado<input formControlName="manager"></label>
+                @if(!b.controls.main.value){<button type="button" class="remove" (click)="branches.removeAt(i)">Quitar</button>}
+              </div>
+            }
+            <button type="button" class="btn btn-secondary" (click)="addBranch()">+ Agregar sucursal</button>
+          </section>
+          <a routerLink="/app/configuracion/avanzada">Importación, módulos e inventario</a>
+        </form>
+      } @else if(legacy[section]){
+        <a class="btn btn-secondary" [routerLink]="['/app/configuracion/servicio-tecnico',legacy[section]]">Abrir ajustes actuales</a>
+      } @else { <a routerLink="/app/equipo">Ver usuarios del equipo</a> }
+    } @else if(!error()){<p>Cargando configuración…</p>}
+    @if(error()&&!changed()){<p role="alert">{{error()}}</p><button (click)="load(true)">Reintentar</button>}
+    @if(changed()){
+      <footer><b [class.remove]="error()" role="status">{{error()||'Tienes cambios sin guardar'}}</b>
+        <button class="btn btn-secondary" [disabled]="busy()" (click)="discardDraft()">Descartar</button>
+        <button class="btn btn-primary" [disabled]="busy()" (click)="save()">Guardar cambios</button>
+      </footer>
+    }
+  </div>
+</div>

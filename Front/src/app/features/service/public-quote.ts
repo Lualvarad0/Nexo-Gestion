@@ -5,7 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { orderMoney } from './order-format';
 import type { QuoteVersion } from '../../interfaces/service/service-order-contracts';
 
-interface CustomerQuote { cancelled?: boolean; company: string; code: string; stage: number; equipment: string; promised: string|null; phone: string|null; quote: QuoteVersion|null; notes: string[] }
+interface CustomerQuote { brandSlug?: string; cancelled?: boolean; company: string; code: string; stage: number; equipment: string; promised: string|null; phone: string|null; quote: QuoteVersion|null; notes: string[] }
 
 @Component({
   selector: 'nx-public-quote',
@@ -19,6 +19,7 @@ interface CustomerQuote { cancelled?: boolean; company: string; code: string; st
   template: `
     <main class="card mx-auto my-8 max-w-2xl p-6">
       @if (data(); as view) {
+        @if (view.brandSlug) { <img [src]="'/api/v1/settings/brand/' + view.brandSlug" width="56" height="56" alt="Logo del taller"> }
         <p class="muted">{{ view.company }} · {{ view.code }}</p>
         <h2 class="mt-2 text-xl font-semibold">{{ view.equipment }}</h2>
         @if (!view.cancelled) { <ol aria-label="Etapas">

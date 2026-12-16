@@ -21,7 +21,7 @@ import { StatusBadge, Toaster } from '../../shared/ui';
         <div class="flex flex-col gap-2.5">
           @for (w of auth.session()?.workspaces; track w.id) {
             <button class="ws-option" [disabled]="w.status !== 'Active' || busy()" (click)="choose(w.id)">
-              <nx-company-logo [initials]="w.logoInitials" [background]="w.logoBackground" />
+              <nx-company-logo [slug]="w.slug" [initials]="w.logoInitials" [background]="w.logoBackground" />
               <span class="min-w-0 flex-1"><b class="block">{{ w.name }}</b><span class="small muted">{{ w.roleName }}</span></span>
               @if (w.status !== 'Active') {
                 <nx-status [look]="status[w.status]" />

@@ -42,9 +42,13 @@ public sealed record PickupReminder(string Subject, string Body)
         "Hola, {cliente}.\n\nTu equipo {equipo}, de la orden {orden}, ya está listo para retirar en {empresa}.\n\nSi necesitas coordinar la entrega, escríbenos. ¡Te esperamos!");
 }
 
+public sealed record BranchContact(string Phone, string Manager);
+public sealed record CompanyDetails(string WhatsApp, string Website, string Hours, Guid MainBranch,
+    Dictionary<Guid, BranchContact> Contacts);
+
 public sealed record TechnicalPreferences(decimal? GeneralReviewFee, IReadOnlyList<ReviewFee> DeviceFees, string? TicketLogo,
     PickupReminder? Reminder = null, IReadOnlyList<string>? PaymentMethods = null,
-    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false)
+    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false, CompanyDetails? Details = null)
 {
     public static TechnicalPreferences Empty { get; } = new(null, [], null);
 
@@ -84,6 +88,8 @@ public sealed partial class Company
     public TechnicalPreferences ReadTechnicalPreferences() => TechnicalPreferencesJson is { } json
         ? JsonSerializer.Deserialize<TechnicalPreferences>(json) ?? TechnicalPreferences.Empty
         : TechnicalPreferences.Empty;
+
+    public void SetTimeZone(string zone) => TimeZone = zone;
 
     public void SetTechnicalPreferences(TechnicalPreferences preferences) =>
         TechnicalPreferencesJson = JsonSerializer.Serialize(preferences);

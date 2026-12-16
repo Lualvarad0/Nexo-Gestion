@@ -6,7 +6,7 @@ using Nexo.Domain.Service;
 
 namespace Nexo.Application.Service;
 
-public sealed record CustomerQuote(string Company, string Code, QuoteVersion? Quote, string[] Notes, int Stage, string Equipment, DateOnly? Promised, string? Phone);
+public sealed record CustomerQuote(string Company, string Code, QuoteVersion? Quote, string[] Notes, int Stage, string Equipment, DateOnly? Promised, string? Phone, string? BrandSlug = null);
 public sealed record QuoteDecision(bool Approved);
 
 public sealed class PublicQuote(ISystemDbContext db, TimeProvider clock)
@@ -16,7 +16,7 @@ public sealed class PublicQuote(ISystemDbContext db, TimeProvider clock)
         var row = await (from order in db.ServiceOrders.Include(o => o.Notes)
                          join company in db.Companies on order.CompanyId equals company.Id
                          where order.QuoteToken == token && (!number.HasValue || order.Number == number) && company.Status == CompanyStatus.Active
-                         select new { Order = order, company.Name, company.Phone }).SingleOrDefaultAsync(ct);
+                         select new { Order = order, company.Name, company.Phone, company.Slug, HasLogo = company.LogoImage != null }).SingleOrDefaultAsync(ct);
         var version = row?.Order.Versions().LastOrDefault();
         if (row is null || version == null && (decision != null || !number.HasValue))
             return Error.NotFound("quote.missing", "El enlace ya no está disponible.");
@@ -40,6 +40,6 @@ public sealed class PublicQuote(ISystemDbContext db, TimeProvider clock)
         return new CustomerQuote(row.Name, row.Order.Code, version,
             row.Order.Notes.Where(n => n.VisibleToCustomer).OrderBy(n => n.At).Select(n => n.Text).ToArray(),
             (int)row.Order.Status, $"{row.Order.DeviceType} {row.Order.Brand} {row.Order.Model}".Trim(),
-            intake?.EstimatedDelivery ?? row.Order.LegacyPromise, OrderChannels.Phone(row.Phone));
+            intake?.EstimatedDelivery ?? row.Order.LegacyPromise, OrderChannels.Phone(row.Phone), row.HasLogo ? row.Slug : null);
     }
 }
