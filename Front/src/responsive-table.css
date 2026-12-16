@@ -331,3 +331,165 @@
     }
   }
 }
+
+/* Filtros de lista en móvil (directiva nxMobileFilters): búsqueda fija arriba y panel inferior con los filtros. */
+@layer components {
+  .mf-bar {
+    position: sticky;
+    top: var(--mf-top, 60px);
+    z-index: 15;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    margin: 0 -4px 12px;
+    padding: 8px 4px;
+    background: color-mix(in srgb, var(--color-page) 92%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  .mf-bar > [nxlistsearch] {
+    flex: 1 1 auto;
+    min-width: 0 !important;
+    margin: 0;
+  }
+  .mf-bar > [nxlistsearch] label,
+  .mf-bar > [nxlistsearch] .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .mf-bar > [nxlistsearch] .input,
+  .mf-bar > [nxlistsearch] input {
+    width: 100%;
+    min-height: 44px;
+  }
+  .mf-button {
+    flex: none;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 14px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mf-button.on {
+    border-color: var(--color-brand);
+    background: var(--color-brand-50);
+    color: var(--color-brand-hover);
+  }
+  .mf-sheet {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    z-index: 1001 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 85dvh;
+    margin: 0 !important;
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom)) !important;
+    overflow-y: auto;
+    border-radius: 18px 18px 0 0 !important;
+    background: var(--color-surface) !important;
+    box-shadow: 0 -12px 32px -12px rgb(15 24 56 / 35%) !important;
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform 180ms ease-out, visibility 0s linear 180ms;
+  }
+  .mf-sheet.mf-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 180ms ease-out;
+  }
+  .mf-sheet .filters,
+  .mf-sheet.filters {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .mf-sheet > * {
+    min-width: 0 !important;
+  }
+  .mf-sheet .field {
+    width: 100%;
+  }
+  .mf-sheet .input,
+  .mf-sheet select {
+    width: 100%;
+    min-height: 44px;
+  }
+  .mf-sheet .chip {
+    min-height: 40px;
+  }
+  .mf-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 -16px;
+    padding: 14px 16px 10px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .mf-head h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .mf-done {
+    min-height: 44px;
+  }
+  .mf-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgb(16 24 40 / 45%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms;
+  }
+  .mf-backdrop.mf-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  html.mf-lock {
+    overflow: hidden;
+  }
+  /* «Cargar más» en lugar de la paginación numérica. */
+  .load-more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0;
+  }
+  .load-more .btn {
+    min-height: 44px;
+    width: 100%;
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-sheet,
+  .mf-backdrop,
+  .rt-sheet-panel {
+    transition: none !important;
+    animation: none !important;
+  }
+}

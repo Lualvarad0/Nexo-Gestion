@@ -6,7 +6,7 @@ Regla pedida por David (2026-12-16): en pantallas de 768 px o menos ninguna tabl
 
 - [x] T1 Inventario de tablas y estado actual en 390×844.
 - [x] T2 Componente compartido: directiva `nxResponsiveTable` con papeles por columna, tarjeta en ≤768 px, acción principal + «⋯» en panel inferior (CDK Overlay), tarjeta tocable, selección múltiple.
-- [ ] T3 Filtros y orden en panel inferior con botón «Filtros (N)», «Cargar más» en lugar de la paginación numérica, búsqueda fija arriba.
+- [x] T3 Filtros y orden en panel inferior con botón «Filtros (N)», «Cargar más» en lugar de la paginación numérica, búsqueda fija arriba.
 - [ ] T4 Casos especiales: líneas del presupuesto de la orden y tablas de resumen con muchas columnas numéricas.
 - [ ] T5 Aplicar el componente a todas las tablas del inventario sin cambiar escritorio.
 - [ ] T6 Verificación con Playwright en 390×844, 768×1024 y 1366×768, capturas, y regla en docs/arquitectura.md.

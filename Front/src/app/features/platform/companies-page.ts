@@ -17,6 +17,7 @@ import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { PlatformRelativeDate } from './platform-relative-date';
 import { Pager } from './pager';
+import { accumulatePages, injectMobileList } from '../../shared/responsive';
 import { PlatformApi } from '../../api/platform';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
 
@@ -98,7 +99,13 @@ export class CompaniesPage {
     },
   });
   protected readonly total = computed(() => this.companies.value()?.total ?? 0);
-  protected readonly visible = computed(() => this.companies.value()?.items ?? []);
+  protected readonly mobile = injectMobileList();
+  /** En móvil «Cargar más» acumula las páginas; en escritorio se ve solo la página actual. */
+  private readonly accumulated = accumulatePages(() => {
+    const value = this.companies.value();
+    return value ? { items: value.items, first: value.page === 0 } : undefined;
+  });
+  protected readonly visible = computed(() => (this.mobile() ? this.accumulated() : this.companies.value()?.items ?? []));
   protected readonly attention = computed(() => !this.status() && !this.search().trim() ? this.visible().filter(c => !!c.atencion) : []);
   protected readonly remaining = computed(() => this.attention().length ? this.visible().filter(c => !c.atencion) : this.visible());
   protected readonly lastPage = computed(() => Math.max(0, Math.ceil(this.total() / this.pageSize) - 1));

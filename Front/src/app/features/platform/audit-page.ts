@@ -10,6 +10,7 @@ import { AUDIT_CATEGORY } from '../../shared/labels';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
 import { PlatformApi } from '../../api/platform';
 import { Pager, pageOf } from './pager';
+import { injectMobileList } from '../../shared/responsive';
 import { translatePlatformRoles } from '../../shared/platform-role-labels';
 
 @Component({
@@ -130,5 +131,6 @@ export class AuditPage {
     }
     return [...groups.values()];
   });
-  protected readonly visible = computed(() => pageOf(this.groups(), this.page(), this.pageSize));
+  protected readonly mobile = injectMobileList();
+  protected readonly visible = computed(() => pageOf(this.groups(), this.page(), this.pageSize, this.mobile()));
 }
