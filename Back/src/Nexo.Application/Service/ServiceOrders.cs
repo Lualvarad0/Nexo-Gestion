@@ -163,8 +163,8 @@ public sealed record PartOption(Guid Id, string Code, string Name, string Catego
 
 internal static class ServiceShared
 {
-    public static async Task<decimal> Rate(IAppDbContext db, ServiceOrder order, CancellationToken ct) =>
-        (await db.Companies.SingleAsync(c => c.Id == order.CompanyId, ct)).ReadTechnicalPreferences().ServiceVat ?? 15m;
+    public static async Task<Nexo.Domain.Platform.Pricing> PricingFor(IAppDbContext db, ServiceOrder order, CancellationToken ct) =>
+        (await db.Companies.SingleAsync(c => c.Id == order.CompanyId, ct)).ReadTechnicalPreferences().PricePolicy();
 
     public static Error NotFound => Error.NotFound("service.not_found", "No encontramos la orden de servicio.");
 
@@ -319,7 +319,7 @@ internal sealed class GetServiceOrderHandler(IAppDbContext db, ITenantContext te
             x.ErasedAt == null && x.Ciphertext != null, ct);
         var lines = o.Parts.OrderBy(p => p.Id).Select(Line).ToArray();
         var versions = o.Versions();
-        var totals = o.CalculateQuote(versions.LastOrDefault()?.Totals.Rate ?? await ServiceShared.Rate(db, o, ct));
+        var totals = o.CalculateQuote(o.QuotePolicy(await ServiceShared.PricingFor(db, o, ct)));
         var canEdit = !o.IsClosed && access.CanUseMaterials && (access.CanUseAnyOrder || o.TechnicianUserId == access.UserId);
         return new ServiceOrderDetail(
             o.Id, o.Code, o.Status, o.NextStatus, customer.ToDto(), o.DeviceType, o.Brand, o.Model, o.SerialNumber, o.Accessories,
@@ -422,7 +422,7 @@ internal sealed class ReceiveEquipmentHandler(IAppDbContext db, ITenantContext t
             c.Accessories ?? "", c.Condition ?? "", c.ReportedIssue, me, c.TechnicianId, clock.GetUtcNow());
         var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == companyId, ct);
         var preferences = company.ReadTechnicalPreferences();
-        if (c.AdvancePaid > 0 && preferences.PaymentMethods is { } methods && !methods.Contains(c.AdvanceMethod?.Trim() ?? "Efectivo"))
+        if (c.AdvancePaid > 0 && !preferences.EffectivePaymentMethods().Contains(c.AdvanceMethod?.Trim() ?? "Efectivo"))
             return Error.Validation("service.payment_method", "Elige una forma de pago habilitada por tu empresa.");
         var terms = order.SetReceptionTerms(c.EstimatedCost, c.AdvancePaid ?? 0, c.AdvanceMethod, c.Observations);
         if (terms.IsFailure) return terms.Error!;
@@ -504,7 +504,7 @@ internal sealed class AdvanceServiceOrderHandler(IAppDbContext db, ICurrentUser 
         if (transition.IsFailure) return transition.Error!;
         if (c.Status == ServiceOrderStatus.PendingApproval)
         {
-            var sent = o.SendQuote(await ServiceShared.Rate(db, o, ct), o.WorkPerformed, now);
+            var sent = o.SendQuote(await ServiceShared.PricingFor(db, o, ct), o.WorkPerformed, now);
             if (sent.IsFailure) return sent.Error!;
             if (c.Approve)
             {
@@ -588,7 +588,7 @@ internal sealed class AddServicePartHandler(IAppDbContext db, Inventory.Inventor
         }
         if (!c.Step.HasValue)
         {
-            var rate = await ServiceShared.Rate(db, o, ct);
+            var rate = await ServiceShared.PricingFor(db, o, ct);
             o.RefreshDraft(rate);
             if (o.QuoteState != null || o.Status == ServiceOrderStatus.PendingApproval)
             {
@@ -663,7 +663,7 @@ internal sealed class DeliverServiceOrderHandler(IAppDbContext db, ICurrentUser 
         var now = clock.GetUtcNow();
         var o = order.Value;
         var prefs = (await db.Companies.SingleAsync(x => x.Id == o.CompanyId, ct)).ReadTechnicalPreferences();
-        var amount = o.CalculateQuote(o.Versions().LastOrDefault()?.Totals.Rate ?? prefs.ServiceVat ?? 15m).Balance;
+        var amount = o.CalculateQuote(o.QuotePolicy(prefs.PricePolicy())).Balance;
         if (c.Payment == DeliveryPayment.PaidAtCashier && (c.Amount != amount || !prefs.EffectivePaymentMethods().Contains(c.Method ?? "")))
             return Error.Validation("service.payment", "El monto debe cubrir el saldo y el método debe estar habilitado.");
         if (c.Signature is not { Length: > 16 and <= 200000 } || !c.Signature.AsSpan(0, 8).SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 }))

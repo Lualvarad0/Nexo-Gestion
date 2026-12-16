@@ -103,7 +103,7 @@
       <div class="g2">
         <label class="f"><span>Condición de pago</span><span class="in"><svg [lucideIcon]="icons.dollar"></svg><select formControlName="terms"><option>Contado</option><option value="Credito">Crédito</option></select></span></label>
         @if(v().terms==='Credito'){<label class="f"><span>Días de crédito</span><span class="in"><svg [lucideIcon]="icons.calendar"></svg><input formControlName="creditDays" type="number" min="1"></span></label>}
-        <label class="f"><span>Lista de precios</span><span class="in"><svg [lucideIcon]="icons.list"></svg><select formControlName="priceList"><option>General</option><option>Mayorista</option><option>Convenio empresas</option></select></span></label>
+        <label class="f"><span>Lista de precios</span><span class="in"><svg [lucideIcon]="icons.list"></svg><select formControlName="priceList">@for(list of lists();track list){<option>{{list}}</option>}@if(v().priceList && !lists().includes(v().priceList)){<option>{{v().priceList}}</option>}</select></span></label>
         @if(v().company){<label class="f"><span>Correo para facturas · si es distinto</span><span class="in"><svg [lucideIcon]="icons.mail"></svg><input formControlName="billingEmail" type="email"></span></label>}
       </div>
     </details>

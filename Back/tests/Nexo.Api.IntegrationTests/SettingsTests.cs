@@ -8,6 +8,14 @@ public sealed class SettingsTests(NexoApiFactory factory)
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
+    [Fact]
+    public void Tax_policy_separates_included_tax_and_rounds_at_invoice_level()
+    {
+        Assert.Equal((100m, 15m, 115m), new Nexo.Domain.Platform.Pricing().Calculate(100m));
+        Assert.Equal((100m, 15m, 115m), new Nexo.Domain.Platform.Pricing(15, true).Calculate(115m));
+        Assert.Equal(12m, new Nexo.Domain.Platform.Pricing(15, false, "Unidad").Calculate(10m).Total);
+    }
+
     // PNG de 1×1 píxel.
     private const string Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
@@ -23,6 +31,9 @@ public sealed class SettingsTests(NexoApiFactory factory)
         var version = payload!["rowVersion"]!.GetValue<uint>();
         var invalid = await owner.PostAsJsonAsync(url + "/logo", new { rowVersion = version, logo = "not an image" }, ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        payload["sales"]!["rate"] = -1;
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, payload, ct)).StatusCode);
+        payload.Remove("sales");
         var workshop = payload["workshop"]!;
         var red = workshop["red"]!.GetValue<int>();
         workshop["red"] = workshop["amber"]!.GetValue<int>();

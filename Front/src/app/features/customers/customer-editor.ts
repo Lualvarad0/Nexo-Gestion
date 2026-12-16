@@ -25,6 +25,7 @@ export class CustomerEditor {
   readonly icons = ICONS;
   readonly initials = initials;
   readonly labels = labels;
+  readonly lists=toSignal(inject(HttpClient).get<string[]>('/api/v1/settings/price-lists'),{initialValue:['General']});
   readonly people = signal<{id:string;name:string}[]>([]);
   readonly id = signal<string | undefined>(undefined);
   private readonly fb = inject(NonNullableFormBuilder);

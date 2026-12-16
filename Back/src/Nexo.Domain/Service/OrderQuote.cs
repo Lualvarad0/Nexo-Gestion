@@ -1,11 +1,12 @@
 using System.Text.Json;
+using Nexo.Domain.Platform;
 using Nexo.Domain.Common;
 using Nexo.Domain.Inventory;
 
 namespace Nexo.Domain.Service;
 
 public sealed record QuoteLine(string Description, bool Labor, decimal Quantity, decimal UnitPrice, decimal Amount);
-public sealed record QuoteTotals(decimal Subtotal, decimal Rate, decimal Tax, decimal Total, decimal Paid, decimal Balance);
+public sealed record QuoteTotals(decimal Subtotal, decimal Rate, decimal Tax, decimal Total, decimal Paid, decimal Balance, bool Included = false, string Rounding = "Centavos");
 public sealed record QuoteVersion(int Number, DateTimeOffset SentAt, string State, DateTimeOffset? AnsweredAt,
     QuoteLine[] Lines, QuoteTotals Totals, string Proposal);
 
@@ -19,16 +20,21 @@ public sealed partial class ServiceOrder
     public QuoteVersion[] Versions() => QuoteHistoryJson is null ? [] :
         JsonSerializer.Deserialize<QuoteVersion[]>(QuoteHistoryJson) ?? [];
 
-    public QuoteTotals CalculateQuote(decimal rate)
+    public Pricing QuotePolicy(Pricing fallback) => Versions().LastOrDefault()?.Totals is {} saved
+        ? new(saved.Rate, saved.Included, saved.Rounding) : fallback;
+
+    public QuoteTotals CalculateQuote(decimal rate) => CalculateQuote(new Pricing(rate));
+
+    public QuoteTotals CalculateQuote(Pricing policy)
     {
-        var subtotal = QuoteState == "Rechazado" ? ReviewFee ?? 0m : Parts.Sum(p => p.TotalPrice);
-        var tax = Math.Round(subtotal * rate / 100m, 2, MidpointRounding.AwayFromZero);
-        var total = subtotal + tax;
+        var (subtotal, tax, total) = policy.Calculate(QuoteState == "Rechazado" ? ReviewFee ?? 0m : Parts.Sum(p => p.TotalPrice));
         var paid = IsClosed && Payment == DeliveryPayment.PaidAtCashier ? Math.Max(AdvancePaid, total) : AdvancePaid;
-        return new(subtotal, rate, tax, total, paid, Math.Max(0, total - paid));
+        return new(subtotal, policy.Rate, tax, total, paid, Math.Max(0, total - paid), policy.Included, policy.Rounding);
     }
 
-    public Result SendQuote(decimal rate, string proposal, DateTimeOffset now)
+    public Result SendQuote(decimal rate, string proposal, DateTimeOffset now) => SendQuote(new Pricing(rate), proposal, now);
+
+    public Result SendQuote(Pricing rate, string proposal, DateTimeOffset now)
     {
         var totals = CalculateQuote(rate);
         if (Parts.Count == 0 || totals.Total <= 0)
@@ -44,7 +50,7 @@ public sealed partial class ServiceOrder
         return Result.Success();
     }
 
-    public void RefreshDraft(decimal rate)
+    public void RefreshDraft(Pricing rate)
     {
         ServiceCost = CalculateQuote(rate).Total;
         MaterialsCharged = 0;

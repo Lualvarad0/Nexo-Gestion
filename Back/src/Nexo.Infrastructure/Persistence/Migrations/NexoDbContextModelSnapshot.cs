@@ -3289,6 +3289,21 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("establishment");
 
+                    b.Property<decimal?>("InvoiceRate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("invoice_rate");
+
+                    b.Property<decimal?>("InvoiceTax")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("invoice_tax");
+
+                    b.Property<decimal?>("InvoiceTotal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("invoice_total");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");

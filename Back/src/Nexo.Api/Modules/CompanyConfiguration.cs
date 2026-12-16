@@ -14,7 +14,8 @@ internal static class CompanyConfiguration
     internal record Office(Guid? Id, string Name, string Address, string Phone, string Manager, bool Main);
     internal record Identity(string Name, string LegalName, string TaxId, string Address, string City, string Phone,
         string WhatsApp, string Email, string Website, string Hours, string Zone, Office[] Branches);
-    internal record Draft(uint RowVersion, Identity Identity, string? Logo = null, bool RemoveLogo = false, WorkshopConfiguration? Workshop = null);
+    internal record TaxSettings(decimal Rate, bool Included, string Rounding, string[] Methods, string[] Lists);
+    internal record Draft(uint RowVersion, Identity Identity, string? Logo = null, bool RemoveLogo = false, WorkshopConfiguration? Workshop = null, TaxSettings? Sales = null);
     internal record LogoChange(uint RowVersion, string Logo);
 
     public static void Map(RouteGroupBuilder settings)
@@ -25,6 +26,9 @@ internal static class CompanyConfiguration
                 .Select(x => new { x.LogoImage, x.LogoContentType }).SingleOrDefaultAsync(ct);
             return c?.LogoImage == null ? Results.NoContent() : Results.File(c.LogoImage, c.LogoContentType);
         }).AllowAnonymous();
+        settings.MapGet("/price-lists", async (NexoDbContext db, ITenantContext tenant, CancellationToken ct) =>
+            (await db.Companies.SingleAsync(x => x.Id == tenant.CompanyId, ct)).ReadTechnicalPreferences().PriceLists())
+            .RequireAuthorization(NexoPolicies.CompanyMember);
         var group = settings.MapGroup("/configuration").RequireAuthorization(NexoPolicies.CompanyAdministrator);
         group.MapGet("", (NexoDbContext db, ITenantContext tenant, CancellationToken ct) => Run(db, tenant, null, null, null, ct));
         group.MapPut("", (Draft body, NexoDbContext db, ITenantContext tenant, CancellationToken ct) =>
@@ -51,7 +55,22 @@ internal static class CompanyConfiguration
         var offices = await db.Branches.Where(x => x.CompanyId == id && x.IsActive).OrderBy(x => x.Id).ToListAsync(ct);
         var main = prefs.Details?.MainBranch ?? offices.FirstOrDefault(b => b.Name.StartsWith("Matriz", StringComparison.OrdinalIgnoreCase))?.Id
             ?? offices.FirstOrDefault()?.Id ?? Guid.Empty;
-        if (draft?.Workshop != null)
+        if (draft?.Sales is {} tax)
+        {
+            if (tax.Rate is < 0 or > 100 || decimal.Round(tax.Rate, 2) != tax.Rate ||
+                tax.Rounding is not ("Centavos" or "Unidad")) return Invalid("Revisa el IVA y el redondeo.");
+            if (tax.Methods is not { Length: > 0 } || !tax.Methods.Any(TechnicalPreferences.SupportedPaymentMethods.Contains) ||
+                tax.Methods.Any(m => m != "Crédito" && !TechnicalPreferences.SupportedPaymentMethods.Contains(m)))
+                return Invalid("Habilita al menos una forma de cobro inmediato.");
+            if (tax.Lists is not { Length: > 0 and <= 100 } || tax.Lists.Any(l => string.IsNullOrWhiteSpace(l) || l.Length > 80))
+                return Invalid("Agrega una lista de precios con un nombre de hasta 80 caracteres.");
+            var lists = tax.Lists.Select(l => l.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (lists.Length != tax.Lists.Length) return Invalid("Hay listas de precios repetidas.");
+            prefs = prefs with { ServiceVat = tax.Rate, PaymentMethods = tax.Methods.Distinct().ToArray(),
+                Sales = new(tax.Included, tax.Rounding, lists) };
+            c.SetTechnicalPreferences(prefs);
+        }
+        else if (draft?.Workshop != null)
         {
             var invalid = await draft.Workshop.Apply(db, c, ct);
             if (invalid != null) return Invalid(invalid);
@@ -117,6 +136,8 @@ internal static class CompanyConfiguration
         return Results.Ok(new
         {
             rowVersion, c.Slug, workshop,
+            sales = new TaxSettings(prefs.PricePolicy().Rate, prefs.PricePolicy().Included, prefs.PricePolicy().Rounding,
+                prefs.EffectiveSalesMethods().ToArray(), prefs.PriceLists()),
             logo = c.LogoImage == null ? null : $"data:{c.LogoContentType};base64,{Convert.ToBase64String(c.LogoImage)}",
             identity = new Identity(c.Name, c.LegalName, c.TaxId ?? "", c.Address ?? "", c.City ?? "", c.Phone ?? "",
                 extra?.WhatsApp ?? "", c.ContactEmail, extra?.Website ?? "", extra?.Hours ?? "", c.TimeZone,

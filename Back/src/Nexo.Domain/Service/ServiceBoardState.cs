@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 namespace Nexo.Domain.Service;
 
@@ -51,7 +51,7 @@ public sealed partial class ServiceOrder
         QuoteAnsweredAt = now;
         if (!approved)
         {
-            ServiceCost = CalculateQuote(Versions().LastOrDefault()?.Totals.Rate ?? 15m).Total;
+            ServiceCost = CalculateQuote(QuotePolicy(Nexo.Domain.Platform.Pricing.Default)).Total;
             MaterialsCharged = 0;
         }
         var history = Versions();

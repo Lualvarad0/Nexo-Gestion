@@ -33,3 +33,15 @@ footer{position:sticky;bottom:10px;z-index:4;padding:11px 16px;box-shadow:0 5px 
 .field label{flex:1;min-width:110px}.field .wide{flex-basis:100%}
 [cdkDragHandle]{cursor:grab;font-size:22px}
 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.amber{background:#e9a21a}.red{background:#d14739}
+
+:host{width:100%}
+.payments{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin-top:12px}
+.payments>input{width:min(270px,100%)}
+.payments button{overflow-wrap:anywhere;white-space:normal}
+
+.toggle:has([role=switch]){cursor:pointer;min-height:44px;margin-block:6px}
+.toggle input[role=switch]{appearance:none;width:38px;height:22px;border:0;border-radius:20px;background:#8290a5;cursor:pointer;padding:3px;display:inline-flex;align-items:center;flex:none}
+.toggle input[role=switch]::before{content:"";width:16px;height:16px;border-radius:50%;background:white;box-shadow:0 1px 3px #17233d33}
+.toggle input[role=switch]:checked{background:var(--color-brand,#2563eb)}
+.toggle input[role=switch]:checked::before{transform:translateX(16px)}
+.toggle input[role=switch]:focus-visible{outline:2px solid var(--color-brand,#2563eb);outline-offset:3px}

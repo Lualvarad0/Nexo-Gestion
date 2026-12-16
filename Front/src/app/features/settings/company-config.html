@@ -113,6 +113,36 @@
             }
           </section>
         }
+      } @else if(section==='ventas'){
+        <div [formGroup]="sales">
+          <section>
+            <h2><svg [lucideIcon]="icons.receipt"></svg>Impuestos y redondeo</h2>
+            <div class="grid-fields">
+              <label>IVA por defecto (%)<input type="number" formControlName="rate" min="0" max="100" step="0.01"></label>
+              <label>Redondeo del total<select formControlName="rounding"><option>Centavos</option><option value="Unidad">Dólar entero</option></select></label>
+            </div>
+            <label class="toggle"><input type="checkbox" role="switch" formControlName="included">Los precios incluyen IVA</label>
+          </section>
+          <section>
+            <h2><svg [lucideIcon]="icons.receipt"></svg>Formas de pago</h2>
+            <div class="payments">
+              @for(m of ['Efectivo','Tarjeta','Transferencia','Crédito','Cheque'];track m){
+                <label class="toggle"><input type="checkbox" role="switch" [checked]="sales.controls.methods.value.includes(m)" (change)="toggleMethod(m)">{{m}}</label>
+              }
+            </div>
+          </section>
+          <section>
+            <h2><svg [lucideIcon]="icons.package"></svg>Listas de precios</h2>
+            <div class="payments">
+              @for(l of sales.controls.lists.value;track l){
+                <button type="button" class="btn btn-secondary" (click)="removeList(l)" [attr.aria-label]="'Quitar '+l">{{l}} ×</button>
+              }
+            </div>
+            <div class="payments"><input #list aria-label="Nueva lista" maxlength="80" placeholder="Nombre de la lista" (keydown.enter)="addList(list)">
+              <button type="button" class="btn btn-secondary" (click)="addList(list)">+ Agregar lista</button>
+            </div>
+          </section>
+        </div>
       } @else if(legacy[section]){
         <a class="btn btn-secondary" [routerLink]="['/app/configuracion/servicio-tecnico',legacy[section]]">Abrir ajustes actuales</a>
       } @else { <a routerLink="/app/equipo">Ver usuarios del equipo</a> }

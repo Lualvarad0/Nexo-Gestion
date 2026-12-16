@@ -134,7 +134,7 @@ function isoDay(d: Date): string {
             <div class="card-hd"><h3>3. Forma de pago y entrega</h3></div>
             <div class="card-bd">
               <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Forma de pago">
-                @for (m of methods; track m) {
+                @for (m of methods(); track m) {
                   <button class="chip" [class.on]="method() === m" [attr.aria-pressed]="method() === m" (click)="setMethod(m)">{{ m }}</button>
                 }
               </div>
@@ -173,6 +173,7 @@ function isoDay(d: Date): string {
               <dt>Factura</dt><dd class="mono">{{ opt.nextInvoice }}</dd>
               <dt>Cliente</dt><dd>{{ customer()?.name ?? '—' }}</dd>
               <dt>Ubicación</dt><dd>{{ locationName() }}</dd>
+              <dt>IVA</dt><dd>{{opt.pricing.rate}} % {{opt.pricing.included?'incluido':'adicional'}}</dd>
               <dt>Forma de pago</dt><dd>{{ method() }}</dd>
             </dl>
             <hr class="my-3 border-line" />
@@ -243,7 +244,8 @@ export class NewSalePage {
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
-  protected readonly methods = SALE_METHODS;
+  protected readonly methods = computed(()=>[...SALE_METHODS,'Cheque'].filter(m=>this.options.value()?.paymentMethods.includes(
+    m.startsWith('Crédito')?'Crédito':m==='Contado'?'Efectivo':m)));
 
   /** ?cliente=<id> preselecciona el cliente; ?pedido=<id> factura ese pedido. */
   readonly cliente = input<string>();
@@ -270,9 +272,14 @@ export class NewSalePage {
   protected readonly isCard = computed(() => this.method() === 'Tarjeta');
   protected readonly isCredit = computed(() => this.method().startsWith('Crédito'));
   protected readonly orderPaid = computed(() => this.order()?.paid ?? 0);
-  protected readonly total = computed(() =>
-    Math.round(this.items().reduce((a, it) => a + this.price(it.productId) * it.quantity, 0) * 100) / 100,
-  );
+  protected readonly total = computed(() => {
+    const policy=this.options.value()?.pricing;
+    if(!policy)return 0;
+    const cents=this.items().reduce((a,it)=>a+Math.round(this.price(it.productId)*100)*it.quantity,0);
+    const unit=policy.rounding==='Unidad'?100:1;
+    const factor=10000+(policy.included?0:Math.round(policy.rate*100));
+    return Math.round(cents*factor/(10000*unit))*unit/100;
+  });
   protected readonly paid = computed(() => {
     const due = Math.max(0, this.total() - this.orderPaid());
     const typed = this.paidInput();
@@ -280,7 +287,7 @@ export class NewSalePage {
     return Math.min(due, Math.max(0, Number(typed)));
   });
   protected readonly balance = computed(() => Math.max(0, Math.round((this.total() - this.orderPaid() - this.paid()) * 100) / 100));
-  protected readonly paidMethods = computed(() => (this.isCredit() || this.order() ? PAYMENT_METHODS : [this.method(), ...PAYMENT_METHODS.filter((m) => m !== this.method())]));
+  protected readonly paidMethods = computed(()=>PAYMENT_METHODS.filter(m=>this.options.value()?.paymentMethods.includes(m)));
 
   constructor() {
     // Valores iniciales cuando llegan las opciones (y los parámetros de la dirección).
@@ -288,6 +295,8 @@ export class NewSalePage {
       const opt = this.options.value();
       if (!opt) return;
       untracked(() => {
+        if(!this.methods().includes(this.method())) this.setMethod(this.methods()[0]??'');
+        if(!this.paidMethods().includes(this.paidWith))this.paidWith=this.paidMethods()[0]??'';
         if (!this.locationId()) this.locationId.set(opt.locations.find((l) => l.type === 'Store')?.id ?? opt.locations[0]?.id ?? '');
         if (!this.toAdd) this.toAdd = opt.products[0]?.id ?? '';
         const order = opt.orders.find((o) => o.id === this.pedido());
@@ -343,7 +352,8 @@ export class NewSalePage {
   protected setMethod(m: string): void {
     this.method.set(m);
     this.paidInput.set(null);
-    this.paidWith = m.startsWith('Crédito') ? 'Transferencia' : m === 'Tarjeta' ? 'Tarjeta' : m === 'Transferencia' ? 'Transferencia' : 'Efectivo';
+    this.paidWith = m.startsWith('Crédito') ? 'Transferencia' : m === 'Contado' ? 'Efectivo' : m;
+    if(!this.paidMethods().includes(this.paidWith))this.paidWith=this.paidMethods()[0]??'';
   }
 
   protected add(): void {

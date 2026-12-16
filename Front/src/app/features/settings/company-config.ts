@@ -24,7 +24,8 @@ interface Workshop {
     minimumDeposit:number;chargeDiagnosis:boolean|null;diagnosisFee:number};
   deliveryDays:number;warrantyDays:number;amber:number;red:number;allowRepair:boolean;last:number;types:Equipment[];
 }
-interface Draft { workshop:Workshop; rowVersion:number; slug:string; logo:string|null; identity:Identity }
+interface TaxSettings {rate:number;included:boolean;rounding:string;methods:string[];lists:string[]}
+interface Draft { sales:TaxSettings; workshop:Workshop; rowVersion:number; slug:string; logo:string|null; identity:Identity }
 const endpoint = '/settings/configuration';
 @Injectable({providedIn:'root'})
 class CompanyCache {
@@ -66,6 +67,23 @@ export class CompanyConfig {
   readonly catalogOpen=signal(false);
   readonly selected=signal(0);
   readonly types=signal<Equipment[]>([]);
+  readonly sales=this.fb.group({
+    rate:15,included:false,rounding:'Centavos',methods:this.fb.control<string[]>([]),lists:this.fb.control<string[]>([])
+  });
+  toggleMethod(method:string){
+    const field=this.sales.controls.methods;
+    field.setValue(field.value.includes(method)?field.value.filter(m=>m!==method):[...field.value,method]);
+  }
+  removeList(list:string){
+    const field=this.sales.controls.lists;
+    field.setValue(field.value.filter(l=>l!==list));
+  }
+  addList(input:HTMLInputElement){
+    const field=this.sales.controls.lists, name=input.value.trim();
+    if(!name || field.value.some(l=>l.toLowerCase()===name.toLowerCase()))return;
+    field.setValue([...field.value,name]);
+    input.value='';
+  }
   readonly workshop=this.fb.group({
     deliveryDays:3,warrantyDays:90,amber:3,red:7,allowRepair:false,
     rules:this.fb.group({prefix:'ST-',next:1001,abandonmentDays:90,storageFee:0,repairLimit:this.fb.control<number|null>(null),
@@ -117,6 +135,7 @@ export class CompanyConfig {
   private readonly number = signal('');
   private readonly company = this.auth.workspace()!.id;
   constructor(){
+    this.sales.valueChanges.subscribe(()=>this.changed.set(JSON.stringify(this.sales.getRawValue())!==JSON.stringify(this.original()?.sales)));
     this.workshop.valueChanges.subscribe(()=>this.changed.set(true));
     this.identity.valueChanges.subscribe(() => this.refreshChanges());
     void this.load();
@@ -140,6 +159,7 @@ export class CompanyConfig {
   discardDraft(){
     const d=this.original();
     if(!d) return;
+    this.sales.reset(d.sales,{emitEvent:false});
     this.workshop.reset(d.workshop,{emitEvent:false});
     this.types.set(structuredClone(d.workshop.types));
     this.branches.clear({emitEvent:false});
@@ -177,7 +197,7 @@ export class CompanyConfig {
     }
     this.busy.set(true);
     try {
-      const saved=await this.cache.save(this.company,{rowVersion:d.rowVersion,workshop:this.section==='servicio-tecnico'?w:null,identity:this.identity.getRawValue(),
+      const saved=await this.cache.save(this.company,{rowVersion:d.rowVersion,sales:this.section==='ventas'?this.sales.getRawValue():null,workshop:this.section==='servicio-tecnico'?w:null,identity:this.identity.getRawValue(),
         logo:this.logo()!==d.logo?this.logo():null,removeLogo:!!d.logo&&!this.logo()});
       this.original.set(saved);this.discardDraft();this.brand.revision.update(n=>n+1);
       this.toast.show('Configuración guardada.');

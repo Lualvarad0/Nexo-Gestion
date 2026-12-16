@@ -33,7 +33,7 @@ export function apiMessage(e: unknown): string {
         <div class="field">
           <label for="sp2">Método</label>
           <select id="sp2" class="input" [(ngModel)]="method">
-            @for (m of methods; track m) {
+            @for (m of methods(); track m) {
               <option [value]="m">{{ m }}</option>
             }
           </select>
@@ -42,7 +42,7 @@ export function apiMessage(e: unknown): string {
       <p class="small muted mb-0 mt-2">{{ amount >= balance() ? 'Se registrará como pago completo.' : 'Se registrará como abono; la factura queda con saldo.' }}</p>
       <ng-container footer>
         <button class="btn btn-secondary" (click)="closed.emit()">Cancelar</button>
-        <button class="btn btn-primary" [disabled]="busy() || !(amount > 0)" (click)="save()">Registrar pago</button>
+        <button class="btn btn-primary" [disabled]="busy() || !method || !(amount > 0)" (click)="save()">Registrar pago</button>
       </ng-container>
     </nx-modal>
   `,
@@ -51,7 +51,7 @@ export class SalePaymentDialog implements OnInit {
   private readonly api = inject(SalesApi);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
-  protected readonly methods = ['Transferencia', ...PAYMENT_METHODS.filter((m) => m !== 'Transferencia')];
+  protected readonly methods = signal<string[]>([]);
   readonly saleId = input.required<string>();
   readonly invoice = input.required<string>();
   readonly balance = input.required<number>();
@@ -60,10 +60,18 @@ export class SalePaymentDialog implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected amount = 0;
-  protected method = 'Transferencia';
+  protected method = '';
 
   ngOnInit(): void {
     this.amount = this.balance();
+    this.api.options().subscribe({
+      next: options => {
+        const methods=PAYMENT_METHODS.filter(m=>options.paymentMethods.includes(m));
+        this.method=methods.includes('Transferencia')?'Transferencia':methods[0]??'';
+        this.methods.set(methods);
+      },
+      error:()=>this.error.set('No se pudieron cargar las formas de pago.')
+    });
   }
 
   protected async save(): Promise<void> {

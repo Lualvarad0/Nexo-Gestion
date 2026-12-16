@@ -225,7 +225,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         var settings = Settings(configuration);
         var preferences = configuration.ReadTechnicalPreferences();
         var exceedsLimit = preferences.Workshop?.RepairLimit is decimal limit &&
-            Math.Max(o.CalculateQuote(preferences.ServiceVat ?? 15).Total, o.EstimatedCost ?? 0) > limit;
+            Math.Max(o.CalculateQuote(preferences.PricePolicy()).Total, o.EstimatedCost ?? 0) > limit;
         if (request.Hacia == ServiceOrderStatus.Repairing &&
             (o.Status == ServiceOrderStatus.PendingApproval ? o.QuoteState != "Aprobado" :
                 (!settings.PermiteRepararSinAprobacion || exceedsLimit) && !(o.ServiceValue == 0 && await HasWarranty(o, ct))))
@@ -238,7 +238,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         {
             if (request.Presupuesto is not { Monto: >= 0 and <= 100000000 } quote || quote.Detalle?.Trim().Length is not (>= 4 and <= 2000))
                 return Error.Validation("service.quote", "Ingresa el monto y el detalle del presupuesto.");
-            var sent = o.SendQuote(await ServiceShared.Rate(db, o, ct), quote.Detalle.Trim(), now);
+            var sent = o.SendQuote(preferences.PricePolicy(), quote.Detalle.Trim(), now);
             if (sent.IsFailure) return sent.Error!;
             await materials.ReleaseReservationsAsync(o, ct);
         }
@@ -258,7 +258,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
                 return Error.Forbidden("order.delivery", "Solo caja o administración puede entregar.");
             if (request.Entrega is not { } delivery || delivery.RecibeNombre?.Trim().Length is not (>= 2 and <= 120) ||
                 delivery.RecibeCedula is not { Length: >= 10 and <= 13 } || !delivery.RecibeCedula.All(char.IsAsciiDigit) ||
-                o.Balance > 0 && !TechnicalPreferences.SupportedPaymentMethods.Contains(delivery.FormaPago ?? ""))
+                o.Balance > 0 && !preferences.EffectivePaymentMethods().Contains(delivery.FormaPago ?? ""))
                 return Error.Validation("service.delivery", "Completa los datos de la persona que retira y la forma de pago si hay saldo.");
             if (o.QuoteState != "Rechazado")
             {

@@ -129,7 +129,10 @@ internal sealed class SetServicePaymentsHandler(IAppDbContext db, ITenantContext
         var found = await SettingsShared.CompanyAsync(db, tenant, ct);
         if (found.IsFailure) return found.Error!;
         var company = found.Value;
-        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with { PaymentMethods = c.Methods.Distinct().ToList() });
+        var preferences = company.ReadTechnicalPreferences();
+        var methods = c.Methods.Distinct().ToList();
+        if (preferences.PaymentMethods?.Contains("Crédito") == true) methods.Add("Crédito");
+        company.SetTechnicalPreferences(preferences with { PaymentMethods = methods });
         await db.SaveChangesAsync(ct);
         return SettingsShared.Print(company);
     }

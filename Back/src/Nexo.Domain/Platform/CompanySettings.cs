@@ -51,13 +51,19 @@ public sealed record WorkshopRules(string Prefix = "ST-", int Next = 1001, int A
 
 public sealed record TechnicalPreferences(decimal? GeneralReviewFee, IReadOnlyList<ReviewFee> DeviceFees, string? TicketLogo,
     PickupReminder? Reminder = null, IReadOnlyList<string>? PaymentMethods = null,
-    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false, CompanyDetails? Details = null, WorkshopRules? Workshop = null)
+    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false, CompanyDetails? Details = null, WorkshopRules? Workshop = null, SalesRules? Sales = null)
 {
     public static TechnicalPreferences Empty { get; } = new(null, [], null);
 
     public static IReadOnlyList<string> SupportedPaymentMethods { get; } = ["Efectivo", "Transferencia", "Tarjeta", "Cheque"];
     public PickupReminder EffectiveReminder() => Reminder ?? PickupReminder.Default;
-    public IReadOnlyList<string> EffectivePaymentMethods() => PaymentMethods ?? ["Efectivo", "Transferencia", "Tarjeta"];
+    public IReadOnlyList<string> EffectivePaymentMethods() =>
+        PaymentMethods?.Where(m => m != "Crédito").ToArray() ?? ["Efectivo", "Transferencia", "Tarjeta"];
+    public IReadOnlyList<string> EffectiveSalesMethods() => Sales is null
+        ? [.. EffectivePaymentMethods(), "Crédito"] : PaymentMethods ?? EffectivePaymentMethods();
+    public Pricing PricePolicy(bool sale = false) =>
+        new(ServiceVat ?? Pricing.Default.Rate, Sales?.Included ?? sale, Sales?.Rounding ?? "Centavos");
+    public string[] PriceLists() => Sales?.Lists ?? ["General", "Mayorista", "Convenio empresas"];
 
     public decimal? FeeFor(string deviceType) =>
         Workshop?.ChargeDiagnosis is bool charge ? (charge ? Workshop.DiagnosisFee : 0m) :

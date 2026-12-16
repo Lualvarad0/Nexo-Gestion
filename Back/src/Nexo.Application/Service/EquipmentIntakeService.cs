@@ -93,7 +93,6 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
     private static readonly Error Missing = Error.NotFound("service.intake_missing", "No encontramos esa recepción.");
     private static readonly CompanyRole[] TechnicianRoles = [CompanyRole.Technician, CompanyRole.Supervisor];
     public static readonly string[] PhotoLabels = ["Frontal", "Etiqueta de serie", "Daños", "Trasera", "Otra"];
-    private static readonly string[] PaymentMethods = ["Efectivo", "Transferencia", "Tarjeta"];
 
     internal static string[] Strings(string json) => JsonSerializer.Deserialize<string[]>(json) ?? [];
     private DateOnly Today(Company company) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),
@@ -126,7 +125,7 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         return new IntakeCatalog(orderedTypes.Select(t => TypeRow(t, fields[t.Id])).ToArray(),
             prefs.DefaultDeliveryDays, Today(company).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             names.Values.OrderBy(n => n.FullName).Select(n => new PersonRef(n.Id, n.FullName)).ToArray(),
-            prefs.EffectivePaymentMethods().Where(PaymentMethods.Contains).ToArray(), prefs.Workshop?.MinimumDeposit ?? 0);
+            prefs.EffectivePaymentMethods().ToArray(), prefs.Workshop?.MinimumDeposit ?? 0);
     }
 
     public async Task<Result<IntakeTypeDto>> AddType(IntakeCatalogUpdate input, CancellationToken ct)
@@ -277,7 +276,7 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         if (!ValidMoney(input.Abono) || input.Abono > (input.ValorEstimado ?? 0) ||
             input.Cancelado && (input.ValorEstimado is null || input.Abono != input.ValorEstimado))
             ErrorFor("abono", "El abono no puede superar el estimado y debe igualarlo cuando se cancela.");
-        if (input.Abono > 0 && (!PaymentMethods.Contains(input.FormaPago) || !prefs.EffectivePaymentMethods().Contains(input.FormaPago)))
+        if (input.Abono > 0 && (!prefs.EffectivePaymentMethods().Contains(input.FormaPago)))
             ErrorFor("formaPago", "Selecciona una forma de pago habilitada.");
         if (!ValidOptions(input.Accesorios) || input.Accesorios?.Sum(a => a.Length + 2) > 950) ErrorFor("accesorios", "Revisa la lista de accesorios.");
         if (!ValidOptions(input.DanosVisibles)) ErrorFor("danosVisibles", "Revisa la lista de daños.");

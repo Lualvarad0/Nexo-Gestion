@@ -65,7 +65,7 @@ public sealed record OrderForSale(Guid Id, string Code, Guid CustomerId, string 
 
 public sealed record SaleOptions(
     IReadOnlyList<LocationRef> Locations, IReadOnlyList<SaleProduct> Products, IReadOnlyList<SaleCustomer> Customers,
-    IReadOnlyList<OrderForSale> Orders, decimal CardSurchargePercent, string NextInvoice);
+    IReadOnlyList<OrderForSale> Orders, decimal CardSurchargePercent, string NextInvoice, Nexo.Domain.Platform.Pricing Pricing, IReadOnlyList<string> PaymentMethods);
 
 public sealed record SaleOptionsQuery;
 
@@ -321,7 +321,9 @@ internal sealed class SaleOptionsHandler(IAppDbContext db, ITenantContext tenant
     public async Task<Result<SaleOptions>> Handle(SaleOptionsQuery q, CancellationToken ct)
     {
         if (tenant.CompanyId is not { } companyId) return Guard.NoCompany;
-        var surcharge = await db.Companies.Where(c => c.Id == companyId).Select(c => c.CardSurchargePercent).FirstOrDefaultAsync(ct);
+        var company = await db.Companies.SingleAsync(c => c.Id == companyId, ct);
+        var prefs = company.ReadTechnicalPreferences();
+        var surcharge = company.CardSurchargePercent;
         var locations = await db.Locations.Where(l => l.IsActive)
             .Join(db.Branches, l => l.BranchId, b => b.Id, (l, b) => new { l, b })
             .OrderBy(x => x.l.Type).ThenBy(x => x.b.Name).ThenBy(x => x.l.Name)
@@ -348,7 +350,7 @@ internal sealed class SaleOptionsHandler(IAppDbContext db, ITenantContext tenant
             [.. orders.Select(o => new OrderForSale(o.Id, o.Code, o.CustomerId, o.Status.ToString(), o.Total, o.Paid,
                 [.. o.Lines.Select(l => new OrderLineDto(l.ProductId, byId.GetValueOrDefault(l.ProductId)?.Code ?? "", byId.GetValueOrDefault(l.ProductId)?.Name ?? "Producto",
                     l.Quantity, l.UnitPrice, l.Reserved))]))],
-            surcharge, SaleShared.Invoice(est, point, sequence));
+            surcharge, SaleShared.Invoice(est, point, sequence), prefs.PricePolicy(true), prefs.EffectiveSalesMethods());
     }
 }
 
@@ -405,7 +407,13 @@ internal sealed class CreateSaleHandler(IAppDbContext db, ITenantContext tenant,
         }
 
         var card = Sale.IsCardPayment(c.PaymentMethod);
-        var surcharge = card ? await db.Companies.Where(x => x.Id == companyId).Select(x => x.CardSurchargePercent).FirstOrDefaultAsync(ct) : 0m;
+        var company = await db.Companies.SingleAsync(x => x.Id == companyId, ct);
+        var prefs = company.ReadTechnicalPreferences();
+        var method = Sale.CreditDays(c.PaymentMethod) != null ? "Crédito" : card ? "Tarjeta" :
+            c.PaymentMethod == "Contado" ? "Efectivo" : c.PaymentMethod;
+        if (!prefs.EffectiveSalesMethods().Contains(method))
+            return Error.Validation("sale.method", "La forma de pago está deshabilitada.");
+        var surcharge = card ? company.CardSurchargePercent : 0m;
         var now = clock.GetUtcNow();
         var (est, point, sequence) = await SaleShared.NextInvoiceAsync(db, ct);
         var buyer = customer;
@@ -421,6 +429,7 @@ internal sealed class CreateSaleHandler(IAppDbContext db, ITenantContext tenant,
                 l.Price ?? (card ? products[l.ProductId].EffectiveCardPrice(surcharge) : products[l.ProductId].CashPrice), l.Serials)));
         if (created.IsFailure) return created.Error!;
         var sale = created.Value;
+        sale.ApplyPricing(prefs.PricePolicy(true));
 
         foreach (var line in sale.Lines)
         {
@@ -444,7 +453,11 @@ internal sealed class CreateSaleHandler(IAppDbContext db, ITenantContext tenant,
         var amount = Math.Min(c.AmountPaid ?? (credit ? 0 : sale.Balance), sale.Balance);
         if (amount > 0)
         {
-            var paid = sale.AddPayment(amount, c.PaidWith ?? (credit ? "Transferencia" : c.PaymentMethod), now, user.UserId!.Value);
+            var payment = c.PaidWith ?? (credit ? prefs.EffectivePaymentMethods().First() : method);
+            if (payment == "Contado") payment = "Efectivo";
+            if (!prefs.EffectivePaymentMethods().Contains(payment))
+                return Error.Validation("sale.payment", "El medio de cobro está deshabilitado.");
+            var paid = sale.AddPayment(amount, payment, now, user.UserId!.Value);
             if (paid.IsFailure) return paid.Error!;
         }
         if (c.PendingPickup) sale.LeavePendingPickup(c.PickupOn);
@@ -470,6 +483,9 @@ internal sealed class AddSalePaymentHandler(IAppDbContext db, ICurrentUser user,
     {
         var sale = await SaleShared.LoadAsync(db, c.SaleId, ct);
         if (sale is null) return SaleShared.NotFound;
+        var company = await db.Companies.SingleAsync(x => x.Id == sale.CompanyId, ct);
+        if (!company.ReadTechnicalPreferences().EffectivePaymentMethods().Contains(c.Method))
+            return Error.Validation("sale.payment", "El medio de cobro está deshabilitado.");
         var paid = sale.AddPayment(c.Amount, c.Method, clock.GetUtcNow(), user.UserId!.Value);
         if (paid.IsFailure) return paid.Error!;
         await db.SaveChangesAsync(ct);
