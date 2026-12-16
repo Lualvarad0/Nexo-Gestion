@@ -59,6 +59,8 @@ public static class IntakeRules
     {
         if (value.Length > 500) return false;
         if (field.Kind == IntakeFieldKind.Seleccion && !EquipmentIntakeService.Strings(field.OptionsJson).Contains(value)) return false;
+        if (field.Kind == IntakeFieldKind.Fecha && !DateOnly.TryParseExact(value, "yyyy-MM-dd",
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return false;
         if (field.Kind == IntakeFieldKind.Numero && (!decimal.TryParse(value.Replace(',', '.'), NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture, out _))) return false;
         return field.Format switch

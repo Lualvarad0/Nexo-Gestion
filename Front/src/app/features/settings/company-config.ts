@@ -66,6 +66,21 @@ export class CompanyConfig {
   readonly legacy:Record<string,string> = {documentos:'comprobante',mensajes:'whatsapp',recordatorios:'recordatorios',ventas:'pagos', 'servicio-tecnico':'ordenes'};
   readonly catalogOpen=signal(false);
   readonly selected=signal(0);
+  readonly editing=signal<IntakeField|null>(null);
+  readonly kinds={Texto:'Texto',Seleccion:'Selección',Numero:'Número',Fecha:'Fecha',Secreto:'Secreto'};
+  readonly kindKeys=Object.keys(this.kinds) as IntakeField['tipo'][];
+  changeKind(field:IntakeField,kind:string){
+    if(this.kindKeys.includes(kind as IntakeField['tipo'])){
+      field.tipo=kind as IntakeField['tipo'];
+      field.formato=null;
+      field.opciones=[];
+      this.editTypes();
+    }
+  }
+  options(field:IntakeField,value:string){
+    field.opciones=[...new Set(value.split(',').map(x=>x.trim()).filter(Boolean))];
+    this.editTypes();
+  }
   readonly types=signal<Equipment[]>([]);
   readonly sales=this.fb.group({
     rate:15,included:false,rounding:'Centavos',methods:this.fb.control<string[]>([]),lists:this.fb.control<string[]>([])
@@ -98,15 +113,21 @@ export class CompanyConfig {
     this.changed.set(true);
   }
   addType(source?:Equipment){
+    this.editing.set(null);
     this.selected.set(this.types().length);
     this.types.update(v=>[...v,{id:null,global:false,source:source?.id??null,name:source?source.name+' · copia':'',active:true,fields:structuredClone(source?.fields??[])}]);
     this.editTypes();
   }
   addField(t:Equipment){
     t.fields.push({clave:'campo_'+crypto.randomUUID().replaceAll('-',''),etiqueta:'',tipo:'Texto',formato:null,opciones:[],placeholder:null,ayuda:null,obligatorio:false});
+    this.editing.set(t.fields.at(-1)!);
     this.editTypes();
   }
-  sort(t:Equipment,a:number,b:number){moveItemInArray(t.fields,a,b);this.editTypes();}
+  sort(t:Equipment,a:number,b:number){
+    if(t.global || a===b || b<0 || b>=t.fields.length)return;
+    moveItemInArray(t.fields,a,b);
+    this.editTypes();
+  }
   async deleteType(t:Equipment){
     if(await this.dialogs.confirm({title:'¿Quitar este tipo?',message:t.name,tone:'danger',confirmText:'Quitar'})==='confirm'){
       this.selected.set(0);this.types.update(items=>items.filter(x=>x!==t));this.editTypes();
@@ -130,7 +151,9 @@ export class CompanyConfig {
   readonly ruc = computed(() => {
     const n = this.number();
     if (!n) return null;
-    return n.length !== 13 || n === '9999999999999' ? {valida:false,mensaje:'Escribe un RUC de 13 dígitos.'} : checkDocument(inferDocument(n),n);
+    const result=n.length !== 13 || n === '9999999999999' ? {valida:false,mensaje:'Escribe un RUC de 13 dígitos.'} : checkDocument(inferDocument(n),n);
+    return 'advertencia' in result && result.advertencia
+      ? {...result,mensaje:'No pudimos comprobar el dígito verificador. Verifica el RUC de tu empresa.'} : result;
   });
   private readonly number = signal('');
   private readonly company = this.auth.workspace()!.id;
@@ -161,6 +184,9 @@ export class CompanyConfig {
     if(!d) return;
     this.sales.reset(d.sales,{emitEvent:false});
     this.workshop.reset(d.workshop,{emitEvent:false});
+    this.editing.set(null);
+    const previous=this.types()[this.selected()];
+    this.selected.set(Math.max(0,d.workshop.types.findIndex(t=>previous?.id?t.id===previous.id:t.name===previous?.name)));
     this.types.set(structuredClone(d.workshop.types));
     this.branches.clear({emitEvent:false});
     d.identity.branches.forEach(o=>this.branches.push(this.office(o),{emitEvent:false}));

@@ -29,4 +29,6 @@ K3 · Aplicada 20261216065113_SaleTaxSnapshot. EF Windows sin pendientes. Las ve
 
 QA 8081 · 17 pruebas correctas. Playwright con Hernán en 1366×768 cambió a 12 % incluido y volvió a 15 % adicional, redondeo a centavos. Nueva venta mostró $63,25 sobre $55 sin emitir factura. Se verificaron listas, tasa en ST-1049 y siguiente ST-1050. Evidencias en Front/.angular/ con nombres k-empresa.png, k-dirty.png, k-ordenes.png, k-1049.png, k-1050.png, k-tipos.png, k-ventas.png y k-322.pdf.
 
+Revisión Parte 1 · Catálogo con etiquetas, Fecha en recepción, arrastre y edición por copia. Barra de cambios y aviso de RUC propios de empresa. QA 8081, 12 pruebas correctas. Playwright verificó arrastre, persistencia, descarte y posición al navegar en 1366×768 y 1920×1000. Copia de prueba eliminada. Capturas Front/.angular/k-global-rev.png y k-campos-rev.png.
+
 **Retomar en K4** con la plantilla real de recepción adaptable a cuatro formatos y las opciones de entrega e informe. Parte 1 publicada en QA.

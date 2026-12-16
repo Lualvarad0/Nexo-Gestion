@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { AuthStore } from '../../core/auth/auth-store';
 
-export type IntakeFieldKind = 'Texto' | 'Seleccion' | 'Secreto' | 'Numero';
+export type IntakeFieldKind = 'Texto' | 'Seleccion' | 'Secreto' | 'Numero' | 'Fecha';
 export type IntakeFieldFormat = 'Mac' | 'Ipv4' | 'Imei';
 export type IntakePower = 'Si' | 'No' | 'NoProbado';
 export type IntakePriority = 'Normal' | 'Urgente';

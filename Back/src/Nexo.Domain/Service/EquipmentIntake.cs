@@ -3,7 +3,7 @@ using Nexo.Domain.Common;
 
 namespace Nexo.Domain.Service;
 
-public enum IntakeFieldKind { Texto, Seleccion, Secreto, Numero }
+public enum IntakeFieldKind { Texto, Seleccion, Secreto, Numero, Fecha }
 public enum IntakeFieldFormat { Mac, Ipv4, Imei }
 public enum PowerAtIntake { Si, No, NoProbado }
 public enum IntakePriority { Normal, Urgente }

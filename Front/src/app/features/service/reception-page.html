@@ -135,7 +135,7 @@
                           } @else {
                             <div class="intake-secret-wrap">
                               <input class="input" [id]="'intake-custom-' + field.clave" [formControlName]="field.clave"
-                                [type]="field.tipo === 'Secreto' && !reveal().includes(field.clave) ? 'password' : 'text'"
+                                [type]="field.tipo === 'Fecha' ? 'date' : field.tipo === 'Secreto' && !reveal().includes(field.clave) ? 'password' : 'text'"
                                 [attr.inputmode]="field.tipo === 'Numero' || field.formato === 'Imei' ? 'numeric' : null"
                                 [attr.autocomplete]="field.tipo === 'Secreto' ? 'new-password' : 'off'"
                                 [placeholder]="field.placeholder ?? ''" [attr.maxlength]="field.formato === 'Imei' ? 15 : 500"

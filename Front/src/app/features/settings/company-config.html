@@ -85,30 +85,51 @@
         } @else {
           <section><h2><svg [lucideIcon]="icons.package"></svg>Tipos de equipo</h2>
             <div class="type-list">
-              @for(t of types();track t;let i=$index){<button [class.active]="selected()===i" (click)="selected.set(i)">{{t.name||'Nuevo tipo'}}{{t.active?'':' · Inactivo'}}</button>}
+              @for(t of types();track t;let i=$index){<button [class.active]="selected()===i" (click)="editing.set(null);selected.set(i)">{{t.name||'Nuevo tipo'}}{{t.active?'':' · Inactivo'}}</button>}
               <button (click)="addType()">+ Nuevo tipo</button>
             </div>
             @if(types()[selected()];as t){
               @if(t.global){
-                <div class="preview">Tipo global · {{t.name}} <button class="btn btn-secondary" (click)="addType(t)">Personalizar por copia</button></div>
-                @for(f of t.fields;track f){<p>{{f.etiqueta}} · {{f.tipo}}</p>}
+                <div class="preview copy-note">Personaliza por copia para editar
+                  <button class="btn btn-secondary" (click)="addType(t)">Personalizar por copia</button>
+                </div>
               } @else {
                 <div class="grid-fields"><label>Nombre del tipo<input #name [value]="t.name" (input)="t.name=name.value;editTypes()"></label>
                 <label class="toggle"><input type="checkbox" role="switch" [checked]="t.active" (change)="t.active=!t.active;editTypes()">Activo</label></div>
-                <div cdkDropList (cdkDropListDropped)="sort(t,$event.previousIndex,$event.currentIndex)">
-                  @for(f of t.fields;track f;let i=$index){
-                    <div class="field" cdkDrag>
-                      <button cdkDragHandle aria-label="Arrastrar campo">⠿</button>
-                      <label>Campo<input #label [value]="f.etiqueta" (input)="f.etiqueta=label.value;editTypes()"></label>
-                      <label>Tipo<select #kind [value]="f.tipo" (change)="f.tipo=$any(kind.value);f.formato=null;editTypes()">
-                        <option>Texto</option><option value="Numero">Número</option><option value="Seleccion">Selección</option><option value="Secreto">Clave cifrada</option></select></label>
-                      <label class="toggle"><input type="checkbox" [checked]="f.obligatorio" (change)="f.obligatorio=!f.obligatorio;editTypes()">Obligatorio</label>
-                      <button class="remove" (click)="t.fields.splice(i,1);editTypes()">Quitar</button>
-                      @if(f.tipo==='Seleccion'){<label class="wide">Opciones separadas por comas<input #opts [value]="f.opciones.join(', ')" (change)="f.opciones=opts.value.split(',');editTypes()"></label>}
+              }
+              <div class="field-list" cdkDropList [cdkDropListDisabled]="t.global" (cdkDropListDropped)="sort(t,$event.previousIndex,$event.currentIndex)">
+                @for(f of t.fields;track f;let i=$index){
+                  <div class="field" cdkDrag [cdkDragDisabled]="t.global" cdkDragLockAxis="y">
+                    <div class="field-row">
+                      <button cdkDragHandle [disabled]="t.global" [attr.aria-label]="'Mover '+f.etiqueta" title="Arrastra o usa las flechas arriba y abajo"
+                        (keydown.arrowup)="$event.preventDefault();sort(t,i,i-1)" (keydown.arrowdown)="$event.preventDefault();sort(t,i,i+1)">
+                        <svg [lucideIcon]="icons.gripVertical"></svg>
+                      </button>
+                      <strong>{{f.etiqueta || 'Nuevo campo'}}</strong>
+                      <span class="kind" [attr.data-kind]="f.tipo">@if(f.tipo==='Secreto'){<svg [lucideIcon]="icons.lock"></svg>}{{kinds[f.tipo]}}</span>
+                      <label class="toggle"><input type="checkbox" role="switch" [disabled]="t.global" [checked]="f.obligatorio"
+                        (change)="f.obligatorio=!f.obligatorio;editTypes()">Obligatorio</label>
+                      @if(!t.global){
+                        <div class="actions">
+                          <button [attr.aria-expanded]="editing()===f" (click)="editing.set(editing()===f?null:f)">{{editing()===f?'Listo':'Editar'}}</button>
+                          <button class="remove" (click)="editing.set(null);t.fields.splice(i,1);editTypes()">Quitar</button>
+                        </div>
+                      }
                     </div>
-                  }
-                </div>
-                <div class="tabs"><button (click)="addField(t)">+ Agregar campo</button><button class="remove" (click)="deleteType(t)">Quitar tipo</button></div>
+                    @if(!t.global && editing()===f){
+                      <div class="grid-fields editor">
+                        <label>Nombre del campo<input #label [value]="f.etiqueta" (input)="f.etiqueta=label.value;editTypes()"></label>
+                        <label>Tipo de campo<select #kind (change)="changeKind(f,kind.value)">
+                          @for(k of kindKeys;track k){<option [value]="k" [selected]="k===f.tipo">{{kinds[k]}}</option>}
+                        </select></label>
+                        @if(f.tipo==='Seleccion'){<label class="wide">Opciones separadas por comas<input #opts [value]="f.opciones.join(', ')" (change)="options(f,opts.value)"></label>}
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+              @if(!t.global){
+                <div class="field-actions"><button class="btn btn-secondary" (click)="addField(t)">+ Agregar campo</button><button class="remove" (click)="deleteType(t)">Quitar tipo</button></div>
               }
             }
           </section>
@@ -149,9 +170,11 @@
     } @else if(!error()){<p>Cargando configuración…</p>}
     @if(error()&&!changed()){<p role="alert">{{error()}}</p><button (click)="load(true)">Reintentar</button>}
     @if(changed()){
-      <footer><b [class.remove]="error()" role="status">{{error()||'Tienes cambios sin guardar'}}</b>
+      <footer>
+        @if(error()){<p role="alert">{{error()}}</p>}
+        <span role="status"><i data-tone="amber" aria-hidden="true"></i>Tienes cambios sin guardar</span>
         <button class="btn btn-secondary" [disabled]="busy()" (click)="discardDraft()">Descartar</button>
-        <button class="btn btn-primary" [disabled]="busy()" (click)="save()">Guardar cambios</button>
+        <button class="btn save-changes" [disabled]="busy()" (click)="save()">Guardar cambios</button>
       </footer>
     }
   </div>
