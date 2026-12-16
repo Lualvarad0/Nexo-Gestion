@@ -47,3 +47,14 @@ catálogo y la API responde 403 en `/api/v1/catalog/products`.
 - Pantallas de Calendario, Compras, Ventas, Clientes, Visitas, Reportes, Equipo y Configuración (la navegación, los
   permisos y el aislamiento ya están listos).
 - Invitaciones de colaboradores desde «Equipo y permisos» (el dominio ya las soporta).
+
+## Norma de diseño para tablas y listas
+
+En ventanas de **768 px o menos** cada fila es una tarjeta. Ninguna tabla, matriz, tabla anidada ni diálogo de líneas puede requerir desplazamiento horizontal. A partir de 769 px se mantiene la tabla de escritorio. Ocultar el desborde no resuelve el problema.
+
+- Importar `ResponsiveTable` de `shared/responsive`, usar `nxResponsiveTable="Nombre de la lista"` y declarar `data-rt` en cada encabezado. Sin encabezados, declararlo en las celdas. En columnas dinámicas usar `[attr.data-rt]`.
+- Combinar `titulo` con avatar o `data-rt-icon`, `estado` a la derecha y `secundario` debajo. Mostrar hasta tres columnas `dato` con ícono y valor. Reservar `oculta` para información accesible en el detalle. En comparativas, totales arriba y desglose con «Ver detalle».
+- Usar `importe` para subtotales y `bloque` para edición. En presupuestos incluir tipo, descripción, cantidad × precio y subtotal. Mantener los totales fuera de la tabla.
+- El título enlaza al detalle. Si la fila ya lo abre, usar `data-rt-open`. En `accion` identificar la principal con `data-rt-primary`. Las demás se abren en el panel inferior del CDK. Preservar foco, nombres accesibles, objetivos de 44 px y selección mediante `seleccion`.
+- Usar `nxMobileFilters`, `nxListSearch` y, cuando corresponda, `nxFiltersExtra` para la búsqueda fija y el panel de filtros y orden. Sustituir páginas por `nx-load-more` y acumular resultados con `accumulatePages`. Reiniciar la lista al cambiar los filtros.
+- Verificar con Playwright en QA a 390×844 y 768×1024 el ancho del documento y de cada contenedor, también después de abrir detalles. A 1366×768 comprobar que se restauran encabezados, columnas y acciones. Ver `Front/e2e/tablas-movil.spec.ts` y [el inventario](tablas-movil-PENDIENTE.md).

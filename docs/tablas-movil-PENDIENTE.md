@@ -9,7 +9,7 @@ Regla pedida por David (2026-12-16): en pantallas de 768 px o menos ninguna tabl
 - [x] T3 Filtros y orden en panel inferior con botón «Filtros (N)», «Cargar más» en lugar de la paginación numérica, búsqueda fija arriba.
 - [x] T4 Casos especiales: líneas del presupuesto de la orden y tablas de resumen con muchas columnas numéricas.
 - [x] T5 Aplicar el componente a todas las tablas del inventario sin cambiar escritorio.
-- [ ] T6 Verificación con Playwright en 390×844, 768×1024 y 1366×768, capturas, y regla en docs/arquitectura.md.
+- [x] T6 Verificación con Playwright en 390×844, 768×1024 y 1366×768, capturas, y regla en docs/arquitectura.md.
 
 ## T1 · Inventario (QA 8081, 390×844, Hernán y Andrés)
 
@@ -107,3 +107,71 @@ Las pantallas «Propia» ya cumplen la regla. Se mantienen, y se les aplica «Ca
 Se anotaron las 54 tablas en las 39 plantillas, incluidas las líneas anidadas en Compras y Pedidos y la alternativa accesible de la gráfica de stock. Las listas propias de Empresas, Usuarios de plataforma e Historial conservan sus tarjetas. La agenda es calendario. Las listas de visitas están en Pendientes, Realizadas y Seguimientos. Configuración sigue usando sus formularios y filas de campos.
 
 En el catálogo se cargan 10 productos por bloque móvil y 20 por página en escritorio. En Movimientos faltaban cuatro claves del dominio (consumo, reserva, liberación y devolución). Se añadieron para que la vista pueda renderizar todas las filas. El directorio técnico se verifica con Marco y comparte las tarjetas hasta 768 px inclusive.
+
+## T6 · Verificación en QA 8081
+
+Playwright en Chrome con Hernán, Marco (directorio técnico) y Andrés (plataforma). 46 rutas y 9 vistas adicionales, 55 casos × 3 tamaños. Se probaron apertura de cliente al tocar la fila, acción secundaria mediante «⋯», Escape, filtros, detalle de factura, líneas anidadas y carga acumulada de 10 a 20 productos. El CSV se validó sin importar. Presupuesto real de ST-1043, diagnóstico de $25,00 y total $28,75.
+
+En 390×844 y 768×1024 no se encontró desplazamiento horizontal en las tablas visibles. En 1366×768 no quedaron tarjetas de la directiva. Se conservó el comportamiento de escritorio, incluido el desplazamiento interno del diálogo de detalle de factura. No se hizo comparación píxel a píxel. El caso de materiales del asistente de visita se cubrió en código, sin captura del paso con líneas reales porque las únicas visitas con materiales (V-321 y V-322) ya estaban finalizadas. La antigua pantalla de herramientas no tiene ruta. No se reabrieron visitas ni se generaron movimientos.
+
+Las capturas y el índice están en [la galería local](../Front/.angular/movil/index.html) dentro de la carpeta de artefactos ignorada por Git. La prueba repetible está en `Front/e2e/tablas-movil.spec.ts` y la norma en [arquitectura.md](arquitectura.md).
+
+Medidas en px, ancho del documento / mayor ancho de desplazamiento de una tabla o contenedor visible. Un guion indica una vista sin tabla visible.
+
+| Caso | 390×844 | 768×1024 | 1366×768 |
+|---|---:|---:|---:|
+| cliente-pagos | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| cliente-servicio-ordenes | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| clientes-directorio | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| clientes-directorio-detalle | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| clientes-segmentos | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| clientes-seguimientos | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| clientes-servicio | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| clientes-servicio-detalle | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| compra-lineas | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| compras-ordenes | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| compras-pedidos | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| compras-proveedores | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| compras-recepciones | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| configuracion-empresa | 390 / — | 768 / — | 1366 / — |
+| empresas-detalle | 390 / — | 768 / — | 1366 / — |
+| empresas-vista-lista | 390 / — | 768 / — | 1366 / — |
+| equipo-equipos | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| equipo-invitaciones | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| equipo-roles | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| equipo-usuarios | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| factura | 390 / 362 | 768 / 712 | 1366 / 1186 |
+| historial | 390 / — | 768 / — | 1366 / — |
+| importacion | 390 / 328 | 768 / 710 | 1366 / 1068 |
+| inventario-catalogo | 390 / 362 | 768 / 712 | 1366 / 1094 |
+| inventario-catalogo-detalle | 390 / 360 | 768 / 710 | 1366 / 701 |
+| inventario-herramientas | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| inventario-movimientos | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| inventario-repuestos | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| inventario-ubicaciones | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| invitaciones | 390 / — | 768 / — | 1366 / — |
+| orden-compra | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| panel | 390 / 320 | 768 / 598 | 1366 / 1020 |
+| pedido | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| pedido-lineas | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| perfil-notificaciones | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| recepcion | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| servicio-ordenes-detalle | 390 / 360 | 768 / 710 | 1366 / 692 |
+| servicio-ordenes-vista-lista | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| stock-existencias | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| stock-ingreso | 390 / 320 | 768 / 670 | 1366 / 1026 |
+| stock-movimientos | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| stock-resumen | 390 / 360 | 768 / 710 | 1366 / 701 |
+| stock-salidas | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| stock-toma | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| stock-traslados | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| ventas-entregas | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| ventas-facturas | 390 / 362 | 768 / 712 | 1366 / 1186 |
+| ventas-nueva | 390 / 360 | 768 / 710 | 1366 / 701 |
+| ventas-pagos | 390 / 360 | 768 / 710 | 1366 / 689 |
+| ventas-resumen | 390 / 360 | 768 / 710 | 1366 / 1068 |
+| visitas-agenda | 390 / — | 768 / — | 1366 / — |
+| visitas-pendientes | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| visitas-realizadas | 390 / 362 | 768 / 712 | 1366 / 1068 |
+| visitas-resumen | 390 / 360 | 768 / 710 | 1366 / 525 |
+| visitas-seguimientos | 390 / 362 | 768 / 712 | 1366 / 1068 |
