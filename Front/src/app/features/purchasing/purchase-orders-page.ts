@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -38,7 +39,7 @@ function messageOf(e: unknown): string {
 
 @Component({
   selector: 'nx-purchase-orders-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [MobileFilters, ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Órdenes de compra" subtitle="Lo que se pide a proveedores y lo que falta recibir" [icon]="icons.file">
@@ -46,7 +47,7 @@ function messageOf(e: unknown): string {
         <button class="btn btn-primary" (click)="openCreate('')"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nueva orden de compra</button>
       }
     </nx-page-header>
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <div class="field">
         <label for="os">Estado</label>
         <select id="os" class="input" [ngModel]="status()" (ngModelChange)="status.set($event)">
@@ -72,8 +73,8 @@ function messageOf(e: unknown): string {
       <nx-load-error message="No pudimos cargar las órdenes de compra." />
     } @else if (orders.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Orden</th><th>Proveedor</th><th>Destino</th><th>Fecha</th><th>Entrega esperada</th><th class="num">Total</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <table nxResponsiveTable="Órdenes de compra" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Orden</th><th data-rt="secundario">Proveedor</th><th data-rt="dato" data-rt-icon="pin">Destino</th><th data-rt="dato" data-rt-icon="calendar">Fecha</th><th data-rt="dato">Entrega esperada</th><th data-rt="importe" class="num">Total</th><th data-rt="estado">Estado</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody>
             @for (o of orders.value(); track o.id) {
               <tr>
@@ -103,8 +104,8 @@ function messageOf(e: unknown): string {
               @if (expanded() === o.id) {
                 <tr class="bg-muted/40">
                   <td colspan="8">
-                    <table class="data">
-                      <thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Recibido</th><th class="num">Pendiente</th><th class="num">Costo unitario</th></tr></thead>
+                    <table nxResponsiveTable="Detalle de compra" class="data">
+                      <thead><tr><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="dato" class="num">Pedido</th><th data-rt="dato" class="num">Recibido</th><th data-rt="dato" class="num">Pendiente</th><th data-rt="importe" class="num">Costo unitario</th></tr></thead>
                       <tbody>
                         @for (l of o.lines; track l.productId) {
                           <tr><td>{{ l.name }} <span class="small muted mono">{{ l.code }}</span></td><td class="num">{{ l.quantity }}</td><td class="num">{{ l.received }}</td><td class="num">{{ l.pending }}</td><td class="num">{{ l.unitCost | currency: 'USD' }}</td></tr>
@@ -154,8 +155,8 @@ function messageOf(e: unknown): string {
             <div class="field"><label for="no4">Notas</label><input id="no4" class="input" [(ngModel)]="draft.notes" /></div>
           </div>
           <div class="table-wrap mt-4">
-            <table class="data">
-              <thead><tr><th>Producto</th><th class="num w-28">Cantidad</th><th class="num w-36">Costo unitario</th><th class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
+            <table nxResponsiveTable="Órdenes de compra" class="data">
+              <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Producto</th><th data-rt="dato" class="num w-28">Cantidad</th><th data-rt="dato" data-rt-icon="dollar" class="num w-36">Costo unitario</th><th data-rt="accion" class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
               <tbody>
                 @for (l of draftLines(); track $index; let i = $index) {
                   <tr>
@@ -214,8 +215,8 @@ function messageOf(e: unknown): string {
           <div class="field"><label for="rc2">Guía o factura del proveedor</label><input id="rc2" class="input" placeholder="Opcional" [(ngModel)]="receiveDocument" /></div>
         </div>
         <div class="table-wrap mt-4">
-          <table class="data">
-            <thead><tr><th>Producto</th><th class="num">Pendiente</th><th class="num w-28">Recibido ahora</th><th>Series</th></tr></thead>
+          <table nxResponsiveTable="Órdenes de compra" class="data">
+            <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Producto</th><th data-rt="dato" class="num">Pendiente</th><th data-rt="dato" class="num w-28">Recibido ahora</th><th data-rt="bloque">Series</th></tr></thead>
             <tbody>
               @for (l of receiveLines(); track l.productId; let i = $index) {
                 <tr>

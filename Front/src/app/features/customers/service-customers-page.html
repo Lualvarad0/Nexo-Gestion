@@ -38,8 +38,8 @@
   </section>
 
   <section class="card directory-card" aria-label="Directorio de clientes">
-    <div class="directory-toolbar">
-      <label class="directory-search">
+    <div nxMobileFilters class="directory-toolbar">
+      <label class="directory-search" nxListSearch>
         <span class="sr-only">Buscar clientes</span>
         <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
         <input #searchField class="input" type="search" maxlength="160" placeholder="Nombre, cédula, RUC o teléfono"
@@ -63,7 +63,7 @@
       }
     </div>
 
-    <div class="chips flex-wrap px-4 pb-3">
+    <div nxFiltersExtra class="chips flex-wrap px-4 pb-3">
       <button class="chip" [class.on]="request().filtro==='incompletos'" [attr.aria-pressed]="request().filtro==='incompletos'" (click)="filter('incompletos')">Datos incompletos</button>
       <button class="chip" [class.on]="request().filtro==='sinwhatsapp'" [attr.aria-pressed]="request().filtro==='sinwhatsapp'" (click)="filter('sinwhatsapp')">Sin consentimiento de WhatsApp</button>
     </div>
@@ -81,25 +81,25 @@
       @let result = customers.value();
       @if (result.items.length) {
         <div class="directory-desktop">
-          <table class="directory-table">
+          <table nxResponsiveTable="Clientes de servicio" class="directory-table">
             <colgroup><col class="col-client" /><col class="col-id" /><col class="col-contact" />
               <col class="col-workshop compact-hidden" /><col class="col-service" /><col class="col-since compact-hidden" /><col class="col-actions" />
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" [attr.aria-sort]="request().orden === 'az' ? 'ascending' : request().orden === 'za' ? 'descending' : null">
+                <th data-rt="titulo" scope="col" [attr.aria-sort]="request().orden === 'az' ? 'ascending' : request().orden === 'za' ? 'descending' : null">
                   <button type="button" class="sort-name" (click)="navigate({ orden: request().orden === 'az' ? 'za' : 'az', pagina: 1 })">
                     Cliente <svg [lucideIcon]="icons.sort" aria-hidden="true"></svg>
                   </button>
                 </th>
-                <th scope="col">Identificación</th><th scope="col">Contacto</th>
-                <th scope="col" class="compact-hidden">En taller</th><th scope="col">Último servicio</th>
-                <th scope="col" class="compact-hidden">Cliente desde</th><th scope="col" class="right">Acciones</th>
+                <th data-rt="secundario" scope="col">Identificación</th><th data-rt="dato" data-rt-icon="phone" scope="col">Contacto</th>
+                <th data-rt="estado" scope="col" class="compact-hidden">En taller</th><th data-rt="dato" scope="col">Último servicio</th>
+                <th data-rt="dato" data-rt-icon="calendar" scope="col" class="compact-hidden">Cliente desde</th><th data-rt="accion" scope="col" class="right">Acciones</th>
               </tr>
             </thead>
             <tbody>
-              @for (customer of result.items; track customer.id) {
-                <tr #customerRow tabindex="0" [attr.aria-label]="'Abrir ficha de ' + customer.nombre" (click)="rowClick(customer, $event)"
+              @for (customer of compactList() ? mobileRows() : (result.items); track customer.id) {
+                <tr data-rt-open #customerRow tabindex="0" [attr.aria-label]="'Abrir ficha de ' + customer.nombre" (click)="rowClick(customer, $event)"
                   (keydown.enter)="rowKey(customer, $event)">
                   <td>
                     <div class="customer-person">
@@ -176,26 +176,7 @@
           </table>
         </div>
 
-        <div class="directory-mobile">
-          @for (customer of result.items; track customer.id) {
-            <button type="button" class="mobile-customer" (click)="show(customer, $event)">
-              <span class="customer-avatar" [attr.data-tone]="avatarTone(customer.id)" aria-hidden="true"><svg [lucideIcon]="customer.tipo==='Legal'?icons.building:icons.user"></svg></span>
-              <span class="mobile-customer-info">
-                <strong class="truncate">{{ customer.nombre }}</strong>
-                <span class="subtext"><span class="mono">{{ customer.identificacion }}</span> · {{ customer.tipo === 'Legal' ? 'Empresa' : 'Persona' }}</span> @if(customer.incomplete){<span class="text-xs text-amber-800">Datos incompletos</span>}
-                <span class="subtext">{{ customer.telefono || (customer.correo ? 'Sin teléfono' : 'Sin contacto') }}</span>
-                <span class="mobile-pills">
-                  @if (customer.equiposEnTaller) { <span class="directory-pill" data-tone="amber">{{ customer.equiposEnTaller }} en taller</span> }
-                  @if (customer.ultimoServicio; as service) {
-                    <span class="directory-pill" [attr.data-tone]="tones[service.estado]">{{ statuses[service.estado].label }}</span>
-                  }
-                </span>
-              </span>
-              <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>
-            </button>
-          }
-        </div>
-      } @else {
+        } @else {
         <nx-empty [icon]="icons.users" title="No hay clientes que coincidan">
           @if (canCreate() && request().q.trim(); as term) {
             <button type="button" class="btn directory-soft empty-action" (click)="startCreate(term)">Crear «{{ term }}»</button>
@@ -204,7 +185,7 @@
       }
 
       @if (result.total) {
-        <footer class="directory-footer">
+        @if(compactList()){<nx-load-more [shown]="mobileRows().length" [total]="result.total" (more)="navigate({ pagina: result.pagina + 1 })" />} @else { <footer class="directory-footer">
           <span class="small muted">{{ (result.pagina - 1) * result.tamano + 1 }}–{{ (result.pagina - 1) * result.tamano + result.items.length }} de {{ result.total }}</span>
           <label class="page-size">
             <span>Filas por página</span>
@@ -225,7 +206,7 @@
             <button type="button" class="icon-btn" aria-label="Página siguiente" [disabled]="result.pagina * result.tamano >= result.total"
               (click)="navigate({ pagina: result.pagina + 1 })"><svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg></button>
           </nav>
-        </footer>
+        </footer> }
       }
     }
   </section>

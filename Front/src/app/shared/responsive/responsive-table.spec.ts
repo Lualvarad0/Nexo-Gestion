@@ -88,7 +88,12 @@ describe('ResponsiveTable', () => {
     more.click();
     expect(sheet.open).toHaveBeenCalledTimes(1);
     const [, actions] = sheet.open.mock.calls[0] as [string, { label: string; run: () => void }[]];
-    expect(actions.map((a) => a.label)).toEqual(['Anular']);
+    expect(actions.map((a) => a.label)).toEqual(['Anular', 'Ver detalle']);
+    actions[1].run();
+    expect(row.querySelector('.rt-extra')!.classList.contains('rt-bloque')).toBe(true);
+    expect(row.querySelector('.rt-expand')!.getAttribute('aria-expanded')).toBe('true');
+    actions[1].run();
+    expect(row.querySelector('.rt-extra')!.classList.contains('rt-oculta')).toBe(true);
     actions[0].run();
     expect(fixture.componentInstance.deleted()).toBe('F-1');
     expect(fixture.componentInstance.opened()).toBe('');

@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -13,7 +14,7 @@ import { VisitsApi } from '../../api/visits';
 
 @Component({
   selector: 'nx-visits-summary-page',
-  imports: [PageHeader, Kpi, Loading, LoadError, StatusBadge, VisitDetailDialog, VisitCreateDialog, FormsModule, RouterLink, LucideDynamicIcon, DatePipe],
+  imports: [ResponsiveTable, MobileFilters, PageHeader, Kpi, Loading, LoadError, StatusBadge, VisitDetailDialog, VisitCreateDialog, FormsModule, RouterLink, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Resumen de visitas" subtitle="Pendientes, realizadas y fuera de la ciudad principal" [icon]="icons.pin">
@@ -22,7 +23,7 @@ import { VisitsApi } from '../../api/visits';
         <button class="btn btn-primary" (click)="creating.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Asignar visita</button>
       }
     </nx-page-header>
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <div class="field">
         <label for="vs1">Responsable</label>
         <select id="vs1" class="input" [ngModel]="person()" (ngModelChange)="person.set($event)">
@@ -93,14 +94,14 @@ import { VisitsApi } from '../../api/visits';
         <section class="card">
           <div class="card-hd"><h3>Próximas visitas</h3><span class="end"><a class="btn btn-sm btn-ghost" routerLink="/app/visitas/agenda">Ver agenda</a></span></div>
           <div class="table-wrap border-0">
-            <table class="data">
+            <table nxResponsiveTable="Próximas visitas" class="data">
               <tbody>
                 @for (v of s.upcoming; track v.id) {
-                  <tr class="cursor-pointer hover:bg-muted/50" (click)="open.set(v.id)">
-                    <td class="whitespace-nowrap">{{ v.date | date: 'dd/MM' : 'UTC' }} {{ v.time.slice(0, 5) }}</td>
-                    <td>{{ v.customer }}<span class="sub">{{ v.reason }}</span></td>
-                    <td>{{ v.assigned }}</td>
-                    <td><nx-status [look]="statuses[v.status]" /></td>
+                  <tr data-rt-open class="cursor-pointer hover:bg-muted/50" (click)="open.set(v.id)">
+                    <td data-rt="secundario" class="whitespace-nowrap">{{ v.date | date: 'dd/MM' : 'UTC' }} {{ v.time.slice(0, 5) }}</td>
+                    <td data-rt="titulo" data-rt-icon="receipt">{{ v.customer }}<span class="sub">{{ v.reason }}</span></td>
+                    <td data-rt="dato" data-rt-icon="clock">{{ v.assigned }}</td>
+                    <td data-rt="estado"><nx-status [look]="statuses[v.status]" /></td>
                   </tr>
                 } @empty {
                   <tr><td class="muted">Sin visitas próximas.</td></tr>
@@ -130,6 +131,7 @@ import { VisitsApi } from '../../api/visits';
   `,
 })
 export class VisitsSummaryPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(VisitsApi);
   protected readonly icons = ICONS;

@@ -46,8 +46,8 @@
     }
 
     <div class="table-wrap">
-      <table class="data stack">
-        <thead><tr><th>Producto</th><th class="num">Registrado</th><th class="num">Contado</th><th class="num">Diferencia</th><th>Explicación</th></tr></thead>
+      <table nxResponsiveTable="Conteos" class="data stack">
+        <thead><tr><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="dato" class="num">Registrado</th><th data-rt="dato" class="num">Contado</th><th data-rt="importe" class="num">Diferencia</th><th data-rt="bloque">Explicación</th></tr></thead>
         <tbody>
           @for (l of lines(); track l.productId; let i = $index) {
             @let diff = l.counted !== null && l.expected !== null ? l.counted - l.expected : null;
@@ -109,8 +109,8 @@
   @if (others().length) {
     <section class="card mt-4">
       <div class="card-hd"><h3>Otras tomas</h3></div>
-      <table class="data stack">
-        <thead><tr><th>Sesión</th><th>Ubicación</th><th>Contó</th><th>Aprobó</th><th>Estado</th><th><span class="sr-only">Abrir</span></th></tr></thead>
+      <table nxResponsiveTable="Conteos" class="data stack">
+        <thead><tr><th data-rt="titulo" data-rt-icon="package">Sesión</th><th data-rt="secundario">Ubicación</th><th data-rt="dato" data-rt-icon="user">Contó</th><th data-rt="dato">Aprobó</th><th data-rt="estado">Estado</th><th data-rt="accion"><span class="sr-only">Abrir</span></th></tr></thead>
         <tbody>
           @for (o of others(); track o.id) {
             <tr>

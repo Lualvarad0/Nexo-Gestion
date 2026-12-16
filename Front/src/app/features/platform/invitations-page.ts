@@ -1,3 +1,4 @@
+import { injectMobileList } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -247,7 +248,8 @@ export class InvitationsPage {
   });
   protected readonly pageSize = 10;
   protected readonly page = linkedSignal({ source: () => [this.search(), this.state()], computation: () => 0 });
-  protected readonly visible = computed(() => pageOf(this.filtered(), this.page(), this.pageSize));
+  private readonly mobile = injectMobileList();
+  protected readonly visible = computed(() => pageOf(this.filtered(), this.page(), this.pageSize, this.mobile()));
 
   protected readonly selectedId = linkedSignal(() => this.empresa() ?? null);
   protected readonly selected = computed<CompanyItem | null>(() => {

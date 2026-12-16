@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
@@ -30,7 +31,7 @@ type Tab = typeof TABS[number]['id'];
 /** Mi perfil: datos personales, contraseña, verificación en dos pasos, sesiones abiertas y empresas a las que pertenece. */
 @Component({
   selector: 'nx-profile-page',
-  imports: [Loading, LoadError, PasswordInput, ProfileSignature, FormsModule, LucideDynamicIcon, DatePipe, RouterLink],
+  imports: [ResponsiveTable, Loading, LoadError, PasswordInput, ProfileSignature, FormsModule, LucideDynamicIcon, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './profile-page.css',
   template: `
@@ -243,8 +244,8 @@ type Tab = typeof TABS[number]['id'];
             <div class="profile-stack">
               <section class="card">
                 <div class="card-hd"><span class="profile-card-icon" data-tone="blue"><svg [lucideIcon]="icons.bell" aria-hidden="true"></svg></span><h3>Qué te avisamos y por dónde</h3></div>
-                <table class="profile-notices">
-                  <thead><tr><th scope="col">Aviso</th>@for (channel of notificationChannels; track channel.id) { <th scope="col">{{ channel.label }}</th> }</tr></thead>
+                <table nxResponsiveTable="Avisos" class="profile-notices">
+                  <thead><tr><th data-rt="titulo" data-rt-icon="user" scope="col">Aviso</th>@for (channel of notificationChannels; track channel.id) { <th data-rt="dato" scope="col">{{ channel.label }}</th> }</tr></thead>
                   <tbody>
                     @for (event of notificationEvents; track event.id) {
                       <tr>

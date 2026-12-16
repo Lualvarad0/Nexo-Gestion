@@ -1,4 +1,4 @@
-﻿<div class="service-workspace">
+<div class="service-workspace">
   <header class="service-heading">
     <span class="heading-icon"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg></span>
     <div><h1>Servicio técnico</h1><p>{{ open() }} {{ open() === 1 ? 'orden abierta' : 'órdenes abiertas' }} · {{ late() }} {{ late() === 1 ? 'atrasada' : 'atrasadas' }}</p></div>
@@ -12,8 +12,16 @@
     <a routerLink="/app/servicio-tecnico/historial-serie"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg>Historial por serie</a>
   </nav>
 
-  <div class="service-filters">
-    <label class="service-search"><svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+  <div nxMobileFilters class="service-filters">
+    @if(compactList()){
+      <label class="field">Ordenar por<select class="input" [ngModel]="sort()" (ngModelChange)="setQuery({orden:$event,pagina:null})">
+        @for(field of fields;track field.key){
+          <option [value]="field.key">{{field.label}}</option>
+          <option [value]="'-'+field.key">{{field.label}} · inverso</option>
+        }
+      </select></label>
+    }
+    <label class="service-search" nxListSearch><svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
       <input class="input" type="search" aria-label="Buscar órdenes" placeholder="Orden, serie, marca, cliente o falla" [ngModel]="search()" (ngModelChange)="searchChanged($event)" />
     </label>
     <select class="input" aria-label="Técnico" [ngModel]="technician()" (ngModelChange)="setQuery({ tecnicoId: $event || null, mias: null, pagina: null })">
@@ -95,17 +103,17 @@
     <div class="service-list">
       @if (statusFilter()) { <button class="filter-clear btn btn-secondary" type="button" (click)="setQuery({ estado: '', pagina: null })">{{ filterLabel() }} · Quitar filtro</button> }
       <div class="list-scroll">
-        <table>
+        <table nxResponsiveTable="Órdenes">
           <thead><tr>
             @for (field of fields; track field.key) {
-              <th scope="col" [attr.aria-sort]="sort() === field.key ? (field.key === 'edad' ? 'descending' : 'ascending') : sort() === '-' + field.key ? (field.key === 'edad' ? 'ascending' : 'descending') : 'none'">
+              <th [attr.data-rt]="field.key==='codigo'?'titulo':field.key==='estado'?'estado':field.key==='cliente'?'secundario':'dato'" scope="col" [attr.aria-sort]="sort() === field.key ? (field.key === 'edad' ? 'descending' : 'ascending') : sort() === '-' + field.key ? (field.key === 'edad' ? 'ascending' : 'descending') : 'none'">
                 <button type="button" (click)="setQuery({ orden: sort() === field.key ? '-' + field.key : field.key, pagina: null })">{{ field.label }} <svg [lucideIcon]="icons.sort" aria-hidden="true"></svg></button>
               </th>
             }
           </tr></thead>
           <tbody>
-            @for (o of list.hasValue() ? list.value().items : []; track o.id) {
-              <tr tabindex="0" (click)="detail(o)" (keydown.enter)="detail(o)">
+            @for (o of compactList() ? mobileRows() : (list.hasValue() ? list.value().items : []); track o.id) {
+              <tr data-rt-open tabindex="0" (click)="detail(o)" (keydown.enter)="detail(o)">
                 <td><code>{{ o.codigo }}</code>@if (o.urgente) { <span class="order-pill" data-tone="red">Urgente</span> }@if (o.esperandoRepuesto) { <span class="order-pill" data-tone="amber" [attr.title]="o.notaRepuesto">Esperando repuesto</span> }</td>
                 <td><span class="table-device"><svg [lucideIcon]="device(o.tipoEquipo)" aria-hidden="true"></svg>{{ equipment(o) }}</span></td>
                 <td>{{ o.cliente }}</td><td>{{ o.falla }}</td>
@@ -118,11 +126,11 @@
         </table>
       </div>
       @if (list.hasValue() && list.value(); as page) {
-        <footer class="list-pagination">
+        @if(compactList()){<nx-load-more [shown]="mobileRows().length" [total]="page.total" (more)="setQuery({ pagina: page.pagina + 1 })" />} @else { <footer class="list-pagination">
           <span>{{ page.total ? (page.pagina - 1) * page.tamano + 1 : 0 }}–{{ (page.pagina - 1) * page.tamano + page.items.length }} de {{ page.total }}</span>
           <button class="btn btn-secondary" type="button" [disabled]="page.pagina === 1" (click)="setQuery({ pagina: page.pagina - 1 })">Anterior</button>
           <button class="btn btn-secondary" type="button" [disabled]="page.pagina * page.tamano >= page.total" (click)="setQuery({ pagina: page.pagina + 1 })">Siguiente</button>
-        </footer>
+        </footer> }
       }
     </div>
   }

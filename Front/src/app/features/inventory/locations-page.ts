@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ import { StockApi } from '../../api/stock';
 /** Empresa → sucursales o sedes → bodegas, tiendas y locales. Una bodega es una ubicación, no una empresa. */
 @Component({
   selector: 'nx-locations-page',
-  imports: [PageHeader, Loading, LoadError, Modal, FormsModule, LucideDynamicIcon],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, Modal, FormsModule, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './locations-page.html',
 })

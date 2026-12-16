@@ -1,4 +1,4 @@
-﻿.directory { display: grid; gap: calc(var(--spacing) * 4); min-width: 0; }
+.directory { display: grid; gap: calc(var(--spacing) * 4); min-width: 0; }
 .directory-heading,
 .directory-title,
 .directory-actions,
@@ -106,7 +106,7 @@
 .row-actions { justify-content: flex-end; gap: var(--spacing); }
 .row-actions .row-icon { width: 30px; height: 30px; min-width: 30px; color: var(--color-ink-3); }
 .row-actions .row-icon:hover { color: var(--color-brand-700); background: var(--color-brand-50); }
-.directory-mobile { display: none; }
+
 .directory-footer { justify-content: space-between; gap: calc(var(--spacing) * 3); flex-wrap: wrap; padding: calc(var(--spacing) * 3); border-top: 1px solid var(--color-line); }
 .page-size { font-size: var(--text-xs); color: var(--color-ink-3); }
 .page-size .input { width: auto; }
@@ -148,26 +148,18 @@
   .directory-sort { flex: 1; min-width: 0; }
   .directory-sort select { width: 100%; }
   .directory-count { width: 100%; margin: 0; }
-  .directory-desktop { display: none; }
-  .directory-mobile { display: grid; }
-  .mobile-customer {
-    display: flex;
-    align-items: center;
-    min-height: 72px;
-    width: 100%;
-    gap: calc(var(--spacing) * 3);
-    padding: calc(var(--spacing) * 3);
-    border-bottom: 1px solid var(--color-line);
-    text-align: left;
-    cursor: pointer;
-  }
-  .mobile-customer:hover { background: var(--color-brand-50); }
-  .mobile-customer-info { display: grid; flex: 1; min-width: 0; }
-  .mobile-customer > svg { width: 18px; height: 18px; flex: none; color: var(--color-ink-2); }
-  .mobile-pills { display: flex; flex-wrap: wrap; gap: var(--spacing); margin-top: var(--spacing); }
-  .mobile-pills:empty { display: none; }
+
   .directory-footer { justify-content: center; }
   .pagination { flex: 1 1 100%; justify-content: center; flex-wrap: wrap; }
   .pagination button, .directory-footer button, nx-modal button { min-height: 44px; min-width: 44px; }
 }
 
+
+@media(max-width:768px){
+  .directory-card,.directory-desktop{overflow:visible}
+  .directory-table.rt-cards tbody tr{height:auto}
+  .directory-table.rt-cards colgroup{display:none}
+  .directory-table.rt-cards td.compact-hidden:not(.rt-oculta){display:flex}
+  .directory-table.rt-cards .row-icon{width:44px;height:44px}
+  .directory-table.rt-cards .customer-person{min-width:0;max-width:100%}
+}

@@ -99,3 +99,10 @@
 @media (max-width: 640px) {
   .directory-bulk { inset-block-end: calc(var(--platform-mobile-nav-height) + 8px); }
 }
+
+@media (max-width:768px) {
+  .directory-company .directory-selection { opacity:1; width:20px; height:20px; }
+  .directory-selection::before { content:''; position:absolute; inset:-12px; }
+  .directory-bulk { flex-wrap:wrap; overflow:visible; justify-content:center; }
+  .directory-bulk button { min-height:44px; }
+}

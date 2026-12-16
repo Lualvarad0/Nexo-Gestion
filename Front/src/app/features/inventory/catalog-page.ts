@@ -1,5 +1,6 @@
+import { ResponsiveTable, accumulatePages, injectMobileList, LoadMore, MobileFilters, ListSearch } from '../../shared/responsive';
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -20,16 +21,22 @@ export function cardPrice(cash: number, surchargePercent: number): number {
 
 @Component({
   selector: 'nx-catalog-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
+  imports: [ResponsiveTable, LoadMore, MobileFilters, ListSearch, PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './catalog-page.html',
 })
 export class CatalogPage {
+  protected readonly compactList=injectMobileList();
+  protected readonly mobileRows=accumulatePages(()=>{
+    const chunk=this.list.value()?.page;
+    return chunk && {items:chunk.items, first:chunk.page===1};
+  });
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(CatalogApi);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
-  protected readonly pageSize = 20;
+  protected readonly pageSize = computed(() => this.compactList() ? 10 : 20);
 
   protected readonly search = signal('');
   protected readonly category = signal('');
@@ -37,7 +44,7 @@ export class CatalogPage {
   protected readonly source = signal('');
   protected readonly sort = signal<SortKey>('name');
   protected readonly desc = signal(false);
-  protected readonly page = signal(1);
+  protected readonly page = linkedSignal({source:this.pageSize, computation:() => 1});
 
   protected readonly list = rxResource({
     params: () => ({
@@ -48,12 +55,12 @@ export class CatalogPage {
       sort: this.sort(),
       desc: this.desc(),
       page: this.page(),
-      pageSize: this.pageSize,
+      pageSize: this.pageSize(),
     }),
     stream: ({ params }) => this.api.list(params),
   });
 
-  protected readonly pages = computed(() => Math.max(1, Math.ceil((this.list.value()?.page.total ?? 0) / this.pageSize)));
+  protected readonly pages = computed(() => Math.max(1, Math.ceil((this.list.value()?.page.total ?? 0) / this.pageSize())));
   protected readonly surcharge = computed(() => this.list.value()?.cardSurchargePercent ?? 6);
   protected readonly columns: { key: SortKey; label: string; num?: boolean }[] = [
     { key: 'code', label: 'Código' },

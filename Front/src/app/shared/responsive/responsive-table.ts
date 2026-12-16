@@ -46,7 +46,10 @@ export class ResponsiveTable {
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
       this.zone.runOutsideAngular(() => {
-        this.observer = new MutationObserver(() => this.schedule());
+        this.observer = new MutationObserver(records => {
+          // Cada tabla anidada administra sus propias tarjetas.
+          if (records.some(r => (r.target as Element).closest?.('table') === this.table)) this.schedule();
+        });
         this.table.addEventListener('click', this.onClickCapture, true);
         this.table.addEventListener('click', this.onCellClick);
         this.table.addEventListener('keydown', this.onKeydown);
@@ -196,21 +199,43 @@ export class ResponsiveTable {
         }
       });
       button.dataset['rtInjected'] = '';
+      button.classList.add('rt-expand');
       (actions ?? holder).append(button);
       if (!actions) row.append(holder);
     }
     // Tarjeta tocable: la fila que ya abre algo al hacer clic, o el primer enlace del título.
     const opener = row.classList.contains('clickable') || row.hasAttribute('data-rt-open');
-    const link = (title as HTMLTableCellElement | null)?.querySelector<HTMLAnchorElement>('a[href]');
+    const link = (title as HTMLTableCellElement | null)?.querySelector<HTMLElement>('a[href],button');
     if (opener) for (const cell of cells) this.guard(cell);
-    if (opener || link) {
+    const expand = row.querySelector<HTMLElement>('.rt-expand');
+    if (!extra.length && !actions && (opener || link)) {
+      const footer = document.createElement('td');
+      footer.className = 'rt-accion';
+      footer.dataset['rtInjected'] = '';
+      const view = document.createElement('button');
+      view.className = 'btn btn-secondary rt-view';
+      view.type = 'button';
+      view.textContent = 'Ver detalle';
+      view.addEventListener('click', event => {
+        event.stopPropagation();
+        this.zone.run(() => (link ?? row).click());
+      });
+      footer.append(view);
+      row.append(footer);
+    }
+    if (opener || link || expand) {
       row.classList.add('rt-tap');
       if (opener && !link) {
-        row.tabIndex = 0;
-        row.setAttribute('data-rt-tabindex', '');
+        if (!row.hasAttribute('tabindex')) {
+          row.tabIndex = 0;
+          row.setAttribute('data-rt-tabindex', '');
+        }
       }
     }
-    if (actions) this.applyActions(actions, (title as HTMLTableCellElement | null)?.textContent?.trim() ?? '');
+    if (actions) {
+      const heading = title as HTMLTableCellElement | null;
+      this.applyActions(actions, (heading?.querySelector('b, strong, a')?.textContent ?? heading?.textContent ?? '').trim());
+    }
   }
 
   private readonly guarded = new WeakSet<HTMLTableCellElement>();
@@ -267,7 +292,7 @@ export class ResponsiveTable {
 
   /** Deja visible una acción principal y agrupa las demás en «⋯», que abre el panel inferior. */
   private applyActions(cell: HTMLTableCellElement, title: string): void {
-    const all = [...cell.querySelectorAll<HTMLElement>('a[href], button, [role="button"]')].filter((el) => !el.closest('[data-rt-injected]'));
+    const all = [...cell.querySelectorAll<HTMLElement>('a[href], button, [role="button"]')].filter(el => el.classList.contains('rt-expand') || !el.closest('[data-rt-injected]'));
     if (all.length <= 1) return;
     const primary = all.find((el) => el.hasAttribute('data-rt-primary')) ?? all[0];
     const rest = all.filter((el) => el !== primary);
@@ -304,9 +329,10 @@ export class ResponsiveTable {
     }
     for (const section of [table.tHead, ...table.tBodies, table.tFoot]) section?.removeAttribute('role');
     table.tHead?.removeAttribute('aria-hidden');
-    for (const el of table.querySelectorAll('[data-rt-injected]')) el.remove();
-    for (const el of table.querySelectorAll('.rt-overflow')) el.classList.remove('rt-overflow');
+    for (const el of table.querySelectorAll('[data-rt-injected]')) if (el.closest('table') === table) el.remove();
+    for (const el of table.querySelectorAll('.rt-overflow')) if (el.closest('table') === table) el.classList.remove('rt-overflow');
     for (const row of table.querySelectorAll<HTMLTableRowElement>('tr')) {
+      if (row.closest('table') !== table) continue;
       row.classList.remove('rt-row', 'rt-full', 'rt-tap', 'rt-foot', 'rt-selected');
       row.removeAttribute('role');
       if (row.hasAttribute('data-rt-tabindex')) {
@@ -315,8 +341,9 @@ export class ResponsiveTable {
       }
     }
     for (const cell of table.querySelectorAll<HTMLTableCellElement>('td, th')) {
+      if (cell.closest('table') !== table) continue;
       for (const c of [...cell.classList]) if (c.startsWith('rt-')) cell.classList.remove(c);
-      if (cell.tagName === 'TD') cell.removeAttribute('role');
+      if (cell.closest('tbody')) cell.removeAttribute('role');
       cell.removeAttribute('data-rt-effective');
       if (cell.hasAttribute('data-rt-auto')) {
         cell.removeAttribute('data-rt-auto');
@@ -327,7 +354,7 @@ export class ResponsiveTable {
 
   private rowOf(target: EventTarget | null): HTMLTableRowElement | null {
     const row = (target as Element | null)?.closest?.('tr');
-    return row && this.table.contains(row) && row.classList.contains('rt-row') && !row.classList.contains('rt-full') ? row : null;
+    return row && row.closest('table') === this.table && row.classList.contains('rt-row') && !row.classList.contains('rt-full') ? row : null;
   }
 
   private checkbox(row: HTMLTableRowElement): HTMLInputElement | null {
@@ -342,7 +369,7 @@ export class ResponsiveTable {
   private syncSelecting(): void {
     if (!this.table.classList.contains('rt-selectable')) return;
     let any = false;
-    for (const row of this.table.querySelectorAll<HTMLTableRowElement>('tr.rt-row')) {
+    for (const row of this.table.querySelectorAll<HTMLTableRowElement>(':scope > tbody > tr.rt-row')) {
       const checked = !!this.checkbox(row)?.checked;
       row.classList.toggle('rt-selected', checked);
       any ||= checked;
@@ -373,8 +400,9 @@ export class ResponsiveTable {
     if (!row || !row.classList.contains('rt-tap')) return;
     if (this.isInteractive(event.target, row)) return;
     if (row.classList.contains('clickable') || row.hasAttribute('data-rt-open')) return; // la fila ya tiene su propio manejador
-    const link = row.querySelector<HTMLAnchorElement>('.rt-titulo a[href]');
-    if (link) this.zone.run(() => link.click());
+    const link = row.querySelector<HTMLElement>('.rt-titulo a[href],.rt-titulo button');
+    const target = link ?? row.querySelector<HTMLElement>('.rt-expand');
+    if (target) this.zone.run(() => target.click());
   };
 
   private readonly onKeydown = (event: KeyboardEvent) => {

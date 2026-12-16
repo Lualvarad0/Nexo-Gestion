@@ -1,3 +1,4 @@
+import { ResponsiveTable, accumulatePages, injectMobileList, LoadMore, MobileFilters, ListSearch, FiltersExtra } from '../../shared/responsive';
 import { CustomerVerification } from './customer-verification';
 import { DatePipe, isPlatformBrowser } from '@angular/common';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -38,7 +39,7 @@ const SIZE_KEY = 'nexo.service-directory.page-size';
 
 @Component({
   selector: 'nx-service-customers-page',
-  imports: [CustomerVerification, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, FormsModule, RouterLink,
+  imports: [ResponsiveTable, LoadMore, MobileFilters, ListSearch, FiltersExtra, CustomerVerification, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, FormsModule, RouterLink,
     LucideDynamicIcon, EmptyState, Modal, CustomerDrawer, DirectoryImportDialog],
   templateUrl: './service-customers-page.html',
   styleUrls: ['./directory-presentation.css', './service-customers-page.css'],
@@ -46,6 +47,12 @@ const SIZE_KEY = 'nexo.service-directory.page-size';
   host: { '(document:keydown)': 'shortcut($event)' },
 })
 export class ServiceCustomersPage {
+  protected readonly compactList=injectMobileList();
+  protected readonly mobileRows=accumulatePages(()=>{
+    const chunk=this.customers.value();
+    return chunk && {items:chunk.items, first:chunk.pagina===1};
+  });
+
   private readonly api = inject(DirectoryApi);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
@@ -181,7 +188,7 @@ export class ServiceCustomersPage {
   protected show(customer: DirectoryItem, event: Event | HTMLElement, edit: DirectoryEdit | null = null, orders = false): void {
     const source = event instanceof HTMLElement ? event : event.currentTarget;
     if (source instanceof HTMLElement) {
-      this.focusAfterClose = source.closest<HTMLElement>('tr[tabindex], .mobile-customer') ?? source;
+      this.focusAfterClose = source.closest<HTMLElement>('tr[tabindex]') ?? source;
     }
     this.editTarget.set(edit);
     this.showOrders.set(orders);
@@ -283,7 +290,7 @@ export class ServiceCustomersPage {
 
 @Component({
   selector: 'nx-service-customer-page',
-  imports: [EmptyState, LoadError, Loading, RouterLink, DatePipe, LucideDynamicIcon, StatusBadge],
+  imports: [ResponsiveTable, EmptyState, LoadError, Loading, RouterLink, DatePipe, LucideDynamicIcon, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './service-customer-page.html',
 })

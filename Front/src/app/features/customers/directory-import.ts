@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 ﻿import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
@@ -8,7 +9,7 @@ import { apiMessage, saveWorkbook } from './directory-lookups';
 
 @Component({
   selector: 'nx-directory-import',
-  imports: [Modal, LucideDynamicIcon],
+  imports: [ResponsiveTable, Modal, LucideDynamicIcon],
   templateUrl: './directory-import.html',
   styleUrl: './directory-import.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

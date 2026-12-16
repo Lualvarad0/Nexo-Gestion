@@ -66,14 +66,14 @@
 
     @if (lines().length) {
       <div class="scroll-x">
-        <table class="inv-table">
+        <table nxResponsiveTable="Materiales" class="inv-table">
           <thead>
             <tr>
-              <th>Artículo</th>
-              <th>Cantidad</th>
-              @if (v.verCostos) { <th class="num hide-md">Costo</th> }
-              <th class="num">Al cliente</th>
-              @if (!readonly()) { <th><span class="sr-only">Quitar</span></th> }
+              <th data-rt="titulo" data-rt-icon="package">Artículo</th>
+              <th data-rt="dato">Cantidad</th>
+              @if (v.verCostos) { <th data-rt="dato" data-rt-icon="dollar" class="num hide-md">Costo</th> }
+              <th data-rt="importe" class="num">Al cliente</th>
+              @if (!readonly()) { <th data-rt="accion"><span class="sr-only">Quitar</span></th> }
             </tr>
           </thead>
           <tbody>

@@ -1,4 +1,4 @@
-﻿import type { VisitStatus } from '../interfaces/visits';
+import type { VisitStatus } from '../interfaces/visits';
 import type { SaleDeliveryKey, SalePaymentStatus } from '../interfaces/sales';
 import type { OrderStatus, PurchaseStatus } from '../interfaces/purchasing';
 import { LucideIconData } from '@lucide/angular';
@@ -98,6 +98,10 @@ export const MOVEMENT_TYPE: Record<MovementTypeKey, StatusLook> = {
   Sale: { label: 'Venta', tone: 'brand', icon: ICONS.package },
   Adjustment: { label: 'Ajuste', tone: 'neutral', icon: ICONS.edit },
   ServiceUse: { label: 'Repuesto de servicio', tone: 'warn', icon: ICONS.wrench },
+  SupplyUse: { label: 'Consumo de insumo', tone: 'warn', icon: ICONS.box },
+  Reserve: { label: 'Reservado', tone: 'info', icon: ICONS.lock },
+  ReleaseReservation: { label: 'Reserva liberada', tone: 'neutral', icon: ICONS.package },
+  Return: { label: 'Devolución', tone: 'ok', icon: ICONS.inbox },
 };
 
 export const COUNT_STATUS: Record<CountStatusKey, StatusLook> = {

@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -16,7 +17,7 @@ import type { SaveSupplier, Supplier } from '../../interfaces/purchasing';
 
 @Component({
   selector: 'nx-suppliers-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
+  imports: [ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Proveedores" [subtitle]="(suppliers.value()?.length ?? 0) + ' proveedores'" [icon]="icons.building">
@@ -30,8 +31,8 @@ import type { SaveSupplier, Supplier } from '../../interfaces/purchasing';
       <nx-load-error message="No pudimos cargar los proveedores." />
     } @else if (suppliers.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Proveedor</th><th>RUC</th><th>Contacto</th><th>Condiciones</th><th class="num">Órdenes abiertas</th><th class="num">Comprado este año</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <table nxResponsiveTable="Proveedores" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Proveedor</th><th data-rt="secundario">RUC</th><th data-rt="dato">Contacto</th><th data-rt="dato">Condiciones</th><th data-rt="dato" class="num">Órdenes abiertas</th><th data-rt="importe" class="num">Comprado este año</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody>
             @for (s of suppliers.value(); track s.id) {
               <tr>

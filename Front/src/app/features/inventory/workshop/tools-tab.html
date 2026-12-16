@@ -1,8 +1,8 @@
 @let counts = view.hasValue() ? view.value().conteo : null;
 <section class="card" aria-labelledby="tools-title">
   <h2 id="tools-title" class="sr-only">Herramientas</h2>
-  <div class="toolbar">
-    <div class="search-input">
+  <div nxMobileFilters class="toolbar">
+    <div class="search-input" nxListSearch>
       <svg [lucideIcon]="i.search" aria-hidden="true"></svg>
       <input class="input" type="search" aria-label="Buscar herramienta" placeholder="Buscar por nombre, código o responsable"
         [ngModel]="q()" (ngModelChange)="q.set($event)" />
@@ -31,15 +31,15 @@
     <div class="empty-row"><nx-empty [icon]="i.hammer" title="No hay herramientas con estos filtros" /></div>
   } @else {
     <div class="scroll-x">
-      <table class="inv-table">
+      <table nxResponsiveTable="Herramientas" class="inv-table">
         <thead>
           <tr>
-            <th>Herramienta</th>
-            <th>Estado</th>
-            <th>Quién la tiene</th>
-            <th class="hide-md">Préstamo</th>
-            <th class="hide-lg">Próximo mantenimiento</th>
-            <th><span class="sr-only">Acciones</span></th>
+            <th data-rt="titulo" data-rt-icon="package">Herramienta</th>
+            <th data-rt="estado">Estado</th>
+            <th data-rt="secundario">Quién la tiene</th>
+            <th data-rt="dato" class="hide-md">Préstamo</th>
+            <th data-rt="dato" class="hide-lg">Próximo mantenimiento</th>
+            <th data-rt="accion"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>

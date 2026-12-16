@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -92,7 +93,7 @@ export class SalePaymentDialog implements OnInit {
 /** Detalle de una factura con sus productos, salidas de inventario y pagos. */
 @Component({
   selector: 'nx-sale-detail-dialog',
-  imports: [Modal, Loading, LoadError, StatusBadge, SalePaymentDialog, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [ResponsiveTable, Modal, Loading, LoadError, StatusBadge, SalePaymentDialog, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (sale.value(); as s) {
@@ -125,8 +126,8 @@ export class SalePaymentDialog implements OnInit {
         <hr class="my-4 border-line" />
         <b>Productos y salida de inventario</b>
         <div class="table-wrap mt-2">
-          <table class="data">
-            <thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Subtotal</th><th>Salida desde</th></tr></thead>
+          <table nxResponsiveTable="Detalle de venta" class="data">
+            <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Producto</th><th data-rt="dato" class="num">Cant.</th><th data-rt="dato" data-rt-icon="dollar" class="num">Precio</th><th data-rt="importe" class="num">Subtotal</th><th data-rt="secundario">Salida desde</th></tr></thead>
             <tbody>
               @for (l of s.lines; track l.productId) {
                 <tr>

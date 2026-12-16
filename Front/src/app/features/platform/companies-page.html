@@ -15,8 +15,8 @@
         </button>
       }
     </div>
-    <div class="directory-tools">
-      <label class="directory-search">
+    <div nxMobileFilters class="directory-tools">
+      <label nxListSearch class="directory-search">
         <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
         <input type="search" placeholder="Buscar por nombre, RUC, correo o identificador" aria-label="Buscar empresas"
           [ngModel]="search()" (ngModelChange)="updateSearch($event)" />

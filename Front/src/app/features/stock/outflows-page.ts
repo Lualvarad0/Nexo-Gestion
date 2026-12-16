@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -11,11 +12,11 @@ import { StockApi } from '../../api/stock';
 
 @Component({
   selector: 'nx-outflows-page',
-  imports: [PageHeader, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon],
+  imports: [ResponsiveTable, MobileFilters, PageHeader, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Lo que más sale" [subtitle]="'Salidas por producto · ' + months[month() - 1] + ' ' + year()" [icon]="icons.logout" />
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <div class="field">
         <label for="om">Mes</label>
         <select id="om" class="input" [ngModel]="month()" (ngModelChange)="month.set(+$event)">
@@ -39,8 +40,8 @@ import { StockApi } from '../../api/stock';
       <nx-load-error message="No pudimos calcular las salidas." />
     } @else {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Producto</th><th class="num">Salidas del mes</th><th class="num">Mes anterior</th><th>Variación</th><th class="num">Stock actual</th><th class="num">Cobertura</th><th>Acción</th></tr></thead>
+        <table nxResponsiveTable="Salidas" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="dato" class="num">Salidas del mes</th><th data-rt="dato" class="num">Mes anterior</th><th data-rt="dato">Variación</th><th data-rt="dato" class="num">Stock actual</th><th data-rt="dato" class="num">Cobertura</th><th data-rt="accion">Acción</th></tr></thead>
           <tbody>
             @for (r of rows.value(); track r.productId) {
               @let change = variation(r.outflow, r.previousOutflow);
@@ -76,6 +77,7 @@ import { StockApi } from '../../api/stock';
   `,
 })
 export class OutflowsPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(StockApi);
   private readonly router = inject(Router);

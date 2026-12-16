@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, untracked, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -23,7 +24,7 @@ type Tab = 'summary' | 'purchases' | 'payments' | 'service' | 'followups' | 'not
 
 @Component({
   selector: 'nx-customer-detail-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, FollowUpDialog, FollowUpTable, SalePaymentDialog, VisitCreateDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [ResponsiveTable, PageHeader, StatusBadge, EmptyState, Loading, LoadError, FollowUpDialog, FollowUpTable, SalePaymentDialog, VisitCreateDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="btn btn-sm btn-ghost mb-2" routerLink="/app/clientes/directorio"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Clientes</a>
@@ -92,8 +93,8 @@ type Tab = 'summary' | 'purchases' | 'payments' | 'service' | 'followups' | 'not
         @case ('service') {
           <section class="card">
             @if (c.serviceOrders.length) {
-              <table class="data stack">
-                <thead><tr><th>Orden</th><th>Equipo</th><th>Problema</th><th>Ingreso</th><th>Estado</th></tr></thead>
+              <table nxResponsiveTable="Clientes" class="data stack">
+                <thead><tr><th data-rt="titulo" data-rt-icon="user">Orden</th><th data-rt="secundario">Equipo</th><th data-rt="dato">Problema</th><th data-rt="dato" data-rt-icon="calendar">Ingreso</th><th data-rt="estado">Estado</th></tr></thead>
                 <tbody>
                   @for (o of c.serviceOrders; track o.id) {
                     <tr>
@@ -127,8 +128,8 @@ type Tab = 'summary' | 'purchases' | 'payments' | 'service' | 'followups' | 'not
             </div>
             @if (c.sales.length) {
               <div class="table-wrap border-0">
-                <table class="data stack">
-                  <thead><tr><th>Factura</th><th>Fecha</th><th>Productos</th><th class="num">Valor</th><th>Cobro</th></tr></thead>
+                <table nxResponsiveTable="Clientes" class="data stack">
+                  <thead><tr><th data-rt="titulo" data-rt-icon="user">Factura</th><th data-rt="secundario">Fecha</th><th data-rt="dato">Productos</th><th data-rt="importe" class="num">Valor</th><th data-rt="estado">Cobro</th></tr></thead>
                   <tbody>
                     @for (s of c.sales; track s.id) {
                       <tr>
@@ -150,10 +151,10 @@ type Tab = 'summary' | 'purchases' | 'payments' | 'service' | 'followups' | 'not
             <div class="card-hd"><h3>Pedidos</h3></div>
             @if (c.orders.length) {
               <div class="table-wrap border-0">
-                <table class="data">
+                <table nxResponsiveTable="Clientes" class="data">
                   <tbody>
                     @for (o of c.orders; track o.id) {
-                      <tr><td class="mono">{{ o.code }}</td><td>{{ o.items }}</td><td class="whitespace-nowrap">Requerido {{ o.requiredOn | date: 'dd/MM/yyyy' : 'UTC' }}</td><td><nx-status [look]="orderLook[o.status]" /></td></tr>
+                      <tr><td data-rt="titulo" data-rt-icon="user" class="mono">{{ o.code }}</td><td data-rt="secundario">{{ o.items }}</td><td data-rt="dato" data-rt-icon="clock" class="whitespace-nowrap">Requerido {{ o.requiredOn | date: 'dd/MM/yyyy' : 'UTC' }}</td><td data-rt="estado"><nx-status [look]="orderLook[o.status]" /></td></tr>
                     }
                   </tbody>
                 </table>
@@ -173,12 +174,12 @@ type Tab = 'summary' | 'purchases' | 'payments' | 'service' | 'followups' | 'not
             <div class="card-hd"><h3>Facturas con saldo</h3></div>
             @if (debts().length) {
               <div class="table-wrap border-0">
-                <table class="data">
+                <table nxResponsiveTable="Clientes" class="data">
                   <tbody>
                     @for (s of debts(); track s.id) {
                       <tr>
-                        <td class="mono">{{ s.invoice }}</td><td>{{ s.soldAt | date: 'dd/MM/yyyy' }}</td><td class="num">{{ s.balance | currency: 'USD' }}</td><td><nx-status [look]="saleLook[s.paymentStatus]" /></td>
-                        <td>
+                        <td data-rt="titulo" data-rt-icon="user" class="mono">{{ s.invoice }}</td><td data-rt="secundario">{{ s.soldAt | date: 'dd/MM/yyyy' }}</td><td data-rt="importe" class="num">{{ s.balance | currency: 'USD' }}</td><td data-rt="estado"><nx-status [look]="saleLook[s.paymentStatus]" /></td>
+                        <td data-rt="accion">
                           @if (auth.can('Sales', 'Create')) {
                             <button class="btn btn-sm btn-secondary" (click)="paying.set(s)">Registrar pago</button>
                           }

@@ -49,8 +49,8 @@
     <div class="card-hd"><h3>Historial de servicio técnico</h3><span class="end small muted">Más recientes primero</span></div>
     @if (record.orders.length) {
       <div class="table-wrap border-0">
-        <table class="data stack">
-          <thead><tr><th>Orden</th><th>Ingreso</th><th>Equipo</th><th>Problema</th><th>Estado</th></tr></thead>
+        <table nxResponsiveTable="Órdenes del cliente" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Orden</th><th data-rt="dato" data-rt-icon="calendar">Ingreso</th><th data-rt="secundario">Equipo</th><th data-rt="dato">Problema</th><th data-rt="estado">Estado</th></tr></thead>
           <tbody>
             @for (order of record.orders; track order.id) {
               <tr>

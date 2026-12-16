@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -13,13 +14,13 @@ import { InventoryState } from './inventory-state';
 /** Pestaña «Movimientos»: libro de movimientos con filtros y exportación a Excel. */
 @Component({
   selector: 'nx-movements-tab',
-  imports: [FormsModule, LucideDynamicIcon, RouterLink, DatePipe, EmptyState, Loading, LoadError],
+  imports: [ResponsiveTable, MobileFilters, FormsModule, LucideDynamicIcon, RouterLink, DatePipe, EmptyState, Loading, LoadError],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workshop.css',
   template: `
     <section class="card" aria-labelledby="mv-title">
       <h2 id="mv-title" class="sr-only">Movimientos</h2>
-      <div class="toolbar">
+      <div nxMobileFilters class="toolbar">
         <select class="input" style="width: auto" aria-label="Tipo de movimiento" [ngModel]="type()" (ngModelChange)="type.set($event)">
           <option value="">Todos los tipos</option>
           @for (t of types; track t[0]) { <option [value]="t[0]">{{ t[1].text }}</option> }
@@ -43,8 +44,8 @@ import { InventoryState } from './inventory-state';
         <div class="empty-row"><nx-empty [icon]="i.history" title="Sin movimientos con estos filtros" /></div>
       } @else {
         <div class="scroll-x">
-          <table class="inv-table">
-            <thead><tr><th>Fecha</th><th>Tipo</th><th>Artículo</th><th class="num">Cantidad</th><th>Referencia</th></tr></thead>
+          <table nxResponsiveTable="Movimientos de taller" class="inv-table">
+            <thead><tr><th data-rt="dato" data-rt-icon="calendar">Fecha</th><th data-rt="estado">Tipo</th><th data-rt="titulo" data-rt-icon="package">Artículo</th><th data-rt="importe" class="num">Cantidad</th><th data-rt="secundario">Referencia</th></tr></thead>
             <tbody>
               @for (m of rows(); track m.id) {
                 <tr>
@@ -69,6 +70,7 @@ import { InventoryState } from './inventory-state';
   `,
 })
 export class MovementsTab {
+
   private readonly api = inject(WorkshopApi);
   private readonly state = inject(InventoryState);
   /** ?articulo=<id> desde «Ver movimientos» de un artículo. */

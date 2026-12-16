@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { CustomerFlow } from '../customers/customer-quick';
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
@@ -27,7 +28,7 @@ function isoDay(d: Date): string {
 
 @Component({
   selector: 'nx-new-sale-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
+  imports: [ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="btn btn-ghost btn-sm mb-2" routerLink="/app/ventas/facturas"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Ventas</a>
@@ -95,8 +96,8 @@ function isoDay(d: Date): string {
             </div>
             @if (items().length) {
               <div class="table-wrap border-0">
-                <table class="data">
-                  <thead><tr><th>Producto</th><th class="num">Disponible</th><th class="num w-24">Cant.</th><th class="num">Precio {{ isCard() && !order() ? 'tarjeta' : order() ? 'del pedido' : 'contado' }}</th><th class="num">Subtotal</th><th class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
+                <table nxResponsiveTable="Productos de la venta" class="data">
+                  <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Producto</th><th data-rt="dato" class="num">Disponible</th><th data-rt="dato" class="num w-24">Cant.</th><th data-rt="dato" class="num">Precio {{ isCard() && !order() ? 'tarjeta' : order() ? 'del pedido' : 'contado' }}</th><th data-rt="importe" class="num">Subtotal</th><th data-rt="accion" class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
                   <tbody>
                     @for (it of items(); track it.productId; let i = $index) {
                       @let p = product(it.productId);

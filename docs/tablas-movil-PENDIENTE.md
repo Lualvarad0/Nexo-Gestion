@@ -8,7 +8,7 @@ Regla pedida por David (2026-12-16): en pantallas de 768 px o menos ninguna tabl
 - [x] T2 Componente compartido: directiva `nxResponsiveTable` con papeles por columna, tarjeta en ≤768 px, acción principal + «⋯» en panel inferior (CDK Overlay), tarjeta tocable, selección múltiple.
 - [x] T3 Filtros y orden en panel inferior con botón «Filtros (N)», «Cargar más» en lugar de la paginación numérica, búsqueda fija arriba.
 - [x] T4 Casos especiales: líneas del presupuesto de la orden y tablas de resumen con muchas columnas numéricas.
-- [ ] T5 Aplicar el componente a todas las tablas del inventario sin cambiar escritorio.
+- [x] T5 Aplicar el componente a todas las tablas del inventario sin cambiar escritorio.
 - [ ] T6 Verificación con Playwright en 390×844, 768×1024 y 1366×768, capturas, y regla en docs/arquitectura.md.
 
 ## T1 · Inventario (QA 8081, 390×844, Hernán y Andrés)
@@ -21,13 +21,13 @@ Leyenda del estado actual:
 - **Oculta columnas**: CSS propio esconde columnas para que quepa.
 - **Propia**: la pantalla ya trae una lista móvil hecha a mano.
 
-Total: 55 elementos `<table>` en 39 archivos. «Reportes» aún no existe (entrada «próximamente» del menú); su papel lo cumplen los resúmenes de Ventas, Stock, Visitas y el panel de la plataforma.
+Recuento corregido con el código de las plantillas de aplicación (sin ejemplos ni pruebas) — 54 elementos `<table>` en 39 archivos. «Reportes» aún no existe (entrada «próximamente» del menú); su papel lo cumplen los resúmenes de Ventas, Stock, Visitas y el panel de la plataforma.
 
 ### Clientes
 | Tabla | Ruta | Archivo | Hoy en 390 |
 | --- | --- | --- | --- |
 | Directorio de clientes | /app/clientes/directorio | customers/directory-page.ts | Apilada, ~12 líneas por cliente |
-| Ficha: Contactos | /app/clientes/directorio/:id (Resumen) | customers/customer-detail-page.ts | Apilada |
+| Ficha: órdenes de servicio | /app/clientes/directorio/:id (Resumen) | customers/customer-detail-page.ts | Apilada |
 | Ficha: Facturas | idem (Compras y pedidos) | idem | Apilada |
 | Ficha: Pedidos | idem | idem | Desliza si hay filas |
 | Ficha: Facturas con saldo | idem (Pagos y saldos) | idem | Desliza si hay filas |
@@ -66,7 +66,7 @@ Total: 55 elementos `<table>` en 39 archivos. «Reportes» aún no existe (entra
 ### Ventas
 | Tabla | Ruta | Archivo | Hoy en 390 |
 | --- | --- | --- | --- |
-| Resumen: ventas por vendedor | /app/ventas/resumen | sales/sales-summary-page.ts | **Desliza** (507 px) |
+| Resumen: últimas ventas | /app/ventas/resumen | sales/sales-summary-page.ts | **Desliza** (507 px) |
 | Ventas y facturas | /app/ventas/facturas | sales/sales-list-page.ts | Apilada, ~9 líneas por factura |
 | Nueva venta (líneas) | /app/ventas/nueva | sales/new-sale-page.ts | Sin líneas no se ve; con líneas desliza |
 | Detalle de factura (diálogo) | Ventas › factura | sales/sale-dialogs.ts | Desliza |
@@ -78,8 +78,8 @@ Total: 55 elementos `<table>` en 39 archivos. «Reportes» aún no existe (entra
 | --- | --- | --- | --- |
 | Todas las órdenes (vista Lista) | /app/servicio/ordenes?vista=lista | service/orders-page.html | **Desliza** (732 px), paginación numérica |
 | Presupuesto de la orden | /app/servicio/ordenes/:id | service/order-detail-page.html | Oculta la columna Precio |
-| Resumen de visitas por técnico | /app/visitas/resumen | visits/visits-summary-page.ts | **Desliza** (417 px) |
-| Agenda de visitas | /app/visitas/agenda | visits/visit-table.ts | Apilada |
+| Resumen de próximas visitas | /app/visitas/resumen | visits/visits-summary-page.ts | **Desliza** (417 px) |
+| Listas de visitas | /app/visitas/pendientes, realizadas y seguimientos | visits/visit-table.ts | Apilada |
 
 ### Equipo, perfil y configuración
 | Tabla | Ruta | Archivo | Hoy en 390 |
@@ -101,3 +101,9 @@ Total: 55 elementos `<table>` en 39 archivos. «Reportes» aún no existe (entra
 | Invitaciones, Usuarios, Planes, Facturación, Estado | /plataforma/* | platform/* | Propias, sin tabla |
 
 Las pantallas «Propia» ya cumplen la regla. Se mantienen, y se les aplica «Cargar más» donde tienen paginación numérica.
+
+## T4 y T5 · Adaptación
+
+Se anotaron las 54 tablas en las 39 plantillas, incluidas las líneas anidadas en Compras y Pedidos y la alternativa accesible de la gráfica de stock. Las listas propias de Empresas, Usuarios de plataforma e Historial conservan sus tarjetas. La agenda es calendario. Las listas de visitas están en Pendientes, Realizadas y Seguimientos. Configuración sigue usando sus formularios y filas de campos.
+
+En el catálogo se cargan 10 productos por bloque móvil y 20 por página en escritorio. En Movimientos faltaban cuatro claves del dominio (consumo, reserva, liberación y devolución). Se añadieron para que la vista pueda renderizar todas las filas. El directorio técnico se verifica con Marco y comparte las tarjetas hasta 768 px inclusive.

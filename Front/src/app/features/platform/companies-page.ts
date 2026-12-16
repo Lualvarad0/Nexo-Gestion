@@ -17,7 +17,7 @@ import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { PlatformRelativeDate } from './platform-relative-date';
 import { Pager } from './pager';
-import { accumulatePages, injectMobileList } from '../../shared/responsive';
+import { MobileFilters, ListSearch, accumulatePages, injectMobileList } from '../../shared/responsive';
 import { PlatformApi } from '../../api/platform';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
 
@@ -30,7 +30,7 @@ type Dialog =
 
 @Component({
   selector: 'nx-companies-page',
-  imports: [NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager, PlatformRelativeDate],
+  imports: [MobileFilters, ListSearch, NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager, PlatformRelativeDate],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './companies-page.html',
   styleUrls: ['./platform.css', './platform-panels.css', './companies-page.css', './company-directory.css'],

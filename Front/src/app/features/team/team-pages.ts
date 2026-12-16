@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -28,7 +29,7 @@ function max(list: { value: number }[]): number {
 
 @Component({
   selector: 'nx-team-summary-page',
-  imports: [PageHeader, Kpi, Loading, LoadError, InviteDialog, FormsModule, RouterLink, LucideDynamicIcon],
+  imports: [MobileFilters, PageHeader, Kpi, Loading, LoadError, InviteDialog, FormsModule, RouterLink, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Resumen del equipo" subtitle="Personas, equipos de trabajo e invitaciones" [icon]="icons.shield">
@@ -36,7 +37,7 @@ function max(list: { value: number }[]): number {
         <button class="btn btn-primary" (click)="inviting.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Invitar colaboradores</button>
       }
     </nx-page-header>
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <div class="field">
         <label for="ts1">Sucursal</label>
         <select id="ts1" class="input" [ngModel]="branchId()" (ngModelChange)="branchId.set($event)">
@@ -101,6 +102,7 @@ function max(list: { value: number }[]): number {
   `,
 })
 export class TeamSummaryPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(TeamApi);
   protected readonly icons = ICONS;
@@ -117,7 +119,7 @@ export class TeamSummaryPage {
 
 @Component({
   selector: 'nx-teams-page',
-  imports: [PageHeader, Loading, LoadError, EmptyState, TeamDialog, LucideDynamicIcon],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, EmptyState, TeamDialog, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Equipos de trabajo" subtitle="Cada equipo pertenece a una sucursal y tiene un supervisor" [icon]="icons.shield">
@@ -131,8 +133,8 @@ export class TeamSummaryPage {
       <nx-load-error message="No pudimos cargar los equipos." />
     } @else if (teams.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Equipo</th><th>Sucursal</th><th>Supervisor</th><th>Integrantes</th><th class="num">Personas</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <table nxResponsiveTable="Equipo y permisos" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="user">Equipo</th><th data-rt="secundario">Sucursal</th><th data-rt="dato">Supervisor</th><th data-rt="dato">Integrantes</th><th data-rt="importe" class="num">Personas</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody>
             @for (t of teams.value(); track t.id) {
               <tr>
@@ -174,7 +176,7 @@ export class TeamsPage {
 
 @Component({
   selector: 'nx-invitations-page',
-  imports: [PageHeader, Loading, LoadError, EmptyState, StatusBadge, InviteDialog, LucideDynamicIcon, DatePipe],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, EmptyState, StatusBadge, InviteDialog, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Invitaciones" subtitle="Pendientes, aceptadas, vencidas o revocadas" [icon]="icons.mail">
@@ -197,8 +199,8 @@ export class TeamsPage {
       <nx-load-error message="No pudimos cargar las invitaciones." />
     } @else if (invitations.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Correo</th><th>Rol</th><th>Sucursales</th><th>Enviada</th><th>Vence</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <table nxResponsiveTable="Equipo y permisos" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="user">Correo</th><th data-rt="secundario">Rol</th><th data-rt="dato">Sucursales</th><th data-rt="dato">Enviada</th><th data-rt="dato" data-rt-icon="calendar">Vence</th><th data-rt="estado">Estado</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody>
             @for (i of invitations.value(); track i.id) {
               <tr>
@@ -284,7 +286,7 @@ const MODULE_LABELS: Record<Module, string> = {
 
 @Component({
   selector: 'nx-roles-page',
-  imports: [PageHeader, Loading, LoadError, LucideDynamicIcon],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Roles y permisos" subtitle="Permisos por módulo y acción. Quien no tiene «Ver» no ve el módulo en el menú ni puede abrirlo por su dirección." [icon]="icons.lock" />
@@ -301,8 +303,8 @@ const MODULE_LABELS: Record<Module, string> = {
       @if (current(); as r) {
         <p class="muted mt-0">{{ hints[r.role] ?? (r.role === 'CompanyOwner' ? 'Control total de la empresa, incluida la facturación del plan' : '') }}</p>
         <div class="table-wrap">
-          <table class="data">
-            <thead><tr><th>Módulo</th>@for (a of actions; track a.key) {<th class="text-center">{{ a.label }}</th>}</tr></thead>
+          <table nxResponsiveTable="Equipo y permisos" class="data">
+            <thead><tr><th data-rt="titulo" data-rt-icon="user">Módulo</th>@for (a of actions; track a.key) {<th data-rt="dato" class="text-center">{{ a.label }}</th>}</tr></thead>
             <tbody>
               @for (m of modules; track m) {
                 <tr>

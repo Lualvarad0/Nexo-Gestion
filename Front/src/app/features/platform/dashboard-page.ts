@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -20,7 +21,7 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
 
 @Component({
   selector: 'nx-platform-dashboard',
-  imports: [PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, PlatformStatusStrip],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, RouterLink, LucideDynamicIcon, PlatformStatusStrip],
   styleUrls: ['./platform.css', './platform-panels.css', './platform-chart.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -106,8 +107,8 @@ const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', '
             </form>
             @if (companyMatches().length) {
               <div class="platform-company-table-scroll">
-                <table class="platform-company-table">
-                  <thead><tr><th>Empresa</th><th>Plan</th><th>Usuarios</th><th>Uso del plan</th><th>Última actividad</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+                <table nxResponsiveTable="Empresas" class="platform-company-table">
+                  <thead><tr><th data-rt="titulo" data-rt-icon="building">Empresa</th><th data-rt="secundario">Plan</th><th data-rt="dato" data-rt-icon="user">Usuarios</th><th data-rt="dato">Uso del plan</th><th data-rt="dato">Última actividad</th><th data-rt="estado">Estado</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
                   <tbody>
                     @for (company of companyMatches(); track company.id) {
                       <tr>

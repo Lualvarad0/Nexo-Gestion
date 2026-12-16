@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -21,7 +22,7 @@ interface Line {
 
 @Component({
   selector: 'nx-stock-entry-page',
-  imports: [PageHeader, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Ingresar mercadería" subtitle="Suma stock en la ubicación elegida" [icon]="icons.inbox" />
@@ -60,8 +61,8 @@ interface Line {
           </div>
           <hr class="my-4 border-line" />
           <div class="table-wrap">
-            <table class="data">
-              <thead><tr><th>Producto</th><th class="num w-28">Cantidad</th><th class="num w-36">Costo unitario</th><th>Series</th><th class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
+            <table nxResponsiveTable="Ingreso de stock" class="data">
+              <thead><tr><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="dato" class="num w-28">Cantidad</th><th data-rt="dato" data-rt-icon="dollar" class="num w-36">Costo unitario</th><th data-rt="bloque">Series</th><th data-rt="accion" class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
               <tbody>
                 @for (l of lines(); track $index; let i = $index) {
                   @let p = product(l.productId);

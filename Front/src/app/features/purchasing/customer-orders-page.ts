@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -34,7 +35,7 @@ function todayPlus(days: number): string {
 
 @Component({
   selector: 'nx-customer-orders-page',
-  imports: [PageHeader, EmptyState, Kpi, Loading, LoadError, StatusBadge, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [ResponsiveTable, MobileFilters, PageHeader, EmptyState, Kpi, Loading, LoadError, StatusBadge, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Pedidos de clientes" subtitle="Productos comprometidos con clientes: reservas, abonos y despacho" [icon]="icons.clipboard">
@@ -42,7 +43,7 @@ function todayPlus(days: number): string {
         <button class="btn btn-primary" (click)="openCreate()"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nuevo pedido</button>
       }
     </nx-page-header>
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <label class="flex items-center gap-2 self-end pb-2 text-[13px]">
         <input type="checkbox" [ngModel]="openOnly()" (ngModelChange)="openOnly.set($event)" />Solo pedidos abiertos
       </label>
@@ -60,8 +61,8 @@ function todayPlus(days: number): string {
       </div>
       @if (list.length) {
         <div class="table-wrap">
-          <table class="data stack">
-            <thead><tr><th>Pedido</th><th>Cliente</th><th>Para el</th><th class="num">Reservado</th><th class="num">Total</th><th class="num">Saldo</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+          <table nxResponsiveTable="Pedidos" class="data stack">
+            <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Pedido</th><th data-rt="secundario">Cliente</th><th data-rt="dato" data-rt-icon="calendar">Para el</th><th data-rt="dato" class="num">Reservado</th><th data-rt="dato" class="num">Total</th><th data-rt="importe" class="num">Saldo</th><th data-rt="estado">Estado</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
             <tbody>
               @for (o of list; track o.id) {
                 @let open = o.status !== 'Delivered' && o.status !== 'Cancelled';
@@ -106,8 +107,8 @@ function todayPlus(days: number): string {
                   <tr class="bg-muted/40">
                     <td colspan="8">
                       <div class="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
-                        <table class="data">
-                          <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Reservado</th><th class="num">Precio</th></tr></thead>
+                        <table nxResponsiveTable="Detalle del pedido" class="data">
+                          <thead><tr><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="dato" class="num">Cantidad</th><th data-rt="dato" class="num">Reservado</th><th data-rt="importe" class="num">Precio</th></tr></thead>
                           <tbody>
                             @for (l of o.lines; track l.productId) {
                               <tr><td>{{ l.name }} <span class="small muted mono">{{ l.code }}</span></td><td class="num">{{ l.quantity }}</td><td class="num">{{ l.reserved }}</td><td class="num">{{ l.unitPrice | currency: 'USD' }}</td></tr>
@@ -170,8 +171,8 @@ function todayPlus(days: number): string {
             <div class="field col-span-full"><label for="cp5">Notas</label><input id="cp5" class="input" [(ngModel)]="draft.notes" /></div>
           </div>
           <div class="table-wrap mt-4">
-            <table class="data">
-              <thead><tr><th>Producto</th><th class="num w-28">Cantidad</th><th class="num w-36">Precio unitario</th><th class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
+            <table nxResponsiveTable="Pedidos" class="data">
+              <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Producto</th><th data-rt="dato" class="num w-28">Cantidad</th><th data-rt="dato" data-rt-icon="dollar" class="num w-36">Precio unitario</th><th data-rt="accion" class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
               <tbody>
                 @for (l of draftLines(); track $index; let i = $index) {
                   <tr>
@@ -260,6 +261,7 @@ function todayPlus(days: number): string {
   `,
 })
 export class CustomerOrdersPage {
+
   protected readonly auth = inject(AuthStore);
   protected readonly api = inject(PurchasingApi);
   private readonly inventory = inject(StockApi);

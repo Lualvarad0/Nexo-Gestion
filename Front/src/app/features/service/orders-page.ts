@@ -1,3 +1,4 @@
+import { ResponsiveTable, accumulatePages, injectMobileList, LoadMore, MobileFilters, ListSearch } from '../../shared/responsive';
 ﻿import { CurrencyPipe } from '@angular/common';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { CdkDrag, CdkDropList, CdkDropListGroup, type CdkDragDrop } from '@angular/cdk/drag-drop';
@@ -36,12 +37,18 @@ export function deviceIcon(type: string) { return DEVICE_TYPES.find(([pattern]) 
 
 @Component({
   selector: 'nx-orders-page',
-  imports: [RouterLink, FormsModule, LucideDynamicIcon, CdkDropListGroup, CdkDropList, CdkDrag, CurrencyPipe],
+  imports: [ResponsiveTable, LoadMore, MobileFilters, ListSearch, RouterLink, FormsModule, LucideDynamicIcon, CdkDropListGroup, CdkDropList, CdkDrag, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './orders-page.html',
   styleUrls: ['./service-form.css', './orders-page.css'],
 })
 export class OrdersPage {
+  protected readonly compactList=injectMobileList();
+  protected readonly mobileRows=accumulatePages(()=>{
+    const chunk=this.list.value();
+    return chunk && {items:chunk.items, first:chunk.pagina===1};
+  });
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(ServiceBoardApi);
   private readonly route = inject(ActivatedRoute);

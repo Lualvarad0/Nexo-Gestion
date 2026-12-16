@@ -13,8 +13,8 @@
       @if (result(); as preview) {
         <p role="status"><strong>{{ preview.validas }}</strong> válidas · <strong>{{ preview.conErrores }}</strong> con errores</p>
         <div class="import-preview">
-          <table>
-            <thead><tr><th scope="col">Fila</th><th scope="col">Cliente</th><th scope="col">Resultado</th></tr></thead>
+          <table nxResponsiveTable="Importar clientes">
+            <thead><tr><th data-rt="dato" scope="col">Fila</th><th data-rt="titulo" data-rt-icon="user" scope="col">Cliente</th><th data-rt="estado" scope="col">Resultado</th></tr></thead>
             <tbody>
               @for (row of preview.filas; track row.fila) {
                 <tr>

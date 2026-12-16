@@ -1,3 +1,4 @@
+import { ResponsiveTable, accumulatePages, injectMobileList, LoadMore, MobileFilters, ListSearch } from '../../../shared/responsive';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -21,13 +22,19 @@ type Filter = '' | 'bajoMinimo' | 'reservados';
 /** Pestaña «Repuestos e insumos». */
 @Component({
   selector: 'nx-parts-tab',
-  imports: [FormsModule, LucideDynamicIcon, RouterLink, EmptyState, Loading, LoadError, StockMoveDialog],
+  imports: [ResponsiveTable, LoadMore, MobileFilters, ListSearch, FormsModule, LucideDynamicIcon, RouterLink, EmptyState, Loading, LoadError, StockMoveDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workshop.css',
   host: { '(document:keydown.escape)': 'menu.set(null)', '(document:click)': 'menu.set(null)' },
   templateUrl: './parts-tab.html',
 })
 export class PartsTab {
+  protected readonly compactList=injectMobileList();
+  protected readonly mobileRows=accumulatePages(()=>{
+    const chunk=this.list.value();
+    return chunk && {items:chunk.items, first:chunk.pagina===1};
+  });
+
   protected readonly state = inject(InventoryState);
   private readonly api = inject(WorkshopApi);
   private readonly toaster = inject(Toaster);

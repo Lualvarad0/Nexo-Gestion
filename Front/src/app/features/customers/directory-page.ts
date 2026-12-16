@@ -9,12 +9,13 @@ import { ICONS } from '../../shared/icons';
 import { COMPANY_SIZE, PERSON_TYPE, SEGMENT } from '../../shared/labels';
 import type { CompanySizeKey, SegmentKey } from '../../interfaces/customers';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
+import { FiltersExtra, ListSearch, MobileFilters, ResponsiveTable } from '../../shared/responsive';
 
 import { CustomersApi } from '../../api/customers';
 
 @Component({
   selector: 'nx-directory-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [ResponsiveTable, MobileFilters, ListSearch, FiltersExtra, PageHeader, StatusBadge, EmptyState, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Directorio de clientes" subtitle="Personas naturales y empresas que compran, solicitan servicios o reciben visitas" [icon]="icons.users">
@@ -22,9 +23,9 @@ import { CustomersApi } from '../../api/customers';
         <button class="btn btn-primary" routerLink="/app/clientes/nuevo"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente</button>
       }
     </nx-page-header>
-    <div class="card mb-4 p-3.5">
+    <div class="card mb-4 p-3.5" nxMobileFilters>
       <div class="filters mb-0">
-        <div class="field min-w-[200px] flex-1">
+        <div class="field min-w-[200px] flex-1" nxListSearch>
           <label for="kq">Buscar</label>
           <input id="kq" class="input" placeholder="Nombre, identificación o contacto" [ngModel]="search()" (ngModelChange)="search.set($event)" />
         </div>
@@ -65,7 +66,7 @@ import { CustomersApi } from '../../api/customers';
         </div>
       </div>
     </div>
-    <div class="chips mb-4 flex-wrap" role="group" aria-label="Datos del cliente">
+    <div class="chips mb-4 flex-wrap" role="group" aria-label="Datos del cliente" nxFiltersExtra>
       <button class="chip" [class.on]="incomplete()" [attr.aria-pressed]="incomplete()" (click)="incomplete.set(!incomplete())">Datos incompletos</button>
       <button class="chip" [class.on]="withoutConsent()" [attr.aria-pressed]="withoutConsent()" (click)="withoutConsent.set(!withoutConsent())">Sin consentimiento de WhatsApp</button>
     </div>
@@ -75,8 +76,8 @@ import { CustomersApi } from '../../api/customers';
       <nx-load-error message="No pudimos cargar los clientes." />
     } @else if (filtered().length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Cliente</th><th>Identificación</th><th>Tipo</th><th>Relación comercial</th><th>Segmento</th><th class="num">Comprado</th><th class="num">Saldo</th></tr></thead>
+        <table class="data" nxResponsiveTable="Clientes">
+          <thead><tr><th data-rt="titulo">Cliente</th><th data-rt="secundario">Identificación</th><th data-rt="oculta">Tipo</th><th data-rt="dato" data-rt-icon="briefcase">Relación comercial</th><th data-rt="estado">Segmento</th><th class="num" data-rt="dato" data-rt-icon="dollar">Comprado</th><th class="num" data-rt="dato" data-rt-icon="receipt">Saldo</th></tr></thead>
           <tbody>
             @for (c of filtered(); track c.id) {
               <tr>

@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -17,7 +18,7 @@ import { StockApi } from '../../api/stock';
 /** Toma física: conteo por ubicación, explicación de diferencias, revisión y aprobación de ajustes. */
 @Component({
   selector: 'nx-counts-page',
-  imports: [PageHeader, Kpi, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, LucideDynamicIcon, DatePipe, CurrencyPipe],
+  imports: [ResponsiveTable, PageHeader, Kpi, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, LucideDynamicIcon, DatePipe, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './counts-page.html',
 })
