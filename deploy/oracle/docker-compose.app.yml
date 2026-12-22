@@ -1,0 +1,83 @@
+# Front, API, WhatsApp y respaldos en Oracle Cloud. Se suma a docker-compose.yml y docker-compose.public.yml.
+# La base no está aquí: vive en docker-compose.db.yml o en otro proveedor, según NEXO_DB_* en .env.
+# Se maneja con deploy/oracle/nexo.sh (guía: docs/despliegue-oracle.md).
+x-logs: &logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  # La base del archivo base queda desactivada: la reemplaza el proyecto nexo-bd.
+  db:
+    profiles: ["desactivado"]
+
+  api:
+    logging: *logs
+    networks: [datos]
+    depends_on: !override
+      evolution:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    environment:
+      ConnectionStrings__Nexo: >-
+        Host=${NEXO_DB_HOST:?Define NEXO_DB_HOST en .env};Port=${NEXO_DB_PORT:-5432};Database=${NEXO_DB_NAME:-nexo};Username=${NEXO_DB_USER:-nexo_owner};Password="${NEXO_DB_PASSWORD:?Define NEXO_DB_PASSWORD en .env}";SSL Mode=${NEXO_DB_SSL_API:-Disable}
+
+  backup:
+    logging: *logs
+    networks: [datos]
+    depends_on: !reset {}
+    environment:
+      PGHOST: ${NEXO_DB_HOST}
+      PGPORT: ${NEXO_DB_PORT:-5432}
+      PGDATABASE: ${NEXO_DB_NAME:-nexo}
+      PGUSER: ${NEXO_DB_USER:-nexo_owner}
+      PGPASSWORD: ${NEXO_DB_PASSWORD}
+      PGSSLMODE: ${NEXO_DB_SSL:-disable}
+      PGSSLROOTCERT: ${NEXO_DB_SSL_CA:-}
+    volumes:
+      # La imagen no trae certificados raíz; hacen falta para verificar a un proveedor externo.
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+
+  web:
+    logging: *logs
+
+  # HTTPS con certificado gratuito de Let's Encrypt, que se renueva solo.
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    logging: *logs
+    depends_on: [web]
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/oracle/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  evolution:
+    restart: unless-stopped
+    logging: *logs
+
+  evolution-db:
+    restart: unless-stopped
+    logging: *logs
+
+  # Mientras no haya un SMTP real, los correos quedan aquí. Solo se ve por SSH: ssh -L 8025:127.0.0.1:8025 ...
+  mailpit:
+    restart: unless-stopped
+    logging: *logs
+    ports: !override
+      - "127.0.0.1:8025:8025"
+
+networks:
+  datos:
+    name: nexo-datos
+    external: true
+
+volumes:
+  caddy-data:
+  caddy-config:
