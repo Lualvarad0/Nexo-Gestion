@@ -50,9 +50,9 @@ export class FirstStepsStore {
   template: `
     @if (store.value(); as list) {
       @if (help() || !list.hidden) {
-        <section class="card steps" aria-labelledby="first-steps-title">
+        <section class="card first-steps" aria-labelledby="first-steps-title">
           <header>
-            <span class="ring" role="img" [attr.aria-label]="percent() + ' % completado'">
+            <span class="progress" role="img" [attr.aria-label]="percent() + ' % completado'">
               <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" /><circle class="fill" cx="18" cy="18" r="15.5" pathLength="100" [attr.stroke-dasharray]="percent() + ' 100'" /></svg>
               <b aria-hidden="true">{{ percent() }} %</b>
             </span>
@@ -64,7 +64,7 @@ export class FirstStepsStore {
           <ul>
             @for (step of list.steps; track step.key) {
               <li [class.done]="step.done">
-                <span class="check" aria-hidden="true">@if (step.done) { <svg [lucideIcon]="icons.check"></svg> }</span>
+                <span class="tick" aria-hidden="true">@if (step.done) { <svg [lucideIcon]="icons.check"></svg> }</span>
                 <span class="ic" [attr.data-step]="step.key" aria-hidden="true"><svg [lucideIcon]="stepIcons[step.key] ?? icons.circle"></svg></span>
                 <span class="text"><b>{{ step.title }}</b><span>{{ step.detail }}</span></span>
                 @if (step.done) { <span class="time">Hecho</span> }

@@ -1,4 +1,4 @@
-.steps {
+.first-steps {
   overflow: hidden;
 }
 header {
@@ -22,27 +22,27 @@ p {
   font-size: 13px;
   color: var(--color-ink-2);
 }
-.ring {
+.progress {
   position: relative;
   flex: none;
   width: 64px;
   height: 64px;
 }
-.ring svg {
+.progress svg {
   width: 64px;
   height: 64px;
   transform: rotate(-90deg);
 }
-.ring circle {
+.progress circle {
   fill: none;
   stroke: #e3e8f5;
   stroke-width: 4;
 }
-.ring .fill {
+.progress .fill {
   stroke: var(--color-brand);
   transition: stroke-dasharray 0.3s;
 }
-.ring b {
+.progress b {
   position: absolute;
   inset: 0;
   display: grid;
@@ -63,7 +63,7 @@ li {
 li + li {
   border-top: 1px solid var(--color-line);
 }
-.check {
+.tick {
   display: grid;
   place-items: center;
   flex: none;
@@ -72,11 +72,11 @@ li + li {
   border: 2px solid #cfd5e3;
   border-radius: 50%;
 }
-.check svg {
+.tick svg {
   width: 16px;
   height: 16px;
 }
-.done .check {
+.done .tick {
   border-color: var(--color-ok);
   background: var(--color-ok);
   color: #fff;
@@ -133,7 +133,7 @@ li:not(.done) .ic[data-step='order'] {
     flex-wrap: wrap;
     gap: 8px 10px;
   }
-  .text {
+  li:not(.done) .text {
     flex-basis: calc(100% - 100px);
   }
   li:not(.done) .time {
