@@ -18,7 +18,7 @@ const PLANS: { key: CompanyPlan; tone: string; audience: string; description: st
 @Component({
   selector: 'nx-platform-plans',
   imports: [DatePipe, FormsModule, LoadError, Loading, PageHeader, RouterLink, StatusBadge],
-  styleUrl: './platform.css',
+  styleUrls: ['./platform.css', './platform-panels.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Planes" subtitle="Asignaciones de plan y antigüedad por empresa" [icon]="icons.grid" />

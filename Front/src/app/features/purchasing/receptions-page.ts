@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -7,7 +8,7 @@ import { PurchasingApi } from '../../api/purchasing';
 
 @Component({
   selector: 'nx-receptions-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, DatePipe],
+  imports: [ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Recepciones" subtitle="Mercadería recibida de proveedores; cada recepción sumó stock en su ubicación" [icon]="icons.inbox" />
@@ -17,8 +18,8 @@ import { PurchasingApi } from '../../api/purchasing';
       <nx-load-error message="No pudimos cargar las recepciones." />
     } @else if (receptions.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Recepción</th><th>Fecha</th><th>Orden</th><th>Proveedor</th><th>Ubicación</th><th>Productos</th><th>Documento</th><th>Recibió</th></tr></thead>
+        <table nxResponsiveTable="Recepciones" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Recepción</th><th data-rt="dato" data-rt-icon="calendar">Fecha</th><th data-rt="secundario">Orden</th><th data-rt="dato" data-rt-icon="user">Proveedor</th><th data-rt="dato" data-rt-icon="pin">Ubicación</th><th data-rt="dato">Productos</th><th data-rt="dato">Documento</th><th data-rt="dato">Recibió</th></tr></thead>
           <tbody>
             @for (r of receptions.value(); track r.id) {
               <tr>

@@ -49,9 +49,9 @@ internal sealed class GetServiceCustomerHandler(IAppDbContext db, ITenantContext
         if (c is null) return CustomerShared.NotFound;
         var orders = await db.ServiceOrders.AsNoTracking().Where(o => o.CustomerId == c.Id)
             .OrderByDescending(o => o.ReceivedAt).ThenByDescending(o => o.Number)
-            .Select(o => new { o.Id, o.Number, o.DeviceType, o.Brand, o.Model, o.ReportedIssue, o.ReceivedAt, o.Status }).ToListAsync(ct);
+            .Select(o => new { o.Id, o.Number, o.Prefix, o.DeviceType, o.Brand, o.Model, o.ReportedIssue, o.ReceivedAt, o.Status }).ToListAsync(ct);
         return new ServiceCustomerHistory(new(c.Id, c.Name, c.IdNumber, c.Phone, c.Email, c.City, c.CreatedAt), c.Address,
-            [.. orders.Select(o => new CustomerServiceOrder(o.Id, ServiceOrder.FormatCode(o.Number), $"{o.DeviceType} {o.Brand} {o.Model}".Trim(),
+            [.. orders.Select(o => new CustomerServiceOrder(o.Id, ServiceOrder.FormatCode(o.Number, o.Prefix), $"{o.DeviceType} {o.Brand} {o.Model}".Trim(),
                 o.ReportedIssue, o.ReceivedAt, o.Status))]);
     }
 }

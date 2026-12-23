@@ -5,8 +5,14 @@
   }
 </nx-page-header>
 
-<div class="filters">
-  <div class="field min-w-[220px] flex-1">
+<div nxMobileFilters class="filters">
+  @if(compactList()){
+    <label class="field" data-mf-ignore>Ordenar por<select class="input" [ngModel]="sort()" (ngModelChange)="setFilter(() => sort.set($event))">
+      @for(col of columns;track col.key){<option [value]="col.key">{{col.label}}</option>}
+    </select></label>
+    <label><input type="checkbox" [ngModel]="desc()" (ngModelChange)="setFilter(() => desc.set($event))"> Descendente</label>
+  }
+  <div class="field min-w-[220px] flex-1" nxListSearch>
     <label for="cq">Buscar</label>
     <input id="cq" class="input" placeholder="Nombre, código o proveedor" [ngModel]="search()" (ngModelChange)="setFilter(() => search.set($event))" />
   </div>
@@ -44,23 +50,23 @@
   <nx-load-error message="No pudimos cargar el catálogo."><button class="btn btn-sm btn-secondary" (click)="list.reload()">Reintentar</button></nx-load-error>
 } @else if (data?.page?.items?.length) {
   <div class="table-wrap">
-    <table class="data stack">
+    <table nxResponsiveTable="Productos" class="data stack">
       <thead>
         <tr>
           @for (c of columns; track c.key) {
-            <th [class.num]="c.num" [attr.aria-sort]="ariaSort(c.key)">
+            <th [attr.data-rt]="c.key==='name'?'titulo':c.key==='code'?'secundario':c.key==='category'||c.key==='supplier'?'oculta':'dato'" [attr.data-rt-icon]="c.key==='name'?'package':c.key==='cashPrice'?'dollar':c.key==='cost'?'receipt':null" [class.num]="c.num" [attr.aria-sort]="ariaSort(c.key)">
               <button (click)="toggleSort(c.key)">{{ c.label }}<svg [lucideIcon]="icons.sort" class="size-3.5" aria-hidden="true"></svg></button>
             </th>
           }
-          <th class="num">Con tarjeta</th>
-          <th>Serie</th>
-          <th><span class="sr-only">Acciones</span></th>
+          <th data-rt="dato" data-rt-icon="clipboard" class="num">Con tarjeta</th>
+          <th data-rt="estado">Serie</th>
+          <th data-rt="accion"><span class="sr-only">Acciones</span></th>
         </tr>
       </thead>
       <tbody>
-        @for (p of data!.page.items; track p.id) {
+        @for (p of compactList() ? mobileRows() : (data!.page.items); track p.id) {
           <tr>
-            <td data-label="Código" class="mono">{{ p.code }}</td>
+            <td data-label="Código" class="mono">{{ p.code }}<span class="rt-only"> · {{ p.category }}</span></td>
             <td data-label="Producto"><span><a [routerLink]="['/app/inventario/catalogo', p.id]"><b>{{ p.name }}</b></a><span class="sub">Mínimo {{ p.minStock }} · {{ p.source }}</span></span></td>
             <td data-label="Categoría">{{ p.category }}</td>
             <td data-label="Proveedor">{{ p.supplier }}</td>
@@ -91,13 +97,13 @@
       </tbody>
     </table>
   </div>
-  <nav class="mt-3 flex flex-wrap items-center justify-between gap-2" aria-label="Páginas">
+  @if(compactList()){<nx-load-more [shown]="mobileRows().length" [total]="data!.page.total" (more)="page.set(page()+1)" />} @else { <nav class="mt-3 flex flex-wrap items-center justify-between gap-2" aria-label="Páginas">
     <span class="small muted">{{ data!.page.total }} productos · página {{ page() }} de {{ pages() }}</span>
     <span class="flex gap-2">
       <button class="btn btn-sm btn-secondary" [disabled]="page() <= 1" (click)="page.set(page() - 1)"><svg [lucideIcon]="icons.chevronLeft" aria-hidden="true"></svg>Anterior</button>
       <button class="btn btn-sm btn-secondary" [disabled]="page() >= pages()" (click)="page.set(page() + 1)">Siguiente<svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg></button>
     </span>
-  </nav>
+  </nav> }
 } @else if (data && !data.page.total && !data.categories.length && !data.suppliers.length) {
   <div class="card">
     <nx-empty [icon]="icons.box" title="Aún no hay productos"

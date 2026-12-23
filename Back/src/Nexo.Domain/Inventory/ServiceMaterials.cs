@@ -140,12 +140,28 @@ public sealed class KitReplenishmentRequest : Entity, ITenantEntity
 public sealed class OrderMaterial : Entity, ITenantEntity
 {
     private OrderMaterial() { }
-
     public Guid CompanyId { get; private set; }
     public Guid? ServiceOrderId { get; private set; }
     public Guid? VisitId { get; private set; }
-    public Guid ProductId { get; private set; }
-    public Guid LocationId { get; private set; }
+    public Guid? ProductId { get; private set; }
+    public Guid? LocationId { get; private set; }
+    public string Description { get; private set; } = "";
+    public bool Labor { get; private set; }
+    public bool ImportedPart { get; private set; }
+
+    public static OrderMaterial BudgetLine(Guid company, Guid order, bool labor, string description,
+        decimal quantity, decimal price, Guid? product = null, Guid? location = null) => new()
+    {
+        CompanyId = company, ServiceOrderId = order, Description = description, Labor = labor,
+        Quantity = quantity, UnitPrice = price, Charged = true, ProductId = product, LocationId = location
+    };
+
+    internal static OrderMaterial Historical(Guid company, Guid order, Guid product, int quantity, Guid by, DateTimeOffset at) =>
+        new() { CompanyId = company, ServiceOrderId = order, ProductId = product, Quantity = quantity,
+            Confirmed = true, ConfirmedAt = at, ConfirmedByUserId = by, ImportedPart = true };
+
+    internal void Increase(int quantity) => Quantity += quantity;
+    public void Locate(Guid location) => LocationId = location;
     public decimal Quantity { get; private set; }
     /// <summary>Costo unitario. Se congela al confirmar.</summary>
     public decimal UnitCost { get; private set; }

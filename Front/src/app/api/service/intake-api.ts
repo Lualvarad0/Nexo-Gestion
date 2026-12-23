@@ -1,8 +1,8 @@
-﻿import { HttpClient } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { AuthStore } from '../../core/auth/auth-store';
 
-export type IntakeFieldKind = 'Texto' | 'Seleccion' | 'Secreto' | 'Numero';
+export type IntakeFieldKind = 'Texto' | 'Seleccion' | 'Secreto' | 'Numero' | 'Fecha';
 export type IntakeFieldFormat = 'Mac' | 'Ipv4' | 'Imei';
 export type IntakePower = 'Si' | 'No' | 'NoProbado';
 export type IntakePriority = 'Normal' | 'Urgente';
@@ -35,6 +35,7 @@ export interface IntakeType {
 export interface IntakeCatalog {
   tipos: IntakeType[];
   diasEntregaPorDefecto: number;
+  abonoSugerido?: number;
   hoy: string;
   tecnicos: { id: string; name: string }[];
   formasPago: string[];
@@ -90,6 +91,9 @@ export class IntakeApi {
   }
   share(id: string) {
     return this.http.post<{ url: string }>(`${this.base}/ordenes/${id}/enviar-comprobante`, { canal: 'whatsapp' });
+  }
+  photo(id: string, file: string) {
+    return this.http.get(`${this.base}/ordenes/${id}/archivos/${file}`, { responseType: 'blob' });
   }
   secrets(id: string) {
     return this.http.get<Record<string, string>>(`${this.base}/ordenes/${id}/secretos`);

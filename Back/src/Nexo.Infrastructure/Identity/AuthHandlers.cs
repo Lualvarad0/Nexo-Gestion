@@ -13,8 +13,12 @@ namespace Nexo.Infrastructure.Identity;
 internal static class AuthErrors
 {
     public static Error InvalidCredentials => Error.Unauthorized("auth.invalid_credentials", "Correo o contraseña incorrectos.");
-    public static Error LockedOut => Error.Unauthorized("auth.locked_out",
-        "Tu cuenta quedó bloqueada por varios intentos fallidos. Intenta de nuevo en 15 minutos.");
+    public static Error LockedOut(DateTimeOffset end)
+    {
+        var minutes = Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalMinutes));
+        return Error.Unauthorized("auth.locked_out",
+            $"Demasiados intentos. Intenta de nuevo en {minutes} {(minutes == 1 ? "minuto" : "minutos")}");
+    }
     public static Error SessionExpired => Error.Unauthorized("auth.session_expired", "Tu sesión terminó. Ingresa nuevamente.");
     public static Error NoSession => Error.Unauthorized("auth.no_session", "Ingresa para continuar.");
 }
@@ -22,15 +26,25 @@ internal static class AuthErrors
 internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext db, SessionIssuer sessions)
     : IHandler<LoginCommand, AuthResult>
 {
+    private static readonly Lazy<string> DummyHash = new(() =>
+        new PasswordHasher<AppUser>().HashPassword(null!, Guid.NewGuid().ToString()));
+
     public async Task<Result<AuthResult>> Handle(LoginCommand c, CancellationToken ct)
     {
         var user = await users.FindByEmailAsync(c.Email.Trim());
-        if (user is null) return AuthErrors.InvalidCredentials;
-        if (await users.IsLockedOutAsync(user)) return AuthErrors.LockedOut;
-        if (!await users.CheckPasswordAsync(user, c.Password))
+        if (user is null || user.IsDisabled || user.PasswordHash is null)
+        {
+            // Mantener el coste de verificación sin identificar cuentas inactivas o ausentes.
+            users.PasswordHasher.VerifyHashedPassword(null!, DummyHash.Value, c.Password);
+            return AuthErrors.InvalidCredentials;
+        }
+        var correct = await users.CheckPasswordAsync(user, c.Password);
+        if (await users.IsLockedOutAsync(user))
+            return correct ? AuthErrors.LockedOut(user.LockoutEnd!.Value) : AuthErrors.InvalidCredentials;
+        if (!correct)
         {
             await users.AccessFailedAsync(user);
-            return await users.IsLockedOutAsync(user) ? AuthErrors.LockedOut : AuthErrors.InvalidCredentials;
+            return AuthErrors.InvalidCredentials;
         }
 
         if (user.TwoFactorEnabled)
@@ -293,27 +307,36 @@ internal sealed class StartSupportAccessHandler(
         if (company.Status == CompanyStatus.Pending)
             return Error.Conflict("company.pending", "El espacio aún no tiene datos: está pendiente de activación.");
 
+        var ownerId = await db.Memberships.Where(m => m.CompanyId == company.Id && m.Role == CompanyRole.CompanyOwner &&
+            m.Status == MembershipStatus.Active).OrderBy(m => m.CreatedAt).Select(m => (Guid?)m.UserId).FirstOrDefaultAsync(ct);
+        var owner = ownerId is { } ownerUserId ? await users.FindByIdAsync(ownerUserId.ToString()) : null;
+        if (c.AsOwner && (company.Status != CompanyStatus.Active || owner is null))
+            return Error.Conflict("support.owner_unavailable", "La empresa debe tener un propietario activo para usar este acceso.");
+
         var now = clock.GetUtcNow();
-        var started = SupportAccessGrant.Start(company.Id, user.Id, c.Reason, c.Ticket, TimeSpan.FromMinutes(c.DurationMinutes), now);
+        var started = SupportAccessGrant.Start(company.Id, user.Id, c.Reason, c.Ticket, TimeSpan.FromMinutes(c.DurationMinutes),
+            now, c.AsOwner, !c.ReadOnly);
         if (started.IsFailure) return started.Error!;
         var grant = started.Value;
         db.SupportGrants.Add(grant);
 
         var duration = c.DurationMinutes == 30 ? "30 min" : c.DurationMinutes == 60 ? "1 hora" : "2 horas";
+        var mode = grant.AsOwner ? "Propietario" : "Soporte";
+        var permission = grant.AllowWrites ? "con edición" : "solo lectura";
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.SupportAccess, company.Id, now, user.Id, user.FullName,
-            "support.started", $"Acceso de soporte a {company.Slug} ({duration}) · Motivo: {grant.Reason}" +
+            "support.started", $"Acceso como {mode} a {company.Slug} ({duration}, {permission}) · Motivo: {grant.Reason}" +
                                (grant.Ticket is null ? "" : $", ticket {grant.Ticket}"), "SupportAccessGrant", grant.Id.ToString()));
         if (current.SessionId is { } sid && await db.Sessions.FirstOrDefaultAsync(s => s.Id == sid, ct) is { } platformSession)
             platformSession.Revoke(now, "support_started");
         await db.SaveChangesAsync(ct);
 
-        await email.SendAsync(new EmailMessage(company.ContactEmail, $"Acceso de soporte a {company.Name}",
+        await email.SendAsync(new EmailMessage(owner?.Email ?? company.ContactEmail, $"Acceso de soporte a {company.Name}",
             "Soporte de Nexo Gestión ingresó a tu espacio",
-            [$"{user.FullName}, de la administración de Nexo Gestión, inició un acceso de soporte de solo lectura a {company.Name}.",
-             "El acceso no permite crear, editar ni eliminar información, vence automáticamente y queda registrado en el historial."])
+            [$"{user.FullName}, de la administración de Nexo Gestión, inició un acceso como {mode} ({permission}) a {company.Name}.",
+             "El acceso vence automáticamente y queda registrado en el historial."])
         {
             Preheader = $"Motivo: {grant.Reason}",
-            Greeting = $"Hola, {company.ContactName}:",
+            Greeting = $"Hola, {owner?.FullName ?? company.ContactName}:",
             Details = [new EmailDetail("Motivo", grant.Reason), new EmailDetail("Duración", duration),
                 new EmailDetail("Ticket", grant.Ticket ?? "—")],
             Footnote = "Si no solicitaste soporte, responde a este correo.",
@@ -340,7 +363,7 @@ internal sealed class EndSupportAccessHandler(
         session.Revoke(now, "support_ended");
         var slug = await db.Companies.Where(x => x.Id == grant.CompanyId).Select(x => x.Slug).FirstAsync(ct);
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.SupportAccess, grant.CompanyId, now, user.Id, user.FullName,
-            "support.ended", $"Finalizó acceso de soporte a {slug}", "SupportAccessGrant", grant.Id.ToString()));
+            "support.ended", $"Finalizó acceso como {(grant.AsOwner ? "Propietario" : "Soporte")} a {slug}", "SupportAccessGrant", grant.Id.ToString()));
         await db.SaveChangesAsync(ct);
         return await sessions.StartAsync(user, null, null, c.Client, ct);
     }

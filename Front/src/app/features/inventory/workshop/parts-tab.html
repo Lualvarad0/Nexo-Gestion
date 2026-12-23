@@ -34,8 +34,8 @@
 
 <section class="card" aria-labelledby="parts-title">
   <h2 id="parts-title" class="sr-only">Repuestos e insumos</h2>
-  <div class="toolbar">
-    <div class="search-input">
+  <div nxMobileFilters class="toolbar">
+    <div class="search-input" nxListSearch>
       <svg [lucideIcon]="i.search" aria-hidden="true"></svg>
       <input class="input" type="search" aria-label="Buscar por nombre, código o categoría" placeholder="Buscar por nombre, código o categoría"
         [ngModel]="q()" (ngModelChange)="q.set($event); page.set(1)" />
@@ -66,21 +66,21 @@
     <div class="empty-row"><nx-empty [icon]="i.boxes" title="No hay artículos con estos filtros" /></div>
   } @else {
     <div class="scroll-x">
-      <table class="inv-table">
+      <table nxResponsiveTable="Repuestos" class="inv-table">
         <thead>
           <tr>
-            <th>Artículo</th>
-            <th>Stock</th>
-            <th class="hide-md">Reservado</th>
-            <th>Disponible</th>
-            @if (state.canSeeCosts()) { <th class="num hide-lg">Costo</th> }
-            <th class="num hide-md">Precio al cliente</th>
-            <th class="hide-lg">Dónde está</th>
-            <th><span class="sr-only">Acciones</span></th>
+            <th data-rt="titulo" data-rt-icon="package">Artículo</th>
+            <th data-rt="dato">Stock</th>
+            <th data-rt="dato" class="hide-md">Reservado</th>
+            <th data-rt="dato">Disponible</th>
+            @if (state.canSeeCosts()) { <th data-rt="dato" data-rt-icon="dollar" class="num hide-lg">Costo</th> }
+            <th data-rt="dato" data-rt-icon="dollar" class="num hide-md">Precio al cliente</th>
+            <th data-rt="dato" class="hide-lg">Dónde está</th>
+            <th data-rt="accion"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
-          @for (a of rows(); track a.id) {
+          @for (a of compactList() ? mobileRows() : (rows()); track a.id) {
             @let tag = kindTag(a);
             @let m = meter(a);
             <tr>
@@ -154,11 +154,11 @@
       </table>
     </div>
     @if (pages() > 1) {
-      <div class="toolbar" style="border-top: 1px solid var(--color-line); border-bottom: 0">
+      @if(compactList()){<nx-load-more [shown]="mobileRows().length" [total]="list.value()?.total ?? 0" (more)="page.set(page()+1)" />} @else { <div class="toolbar" style="border-top: 1px solid var(--color-line); border-bottom: 0">
         <button type="button" class="btn btn-sm btn-secondary" [disabled]="page() === 1" (click)="page.set(page() - 1)">Anterior</button>
         <span class="count">Página {{ page() }} de {{ pages() }}</span>
         <button type="button" class="btn btn-sm btn-secondary" [disabled]="page() >= pages()" (click)="page.set(page() + 1)">Siguiente</button>
-      </div>
+      </div> }
     }
   }
 </section>

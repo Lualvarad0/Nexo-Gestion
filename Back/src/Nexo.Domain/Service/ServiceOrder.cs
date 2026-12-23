@@ -20,7 +20,7 @@ public sealed partial class ServiceOrder : TenantEntity
 {
     private readonly List<ServiceOrderNote> _notes = [];
     private readonly List<ServiceOrderStatusChange> _statusChanges = [];
-    private readonly List<ServiceOrderPart> _parts = [];
+    private readonly List<Nexo.Domain.Inventory.OrderMaterial> _parts = [];
     private readonly List<ServiceOrderAttachment> _attachments = [];
     private readonly List<ServiceOrderCheck> _checks = [];
 
@@ -61,18 +61,21 @@ public sealed partial class ServiceOrder : TenantEntity
     public string? Observations { get; private set; }
 
     /// <summary>Valor del servicio: el registrado por el técnico o, si aún no existe, el estimado al recibir.</summary>
-    public decimal ServiceValue => ServiceCost > 0 ? ServiceCost : EstimatedCost ?? 0;
+    public decimal ServiceValue => QuoteState == "Rechazado" || ServiceCost > 0 ? ServiceCost : EstimatedCost ?? 0;
 
     /// <summary>Saldo: servicio + materiales cobrados confirmados − abonos.</summary>
-    public decimal Balance => Math.Max(0, ServiceValue + MaterialsCharged - AdvancePaid);
+    public decimal Balance => IsClosed && Payment == DeliveryPayment.PaidAtCashier ? 0 : Math.Max(0, ServiceValue + MaterialsCharged - AdvancePaid);
 
     public IReadOnlyList<ServiceOrderNote> Notes => _notes;
     public IReadOnlyList<ServiceOrderStatusChange> StatusChanges => _statusChanges;
-    public IReadOnlyList<ServiceOrderPart> Parts => _parts;
+    public IReadOnlyList<Nexo.Domain.Inventory.OrderMaterial> Parts => _parts;
     public IReadOnlyList<ServiceOrderAttachment> Attachments => _attachments;
     public IReadOnlyList<ServiceOrderCheck> Checks => _checks;
 
-    public string Code => FormatCode(Number);
+    public string? Prefix { get; private set; }
+    public void SetPrefix(string prefix) => Prefix = prefix;
+    public string Code => FormatCode(Number, Prefix);
+    public static string FormatCode(int number, string? prefix) => $"{prefix ?? "ST-"}{number:D4}";
 
     public static string FormatCode(int number) => $"ST-{number:D4}";
 
@@ -119,7 +122,28 @@ public sealed partial class ServiceOrder : TenantEntity
 
     public void SetReviewFee(decimal? fee) => ReviewFee = fee;
 
-    public bool IsClosed => Status == ServiceOrderStatus.Delivered;
+    public DateOnly? LegacyPromise { get; private set; }
+    public IntakePriority LegacyPriority { get; private set; }
+    public string? CancellationReason { get; private set; }
+    public bool IsClosed => Status == ServiceOrderStatus.Delivered || CancellationReason != null;
+
+    public void Schedule(ServiceIntake? intake, Guid? technician, DateOnly? promise, IntakePriority? priority)
+    {
+        TechnicianUserId = technician ?? TechnicianUserId;
+        if (intake != null) intake.Schedule(promise, priority);
+        else
+        {
+            LegacyPromise = promise ?? LegacyPromise;
+            LegacyPriority = priority ?? LegacyPriority;
+        }
+    }
+
+    public void Cancel(string reason, Guid actor, DateTimeOffset now)
+    {
+        AddNote("Orden cancelada · " + reason, actor, now);
+        CancellationReason = reason;
+        QuoteToken = null;
+    }
 
     /// <summary>Siguiente estado del flujo, o null si la orden está lista para entregar o cerrada.</summary>
     public ServiceOrderStatus? NextStatus => Status switch
@@ -164,11 +188,14 @@ public sealed partial class ServiceOrder : TenantEntity
         return Result.Success();
     }
 
-    public Result AddNote(string text, Guid by, DateTimeOffset now)
+    public void RecordContact(string text, string channel, DateTimeOffset now, Guid actor = default, string? externalId = null)
+        => _notes.Add(new ServiceOrderNote(CompanyId, text, now, actor, false, channel) { ExternalId = externalId });
+
+    public Result AddNote(string text, Guid by, DateTimeOffset now, bool visible = false, string? channel = null)
     {
         if (IsClosed) return Closed();
         if (string.IsNullOrWhiteSpace(text)) return Error.Validation("service.note_required", "Escribe la observación.");
-        _notes.Add(new ServiceOrderNote(CompanyId, text.Trim(), now, by));
+        _notes.Add(new ServiceOrderNote(CompanyId, text.Trim(), now, by, visible, channel));
         return Result.Success();
     }
 
@@ -177,7 +204,7 @@ public sealed partial class ServiceOrder : TenantEntity
         if (IsClosed) return Closed();
         if (quantity <= 0) return Error.Validation("service.part_quantity_invalid", "La cantidad debe ser mayor que cero.");
         var existing = _parts.FirstOrDefault(p => p.ProductId == productId);
-        if (existing is null) _parts.Add(new ServiceOrderPart(CompanyId, productId, quantity, now, by));
+        if (existing is null) _parts.Add(Nexo.Domain.Inventory.OrderMaterial.Historical(CompanyId, Id, productId, quantity, by, now));
         else existing.Increase(quantity);
         return Result.Success();
     }
@@ -230,10 +257,16 @@ public sealed partial class ServiceOrder : TenantEntity
 
 public sealed class ServiceOrderNote : Entity, ITenantEntity
 {
+    public string? ExternalId { get; init; }
     private ServiceOrderNote() { }
 
-    internal ServiceOrderNote(Guid companyId, string text, DateTimeOffset at, Guid by)
+    public bool VisibleToCustomer { get; private set; }
+    public string? Channel { get; private set; }
+
+    internal ServiceOrderNote(Guid companyId, string text, DateTimeOffset at, Guid by, bool visible = false, string? channel = null)
     {
+        VisibleToCustomer = visible;
+        Channel = channel;
         CompanyId = companyId;
         Text = text;
         At = at;
@@ -262,28 +295,6 @@ public sealed partial class ServiceOrderStatusChange : Entity, ITenantEntity
     public ServiceOrderStatus Status { get; private set; }
     public DateTimeOffset At { get; private set; }
     public Guid ByUserId { get; private set; }
-}
-
-public sealed class ServiceOrderPart : Entity, ITenantEntity
-{
-    private ServiceOrderPart() { }
-
-    internal ServiceOrderPart(Guid companyId, Guid productId, int quantity, DateTimeOffset at, Guid by)
-    {
-        CompanyId = companyId;
-        ProductId = productId;
-        Quantity = quantity;
-        At = at;
-        ByUserId = by;
-    }
-
-    public Guid CompanyId { get; private set; }
-    public Guid ProductId { get; private set; }
-    public int Quantity { get; private set; }
-    public DateTimeOffset At { get; private set; }
-    public Guid ByUserId { get; private set; }
-
-    internal void Increase(int quantity) => Quantity += quantity;
 }
 
 public sealed class ServiceOrderAttachment : Entity, ITenantEntity

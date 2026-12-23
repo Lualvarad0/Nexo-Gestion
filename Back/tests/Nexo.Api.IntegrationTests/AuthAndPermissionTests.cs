@@ -61,15 +61,25 @@ public sealed class AuthAndPermissionTests(NexoApiFactory factory)
     }
 
     [Fact]
-    public async Task Account_locks_after_five_failed_attempts()
+    public async Task Account_locks_after_seven_failed_attempts()
     {
         var client = factory.MobileClient();
-        for (var i = 0; i < 5; i++)
-            await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "jcevallos@tecnosur.ec", password = "mala-clave" }, Ct);
+        for (var i = 0; i < 6; i++)
+        {
+            var attempt = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "jcevallos@tecnosur.ec", password = "mala-clave" }, Ct);
+            var error = await attempt.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal("auth.invalid_credentials", error.GetProperty("code").GetString());
+        }
+        await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "jcevallos@tecnosur.ec", password = "mala-clave" }, Ct);
         var response = await client.PostAsJsonAsync("/api/v1/auth/login",
             new { email = "jcevallos@tecnosur.ec", password = NexoApiFactory.SeedPassword }, Ct);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal("auth.locked_out", body.GetProperty("code").GetString());
+        Assert.Equal("Demasiados intentos. Intenta de nuevo en 15 minutos", body.GetProperty("detail").GetString());
+        var wrong = await client.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "jcevallos@tecnosur.ec", password = "mala-clave" }, Ct);
+        var hidden = await wrong.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("auth.invalid_credentials", hidden.GetProperty("code").GetString());
     }
 
     [Fact]
@@ -135,7 +145,9 @@ public sealed class AuthAndPermissionTests(NexoApiFactory factory)
         Assert.Equal("Malformed", malformed.GetProperty("status").GetString());
 
         var companies = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/companies?search=climatec", Ct);
-        var climatecId = companies[0].GetProperty("id").GetGuid();
+        var filtered = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/companies?search=climatec&includeTestSpaces=false", Ct);
+        var climatecId = Assert.Single(companies.EnumerateArray()).GetProperty("id").GetGuid();
+        Assert.Equal(climatecId, Assert.Single(filtered.EnumerateArray()).GetProperty("id").GetGuid());
         var invalid = await client.PostAsJsonAsync($"/api/v1/platform/companies/{climatecId}/owner-invitation",
             new { fullName = "Dueño", email = "dueno@ejemplo", role = "CompanyOwner" }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);

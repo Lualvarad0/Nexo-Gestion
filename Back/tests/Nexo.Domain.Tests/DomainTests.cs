@@ -59,6 +59,16 @@ public sealed class CompanyTests
         Assert.True(Company.Create("X", "X S.A.", "Mal Slug", "A", "a@b.ec", "Ecuador", CompanyPlan.Basic, InventoryMode.OwnLocations).IsFailure);
     }
 
+    [Theory]
+    [InlineData("Prueba E2E abc", "ws-prueba-e2e-abc", true)]
+    [InlineData("Ferreteria de prueba", "ws-ferreteria-e2e-abc", true)]
+    [InlineData("TecnoSur", "ws-tecnosur", false)]
+    public void Test_spaces_are_marked_from_their_reserved_identifier(string name, string slug, bool expected)
+    {
+        var company = Company.Create(name, name, slug, "Persona", "persona@example.ec", "Ecuador", CompanyPlan.Basic, InventoryMode.OwnLocations).Value;
+        Assert.Equal(expected, company.IsTest);
+    }
+
     [Fact]
     public void Suspension_requires_reason_and_reactivation_requires_suspension()
     {
@@ -106,6 +116,31 @@ public sealed class ServiceOrderTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 14, 0, 0, TimeSpan.Zero);
     private static readonly Guid Tech = Guid.NewGuid();
+
+    [Fact]
+    public void Quote_keeps_approved_snapshot_and_rotates_link_on_revision()
+    {
+        var order = NewOrder();
+        Assert.True(order.SendQuote(15, "", Now).IsFailure);
+        order.AddBudgetLine(Nexo.Domain.Inventory.OrderMaterial.BudgetLine(order.CompanyId, order.Id, true, "Revisión", 1, 0));
+        Assert.True(order.SendQuote(15, "", Now).IsFailure);
+        order.AddBudgetLine(Nexo.Domain.Inventory.OrderMaterial.BudgetLine(order.CompanyId, order.Id, false, "Conector", 2, 5.55m));
+        order.SetReceptionTerms(20, 3, "Efectivo", null);
+        Assert.True(order.SendQuote(15, "", Now).IsSuccess);
+        var token = order.QuoteToken;
+        order.DecideBoardQuote(true, Now);
+        order.AddBudgetLine(Nexo.Domain.Inventory.OrderMaterial.BudgetLine(order.CompanyId, order.Id, true, "Trabajo", 1, 10));
+        Assert.True(order.SendQuote(0, "", Now.AddHours(1)).IsSuccess);
+        Assert.NotEqual(token, order.QuoteToken);
+        var history = order.Versions();
+        Assert.Equal("Aprobado", history[0].State);
+        Assert.Equal(1.67m, history[0].Totals.Tax);
+        Assert.Equal(9.77m, history[0].Totals.Balance);
+        Assert.Equal(21.10m, history[1].Totals.Total);
+        Assert.Equal("Enviado", history[1].State);
+        order.DecideBoardQuote(false, Now.AddHours(2));
+        Assert.Equal("Rechazado", order.Versions()[1].State);
+    }
 
     private static ServiceOrder NewOrder() => ServiceOrder.Receive(Guid.NewGuid(), 1043, Guid.NewGuid(), null, "Laptop", "Asus", "X1504",
         "R9N0", "", "Golpe", "Se reinicia", Guid.NewGuid(), Tech, Now);

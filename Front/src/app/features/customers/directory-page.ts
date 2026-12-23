@@ -1,30 +1,31 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ICONS } from '../../shared/icons';
 import { COMPANY_SIZE, PERSON_TYPE, SEGMENT } from '../../shared/labels';
-import type { CompanySizeKey, SegmentKey, CustomerItem } from '../../interfaces/customers';
+import type { CompanySizeKey, SegmentKey } from '../../interfaces/customers';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
-import { CustomerDialog } from './customer-dialogs';
+import { FiltersExtra, ListSearch, MobileFilters, ResponsiveTable } from '../../shared/responsive';
+
 import { CustomersApi } from '../../api/customers';
 
 @Component({
   selector: 'nx-directory-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, CustomerDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [ResponsiveTable, MobileFilters, ListSearch, FiltersExtra, PageHeader, StatusBadge, EmptyState, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Directorio de clientes" subtitle="Personas naturales y empresas que compran, solicitan servicios o reciben visitas" [icon]="icons.users">
       @if (auth.can('Customers', 'Create')) {
-        <button class="btn btn-primary" (click)="creating.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente</button>
+        <button class="btn btn-primary" routerLink="/app/clientes/nuevo"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente</button>
       }
     </nx-page-header>
-    <div class="card mb-4 p-3.5">
+    <div class="card mb-4 p-3.5" nxMobileFilters>
       <div class="filters mb-0">
-        <div class="field min-w-[200px] flex-1">
+        <div class="field min-w-[200px] flex-1" nxListSearch>
           <label for="kq">Buscar</label>
           <input id="kq" class="input" placeholder="Nombre, identificación o contacto" [ngModel]="search()" (ngModelChange)="search.set($event)" />
         </div>
@@ -32,8 +33,8 @@ import { CustomersApi } from '../../api/customers';
           <span class="field-label">Tipo de persona</span>
           <div class="chips" role="group" aria-label="Tipo de persona">
             <button class="chip" [class.on]="!personType()" (click)="personType.set('')">Todos</button>
-            <button class="chip" [class.on]="personType() === 'Natural'" (click)="personType.set('Natural')">Natural</button>
-            <button class="chip" [class.on]="personType() === 'Legal'" (click)="personType.set('Legal')">Jurídica</button>
+            <button class="chip" [class.on]="personType() === 'Natural'" (click)="personType.set('Natural')">Persona</button>
+            <button class="chip" [class.on]="personType() === 'Legal'" (click)="personType.set('Legal')">Empresa</button>
           </div>
         </div>
         <div class="field">
@@ -65,20 +66,24 @@ import { CustomersApi } from '../../api/customers';
         </div>
       </div>
     </div>
+    <div class="chips mb-4 flex-wrap" role="group" aria-label="Datos del cliente" nxFiltersExtra>
+      <button class="chip" [class.on]="incomplete()" [attr.aria-pressed]="incomplete()" (click)="incomplete.set(!incomplete())">Datos incompletos</button>
+      <button class="chip" [class.on]="withoutConsent()" [attr.aria-pressed]="withoutConsent()" (click)="withoutConsent.set(!withoutConsent())">Sin consentimiento de WhatsApp</button>
+    </div>
     @if (customers.isLoading() && !customers.hasValue()) {
       <nx-loading />
     } @else if (customers.error()) {
       <nx-load-error message="No pudimos cargar los clientes." />
-    } @else if (customers.value()?.length) {
+    } @else if (filtered().length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Cliente</th><th>Identificación</th><th>Tipo</th><th>Relación comercial</th><th>Segmento</th><th class="num">Comprado</th><th class="num">Saldo</th></tr></thead>
+        <table class="data" nxResponsiveTable="Clientes">
+          <thead><tr><th data-rt="titulo">Cliente</th><th data-rt="secundario">Identificación</th><th data-rt="oculta">Tipo</th><th data-rt="dato" data-rt-icon="briefcase">Relación comercial</th><th data-rt="estado">Segmento</th><th class="num" data-rt="dato" data-rt-icon="dollar">Comprado</th><th class="num" data-rt="dato" data-rt-icon="receipt">Saldo</th></tr></thead>
           <tbody>
-            @for (c of customers.value(); track c.id) {
+            @for (c of filtered(); track c.id) {
               <tr>
                 <td data-label="Cliente"><div class="flex items-center gap-3">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 font-bold text-brand" aria-hidden="true">{{ c.name.slice(0, 2).toUpperCase() }}</span>
-                  <span><a [routerLink]="['/app/clientes/directorio', c.id]"><b>{{ c.name }}</b></a><span class="sub">{{ c.city ?? '' }}</span></span>
+                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 font-bold text-brand" aria-hidden="true"><svg [lucideIcon]="c.personType==='Legal'?icons.building:icons.user"></svg></span>
+                  <span><a [routerLink]="['/app/clientes/directorio', c.id]"><b>{{ c.name }}</b></a> @if(c.incomplete){<span class="ml-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">Datos incompletos</span>}<span class="sub">{{ c.city ?? '' }}</span></span>
                 </div></td>
                 <td data-label="Identificación" class="mono">{{ c.idNumber }}</td>
                 <td data-label="Tipo"><span>{{ personLabel[c.personType] }}@if (c.size !== 'None') {<span class="sub">{{ sizeLabel[c.size] }} empresa</span>}</span></td>
@@ -98,15 +103,13 @@ import { CustomersApi } from '../../api/customers';
         </nx-empty>
       </div>
     }
-    @if (creating()) {
-      <nx-customer-dialog [initialName]="nuevo() ?? ''" (closed)="closeCreate()" (saved)="opened($event)" />
-    }
+
   `,
 })
 export class DirectoryPage {
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(CustomersApi);
-  private readonly router = inject(Router);
+
   protected readonly icons = ICONS;
   protected readonly sizes = (Object.keys(COMPANY_SIZE) as CompanySizeKey[]).filter((s) => s !== 'None');
   protected readonly sizeLabel = COMPANY_SIZE;
@@ -116,20 +119,27 @@ export class DirectoryPage {
 
   readonly relacion = input<string>();
   readonly tamano = input<string>();
-  readonly nuevo = input<string>();
+
   protected readonly search = signal('');
   protected readonly personType = signal('');
   protected readonly size = linkedSignal(() => this.tamano() ?? '');
   protected readonly relationship = linkedSignal(() => this.relacion() ?? '');
   protected readonly segment = signal('');
-  protected readonly creating = linkedSignal(() => this.nuevo() !== undefined && this.auth.can('Customers', 'Create'));
+
   protected readonly relationships = rxResource({ stream: () => this.api.relationships() });
   protected readonly customers = rxResource({
     params: () => ({ search: this.search(), personType: this.personType(), size: this.size(), relationship: this.relationship(), segment: this.segment() }),
     stream: ({ params }) => this.api.list(params),
   });
 
+  protected readonly incomplete = signal(false);
+  protected readonly withoutConsent = signal(false);
+  protected readonly filtered = computed(() => (this.customers.value() ?? []).filter(c =>
+    (!this.incomplete() || c.incomplete) && (!this.withoutConsent() || !c.acceptsWhatsApp)));
+
   protected clear(): void {
+    this.incomplete.set(false);
+    this.withoutConsent.set(false);
     this.search.set('');
     this.personType.set('');
     this.size.set('');
@@ -137,13 +147,4 @@ export class DirectoryPage {
     this.segment.set('');
   }
 
-  protected opened(c: CustomerItem): void {
-    this.creating.set(false);
-    void this.router.navigate(['/app/clientes/directorio', c.id]);
-  }
-
-  protected closeCreate(): void {
-    this.creating.set(false);
-    if (this.nuevo() !== undefined) void this.router.navigateByUrl('/app/clientes/directorio', { replaceUrl: true });
-  }
 }

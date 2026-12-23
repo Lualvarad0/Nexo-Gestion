@@ -1,4 +1,4 @@
-﻿import { HttpClient } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -102,7 +102,7 @@ export class SearchPalette {
     }
     if ((!term || (result && !result.exactCustomer && !hits.length)) && this.auth.can('Customers', 'Create')) {
       rows.push({ group: 'acciones', title: term ? 'Crear cliente «' + term + '»' : 'Nuevo cliente',
-        route: '/app/clientes/directorio', query: { nuevo: term } });
+        route: '/app/clientes/nuevo', query: { nuevo: term } });
     }
     if (!term && this.auth.can('Visits', 'Create')) {
       rows.push({ group: 'acciones', title: 'Agendar visita', route: '/app/visitas/agenda', query: { nueva: 'true' } });

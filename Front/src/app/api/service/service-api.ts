@@ -36,20 +36,28 @@ export class ServiceApi {
     return this.api.post<ServiceOrderItem>('/service/orders', body);
   }
 
+  schedule(id: string, body: { revision: number; technician?: string; promise?: string; priority?: string; cancel?: string }) {
+    return this.api.put<void>(`/service/orders/${id}/schedule`, body);
+  }
+
   saveWork(id: string, body: SaveServiceWork) {
     return this.api.put<void>(`/service/orders/${id}/work`, body);
   }
 
-  advance(id: string, status: ServiceStatus) {
-    return this.api.post<void>(`/service/orders/${id}/advance`, { status });
+  advance(id: string, status: ServiceStatus, data: { approve?: boolean; reject?: string; waiting?: boolean; revision?: number } = {}) {
+    return this.api.post<void>(`/service/orders/${id}/advance`, { status, ...data });
   }
 
-  addNote(id: string, text: string) {
-    return this.api.post<void>(`/service/orders/${id}/notes`, { text });
+  callOutcome(id: string, text: string) {
+    return this.api.post<void>(`/service/orders/${id}/calls`, { text });
   }
 
-  addPart(id: string, productId: string, quantity: number) {
-    return this.api.post<void>(`/service/orders/${id}/parts`, { productId, quantity });
+  addNote(id: string, text: string, visibility: 'Interna' | 'VisibleAlCliente') {
+    return this.api.post<void>(`/service/orders/${id}/notes`, { text, visibility });
+  }
+
+  addPart(id: string, line: { productId?: string | null; quantity: number; description?: string; unitPrice?: number | null; labor?: boolean; step?: string; remove?: string }) {
+    return this.api.post<void>(`/service/orders/${id}/parts`, line);
   }
 
   addAttachment(id: string, fileName: string) {

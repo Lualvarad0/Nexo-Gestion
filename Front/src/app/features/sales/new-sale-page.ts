@@ -1,3 +1,5 @@
+import { ResponsiveTable } from '../../shared/responsive';
+import { CustomerFlow } from '../customers/customer-quick';
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -26,7 +28,7 @@ function isoDay(d: Date): string {
 
 @Component({
   selector: 'nx-new-sale-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
+  imports: [ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="btn btn-ghost btn-sm mb-2" routerLink="/app/ventas/facturas"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Ventas</a>
@@ -49,6 +51,7 @@ function isoDay(d: Date): string {
                     <option [value]="c.id">{{ c.name }} · {{ c.idNumber }}</option>
                   }
                 </select>
+              <button type="button" class="btn btn-secondary" (click)="newCustomer()">+ Cliente nuevo</button>
                 @if (customer(); as c) {
                   <span class="small muted">{{ c.relationship }} · Saldo {{ c.balance | currency: 'USD' }}</span>
                 }
@@ -93,8 +96,8 @@ function isoDay(d: Date): string {
             </div>
             @if (items().length) {
               <div class="table-wrap border-0">
-                <table class="data">
-                  <thead><tr><th>Producto</th><th class="num">Disponible</th><th class="num w-24">Cant.</th><th class="num">Precio {{ isCard() && !order() ? 'tarjeta' : order() ? 'del pedido' : 'contado' }}</th><th class="num">Subtotal</th><th class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
+                <table nxResponsiveTable="Productos de la venta" class="data">
+                  <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Producto</th><th data-rt="dato" class="num">Disponible</th><th data-rt="dato" class="num w-24">Cant.</th><th data-rt="dato" class="num">Precio {{ isCard() && !order() ? 'tarjeta' : order() ? 'del pedido' : 'contado' }}</th><th data-rt="importe" class="num">Subtotal</th><th data-rt="accion" class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
                   <tbody>
                     @for (it of items(); track it.productId; let i = $index) {
                       @let p = product(it.productId);
@@ -132,7 +135,7 @@ function isoDay(d: Date): string {
             <div class="card-hd"><h3>3. Forma de pago y entrega</h3></div>
             <div class="card-bd">
               <div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Forma de pago">
-                @for (m of methods; track m) {
+                @for (m of methods(); track m) {
                   <button class="chip" [class.on]="method() === m" [attr.aria-pressed]="method() === m" (click)="setMethod(m)">{{ m }}</button>
                 }
               </div>
@@ -171,6 +174,7 @@ function isoDay(d: Date): string {
               <dt>Factura</dt><dd class="mono">{{ opt.nextInvoice }}</dd>
               <dt>Cliente</dt><dd>{{ customer()?.name ?? '—' }}</dd>
               <dt>Ubicación</dt><dd>{{ locationName() }}</dd>
+              <dt>IVA</dt><dd>{{opt.pricing.rate}} % {{opt.pricing.included?'incluido':'adicional'}}</dd>
               <dt>Forma de pago</dt><dd>{{ method() }}</dd>
             </dl>
             <hr class="my-3 border-line" />
@@ -211,7 +215,7 @@ function isoDay(d: Date): string {
 
       @if (confirming()) {
         <nx-modal title="Confirmar venta" (closed)="confirming.set(false)">
-          <p class="mt-0">Se registrará la factura para <b>{{ customer()?.name }}</b> por <b>{{ total() | currency: 'USD' }}</b>.</p>
+          <p class="mt-0">Se registrará la factura para <b>{{ finalConsumer?'Consumidor final':customer()?.name }}</b> por <b>{{ total() | currency: 'USD' }}</b>.</p>
           <b>Salida de inventario desde {{ locationName() }}</b>
           @for (it of items(); track it.productId) {
             @let p = product(it.productId);
@@ -231,11 +235,18 @@ function isoDay(d: Date): string {
   `,
 })
 export class NewSalePage {
+  private readonly customerFlow=inject(CustomerFlow);
+  protected async newCustomer(){
+    const c=await this.customerFlow.quick();
+    if(c){this.options.reload();this.setCustomer(c.id);}
+  }
+  protected finalConsumer=false;
   private readonly api = inject(SalesApi);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
-  protected readonly methods = SALE_METHODS;
+  protected readonly methods = computed(()=>[...SALE_METHODS,'Cheque'].filter(m=>this.options.value()?.paymentMethods.includes(
+    m.startsWith('Crédito')?'Crédito':m==='Contado'?'Efectivo':m)));
 
   /** ?cliente=<id> preselecciona el cliente; ?pedido=<id> factura ese pedido. */
   readonly cliente = input<string>();
@@ -262,9 +273,14 @@ export class NewSalePage {
   protected readonly isCard = computed(() => this.method() === 'Tarjeta');
   protected readonly isCredit = computed(() => this.method().startsWith('Crédito'));
   protected readonly orderPaid = computed(() => this.order()?.paid ?? 0);
-  protected readonly total = computed(() =>
-    Math.round(this.items().reduce((a, it) => a + this.price(it.productId) * it.quantity, 0) * 100) / 100,
-  );
+  protected readonly total = computed(() => {
+    const policy=this.options.value()?.pricing;
+    if(!policy)return 0;
+    const cents=this.items().reduce((a,it)=>a+Math.round(this.price(it.productId)*100)*it.quantity,0);
+    const unit=policy.rounding==='Unidad'?100:1;
+    const factor=10000+(policy.included?0:Math.round(policy.rate*100));
+    return Math.round(cents*factor/(10000*unit))*unit/100;
+  });
   protected readonly paid = computed(() => {
     const due = Math.max(0, this.total() - this.orderPaid());
     const typed = this.paidInput();
@@ -272,7 +288,7 @@ export class NewSalePage {
     return Math.min(due, Math.max(0, Number(typed)));
   });
   protected readonly balance = computed(() => Math.max(0, Math.round((this.total() - this.orderPaid() - this.paid()) * 100) / 100));
-  protected readonly paidMethods = computed(() => (this.isCredit() || this.order() ? PAYMENT_METHODS : [this.method(), ...PAYMENT_METHODS.filter((m) => m !== this.method())]));
+  protected readonly paidMethods = computed(()=>PAYMENT_METHODS.filter(m=>this.options.value()?.paymentMethods.includes(m)));
 
   constructor() {
     // Valores iniciales cuando llegan las opciones (y los parámetros de la dirección).
@@ -280,6 +296,8 @@ export class NewSalePage {
       const opt = this.options.value();
       if (!opt) return;
       untracked(() => {
+        if(!this.methods().includes(this.method())) this.setMethod(this.methods()[0]??'');
+        if(!this.paidMethods().includes(this.paidWith))this.paidWith=this.paidMethods()[0]??'';
         if (!this.locationId()) this.locationId.set(opt.locations.find((l) => l.type === 'Store')?.id ?? opt.locations[0]?.id ?? '');
         if (!this.toAdd) this.toAdd = opt.products[0]?.id ?? '';
         const order = opt.orders.find((o) => o.id === this.pedido());
@@ -335,7 +353,8 @@ export class NewSalePage {
   protected setMethod(m: string): void {
     this.method.set(m);
     this.paidInput.set(null);
-    this.paidWith = m.startsWith('Crédito') ? 'Transferencia' : m === 'Tarjeta' ? 'Tarjeta' : m === 'Transferencia' ? 'Transferencia' : 'Efectivo';
+    this.paidWith = m.startsWith('Crédito') ? 'Transferencia' : m === 'Contado' ? 'Efectivo' : m;
+    if(!this.paidMethods().includes(this.paidWith))this.paidWith=this.paidMethods()[0]??'';
   }
 
   protected add(): void {
@@ -358,13 +377,16 @@ export class NewSalePage {
     this.items.update((list) => list.filter((_, i) => i !== index));
   }
 
-  protected confirm(): void {
+  protected async confirm(): Promise<void> {
     this.error.set(null);
     const short = this.items().find((it) => it.quantity > this.available(it.productId));
     if (short) {
       this.error.set(`Stock insuficiente de ${this.product(short.productId)?.name} en ${this.locationName()}.`);
       return;
     }
+    const choice=await this.customerFlow.complete(this.customerId());
+    if(choice==='cancel')return;
+    this.finalConsumer=choice==='final';
     this.confirming.set(true);
   }
 
@@ -374,6 +396,7 @@ export class NewSalePage {
       const created = await firstValueFrom(
         this.api.create({
           customerId: this.customerId(),
+          finalConsumer:this.finalConsumer,
           locationId: this.locationId(),
           paymentMethod: this.method(),
           lines: this.items().map((it) => ({ productId: it.productId, quantity: it.quantity, serials: parseSerials(it.serials) })),

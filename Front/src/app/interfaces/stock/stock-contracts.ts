@@ -181,7 +181,7 @@ export interface EntryLine {
 export type SaveLocation = Omit<LocationDto, 'id' | 'branchName' | 'units'>;
 export type StockStatusKey = 'Available' | 'Low' | 'Out';
 
-export type MovementTypeKey = 'Entry' | 'Exit' | 'Transfer' | 'Sale' | 'Adjustment' | 'ServiceUse';
+export type MovementTypeKey = 'Entry' | 'Exit' | 'Transfer' | 'Sale' | 'Adjustment' | 'ServiceUse' | 'SupplyUse' | 'Reserve' | 'ReleaseReservation' | 'Return';
 
 export type CountStatusKey = 'Counting' | 'InReview' | 'Approved' | 'Scheduled' | 'Cancelled';
 

@@ -31,7 +31,7 @@ public sealed class EquipmentIntakeTests(NexoApiFactory factory)
         var customers = (await client.GetFromJsonAsync<IntakeCustomer[]>("/api/servicio/recepcion/clientes", Json, ct))!;
         var type = Assert.Single(catalog.Tipos, t => t.Codigo == "router_red");
         var secret = type.Campos.First(f => f.Tipo == IntakeFieldKind.Secreto).Clave;
-        var request = new IntakeUpload(Guid.NewGuid(), customers[0].Id, type.Id, catalog.Tecnicos.Single(t => t.Id == auth.Session.User.Id).Id,
+        var request = new IntakeUpload(Guid.NewGuid(), customers.Single(c => c.Identificacion == "0923456781").Id, type.Id, catalog.Tecnicos.Single(t => t.Id == auth.Session.User.Id).Id,
             "TP-Link", "Archer AX55", Guid.NewGuid().ToString("N"), PowerAtIntake.NoProbado, [], [], null,
             "Pierde la conexión al reiniciar el equipo.", IntakePriority.Normal, DateOnly.Parse(catalog.Hoy),
             50m, 0m, null, false, null, new() { ["mac"] = "no es una MAC", [secret] = "example-secret-for-test" }, ["Frontal"]);
@@ -112,13 +112,19 @@ public sealed class EquipmentIntakeTests(NexoApiFactory factory)
         await Check(await client.PostAsJsonAsync(legacy + "/advance", new { status = "Diagnosing" }, Json, ct));
         await Check(await client.PutAsJsonAsync(legacy + "/work",
             new { diagnosis = "Prueba de red", workPerformed = "Configuración revisada", serviceCost = 50m }, Json, ct));
-        foreach (var status in new[] { "PendingApproval", "Repairing", "ReadyForDelivery" })
-            await Check(await client.PostAsJsonAsync(legacy + "/advance", new { status }, Json, ct));
+        await Check(await client.PostAsJsonAsync(legacy + "/parts",
+            new { quantity = 1, description = "Configuración", unitPrice = 50m, labor = true }, Json, ct));
+        await Check(await client.PostAsJsonAsync(legacy + "/advance", new { status = "PendingApproval" }, Json, ct));
+        var (owner, _) = await factory.LoginAsync("hmendoza@tecnosur.ec");
+        await Check(await owner.PostAsJsonAsync(legacy + "/advance", new { status = "Repairing", approve = true }, Json, ct));
+        await Check(await client.PutAsJsonAsync(legacy + "/checks/final-test", new { done = true }, Json, ct));
+        await Check(await client.PostAsJsonAsync(legacy + "/advance", new { status = "ReadyForDelivery" }, Json, ct));
 
         var current = await client.GetFromJsonAsync<JsonElement>(legacy, Json, ct);
         var checkedKeys = current.GetProperty("requirements").EnumerateArray().Select(item => item.GetProperty("key").GetString()).ToArray();
-        await Check(await client.PostAsJsonAsync(legacy + "/deliver",
-            new { checkedKeys, receiverName = "Cliente de prueba", receiverIdNumber = "0900000000", payment = "PaidAtCashier" }, Json, ct));
+        await Check(await owner.PostAsJsonAsync(legacy + "/deliver",
+            new { checkedKeys, receiverName = "Cliente de prueba", receiverIdNumber = "0900000000", payment = "PaidAtCashier", signature = signature.ToByteArray(MagickFormat.Png),
+                amount = current.GetProperty("balance").GetDecimal(), method = current.GetProperty("paymentMethods")[0].GetString() }, Json, ct));
         Assert.Equal(DBNull.Value, await encrypted.ExecuteScalarAsync(ct));
         Assert.Empty((await client.GetFromJsonAsync<Dictionary<string, string>>(keysUrl, Json, ct))!);
     }

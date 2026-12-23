@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
@@ -10,12 +10,12 @@ namespace Nexo.Application.Support;
 
 public sealed record FiltroTickets(bool Empresa = false, EstadoTicket? Estado = null, string? Q = null,
     int Pagina = 1, Guid? EmpresaId = null, TipoTicket? Tipo = null, PrioridadTicket? Prioridad = null,
-    string? Modulo = null, Guid? AsignadoA = null, bool SinRespuesta = false, string? Indicador = null);
+    string? Modulo = null, Guid? AsignadoA = null, bool SinRespuesta = false, string? Indicador = null, bool Recientes = false);
 public sealed record ResumenTickets(int Reportados, int Pendientes, int EnRevision, int Resueltos,
     int ResueltosMes, int NoLeidos, bool PuedeVerEmpresa, double? PrimeraRespuestaMinutos, double? ResolucionMinutos);
 public sealed record TicketFila(Guid Id, string Codigo, Guid EmpresaId, string? Empresa, Guid UsuarioId, TipoTicket Tipo,
     string Modulo, PrioridadTicket Prioridad, EstadoTicket Estado, string Asunto, string? UltimoMensaje,
-    DateTimeOffset ActualizadoEn, DateTimeOffset CreadoEn, bool NoLeido);
+    DateTimeOffset ActualizadoEn, DateTimeOffset CreadoEn, bool NoLeido, string? UltimoAutor = null);
 public sealed record TicketDetalle(TicketFila Ticket, Guid? AsignadoAId, string? AsignadoA, string Usuario,
     JsonElement? DatosTecnicos, bool PuedeResponder, bool PuedeReabrir, int? Calificacion);
 public sealed record AdjuntoDto(Guid Id, string NombreArchivo, string Url, string TipoMime, int TamanoBytes);
@@ -62,9 +62,9 @@ public sealed class TicketService(IAppDbContext tenantDb, ISystemDbContext syste
         : ticket.UsuarioId == viewer && (ticket.Estado == EstadoTicket.EsperandoRespuesta ||
             ticket.UltimoSoporteEn.HasValue && (!ticket.UsuarioLeidoEn.HasValue || ticket.UltimoSoporteEn > ticket.UsuarioLeidoEn));
 
-    private TicketFila Row(Ticket t, bool admin, string? last = null, string? company = null) =>
+    private TicketFila Row(Ticket t, bool admin, string? last = null, string? company = null, string? author = null) =>
         new(t.Id, Ticket.Formatear(t.Numero), t.CompanyId, company, t.UsuarioId, t.Tipo, t.Modulo, t.Prioridad,
-            t.Estado, t.Asunto, last, t.ActualizadoEn, t.CreadoEn, Unread(t, admin, user.UserId));
+            t.Estado, t.Asunto, last, t.ActualizadoEn, t.CreadoEn, Unread(t, admin, user.UserId), author);
 
     public async Task<Result<ResumenTickets>> Summary(bool admin, bool company, CancellationToken ct)
     {
@@ -132,19 +132,23 @@ public sealed class TicketService(IAppDbContext tenantDb, ISystemDbContext syste
         }
 
         var total = await query.CountAsync(ct);
-        var ordered = admin
-            ? query.OrderByDescending(t => t.Prioridad == PrioridadTicket.Alta)
-                .ThenByDescending(t => t.UltimoSoporteEn == null || t.UltimoUsuarioEn > t.UltimoSoporteEn)
-                .ThenBy(t => t.UltimoUsuarioEn).ThenBy(t => t.Id)
-            : query.OrderByDescending(t => t.ActualizadoEn).ThenByDescending(t => t.Id);
+        var ordered = admin && filter.Recientes
+            ? query.OrderByDescending(t => t.ActualizadoEn).ThenByDescending(t => t.Id)
+            : admin
+                ? query.OrderByDescending(t => t.Prioridad == PrioridadTicket.Alta)
+                    .ThenByDescending(t => t.UltimoSoporteEn == null || t.UltimoUsuarioEn > t.UltimoSoporteEn)
+                    .ThenBy(t => t.UltimoUsuarioEn).ThenBy(t => t.Id)
+                : query.OrderByDescending(t => t.ActualizadoEn).ThenByDescending(t => t.Id);
         var entries = await ordered.Skip((page - 1) * PageSize).Take(PageSize).Select(t => new
         {
             Ticket = t,
             Preview = db.TicketMensajes.Where(m => m.TicketId == t.Id && !m.EsNotaInterna)
                 .OrderByDescending(m => m.CreadoEn).ThenByDescending(m => m.Id).Select(m => m.Contenido).FirstOrDefault(),
             Company = admin ? db.Companies.Where(c => c.Id == t.CompanyId).Select(c => c.Name).FirstOrDefault() : null,
+            AuthorId = db.TicketMensajes.Where(m => m.TicketId == t.Id && !m.EsNotaInterna).OrderByDescending(m => m.CreadoEn).ThenByDescending(m => m.Id).Select(m => m.AutorId).FirstOrDefault(),
         }).ToListAsync(ct);
-        return new PagedResult<TicketFila>(entries.Select(e => Row(e.Ticket, admin, e.Preview, e.Company)).ToArray(), page, PageSize, total);
+        var authors = await users.GetAsync(entries.Where(e => e.AuthorId.HasValue).Select(e => e.AuthorId!.Value).Distinct(), ct);
+        return new PagedResult<TicketFila>(entries.Select(e => Row(e.Ticket, admin, e.Preview, e.Company, e.AuthorId is { } id ? authors.GetValueOrDefault(id)?.FullName : null)).ToArray(), page, PageSize, total);
     }
 
     public async Task<Result<TicketDetalle>> Detail(Guid id, bool admin, CancellationToken ct)

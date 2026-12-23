@@ -38,7 +38,7 @@ public sealed record AcceptInvitationCommand(string Token, string FullName, stri
     public ClientInfo Client { get; init; } = ClientInfo.Unknown;
 }
 
-public sealed record StartSupportAccessCommand(string Reason, int DurationMinutes, string? Ticket)
+public sealed record StartSupportAccessCommand(string Reason, int DurationMinutes, string? Ticket, bool AsOwner = false, bool ReadOnly = true)
 {
     public Guid CompanyId { get; init; }
     public ClientInfo Client { get; init; } = ClientInfo.Unknown;
@@ -62,9 +62,9 @@ public sealed record WorkspaceDto(
 
 public sealed record CurrentWorkspace(
     Guid Id, string Name, string Slug, string LogoInitials, string LogoBackground, CompanyRole? Role, string RoleName,
-    decimal CardSurchargePercent, string TimeZone, string Currency);
+    decimal CardSurchargePercent, string TimeZone, string Currency, string? City, int BranchCount);
 
-public sealed record SupportInfo(Guid GrantId, string Reason, string? Ticket, DateTimeOffset ExpiresAt);
+public sealed record SupportInfo(Guid GrantId, string Reason, string? Ticket, DateTimeOffset ExpiresAt, bool AsOwner = false, bool ReadOnly = true);
 
 public sealed record SessionDto(
     SessionUser User, IReadOnlyList<WorkspaceDto> Workspaces, CurrentWorkspace? Workspace, IReadOnlyList<string> Permissions,

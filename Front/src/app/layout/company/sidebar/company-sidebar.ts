@@ -1,37 +1,30 @@
-﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { ConfirmDialogService } from '../../../shared/confirm-dialog';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideDynamicIcon, LucideSun } from '@lucide/angular';
-import type { LucideIconData } from '@lucide/angular';
 import { CompanyLogo } from '../../shared/brand';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '../../../core/auth/auth-store';
 import { ProfileWorkPreferences } from '../../../core/auth/work-preferences';
 import { IfRole } from '../../../core/auth/if-role';
 import { canManageTechnicalSettings } from '../../../core/auth/guards';
 import type { NavModule } from '../../../core/navigation';
-import type { CompanyRole } from '../../../interfaces/auth';
 import { ICONS } from '../../../shared/icons';
 import { Toaster } from '../../../shared/ui';
 import { CompleteRows } from '../../../shared/ui/complete-rows';
+import { PendingStore } from '../pending-store';
 import { SidebarData } from './sidebar-data';
 import { SupportLive } from '../../../features/support/support-live';
 
-const GROUPS = ['General', 'Operación'] as const;
-
-interface NavItem {
-  label: string;
-  icon: LucideIconData;
-  route: string;
-  group: (typeof GROUPS)[number];
-  roles?: readonly CompanyRole[];
-}
-
-const PRIMARY_ROUTES = [
-  'inicio', 'calendario', 'clientes', 'clientes-servicio', 'servicio', 'inventario', 'visitas',
-] as const;
+const GROUPS = [
+  { label: '', routes: ['inicio'] },
+  { label: 'Clientes y ventas', routes: ['clientes', 'clientes-servicio', 'ventas'] },
+  { label: 'Taller', routes: ['servicio', 'visitas', 'calendario'] },
+  { label: 'Inventario', routes: ['stock', 'inventario', 'compras'] },
+  { label: 'Negocio', routes: ['reportes', 'equipo'] },
+];
 
 @Component({
   selector: 'nx-company-sidebar',
@@ -53,10 +46,18 @@ const PRIMARY_ROUTES = [
 })
 export class CompanySidebar {
   protected readonly auth = inject(AuthStore);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
   private readonly dialogs = inject(ConfirmDialogService);
+  protected readonly technical = computed(() => {
+    const role = this.auth.workspace()?.role;
+    return role === 'Technician' || role === 'FieldStaff';
+  });
+  protected readonly accountRole = computed(() => {
+    const ws = this.auth.workspace();
+    return ws?.role === 'CompanyOwner' ? 'Propietario' : ws?.roleName;
+  });
   protected readonly companyAdmin = computed(() => canManageTechnicalSettings(this.auth));
   protected readonly administratorRoles = ['CompanyOwner', 'CompanyAdmin'] as const;
   protected readonly accountPosition = computed<ConnectedPosition[]>(() => this.collapsed()
@@ -74,22 +75,36 @@ export class CompanySidebar {
   readonly toggleRequested = output<void>();
   readonly closeRequested = output<void>();
   protected readonly switching = signal(false);
+  protected readonly moreNavigation = signal(false);
+  private readonly navigation = viewChild.required<ElementRef<HTMLElement>>('navigation');
+  private readonly navigationContent = viewChild.required<ElementRef<HTMLElement>>('navigationContent');
 
-  protected readonly groups = computed(() => {
-    const items: NavItem[] = this.modules().filter(module => module.path !== 'configuracion').map(({ label, icon, path, role }) => ({
-      label,
-      icon,
-      route: path,
-      group: path === 'inicio' || path === 'calendario' ? 'General' : 'Operación',
-      roles: role ? [role] : undefined,
-    }));
-    const rank = (route: string) => {
-      const index = PRIMARY_ROUTES.findIndex((path) => path === route);
-      return index < 0 ? PRIMARY_ROUTES.length : index;
-    };
-    items.sort((a, b) => rank(a.route) - rank(b.route));
-    return GROUPS.map((label) => ({ label, items: items.filter((item) => item.group === label) }))
-      .filter((group) => group.items.length > 0);
+  constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const observer = new ResizeObserver(() => this.updateNavigationShadow());
+      observer.observe(this.navigation().nativeElement);
+      observer.observe(this.navigationContent().nativeElement);
+      destroy.onDestroy(() => observer.disconnect());
+      this.updateNavigationShadow();
+    });
+  }
+
+  protected updateNavigationShadow(): void {
+    const nav = this.navigation().nativeElement;
+    this.moreNavigation.set(nav.scrollHeight - nav.scrollTop - nav.clientHeight > 1);
+  }
+
+  protected readonly groups = computed(() => GROUPS.map(({ label, routes }) => ({
+    label,
+    items: routes.flatMap(route => this.modules().filter(module => module.path === route)),
+  })).filter(group => group.items.length > 0));
+
+  protected readonly workspaceLocation = computed(() => {
+    const ws = this.auth.workspace();
+    if (!ws || ws.branchCount === undefined) return ws?.city ?? '';
+    const branches = ws.branchCount === 1 ? '1 sucursal' : ws.branchCount + ' sucursales';
+    return [ws.city, branches].filter(Boolean).join(' · ');
   });
 
   protected onLinkClick(event: MouseEvent): void {
@@ -98,9 +113,12 @@ export class CompanySidebar {
     }
   }
 
+  private readonly reminders = inject(PendingStore);
   protected count(route: string): number | undefined {
-    if (route === 'servicio') return this.data.openOrders();
-    if (route === 'mis-visitas' || route === 'visitas') return this.data.pendingVisits();
+    if (route === 'servicio') return this.reminders.count('order');
+    if (route === 'visitas') return this.reminders.count('visit');
+    if (route === 'inventario') return this.reminders.count('tool');
+    if (route === 'stock') return this.data.lowStock();
     return undefined;
   }
 
@@ -127,7 +145,7 @@ export class CompanySidebar {
     this.switching.set(true);
     try {
       const session = await this.auth.switchCompany(companyId);
-      await this.router.navigateByUrl('/app/inicio');
+      await this.router.navigateByUrl('/app/inicio', { onSameUrlNavigation: 'reload' });
       this.toaster.show(`Ahora trabajas en ${session.workspace?.name}.`);
     } catch (error) {
       this.toaster.show((error as Error).message, 'err');

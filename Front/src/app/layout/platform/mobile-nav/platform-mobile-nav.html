@@ -1,11 +1,28 @@
-﻿<nav class="mob-nav" aria-label="Accesos rápidos">
-  @for (item of nav; track item.path) {
-    <a [routerLink]="['/plataforma', item.path]" routerLinkActive="on" [ariaCurrentWhenActive]="true"
-      ><svg [lucideIcon]="item.icon" aria-hidden="true"></svg>{{ item.label.split(' ')[0] }}</a
-    >
+﻿<nav class="mob-nav" aria-label="Accesos rápidos de plataforma">
+  @for (item of quickLinks; track item.path) {
+    <a [routerLink]="item.route" routerLinkActive="on" [ariaCurrentWhenActive]="true" (click)="menuOpen.set(false)">
+      <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>{{ item.label }}
+    </a>
   }
-  <a routerLink="/admin/soporte" routerLinkActive="on" ariaCurrentWhenActive="page">
-    <svg [lucideIcon]="help" aria-hidden="true"></svg>Soporte
-  </a>
+  <button type="button" [attr.aria-expanded]="menuOpen()" aria-label="Más opciones" (click)="menuOpen.update(v => !v)">
+    <svg [lucideIcon]="icons.more" aria-hidden="true"></svg>Más
+  </button>
   <nx-platform-account [mobile]="true" />
 </nav>
+@if (menuOpen()) {
+  <div class="mob-sheet">
+    <button class="sheet-backdrop" type="button" aria-label="Cerrar menú" (click)="menuOpen.set(false)"></button>
+    <section class="sheet platform-mobile-sheet" aria-label="Navegación de plataforma">
+      <div class="platform-sheet-title">Plataforma</div>
+      @for (group of groups; track group.label) {
+        <h2>{{ group.label }}</h2>
+        @for (item of group.items; track item.path) {
+          <a [routerLink]="item.route" routerLinkActive="on" (click)="menuOpen.set(false)">
+            <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>{{ item.label }}
+          </a>
+        }
+      }
+      <a routerLink="/plataforma/crear" (click)="menuOpen.set(false)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Crear espacio</a>
+    </section>
+  </div>
+}

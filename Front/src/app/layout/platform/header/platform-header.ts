@@ -1,37 +1,48 @@
 ﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, PLATFORM_ID, inject, signal, viewChild } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
-import { BrandMark } from '../../shared/brand';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { SupportLive } from '../../../features/support/support-live';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { filter, map } from 'rxjs';
-import { PLATFORM_NAV } from '../../../core/navigation';
 import { ICONS } from '../../../shared/icons';
 
 @Component({
   selector: 'nx-platform-header',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, LucideDynamicIcon, BrandMark, RouterLink],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, LucideDynamicIcon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-header.html',
-  styleUrl: '../../shared/header.css',
+  styleUrls: ['../../shared/header.css', './platform-header.css'],
 })
 export class PlatformHeader {
   private readonly router = inject(Router);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   protected readonly icons = ICONS;
   protected readonly support = inject(SupportLive);
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((event) => event instanceof NavigationEnd),
-      map((event) => event.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
+  protected readonly query = signal('');
+  protected readonly environment = this.resolveEnvironment();
 
-  protected readonly sectionLabel = computed(() => {
-    const segment = this.url().split(/[?#]/)[0].split('/')[2];
-    if (segment === 'perfil') return 'Mi perfil';
-    if (segment === 'soporte') return 'Soporte';
-    return PLATFORM_NAV.find((item) => item.path === segment)?.label ?? 'Plataforma';
-  });
+  @HostListener('window:keydown', ['$event'])
+  protected onGlobalShortcut(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.searchInput()?.nativeElement.focus();
+    }
+  }
+
+  protected search(value: string): void {
+    const term = value.trim();
+    if (!term) return;
+    if (/^TK-\d+/i.test(term)) void this.router.navigate(['/admin/soporte'], { queryParams: { q: term } });
+    else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(term)) void this.router.navigate(['/plataforma/usuarios'], { queryParams: { buscar: term } });
+    else void this.router.navigate(['/plataforma/empresas'], { queryParams: { buscar: term } });
+  }
+
+  private resolveEnvironment(): { label: string; tone: 'green' | 'amber' | 'gray' } {
+    if (!this.browser) return { label: 'Desarrollo', tone: 'gray' };
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1') return { label: 'Desarrollo', tone: 'gray' };
+    if (host.endsWith('.vercel.app')) return { label: 'Pruebas', tone: 'amber' };
+    return { label: 'Producción', tone: 'green' };
+  }
 }

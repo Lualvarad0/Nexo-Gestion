@@ -1,3 +1,4 @@
+import { ResponsiveTable, accumulatePages, injectMobileList, LoadMore, MobileFilters, ListSearch } from '../../shared/responsive';
 ﻿import { CurrencyPipe } from '@angular/common';
 import { Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { CdkDrag, CdkDropList, CdkDropListGroup, type CdkDragDrop } from '@angular/cdk/drag-drop';
@@ -36,12 +37,18 @@ export function deviceIcon(type: string) { return DEVICE_TYPES.find(([pattern]) 
 
 @Component({
   selector: 'nx-orders-page',
-  imports: [RouterLink, FormsModule, LucideDynamicIcon, CdkDropListGroup, CdkDropList, CdkDrag, CurrencyPipe],
+  imports: [ResponsiveTable, LoadMore, MobileFilters, ListSearch, RouterLink, FormsModule, LucideDynamicIcon, CdkDropListGroup, CdkDropList, CdkDrag, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './orders-page.html',
   styleUrls: ['./service-form.css', './orders-page.css'],
 })
 export class OrdersPage {
+  protected readonly compactList=injectMobileList();
+  protected readonly mobileRows=accumulatePages(()=>{
+    const chunk=this.list.value();
+    return chunk && {items:chunk.items, first:chunk.pagina===1};
+  });
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(ServiceBoardApi);
   private readonly route = inject(ActivatedRoute);
@@ -66,13 +73,13 @@ export class OrdersPage {
   protected readonly statusFilter = computed(() => this.params().get('estado') ?? this.route.snapshot.data['estado'] ?? '');
   protected readonly filterLabel = computed(() => SERVICE_STATUS[this.statusFilter() as ServiceStatus]?.label ?? 'Estado');
   protected readonly view = computed<View>(() => {
-    if (this.mobile()) return 'bandeja';
     const input = this.params().get('vista');
+    if (this.mobile()) return input === 'lista' ? 'lista' : 'bandeja';
     if (VIEWS.includes(input as View)) return input as View;
     if (this.statusFilter()) return 'lista';
     try { return localStorage.getItem('nexo.servicio.vista') === 'lista' ? 'lista' : 'bandeja'; } catch { return 'bandeja'; }
   });
-  private readonly filters = computed(() => ({ q: this.params().get('q') ?? '', tecnicoId: this.technician(), prioridad: this.priority() }));
+  private readonly filters = computed(() => ({ q: this.params().get('q') ?? '', tecnicoId: this.technician(), prioridad: this.priority(), sucursalId: this.params().get('sucursalId') ?? '' }));
   protected readonly board = rxResource({ params: this.filters, stream: ({ params }) => this.api.board(params) });
   protected readonly list = rxResource({
     params: () => this.view() === 'lista' ? { filters: this.filters(), status: this.statusFilter(), sort: this.sort(),

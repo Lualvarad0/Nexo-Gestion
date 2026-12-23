@@ -9,7 +9,8 @@ namespace Nexo.Application.Customers;
 
 public sealed record CustomerListItem(
     Guid Id, string Name, string IdNumber, PersonType PersonType, CompanySize Size, string Relationship, CustomerSegment Segment,
-    string? City, DateTimeOffset CreatedAt, decimal Purchased = 0, decimal Balance = 0, DateTimeOffset? LastPurchase = null);
+    string? City, DateTimeOffset CreatedAt, decimal Purchased = 0, decimal Balance = 0, DateTimeOffset? LastPurchase = null,
+    bool Incomplete = false, bool AcceptsWhatsApp = false);
 
 public sealed record CustomerNoteDto(string Text, DateTimeOffset At, string By);
 
@@ -75,7 +76,7 @@ internal static class CustomerShared
     public static Error NotFound => Error.NotFound("customer.not_found", "No encontramos el cliente.");
 
     public static CustomerListItem ToItem(this Customer c) =>
-        new(c.Id, c.Name, c.IdNumber, c.PersonType, c.Size, c.Relationship, c.Segment, c.City, c.CreatedAt);
+        new(c.Id, c.Name, c.IdNumber, c.PersonType, c.Size, c.Relationship, c.Segment, c.City, c.CreatedAt, Incomplete: c.Incomplete, AcceptsWhatsApp: c.AcceptsWhatsApp);
 
     public static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(-5)).DateTime);
 
@@ -128,7 +129,7 @@ internal sealed class GetCustomerHandler(IAppDbContext db, ITenantContext tenant
         if (c is null) return CustomerShared.NotFound;
         var people = await users.GetAsync(c.Notes.Select(n => n.ByUserId), ct);
         var orders = await db.ServiceOrders.AsNoTracking().Where(o => o.CustomerId == c.Id).OrderByDescending(o => o.ReceivedAt)
-            .Select(o => new { o.Id, o.Number, o.DeviceType, o.Brand, o.Model, o.ReportedIssue, o.ReceivedAt, o.Status }).ToListAsync(ct);
+            .Select(o => new { o.Id, o.Number, o.Prefix, o.DeviceType, o.Brand, o.Model, o.ReportedIssue, o.ReceivedAt, o.Status }).ToListAsync(ct);
         var today = CustomerShared.Today(clock);
         var followUps = await CustomerShared.FollowUpsAsync(db, users, db.FollowUps.Where(f => f.CustomerId == c.Id), today, ct);
         var sales = await db.Sales.AsNoTracking().Include(s => s.Lines).Include(s => s.Payments).Where(s => s.CustomerId == c.Id)
@@ -140,7 +141,7 @@ internal sealed class GetCustomerHandler(IAppDbContext db, ITenantContext tenant
         return new CustomerDetail(c.Id, c.Name, c.IdNumber, c.PersonType, c.Size, c.Relationship, c.Segment, c.City, c.Address, c.Phone, c.Email,
             c.ContactName, c.CreatedAt,
             [.. c.Notes.OrderByDescending(n => n.At).Select(n => new CustomerNoteDto(n.Text, n.At, people.TryGetValue(n.ByUserId, out var u) ? u.FullName : "Usuario"))],
-            [.. orders.Select(o => new CustomerServiceOrder(o.Id, ServiceOrder.FormatCode(o.Number), $"{o.DeviceType} {o.Brand} {o.Model}".Trim(),
+            [.. orders.Select(o => new CustomerServiceOrder(o.Id, ServiceOrder.FormatCode(o.Number, o.Prefix), $"{o.DeviceType} {o.Brand} {o.Model}".Trim(),
                 o.ReportedIssue, o.ReceivedAt, o.Status))],
             followUps, sales.Sum(s => s.Total), sales.Sum(s => s.Balance),
             [.. sales.Select(s => new CustomerSaleRow(s.Id, s.Invoice, s.SoldAt,
@@ -158,7 +159,7 @@ internal sealed class SaveCustomerValidator : AbstractValidator<SaveCustomerComm
     {
         RuleFor(x => x.Name).NotEmpty().WithMessage("El nombre es obligatorio.").MaximumLength(160);
         RuleFor(x => x.IdNumber).NotEmpty().WithMessage("Escribe la cédula o RUC.")
-            .Matches("^[0-9]{10}([0-9]{3})?$").WithMessage("La cédula tiene 10 dígitos y el RUC 13.");
+            .Must(id => id != null && CustomerIdentification.ValidLocal(id.Trim())).WithMessage("Revisa la cédula o el RUC.");
         RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email) && x.Email != "—").WithMessage("El correo no es válido.");
         RuleFor(x => x.Relationship).NotEmpty().WithMessage("Selecciona la relación comercial.").MaximumLength(60);
         RuleFor(x => x.Phone).MaximumLength(40);
@@ -172,7 +173,7 @@ internal sealed class SaveCustomerHandler(IAppDbContext db, ITenantContext tenan
     {
         if (tenant.CompanyId is null) return Guard.NoCompany;
         var idNumber = c.IdNumber.Trim();
-        if (await db.Customers.AnyAsync(x => x.IdNumber == idNumber && x.Id != c.Id, ct))
+        if (idNumber != CustomerIdentification.FinalNumber && await db.Customers.AnyAsync(x => x.IdNumber == idNumber && x.Id != c.Id, ct))
             return Error.Conflict("customer.id_taken", "Ya existe un cliente con esa cédula o RUC.");
 
         Customer customer;

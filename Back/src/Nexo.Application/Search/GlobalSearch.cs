@@ -55,10 +55,10 @@ public sealed class GlobalSearch(IAppDbContext db, ICurrentUser user)
                     || o.SerialNumber.ToLower().Contains(matches));
             totals["ordenes"] = await matching.CountAsync(ct);
             var rows = await matching.OrderByDescending(o => o.Number == number).ThenByDescending(o => o.ReceivedAt).ThenBy(o => o.Id)
-                .Select(o => new { o.Id, o.Number, o.DeviceType, o.Brand, o.Model, o.SerialNumber, o.Status })
+                .Select(o => new { o.Id, o.Number, o.Prefix, o.DeviceType, o.Brand, o.Model, o.SerialNumber, o.Status })
                 .Take(limit).ToListAsync(ct);
             hits.AddRange(rows.Select(o => new SearchHit("ordenes",
-                $"{ServiceOrder.FormatCode(o.Number)} · {o.DeviceType} {o.Brand} {o.Model}".Trim(),
+                $"{ServiceOrder.FormatCode(o.Number, o.Prefix)} · {o.DeviceType} {o.Brand} {o.Model}".Trim(),
                 o.SerialNumber, $"/app/servicio/ordenes/{o.Id}", o.Status.ToString(), code && o.Number == number ? "Código" : null)));
         }
 

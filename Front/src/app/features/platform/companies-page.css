@@ -1,0 +1,17 @@
+.platform-company-tabs { display: flex; align-self: stretch; gap: 18px; border-bottom: 1px solid var(--color-line); }
+.platform-company-tabs .chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--color-ink-2); }
+.platform-company-tabs .chip.on { border-bottom-color: #7c3aed; background: transparent; color: var(--color-ink); }
+.platform-company-tabs .chip span { color: var(--color-ink-2); font-size: 10px; font-variant-numeric: tabular-nums; }
+.platform-test-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; color: var(--color-ink-2); font-size: 12px; white-space: nowrap; }
+.platform-test-badge { padding: 3px 7px; border-radius: 999px; background: #f4f0ff; color: #4c1d95; font-size: 10px; white-space: nowrap; }
+@media (max-width: 767px) {
+  .platform-company-tabs { max-width: 100%; overflow-x: auto; gap: 12px; }
+  .platform-test-toggle { min-height: 44px; }
+}
+
+.risk-info { border:1px solid #fecaca; border-radius:14px; }
+.risk-info h2 { color:var(--color-err); }
+.risk-info section { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 0; border-top:1px solid var(--color-line); }
+.risk-info section div { flex:1 1 280px; }
+.risk-info h3 { font-size:14px; font-weight:600; }
+.risk-info p { margin:4px 0 0; color:var(--color-ink-2); }

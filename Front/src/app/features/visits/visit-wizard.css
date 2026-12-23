@@ -1,0 +1,30 @@
+.scope-filter, .departure { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.scope-filter { border:1px solid var(--color-line-strong); padding:8px 12px; border-radius:10px; background:white; font-size:14px; }
+.departure svg { width:20px; height:20px; }
+.departure a { margin-left:auto; }
+.finish-wizard { display:flex; flex-direction:column; width:min(620px,96vw); overflow:hidden; }
+.finish-wizard header { justify-content:space-between; flex-wrap:nowrap; padding:16px 20px; }
+.finish-wizard header svg { width:20px; height:20px; }
+.finish-wizard header h2 { font-size:19px; }
+.wizard-steps { padding:18px 20px 0; }
+.wizard-steps div { display:flex; gap:6px; margin-bottom:14px; }
+.wizard-steps span { height:5px; border-radius:8px; flex:1; background:var(--color-line); }
+.wizard-steps .active { background:#059669; }
+.wizard-steps small { color:var(--color-ink-2); }
+.wizard-steps h3 { margin:3px 0; font-size:18px; }
+.finish-wizard [hidden] { display:none !important; }
+.finish-wizard .field-dialog-body { padding:14px 20px 20px; overflow:auto; flex:1 1 auto; align-content:start; gap:14px; }
+.finish-wizard textarea[name=trabajo] { min-height:155px; }
+.finish-wizard footer { border-top:1px solid var(--color-line); padding:14px 20px max(14px,env(safe-area-inset-bottom)); }
+.finish-wizard footer div { display:flex; gap:10px; }
+.finish-wizard footer button { min-height:44px; }
+.finish-wizard footer button:last-child { margin-left:auto; }
+.finish-wizard .field-check { font-weight:500; line-height:1.4; gap:10px; }
+.finish-wizard input[type=checkbox] { appearance:none; display:grid; place-content:center; width:21px; height:21px; flex:none; border:1.5px solid var(--color-line-strong); border-radius:6px; background:white; cursor:pointer; }
+.finish-wizard input[type=checkbox]:checked { background:var(--color-brand); border-color:var(--color-brand); }
+.finish-wizard input[type=checkbox]:checked::before { content:''; width:6px; height:11px; border:solid white; border-width:0 2px 2px 0; transform:translateY(-1px) rotate(45deg); }
+.finish-wizard fieldset { min-width:0; padding:0; border:none; }
+@media(max-width:767px) {
+ .finish-wizard { width:100vw; height:100dvh; max-height:100dvh; border-radius:0; padding:0; }
+ .finish-wizard footer button { flex:1; }
+}

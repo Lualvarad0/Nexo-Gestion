@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, untracked, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -13,7 +14,7 @@ import { MoveDialog } from '../stock/move-dialog';
 
 @Component({
   selector: 'nx-product-detail-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, MoveDialog, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe],
+  imports: [ResponsiveTable, PageHeader, StatusBadge, EmptyState, Loading, LoadError, MoveDialog, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="btn btn-sm btn-ghost mb-2" routerLink="/app/inventario/catalogo"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Catálogo de productos</a>
@@ -45,8 +46,8 @@ import { MoveDialog } from '../stock/move-dialog';
           <section class="card">
             <div class="card-hd"><h3>Ubicación actual y cantidad</h3></div>
             @if (p.locations.length) {
-              <table class="data stack">
-                <thead><tr><th>Ubicación</th><th>Sucursal</th><th class="num">Cantidad</th><th>Estado</th></tr></thead>
+              <table nxResponsiveTable="Existencias" class="data stack">
+                <thead><tr><th data-rt="titulo" data-rt-icon="package">Ubicación</th><th data-rt="secundario">Sucursal</th><th data-rt="importe" class="num">Cantidad</th><th data-rt="estado">Estado</th></tr></thead>
                 <tbody>
                   @for (l of p.locations; track l.locationId) {
                     <tr>

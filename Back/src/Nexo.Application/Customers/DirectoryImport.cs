@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -19,34 +19,10 @@ public sealed class DirectoryImport(IAppDbContext db, ITenantContext tenant)
 {
     public const int MaxSize = 2_000_000;
     private const int MaxRows = 5000;
-    private static readonly int[] PublicWeights = [3, 2, 7, 6, 5, 4, 3, 2];
-    private static readonly int[] PrivateWeights = [4, 3, 2, 7, 6, 5, 4, 3, 2];
 
     static DirectoryImport() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-    public static bool ValidDocument(string value)
-    {
-        if (value.Length is not (10 or 13) || !value.All(char.IsAsciiDigit)) return false;
-        var province = int.Parse(value[..2], CultureInfo.InvariantCulture);
-        if (province is < 1 or > 24 && province != 30) return false;
-        var digit = value[2] - '0';
-        if (digit <= 5)
-        {
-            var sum = 0;
-            for (var i = 0; i < 9; i++)
-            {
-                var weighted = (value[i] - '0') * (i % 2 == 0 ? 2 : 1);
-                sum += weighted > 9 ? weighted - 9 : weighted;
-            }
-            return (10 - sum % 10) % 10 == value[9] - '0' &&
-                (value.Length == 10 || value[10..] != "000");
-        }
-        if (value.Length != 13 || digit is not (6 or 9)) return false;
-        var weights = digit == 6 ? PublicWeights : PrivateWeights;
-        var total = weights.Select((weight, i) => weight * (value[i] - '0')).Sum();
-        return (11 - total % 11) % 11 == value[weights.Length] - '0' &&
-            value[(weights.Length + 1)..].Any(c => c != '0');
-    }
+    public static bool ValidDocument(string value) => CustomerIdentification.ValidLocal(value);
 
     public async Task<Result<DirectoryImportResult>> Run(Stream source, string filename, bool confirm, CancellationToken ct)
     {

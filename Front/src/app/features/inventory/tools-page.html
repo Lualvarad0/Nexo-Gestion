@@ -45,7 +45,7 @@
       }
     </header>
 
-    <div class="tools-filters">
+    <div nxMobileFilters class="tools-filters">
       <fieldset class="status-field">
         <legend class="field-label">Estado</legend>
         <div class="status-options">
@@ -105,15 +105,15 @@
       </div>
     } @else if (rows().length) {
       <div class="table-wrap panel-table">
-        <table class="data stack" aria-labelledby="tools-title">
+        <table nxResponsiveTable="Herramientas" class="data stack" aria-labelledby="tools-title">
           <thead>
             <tr>
-              <th>Herramienta</th>
-              <th>Estado</th>
-              <th>Ubicación</th>
-              <th>Responsable</th>
-              <th>Asignación</th>
-              <th>Acciones</th>
+              <th data-rt="titulo" data-rt-icon="package">Herramienta</th>
+              <th data-rt="estado">Estado</th>
+              <th data-rt="secundario">Ubicación</th>
+              <th data-rt="dato" data-rt-icon="user">Responsable</th>
+              <th data-rt="dato">Asignación</th>
+              <th data-rt="accion">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -214,7 +214,7 @@
       </div>
       <div class="field repair-search panel-action">
         <label for="repair-search">Buscar en existencias</label>
-        <div class="search-input">
+        <div class="search-input" nxListSearch>
           <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
           <input
             id="repair-search"
@@ -239,12 +239,12 @@
       </div>
     } @else if (repairRows().length) {
       <div class="table-wrap panel-table">
-        <table class="data stack" aria-labelledby="repair-stock-title">
+        <table nxResponsiveTable="Herramientas" class="data stack" aria-labelledby="repair-stock-title">
           <thead>
             <tr>
-              <th>Equipo o repuesto</th>
-              <th>Categoría</th>
-              <th class="stock-heading">Unidades disponibles</th>
+              <th data-rt="titulo" data-rt-icon="package">Equipo o repuesto</th>
+              <th data-rt="secundario">Categoría</th>
+              <th data-rt="importe" class="stock-heading">Unidades disponibles</th>
             </tr>
           </thead>
           <tbody>

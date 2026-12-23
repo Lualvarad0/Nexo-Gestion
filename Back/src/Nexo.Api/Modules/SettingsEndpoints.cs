@@ -11,6 +11,7 @@ public static class SettingsEndpoints
     public static RouteGroupBuilder MapSettings(this RouteGroupBuilder api)
     {
         var g = api.MapGroup("/settings").WithTags("Configuración");
+        CompanyConfiguration.Map(g);
         const Module m = Module.Settings;
 
         g.MapGet("/", (IHandler<GetCompanySettingsQuery, CompanySettingsDto> h, CancellationToken ct) => h.Run(new GetCompanySettingsQuery(), ct))

@@ -24,10 +24,11 @@ builder.Services.AddScoped<Nexo.Application.Support.IAgentesSoporte, SupportAgen
 builder.Services.AddScoped<SupportEvents>();
 builder.Services.AddScoped<Nexo.Api.Identity.ProfileAlertEmail>();
 builder.Services.AddSignalR();
-builder.Services.AddHttpClient<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.WhatsAppProfilePhoneSender>(http =>
-    http.Timeout = TimeSpan.FromSeconds(12));
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.DisabledPhoneSender>();
 builder.Services.AddScoped<Nexo.Application.Service.EquipmentIntakeService>();
 builder.Services.AddScoped<Nexo.Application.Visits.FieldVisits>();
+builder.Services.AddScoped<Nexo.Application.Service.PublicQuote>();
 builder.Services.AddScoped<Nexo.Application.Service.ServiceBoard>();
 builder.Services.AddScoped<Nexo.Application.Service.IntakeReceipts>();
 builder.Services.AddScoped<Nexo.Application.Service.IIntakeTransaction, IntakeTransaction>();
@@ -36,6 +37,7 @@ builder.Services.AddSingleton<Nexo.Application.Service.IIntakeImages, IntakeImag
 builder.Services.AddSingleton<Nexo.Application.Service.IIntakeSharing, IntakeSharing>();
 builder.Services.AddSingleton<Nexo.Application.Service.IIntakeReceiptRenderer, IntakePdf>();
 builder.Services.AddScoped<Nexo.Application.Customers.CustomerDirectory>();
+builder.Services.AddScoped<Nexo.Application.Customers.CustomerProfiles>();
 builder.Services.AddScoped<Nexo.Application.Customers.DirectoryImport>();
 
 builder.Host.UseSerilog((context, services, logger) => logger
@@ -73,6 +75,14 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10),
             Window = TimeSpan.FromMinutes(1),
         }));
+    // Enlaces públicos (presupuesto, seguimiento y comprobante compartido): el token viaja en el enlace, así que se limita por IP.
+    o.AddPolicy(EquipmentIntakeEndpoints.PublicLinkRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimiting:PublicLinksPerMinute", 30),
+            Window = TimeSpan.FromMinutes(1),
+        }));
 });
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -96,6 +106,18 @@ builder.Services.AddOpenTelemetry()
         if (!string.IsNullOrWhiteSpace(otlp)) m.AddOtlpExporter(e => e.Endpoint = new Uri(otlp));
     });
 
+builder.Services.AddScoped<MessagingAlert>();
+builder.Services.AddScoped<VisitMessenger>();
+builder.Services.AddScoped<VisitReminderJob>();
+builder.Services.AddScoped<PendingPush>();
+builder.Services.AddScoped<PendingDigest>();
+builder.Services.AddScoped<PendingDigestRecipient>();
+builder.Services.AddHostedService<OrderNoticeWorker>();
+builder.Services.AddHttpClient<Evolution>(c =>
+{
+    c.BaseAddress = new Uri("http://evolution:8080/");
+    c.Timeout = TimeSpan.FromSeconds(15);
+});
 var app = builder.Build();
 
 // Detrás de nginx: respeta X-Forwarded-For/Proto para la IP real (límite de intentos) y el esquema HTTPS.
@@ -103,13 +125,23 @@ var app = builder.Build();
 var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
 forwarded.KnownIPNetworks.Clear();
 forwarded.KnownProxies.Clear();
+// Con un túnel (Tailscale Funnel o Cloudflare) delante de nginx hay dos saltos: túnel -> nginx -> API.
+forwarded.ForwardLimit = app.Configuration.GetValue("ForwardedHeaders:ForwardLimit", 1);
 app.UseForwardedHeaders(forwarded);
+app.UseCookiePolicy(new CookiePolicyOptions
+{
+    MinimumSameSitePolicy = SameSiteMode.Strict,
+    HttpOnly = Microsoft.AspNetCore.CookiePolicy.HttpOnlyPolicy.Always,
+    Secure = CookieSecurePolicy.Always,
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseMiddleware<ServerErrorLoggingMiddleware>();
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing") && app.Configuration.GetValue("Https:Redirect", true))
 {
     app.UseHsts();
-    app.UseHttpsRedirection();
+    app.UseWhen(c => c.Request.Path != "/api/evolution/events"
+        && !string.Equals(c.Request.Host.Host, "localhost", StringComparison.OrdinalIgnoreCase), branch => branch.UseHttpsRedirection());
 }
 
 app.Use(async (context, next) =>
@@ -117,7 +149,7 @@ app.Use(async (context, next) =>
     var headers = context.Response.Headers;
     headers.XContentTypeOptions = "nosniff";
     headers.XFrameOptions = "DENY";
-    headers["Referrer-Policy"] = "no-referrer";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
     headers["Cross-Origin-Opener-Policy"] = "same-origin";
     if (!context.Request.Path.StartsWithSegments("/scalar"))
@@ -128,9 +160,27 @@ app.Use(async (context, next) =>
 app.UseSerilogRequestLogging();
 app.UseCors();
 app.UseAuthentication();
+app.UseMiddleware<Nexo.Api.Identity.SupportReadOnlyAccess>();
 app.UseMiddleware<Nexo.Api.Modules.InventoryCountAccess>();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.Use(async (context, next) =>
+{
+    await next();
+    if (context.Request.Method is not ("POST" or "PUT" or "PATCH" or "DELETE") ||
+        context.Response.StatusCode is < 200 or >= 300 || !context.Request.Path.StartsWithSegments("/api") ||
+        context.Request.Path.StartsWithSegments("/api/v1/auth")) return;
+    if (context.RequestServices.GetRequiredService<ITenantContext>().CompanyId is not { } company) return;
+    var hub = context.RequestServices.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<SupportHub>>();
+    try
+    {
+        await hub.Clients.Group(SupportHub.PendingInbox(company)).SendCoreAsync("PendientesActualizados", []);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "No se pudo refrescar la campana en directo");
+    }
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -145,8 +195,11 @@ api.MapAuth();
 api.MapProfile();
 app.MapGroup("/api/perfil").WithTags("Mi perfil").RequireAuthorization().MapProfileExtras();
 api.MapPlatform();
+app.MapCompanyDirectory();
 api.MapCatalog();
 api.MapService();
+Evolution.Map(api);
+app.MapPost("/api/evolution/events", OrderWebhook.Receive).AllowAnonymous();
 api.MapTools();
 api.MapInventory();
 api.MapCustomers();
@@ -164,16 +217,53 @@ app.MapEquipmentIntake();
 app.MapFieldVisits();
 app.MapInventario();
 app.MapServiceBoard();
+app.MapOwnerHome();
 
+// Previsualización local sin alterar la marca de envío diario ni inicializar datos.
+if (args.Contains("--preview-digest"))
+{
+    if (!app.Environment.IsDevelopment() || app.Configuration["Email:Host"] != "mailpit" ||
+        app.Configuration["App:PublicUrl"] != "http://localhost:8081" || !Console.IsInputRedirected)
+        throw new InvalidOperationException("Solo disponible en QA con Mailpit.");
+    await using var scope = app.Services.CreateAsyncScope();
+    var recipient = scope.ServiceProvider.GetRequiredService<PendingDigestRecipient>();
+    var sent = await recipient.SendAsync(Guid.Parse(Console.ReadLine()!), Guid.Parse(Console.ReadLine()!),
+        CancellationToken.None, preview: true);
+    Console.WriteLine(sent ? "Vista previa enviada a Mailpit." : "Sin pendientes para el resumen.");
+    return;
+}
+
+var bootstrapOnly = args.Contains("--bootstrap-only");
+if (bootstrapOnly)
+{
+    if (!app.Configuration.GetValue<bool>("Deployment:Public") || !Console.IsInputRedirected)
+        throw new InvalidOperationException("El alta requiere el perfil público y entrada privada.");
+    app.Configuration["PlatformBootstrap:Enabled"] = "true";
+    app.Configuration["PlatformBootstrap:Email"] = Console.ReadLine()?.Trim();
+    app.Configuration["PlatformBootstrap:Password"] = Console.ReadLine();
+}
 await DatabaseInitializer.InitializeAsync(app.Services);
+if (bootstrapOnly) return;
 
 if (app.Configuration.GetValue("Hangfire:Enabled", true))
 {
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Application.Support.CloseResolvedTicketsJob>(
         Nexo.Application.Support.CloseResolvedTicketsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingPush>(
+        "company.pending-push", job => job.RunAsync(CancellationToken.None), "*/5 * * * *");
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingDigest>(
+        "company.pending-digest", job => job.RunAsync(CancellationToken.None), "0 * * * *", new RecurringJobOptions());
+    if (app.Environment.IsDevelopment() && app.Configuration["Email:Host"] == "mailpit")
+        app.Services.GetRequiredService<IBackgroundJobClient>().Enqueue<PendingDigest>(job => job.RunAsync(CancellationToken.None));
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<VisitReminderJob>(
+        "visits.reminders", job => job.RunAsync(CancellationToken.None), "0 9-18 * * *",
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ExpireInvitationsJob>(
         ExpireInvitationsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PurgeExpiredTestCompaniesJob>(
+        PurgeExpiredTestCompaniesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(5),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
 }
 

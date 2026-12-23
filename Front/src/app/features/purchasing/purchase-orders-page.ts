@@ -1,6 +1,8 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { Observable, firstValueFrom } from 'rxjs';
@@ -37,7 +39,7 @@ function messageOf(e: unknown): string {
 
 @Component({
   selector: 'nx-purchase-orders-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [MobileFilters, ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Órdenes de compra" subtitle="Lo que se pide a proveedores y lo que falta recibir" [icon]="icons.file">
@@ -45,7 +47,7 @@ function messageOf(e: unknown): string {
         <button class="btn btn-primary" (click)="openCreate('')"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nueva orden de compra</button>
       }
     </nx-page-header>
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <div class="field">
         <label for="os">Estado</label>
         <select id="os" class="input" [ngModel]="status()" (ngModelChange)="status.set($event)">
@@ -71,8 +73,8 @@ function messageOf(e: unknown): string {
       <nx-load-error message="No pudimos cargar las órdenes de compra." />
     } @else if (orders.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Orden</th><th>Proveedor</th><th>Destino</th><th>Fecha</th><th>Entrega esperada</th><th class="num">Total</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <table nxResponsiveTable="Órdenes de compra" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Orden</th><th data-rt="secundario">Proveedor</th><th data-rt="dato" data-rt-icon="pin">Destino</th><th data-rt="dato" data-rt-icon="calendar">Fecha</th><th data-rt="dato">Entrega esperada</th><th data-rt="importe" class="num">Total</th><th data-rt="estado">Estado</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody>
             @for (o of orders.value(); track o.id) {
               <tr>
@@ -102,8 +104,8 @@ function messageOf(e: unknown): string {
               @if (expanded() === o.id) {
                 <tr class="bg-muted/40">
                   <td colspan="8">
-                    <table class="data">
-                      <thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Recibido</th><th class="num">Pendiente</th><th class="num">Costo unitario</th></tr></thead>
+                    <table nxResponsiveTable="Detalle de compra" class="data">
+                      <thead><tr><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="dato" class="num">Pedido</th><th data-rt="dato" class="num">Recibido</th><th data-rt="dato" class="num">Pendiente</th><th data-rt="importe" class="num">Costo unitario</th></tr></thead>
                       <tbody>
                         @for (l of o.lines; track l.productId) {
                           <tr><td>{{ l.name }} <span class="small muted mono">{{ l.code }}</span></td><td class="num">{{ l.quantity }}</td><td class="num">{{ l.received }}</td><td class="num">{{ l.pending }}</td><td class="num">{{ l.unitCost | currency: 'USD' }}</td></tr>
@@ -143,7 +145,8 @@ function messageOf(e: unknown): string {
             <div class="field">
               <label for="no2">Ubicación de destino <span class="req">*</span></label>
               <select id="no2" class="input" [(ngModel)]="draft.locationId">
-                @for (l of opt.locations; track l.id) {
+                <option value="">Elige una ubicación</option>
+                @for (l of draftLocations(); track l.id) {
                   <option [value]="l.id">{{ l.name }} · {{ l.branchName }}</option>
                 }
               </select>
@@ -152,8 +155,8 @@ function messageOf(e: unknown): string {
             <div class="field"><label for="no4">Notas</label><input id="no4" class="input" [(ngModel)]="draft.notes" /></div>
           </div>
           <div class="table-wrap mt-4">
-            <table class="data">
-              <thead><tr><th>Producto</th><th class="num w-28">Cantidad</th><th class="num w-36">Costo unitario</th><th class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
+            <table nxResponsiveTable="Órdenes de compra" class="data">
+              <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Producto</th><th data-rt="dato" class="num w-28">Cantidad</th><th data-rt="dato" data-rt-icon="dollar" class="num w-36">Costo unitario</th><th data-rt="accion" class="w-12"><span class="sr-only">Quitar</span></th></tr></thead>
               <tbody>
                 @for (l of draftLines(); track $index; let i = $index) {
                   <tr>
@@ -187,8 +190,10 @@ function messageOf(e: unknown): string {
         }
         <ng-container footer>
           <button class="btn btn-secondary" (click)="creating.set(false)">Cancelar</button>
-          <button class="btn btn-secondary" [disabled]="busy() || !draft.supplierId" (click)="create(false)">Guardar borrador</button>
-          <button class="btn btn-primary" [disabled]="busy() || !draft.supplierId" (click)="create(true)"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Crear y enviar</button>
+          <button class="btn btn-secondary" [disabled]="busy() || !draft.supplierId || (!!producto() && !draft.locationId)" (click)="create(false)">Guardar borrador</button>
+          @if (!producto()) {
+            <button class="btn btn-primary" [disabled]="busy() || !draft.supplierId" (click)="create(true)"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Crear y enviar</button>
+          }
         </ng-container>
       </nx-modal>
     }
@@ -210,8 +215,8 @@ function messageOf(e: unknown): string {
           <div class="field"><label for="rc2">Guía o factura del proveedor</label><input id="rc2" class="input" placeholder="Opcional" [(ngModel)]="receiveDocument" /></div>
         </div>
         <div class="table-wrap mt-4">
-          <table class="data">
-            <thead><tr><th>Producto</th><th class="num">Pendiente</th><th class="num w-28">Recibido ahora</th><th>Series</th></tr></thead>
+          <table nxResponsiveTable="Órdenes de compra" class="data">
+            <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Producto</th><th data-rt="dato" class="num">Pendiente</th><th data-rt="dato" class="num w-28">Recibido ahora</th><th data-rt="bloque">Series</th></tr></thead>
             <tbody>
               @for (l of receiveLines(); track l.productId; let i = $index) {
                 <tr>
@@ -253,6 +258,7 @@ export class PurchaseOrdersPage implements OnInit {
   protected readonly auth = inject(AuthStore);
   protected readonly api = inject(PurchasingApi);
   private readonly inventory = inject(StockApi);
+  private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;
   protected readonly statuses = PURCHASE_STATUS;
@@ -260,6 +266,18 @@ export class PurchaseOrdersPage implements OnInit {
 
   /** ?nueva=<proveedor> abre el formulario de creación (desde Proveedores o el resumen). */
   readonly nueva = input<string>();
+  readonly producto = input<string>();
+  readonly cantidad = input<string>();
+  readonly sucursalId = input<string>();
+  readonly borrador = input<string>();
+
+  protected readonly draftLocations = computed(() => {
+    const locations = this.lookups.hasValue() ? this.lookups.value().locations : [];
+    if (!this.producto()) return locations;
+    return locations.filter(location =>
+      (!this.sucursalId() || location.branchId === this.sucursalId()) &&
+      (location.type === 'Warehouse' || location.type === 'Store' || location.type === 'Premises' || location.type === 'Other'));
+  });
 
   protected readonly status = signal('');
   protected readonly supplierId = signal('');
@@ -283,8 +301,20 @@ export class PurchaseOrdersPage implements OnInit {
   protected receiveDocument = '';
 
   ngOnInit(): void {
+    if (this.borrador()) {
+      this.status.set('Draft');
+      this.expanded.set(this.borrador() ?? null);
+    }
     const n = this.nueva();
-    if (n && this.auth.can('Purchases', 'Create')) this.openCreate(n === '1' ? '' : n);
+    if (!n || !this.auth.can('Purchases', 'Create')) return;
+    this.openCreate(n === '1' ? '' : n);
+    const productId = this.producto();
+    if (productId) {
+      const requested = Number(this.cantidad());
+      const quantity = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
+      this.draftLines.set([{ productId, quantity, unitCost: null }]);
+      this.draft.notes = 'Reposición por stock bajo';
+    }
   }
 
   protected toggle(id: string): void {
@@ -293,7 +323,7 @@ export class PurchaseOrdersPage implements OnInit {
 
   protected openCreate(supplierId: string): void {
     this.error.set(null);
-    this.draft = { supplierId, locationId: this.lookups.value()?.locations[0]?.id ?? '', expectedOn: '', notes: '' };
+    this.draft = { supplierId, locationId: this.producto() ? '' : this.draftLocations()[0]?.id ?? '', expectedOn: '', notes: '' };
     this.draftLines.set([{ productId: '', quantity: 1, unitCost: null }]);
     this.creating.set(true);
   }
@@ -329,10 +359,10 @@ export class PurchaseOrdersPage implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     try {
-      await firstValueFrom(
+      const id = await firstValueFrom(
         this.api.createOrder({
           supplierId: this.draft.supplierId,
-          locationId: this.draft.locationId || (this.lookups.value()?.locations[0]?.id ?? ''),
+          locationId: this.draft.locationId || (this.producto() ? '' : this.draftLocations()[0]?.id ?? ''),
           expectedOn: this.draft.expectedOn || null,
           notes: this.draft.notes.trim() || null,
           send,
@@ -341,6 +371,11 @@ export class PurchaseOrdersPage implements OnInit {
       );
       this.toaster.show(send ? 'Orden creada y enviada al proveedor.' : 'Orden guardada como borrador.');
       this.creating.set(false);
+      if (this.producto()) {
+        this.status.set('Draft');
+        this.expanded.set(id);
+        await this.router.navigate(['/app/compras/ordenes'], { queryParams: { borrador: id }, replaceUrl: true });
+      }
       this.orders.reload();
       this.suppliers.reload();
     } catch (e) {

@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -14,7 +15,7 @@ import { MoveDialog } from './move-dialog';
 /** Kardex de movimientos. Con «transfers» muestra solo traslados (sección Traslados). */
 @Component({
   selector: 'nx-movements-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, MoveDialog, FormsModule, LucideDynamicIcon, DatePipe],
+  imports: [ResponsiveTable, MobileFilters, PageHeader, StatusBadge, EmptyState, Loading, LoadError, MoveDialog, FormsModule, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header [title]="transfers() ? 'Traslados' : 'Movimientos'"
@@ -27,7 +28,7 @@ import { MoveDialog } from './move-dialog';
     @if (transfers()) {
       <div class="alert alert-info"><svg [lucideIcon]="icons.info" aria-hidden="true"></svg><div>El traslado descuenta la ubicación de origen y suma en el destino en el mismo momento. Queda en el historial de cada producto.</div></div>
     } @else {
-      <div class="filters">
+      <div nxMobileFilters class="filters">
         <div class="field">
           <label for="mt">Tipo</label>
           <select id="mt" class="input" [ngModel]="type()" (ngModelChange)="type.set($event)">
@@ -72,8 +73,8 @@ import { MoveDialog } from './move-dialog';
       <nx-load-error message="No pudimos cargar los movimientos." />
     } @else if (rows.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Fecha</th><th>Tipo</th><th>Producto</th><th class="num">Cant.</th><th>Origen</th><th>Destino</th><th>Motivo</th><th>Referencia</th><th>Usuario</th></tr></thead>
+        <table nxResponsiveTable="Movimientos" class="data stack">
+          <thead><tr><th data-rt="dato" data-rt-icon="calendar">Fecha</th><th data-rt="estado">Tipo</th><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="dato" class="num">Cant.</th><th data-rt="secundario">Origen</th><th data-rt="dato" data-rt-icon="pin">Destino</th><th data-rt="dato">Motivo</th><th data-rt="dato">Referencia</th><th data-rt="dato" data-rt-icon="user">Usuario</th></tr></thead>
           <tbody>
             @for (m of rows.value(); track m.id) {
               <tr>
@@ -100,6 +101,7 @@ import { MoveDialog } from './move-dialog';
   `,
 })
 export class MovementsPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(StockApi);
   protected readonly icons = ICONS;

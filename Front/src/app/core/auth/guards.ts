@@ -1,9 +1,9 @@
-﻿import { inject } from '@angular/core';
-import { CanActivateFn, PRIMARY_OUTLET, RedirectCommand, Router, UrlTree } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, CanMatchFn, PRIMARY_OUTLET, RedirectCommand, Router, UrlTree } from '@angular/router';
 import type { Module, PermissionAction } from '../../interfaces/auth';
 import { AuthStore } from './auth-store';
 import { readProfileWork } from './work-preferences';
-import { Toaster } from '../../shared/ui';
+import { Toaster } from '../../shared/toaster';
 
 const returnNavigation = Symbol('returnNavigation');
 
@@ -85,6 +85,13 @@ async function ensureSession(auth: AuthStore): Promise<boolean> {
   return auth.status() === 'authenticated';
 }
 
+export const ownerHomeGuard: CanMatchFn = async () => {
+  const auth = inject(AuthStore);
+  if (!(await ensureSession(auth))) return false;
+  const role = auth.workspace()?.role;
+  return role === 'CompanyOwner' || role === 'CompanyAdmin';
+};
+
 export const authGuard: CanActivateFn = async (_, state) => {
   const auth = inject(AuthStore);
   const router = inject(Router);
@@ -137,6 +144,14 @@ export const serviceCustomersGuard: CanActivateFn = () => {
   return returnFallback(router, auth) ?? new RedirectCommand(router.parseUrl('/app/sin-acceso'), { skipLocationChange: true });
 };
 
+export const settingsMatch: CanMatchFn = async () => {
+  const auth = inject(AuthStore), router = inject(Router), toast = inject(Toaster);
+  if (!(await ensureSession(auth))) return router.parseUrl('/ingresar');
+  if (canManageTechnicalSettings(auth)) return true;
+  toast.show('403 · Solo el propietario o un administrador puede configurar la empresa.', 'err');
+  return router.parseUrl('/app/sin-acceso');
+};
+
 export const technicalSettingsGuard: CanActivateFn = () => {
   const auth = inject(AuthStore);
   if (canManageTechnicalSettings(auth)) return true;
@@ -149,6 +164,15 @@ export const platformGuard: CanActivateFn = async () => {
   const auth = inject(AuthStore);
   const router = inject(Router);
   if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  if (auth.isPlatformAdmin()) return true;
+  return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
+};
+
+/** Evita cargar las rutas privadas de plataforma para sesiones que no son de superadministración. */
+export const platformCanMatchGuard: CanMatchFn = async () => {
+  const auth = inject(AuthStore);
+  const router = inject(Router);
+  if (!(await ensureSession(auth))) return router.parseUrl('/ingresar');
   if (auth.isPlatformAdmin()) return true;
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
 };

@@ -42,17 +42,31 @@ public sealed record PickupReminder(string Subject, string Body)
         "Hola, {cliente}.\n\nTu equipo {equipo}, de la orden {orden}, ya está listo para retirar en {empresa}.\n\nSi necesitas coordinar la entrega, escríbenos. ¡Te esperamos!");
 }
 
+public sealed record BranchContact(string Phone, string Manager);
+public sealed record CompanyDetails(string WhatsApp, string Website, string Hours, Guid MainBranch,
+    Dictionary<Guid, BranchContact> Contacts);
+
+public sealed record WorkshopRules(string Prefix = "ST-", int Next = 1001, int AbandonmentDays = 90,
+    decimal StorageFee = 0, decimal? RepairLimit = null, decimal MinimumDeposit = 0, bool? ChargeDiagnosis = null, decimal DiagnosisFee = 0);
+
 public sealed record TechnicalPreferences(decimal? GeneralReviewFee, IReadOnlyList<ReviewFee> DeviceFees, string? TicketLogo,
     PickupReminder? Reminder = null, IReadOnlyList<string>? PaymentMethods = null,
-    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 30, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null)
+    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false, CompanyDetails? Details = null, WorkshopRules? Workshop = null, SalesRules? Sales = null)
 {
     public static TechnicalPreferences Empty { get; } = new(null, [], null);
 
     public static IReadOnlyList<string> SupportedPaymentMethods { get; } = ["Efectivo", "Transferencia", "Tarjeta", "Cheque"];
     public PickupReminder EffectiveReminder() => Reminder ?? PickupReminder.Default;
-    public IReadOnlyList<string> EffectivePaymentMethods() => PaymentMethods ?? ["Efectivo", "Transferencia", "Tarjeta"];
+    public IReadOnlyList<string> EffectivePaymentMethods() =>
+        PaymentMethods?.Where(m => m != "Crédito").ToArray() ?? ["Efectivo", "Transferencia", "Tarjeta"];
+    public IReadOnlyList<string> EffectiveSalesMethods() => Sales is null
+        ? [.. EffectivePaymentMethods(), "Crédito"] : PaymentMethods ?? EffectivePaymentMethods();
+    public Pricing PricePolicy(bool sale = false) =>
+        new(ServiceVat ?? Pricing.Default.Rate, Sales?.Included ?? sale, Sales?.Rounding ?? "Centavos");
+    public string[] PriceLists() => Sales?.Lists ?? ["General", "Mayorista", "Convenio empresas"];
 
     public decimal? FeeFor(string deviceType) =>
+        Workshop?.ChargeDiagnosis is bool charge ? (charge ? Workshop.DiagnosisFee : 0m) :
         DeviceFees.FirstOrDefault(f => string.Equals(f.DeviceType, deviceType.Trim(), StringComparison.OrdinalIgnoreCase))?.Amount
         ?? GeneralReviewFee;
 }
@@ -78,9 +92,14 @@ public sealed partial class Company
 
     public string? TechnicalPreferencesJson { get; private set; }
 
+    public int? EffectiveUserLimit() => ReadTechnicalPreferences().InvitationUserLimit ??
+        (Plan switch { CompanyPlan.Basic => 10, CompanyPlan.Professional => 12, _ => null });
+
     public TechnicalPreferences ReadTechnicalPreferences() => TechnicalPreferencesJson is { } json
         ? JsonSerializer.Deserialize<TechnicalPreferences>(json) ?? TechnicalPreferences.Empty
         : TechnicalPreferences.Empty;
+
+    public void SetTimeZone(string zone) => TimeZone = zone;
 
     public void SetTechnicalPreferences(TechnicalPreferences preferences) =>
         TechnicalPreferencesJson = JsonSerializer.Serialize(preferences);

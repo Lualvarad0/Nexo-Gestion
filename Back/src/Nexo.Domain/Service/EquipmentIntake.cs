@@ -1,9 +1,9 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Nexo.Domain.Common;
 
 namespace Nexo.Domain.Service;
 
-public enum IntakeFieldKind { Texto, Seleccion, Secreto, Numero }
+public enum IntakeFieldKind { Texto, Seleccion, Secreto, Numero, Fecha }
 public enum IntakeFieldFormat { Mac, Ipv4, Imei }
 public enum PowerAtIntake { Si, No, NoProbado }
 public enum IntakePriority { Normal, Urgente }
@@ -11,6 +11,7 @@ public enum IntakePriority { Normal, Urgente }
 public sealed class EquipmentType : Entity
 {
     private EquipmentType() { }
+    public void Configure(string name, bool active) { Name = name.Trim(); Active = active; }
 
     public Guid? CompanyId { get; private set; }
     public string Code { get; private set; } = "";
@@ -66,6 +67,12 @@ public sealed class ServiceIntake : Entity, ITenantEntity
     public Guid SubmissionId { get; private set; }
     public PowerAtIntake Power { get; private set; }
     public IntakePriority Priority { get; private set; }
+    public void Schedule(DateOnly? promise, IntakePriority? priority)
+    {
+        EstimatedDelivery = promise ?? EstimatedDelivery;
+        Priority = priority ?? Priority;
+    }
+
     public DateOnly EstimatedDelivery { get; private set; }
     public bool PaidInFull { get; private set; }
     public string AccessoriesJson { get; private set; } = "[]";

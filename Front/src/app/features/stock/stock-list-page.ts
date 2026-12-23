@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters, ListSearch } from '../../shared/responsive';
 import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +14,7 @@ import { MoveDialog } from './move-dialog';
 
 @Component({
   selector: 'nx-stock-list-page',
-  imports: [PageHeader, StatusBadge, EmptyState, Loading, LoadError, MoveDialog, FormsModule, RouterLink, LucideDynamicIcon],
+  imports: [ResponsiveTable, MobileFilters, ListSearch, PageHeader, StatusBadge, EmptyState, Loading, LoadError, MoveDialog, FormsModule, RouterLink, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Existencias" subtitle="Stock por producto y ubicación, al día" [icon]="icons.list">
@@ -27,8 +28,8 @@ import { MoveDialog } from './move-dialog';
         <a class="btn btn-primary" routerLink="/app/stock/ingreso"><svg [lucideIcon]="icons.inbox" aria-hidden="true"></svg>Ingresar mercadería</a>
       }
     </nx-page-header>
-    <div class="filters">
-      <div class="field min-w-[220px] flex-1">
+    <div nxMobileFilters class="filters">
+      <div class="field min-w-[220px] flex-1" nxListSearch>
         <label for="eq">Buscar</label>
         <input id="eq" class="input" placeholder="Nombre, código o número de serie" [ngModel]="search()" (ngModelChange)="search.set($event)" />
       </div>
@@ -71,8 +72,8 @@ import { MoveDialog } from './move-dialog';
     } @else if (rows.value()?.length) {
       <p class="small muted mt-0">{{ rows.value()!.length }} líneas</p>
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Producto</th><th>Ubicación</th><th class="num">Disponible</th><th class="num">Mínimo</th><th>Series</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <table nxResponsiveTable="Stock" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="secundario">Ubicación</th><th data-rt="dato" data-rt-icon="box" class="num">Disponible</th><th data-rt="dato" class="num">Mínimo</th><th data-rt="dato" data-rt-icon="key">Series</th><th data-rt="estado">Estado</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody>
             @for (r of rows.value(); track r.productId + r.locationId) {
               <tr>
@@ -101,6 +102,7 @@ import { MoveDialog } from './move-dialog';
   `,
 })
 export class StockListPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(StockApi);
   protected readonly icons = ICONS;

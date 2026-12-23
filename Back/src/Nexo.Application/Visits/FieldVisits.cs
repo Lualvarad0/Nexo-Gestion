@@ -14,27 +14,31 @@ public sealed record FieldVisitDto(Guid Id, string Codigo, Guid ClienteId, strin
     Guid TecnicoId, string Tecnico, string Tipo, DateOnly Fecha, TimeOnly Hora, int DuracionMinutos, string Direccion,
     string? Referencia, double? Latitud, double? Longitud, string Descripcion, decimal Saldo, VisitStatus Estado,
     DateTimeOffset? SalioEn, DateTimeOffset? LlegoEn, DateTimeOffset? FinalizoEn, uint RowVersion, string? Orden,
-    bool Firmada, decimal Cobrado, bool TieneInforme);
+    bool Firmada, decimal Cobrado, bool TieneInforme, Guid? OrdenId, bool PrefersCall, bool AcceptsWhatsApp, bool ConsentAnswered);
 public sealed record FieldVisitDay(DateOnly Fecha, int Total);
 public sealed record FieldVisitVersion(uint RowVersion, double? Latitud = null, double? Longitud = null);
 public sealed record FieldVisitChange(uint RowVersion, string? Motivo, DateOnly? Fecha, TimeOnly? Hora, bool AvisarCliente = false);
 public sealed record FieldVisitFinish(uint RowVersion, string Trabajo, VisitVerification[]? Verificaciones, string? Velocidad,
-    decimal Cobrado, string? FormaPago, string? FirmadoPor, string? MotivoAusencia);
+    decimal Cobrado, string? FormaPago, string? FirmadoPor, string? MotivoAusencia, bool Entregar = false, string? Cedula = null, string[]? Requisitos = null);
 public sealed record FieldVisitSchedule(Guid ClienteId, string? Direccion, string Tipo, DateOnly Fecha, TimeOnly Hora,
     int DuracionMinutos, Guid TecnicoId, string? Contacto, string? Telefono, string Descripcion, decimal Saldo,
-    string? Referencia = null, uint RowVersion = 0, string? Ciudad = null, string? Provincia = null);
+    string? Referencia = null, uint RowVersion = 0, string? Ciudad = null, string? Provincia = null, double? Latitud = null, double? Longitud = null);
 public sealed record OnSiteRequest(Guid ClienteId, string? Direccion, string TipoTrabajo, DateOnly Fecha, TimeOnly Hora,
     int DuracionMinutos, Guid TecnicoId, string Descripcion, decimal? ValorEstimado, string? Contacto, string? Telefono, string? Referencia = null, decimal Abono = 0, bool ConfirmarWhatsapp = false,
     Dictionary<string, string>? DatosTrabajo = null, OnSiteMaterial[]? Materiales = null, string? GuardarDireccion = null, double? Latitud = null, double? Longitud = null, bool Recordatorio = false);
 public sealed record OnSiteReserved(string Nombre, decimal Cantidad, string Ubicacion);
 public sealed record OnSiteCreated(Guid OrdenId, Guid VisitaId, string? Codigo = null, string? Whatsapp = null, IReadOnlyList<OnSiteReserved>? Reservas = null);
-public sealed record FieldVisitResponse(FieldVisitDto Visita, string? Whatsapp);
-public sealed record FieldVisitSettings(Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy);
-public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files);
+public sealed record FieldVisitResponse(FieldVisitDto Visita, string? Whatsapp, string? Aviso = null);
+public sealed record VisitNotifications(bool Reprogramar, bool Finalizar, bool Recordar);
+public sealed record FieldVisitSettings(VisitNotifications Avisos, Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy, IReadOnlyList<RequirementDto> Entrega);
+public sealed record ReportMaterial(decimal Quantity, string Description, decimal? Price);
+public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files, IReadOnlyList<ReportMaterial> Materials,
+    string? TaxId, string? Address, string? Phone, byte[]? Logo, string Initials, DateOnly? Warranty);
 public sealed record FieldVisitImage(IntakeImagePayload Payload, bool Signature);
 
 public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory directory,
-    TimeProvider clock, IIntakeTransaction transactions, Nexo.Application.Inventory.StockLedger ledger)
+    TimeProvider clock, IIntakeTransaction transactions, Nexo.Application.Inventory.StockLedger ledger,
+    IHandler<DeliverServiceOrderCommand, Done> delivery)
 {
     private static readonly Error Changed = Error.Conflict("visit.changed", "Esta visita cambió; recarga para ver su estado.");
     private static readonly Error Forbidden = Error.Forbidden("visit.not_assigned", "Solo puedes consultar y actualizar tus visitas.");
@@ -53,7 +57,33 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     private bool Active => tenant.CompanyId.HasValue && user.UserId.HasValue && !user.IsSupportSession;
 
     private Task<Company> Company(CancellationToken ct) => db.Companies.SingleAsync(c => c.Id == tenant.CompanyId, ct);
-    private static Dictionary<string, VisitChecklist> Checks(TechnicalPreferences prefs) => prefs.FieldVisitChecklists ?? Defaults;
+    public static Dictionary<string, VisitChecklist> InitialChecks() =>
+        Defaults.ToDictionary(x => x.Key, x => new VisitChecklist([.. x.Value.Checks], x.Value.Speed));
+
+    private static Dictionary<string, VisitChecklist> Checks(TechnicalPreferences prefs) =>
+        Defaults.ToDictionary(x => x.Key, x => prefs.FieldVisitChecklists?.GetValueOrDefault(x.Key) ?? x.Value);
+
+    public async Task<Result<FieldVisitSettings>> Configure(Dictionary<string, VisitChecklist> types, CancellationToken ct, VisitNotifications? alerts = null)
+    {
+        if (!Active || !Admin) return Forbidden;
+        if (types.Count != Defaults.Count || types.Any(pair => !Defaults.ContainsKey(pair.Key) ||
+            pair.Value?.Checks is not { Length: <= 20 } items ||
+            items.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 150) ||
+            items.Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != items.Length))
+            return Error.Validation("visit.checks", "Usa hasta 20 verificaciones distintas por tipo de hasta 150 caracteres.");
+        var company = await Company(ct);
+        var prefs = company.ReadTechnicalPreferences();
+        company.SetTechnicalPreferences(prefs with
+        {
+            NotifyVisitReschedule = alerts?.Reprogramar ?? prefs.NotifyVisitReschedule,
+            NotifyVisitReport = alerts?.Finalizar ?? prefs.NotifyVisitReport,
+            NotifyVisitReminder = alerts?.Recordar ?? prefs.NotifyVisitReminder,
+            FieldVisitChecklists = types.ToDictionary(x => x.Key, x => new VisitChecklist(
+                x.Value.Checks.Select(text => text.Trim()).ToArray(), x.Value.Speed))
+        });
+        await db.SaveChangesAsync(ct);
+        return await Options(ct);
+    }
 
     private Result<IQueryable<Visit>> Scope(Guid? tech)
     {
@@ -84,14 +114,17 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
 
     private static VisitFieldReport? Report(Visit v) => v.FieldReportJson is { } json ? JsonSerializer.Deserialize<VisitFieldReport>(json) : null;
 
-    private async Task<IReadOnlyList<FieldVisitDto>> Rows(IReadOnlyList<Visit> visits, CancellationToken ct)
+    private Task<IReadOnlyList<FieldVisitDto>> Rows(IReadOnlyList<Visit> visits, CancellationToken ct) =>
+        RowsFor(db, directory, visits, ct);
+
+    private static async Task<IReadOnlyList<FieldVisitDto>> RowsFor(IAppDbContext db, IUserDirectory directory, IReadOnlyList<Visit> visits, CancellationToken ct)
     {
         if (visits.Count == 0) return [];
         var cid = visits.Select(v => v.CustomerId).Distinct().ToArray();
         var clients = await db.Customers.IgnoreQueryFilters(["SoftDelete"]).Where(c => cid.Contains(c.Id))
-            .ToDictionaryAsync(c => c.Id, c => new { c.Name, c.ContactName, c.Phone }, ct);
+            .ToDictionaryAsync(c => c.Id, c => new { c.Name, c.ContactName, c.Phone, c.PrefersCall, c.AcceptsWhatsApp, c.WhatsAppConsentAt }, ct);
         var ids = visits.Where(v => v.ServiceOrderId.HasValue).Select(v => v.ServiceOrderId!.Value).ToArray();
-        var orders = await db.ServiceOrders.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Number, ct);
+        var orders = await db.ServiceOrders.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => ServiceOrder.FormatCode(o.Number, o.Prefix), ct);
         var people = await directory.GetAsync(visits.Select(v => v.AssignedUserId).Distinct(), ct);
         return visits.Select(v =>
         {
@@ -101,8 +134,9 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                 v.ContactPhone ?? c?.Phone, v.AssignedUserId, people.GetValueOrDefault(v.AssignedUserId)?.FullName ?? "Técnico",
                 Type(v.VisitType), v.Date, v.Time, v.DurationMinutes, v.Address, v.Reference, v.Latitude, v.Longitude,
                 v.Reason, v.CollectBalance, v.Status, v.DepartedAt, v.ArrivedAt ?? v.StartedAt, v.CompletedAt, v.RowVersion,
-                v.ServiceOrderId is { } order && orders.TryGetValue(order, out var number) ? ServiceOrder.FormatCode(number) : null,
-                report?.SignedBy is not null && report.Absence is null, report?.Paid ?? 0, report is not null);
+                v.ServiceOrderId is { } order && orders.TryGetValue(order, out var number) ? number : null,
+                report?.SignedBy is not null && report.Absence is null, report?.Paid ?? 0, report is not null, v.ServiceOrderId,
+                c?.PrefersCall == true, c?.AcceptsWhatsApp == true, c?.WhatsAppConsentAt != null);
         }).ToArray();
     }
 
@@ -110,7 +144,10 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     {
         if (!Active) return Forbidden;
         var prefs = (await Company(ct)).ReadTechnicalPreferences();
-        return new FieldVisitSettings(Checks(prefs), prefs.EffectivePaymentMethods(), Today);
+        return new FieldVisitSettings(new(prefs.NotifyVisitReschedule, prefs.NotifyVisitReport, prefs.NotifyVisitReminder),
+            Checks(prefs), prefs.EffectivePaymentMethods(), Today,
+            await db.DeliveryRequirements.OrderBy(r => r.SortOrder)
+                .Select(r => new RequirementDto(r.Key, r.Title, r.Description, false)).ToListAsync(ct));
     }
 
     public async Task<Result<IReadOnlyList<FieldVisitDto>>> List(DateOnly? from, DateOnly? to, Guid? technician, CancellationToken ct)
@@ -154,7 +191,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     }
 
     public Task<Result<FieldVisitDto>> Schedule(Guid? id, FieldVisitSchedule body, CancellationToken ct) =>
-        Active && MaySchedule ? transactions.RunAsync(tenant.CompanyId!.Value, token => SaveSchedule(id, body, token), ct)
+        Active && MaySchedule ? transactions.RunAsync(tenant.CompanyId!.Value, token => SaveSchedule(id, body, token, latitude: body.Latitud, longitude: body.Longitud), ct)
             : Task.FromResult<Result<FieldVisitDto>>(Forbidden);
 
     public Task<Result<OnSiteCreated>> ScheduleOnSite(OnSiteRequest input, CancellationToken ct)
@@ -233,6 +270,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             return Error.Validation("visit.coordinates", "Revisa las coordenadas del lugar.");
         if (await Overlap(body.TecnicoId, body.Fecha, body.Hora, body.DuracionMinutos, id, ct))
             return Error.Conflict("visit.overlap", "El técnico tiene otra visita que se cruza con ese horario.");
+        var addressChanged = v is not null && v.Address != address;
         if (v is null)
         {
             var number = (await db.Visits.IgnoreQueryFilters(["SoftDelete"]).MaxAsync(x => (int?)x.Number, ct) ?? 0) + 1;
@@ -246,9 +284,12 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         var orderId = v.ServiceOrderId;
         if (onSiteWork is not null)
         {
-            var order = ServiceOrder.ScheduleOnSite(v.CompanyId, await EquipmentIntakeService.NextNumber(db, ct),
+            var order = ServiceOrder.ScheduleOnSite(v.CompanyId, await EquipmentIntakeService.NextNumber(db, v.CompanyId, ct),
                 v.CustomerId, user.UserId!.Value, v.AssignedUserId, onSiteWork, body.Descripcion, estimate, clock.GetUtcNow());
             v.SetOnSiteWork(workCode ?? onSiteWork, workData ?? [], reminder);
+            var workshop = (await Company(ct)).ReadTechnicalPreferences();
+            order.SetPrefix(workshop.Workshop?.Prefix ?? "ST-");
+            order.SetReviewFee(workshop.FeeFor(order.DeviceType));
             order.SetServiceType(workCode ?? onSiteWork);
             var terms = order.SetReceptionTerms(estimate, advance, advance > 0 ? "Efectivo" : null, null);
             if (terms.IsFailure) return terms.Error!;
@@ -266,7 +307,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                 body.Contacto, body.Telefono));
             if (saved.IsFailure) return saved.Error!;
         }
-        if (latitude.HasValue) v.SetPlannedLocation(latitude, longitude);
+        if (latitude.HasValue || addressChanged) v.SetPlannedLocation(latitude, longitude);
         v.SetFieldDetails(body.DuracionMinutos, body.Referencia, body.Contacto, body.Telefono, body.Saldo, orderId);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }
@@ -310,26 +351,18 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
                 result = visit.Reschedule(date, time, comment, now, actor);
                 if (result.IsSuccess) { visit.ResetFieldTimes(); visit.RecordFieldEvent(VisitStatus.Rescheduled, now, actor, comment, previous); }
                 break;
-            default:
+            case "cancelar":
                 if (comment?.Length is not (>= 3 and <= 300)) return Error.Validation("visit.cancel", "Indica el motivo de la cancelación.");
                 result = visit.Cancel(comment, now, actor);
                 if (result.IsSuccess) visit.RecordFieldEvent(VisitStatus.Cancelled, now, actor, comment, previous);
                 break;
+            default: return Error.Validation("visit.action", "Acción no válida.");
         }
         if (result.IsFailure) return result.Error!;
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }
         var row = (await Rows([visit], ct))[0];
-        if (action != "salir" && !(action == "reprogramar" && change?.AvisarCliente == true)) return new FieldVisitResponse(row, null);
-        var company = await Company(ct);
-        var prefs = company.ReadTechnicalPreferences();
-        string? message = action switch
-        {
-            "salir" when prefs.NotifyVisitDeparture => $"Hola {row.Cliente}, {row.Tecnico} de {company.Name} va en camino. Llegada estimada: {row.Hora.ToString("HH:mm")}.",
-            "reprogramar" when prefs.NotifyVisitReschedule => $"Tu visita se reprogramó para el {row.Fecha:dd/MM/yyyy} a las {row.Hora.ToString("HH:mm")}. Motivo: {comment}.",
-            _ => null,
-        };
-        return new FieldVisitResponse(row, message is null ? null : WhatsApp(row.Telefono, message));
+        return new FieldVisitResponse(row, null);
     }
 
     public async Task<Result<FieldVisitResponse>> Finish(Guid id, FieldVisitFinish body, IReadOnlyList<FieldVisitImage> files, CancellationToken ct)
@@ -338,6 +371,10 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         if (found.IsFailure) return found.Error!;
         var visit = found.Value;
         if (visit.RowVersion != body.RowVersion) return Changed;
+        if (visit.Status != VisitStatus.Started)
+            return Error.Conflict("visit.finish", "Registra la llegada antes de finalizar la visita.");
+        if (await db.OrderMaterials.AnyAsync(m => m.VisitId == id && !m.Confirmed, ct))
+            return Error.Conflict("visit.drafts", "Confirma o retira los materiales pendientes antes de finalizar la visita.");
         var now = clock.GetUtcNow();
         var prefs = (await Company(ct)).ReadTechnicalPreferences();
         var checklists = Checks(prefs);
@@ -349,14 +386,22 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             body.Verificaciones?.Any(c => c.Text == text && c.Ok) == true)).ToArray();
         var absence = string.IsNullOrWhiteSpace(body.MotivoAusencia) ? null : body.MotivoAusencia.Trim();
         var report = new VisitFieldReport(body.Trabajo?.Trim() ?? "", checks, allowed.Speed ? body.Velocidad : null, body.Cobrado,
-            body.Cobrado > 0 ? body.FormaPago : null, absence is null ? body.FirmadoPor?.Trim() : null, absence, now);
+            body.Cobrado > 0 ? body.FormaPago : null, absence is null ? body.FirmadoPor?.Trim() : null, absence, now, absence is null ? body.Cedula?.Trim() : null);
         var attachments = files.Where(f => !f.Signature || absence is null).Select((f, index) => VisitAttachment.FieldFile(
             visit.CompanyId, f.Signature ? "Firma del cliente" : $"Foto {index + 1}", f.Payload.Mime, f.Payload.Bytes, f.Signature, now, user.UserId!.Value)).ToArray();
+        if (body.Entregar)
+        {
+            if (Type(visit.VisitType) != "RetiroEntrega" || visit.ServiceOrderId == null)
+                return Error.Validation("visit.delivery", "Selecciona una visita de entrega vinculada a una orden.");
+            if (!user.HasPermission(Module.Service, PermissionAction.Deliver)) return Forbidden;
+            if (absence != null || body.Cedula is not { Length: 10 } || !body.Cedula.All(char.IsAsciiDigit))
+                return Error.Validation("visit.recipient", "La entrega requiere firma y cédula de 10 dígitos.");
+        }
         if (visit.ServiceOrderId is { } linkedId)
         {
             var linked = await db.ServiceOrders.SingleOrDefaultAsync(o => o.Id == linkedId, ct);
             if (linked is null) return Error.Conflict("visit.order", "No se encontró la orden vinculada.");
-            var applied = linked.ApplyFieldVisit(report.Work, report.Paid, report.Payment, user.UserId!.Value, now);
+            var applied = linked.ApplyFieldVisit(report.Work, body.Entregar ? 0 : report.Paid, report.Payment, user.UserId!.Value, now);
             if (applied.IsFailure) return applied.Error!;
             linked.AddAttachment($"Informe de visita {visit.Code}", $"/api/visitas/{visit.Id}/informe", user.UserId!.Value, now);
             foreach (var photo in attachments.Where(f => !f.IsSignature))
@@ -364,7 +409,19 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         }
         var result = visit.FinishField(report, attachments, now, user.UserId!.Value);
         if (result.IsFailure) return result.Error!;
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            if (body.Entregar)
+            {
+                // El handler guarda conjuntamente los cambios de visita, orden, firma e inventario.
+                var command = new DeliverServiceOrderCommand(body.Requisitos ?? [], report.SignedBy!, body.Cedula!,
+                    DeliveryPayment.PaidAtCashier, $"Entrega en visita {visit.Code}", body.FormaPago, body.Cobrado,
+                    files.Single(f => f.Signature).Payload.Bytes) { OrderId = visit.ServiceOrderId!.Value };
+                var delivered = await delivery.Handle(command, ct);
+                if (delivered.IsFailure) return delivered.Error!;
+            }
+            else await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateConcurrencyException) { return Changed; }
         return new FieldVisitResponse((await Rows([visit], ct))[0], null);
     }
@@ -373,15 +430,29 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     {
         var found = await Find(id, ct);
         if (found.IsFailure) return found.Error!;
-        var visit = found.Value;
+        return await BuildDocument(db, directory, found.Value, ct);
+    }
+
+    public static async Task<Result<FieldVisitDocument>> BuildDocument(IAppDbContext db, IUserDirectory directory, Visit visit, CancellationToken ct)
+    {
+        var id = visit.Id;
         if (Report(visit) is not { } report)
             return Error.NotFound("visit.report", "La visita todavía no tiene un informe.");
         var files = await db.Visits.AsNoTracking().Where(v => v.Id == id).SelectMany(v => v.Attachments)
             .Where(f => f.Content != null).OrderBy(f => f.At).ThenBy(f => f.Id).ToListAsync(ct);
-        var company = await Company(ct);
-        var row = (await Rows([visit], ct))[0];
+        var company = await db.Companies.SingleAsync(c => c.Id == visit.CompanyId, ct);
+        var row = (await RowsFor(db, directory, [visit], ct))[0];
         var label = row.Tipo switch { "Instalacion" => "Instalación", "RetiroEntrega" => "Retiro / entrega", "RevisionCotizacion" => "Revisión para cotizar", _ => "Mantenimiento" };
-        return new FieldVisitDocument(company.Name, label, row, report, files);
+        var lines = await (from material in db.OrderMaterials.AsNoTracking()
+                           where material.VisitId == id && material.CompanyId == visit.CompanyId && material.Confirmed
+                           join product in db.Products on material.ProductId equals product.Id into products
+                           from product in products.DefaultIfEmpty()
+                           orderby material.Id
+                           select new ReportMaterial(material.Quantity, product == null ? material.Description : product.Name, material.Charged ? material.UnitPrice : null)).ToListAsync(ct);
+        var warranty = await db.ServiceOrders.Where(o => o.Id == visit.ServiceOrderId && o.CompanyId == visit.CompanyId)
+            .Select(o => o.WarrantyUntil).SingleOrDefaultAsync(ct);
+        return new FieldVisitDocument(company.Name, label, row, report, files, lines,
+            company.TaxId, company.Address ?? company.City, company.Phone, company.LogoImage, company.LogoInitials, warranty);
     }
 
     public async Task<Result<VisitAttachment>> File(Guid id, Guid attachment, CancellationToken ct)

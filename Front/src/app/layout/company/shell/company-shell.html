@@ -23,11 +23,10 @@
         <div class="support-bar" role="status">
           <svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>
           <span class="min-w-0 flex-1">
-            <b>Acceso de soporte auditado (solo lectura)</b> en {{ ws?.name }} · Motivo:
-            {{ support.reason }} · Vence a las
-            {{ support.expiresAt | date: 'HH:mm' }}
+            <b>Estás como {{ support.asOwner ? 'propietario' : 'soporte' }} en {{ ws?.name }}</b> · quedan {{ minutesLeft() }} min
+            @if (support.readOnly) { · Solo lectura }
           </span>
-          <button class="btn btn-sm btn-secondary" (click)="endSupport()">Finalizar acceso</button>
+          <button class="btn btn-sm btn-secondary" (click)="endSupport()">Salir</button>
         </div>
       }
       <nx-company-header [sectionLabel]="pageLabel()" [mobile]="mobile()"

@@ -1,9 +1,11 @@
 ﻿import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { BrandMark } from '../../shared/brand';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { PLATFORM_NAV } from '../../../core/navigation';
-import { ICONS } from '../../../shared/icons';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { PLATFORM_NAV_GROUPS } from '../../../core/navigation';
+import { PlatformApi } from '../../../api/platform';
+import { SupportLive } from '../../../features/support/support-live';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { PlatformAccount } from './platform-account';
 
@@ -15,6 +17,18 @@ import { PlatformAccount } from './platform-account';
   styleUrls: ['../../shared/sidebar.css', './platform-sidebar.css'],
 })
 export class PlatformSidebar {
-  protected readonly icons = ICONS;
-  protected readonly nav = PLATFORM_NAV;
+  protected readonly groups = PLATFORM_NAV_GROUPS;
+  protected readonly support = inject(SupportLive);
+  private readonly api = inject(PlatformApi);
+  protected readonly dashboard = rxResource({ stream: () => this.api.dashboard() });
+
+  protected badge(item: (typeof PLATFORM_NAV_GROUPS)[number]['items'][number]): number {
+    const data = this.dashboard.value();
+    switch (item.badge) {
+      case 'pendingCompanies': return data?.pending ?? 0;
+      case 'expiredInvitations': return data?.expiredInvitations.length ?? 0;
+      case 'openSupport': return this.support.summary.value()?.pendientes ?? this.support.unread();
+      default: return 0;
+    }
+  }
 }

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 namespace Nexo.Domain.Service;
 
@@ -9,6 +9,20 @@ public sealed record ServiceBoardSnapshot(ServiceOrderStatus Status, DateTimeOff
 
 public sealed partial class ServiceOrder
 {
+    public DateTimeOffset? QuoteOpenedAt { get; private set; }
+    public byte[]? DeliverySignature { get; private set; }
+    public decimal? ReceivedAmount { get; private set; }
+
+    public void RegisterOpening(DateTimeOffset at) => QuoteOpenedAt ??= at;
+    public void RegisterDelivery(string? method, decimal amount, byte[]? signature, DateOnly day, int warrantyDays)
+    {
+        BoardPaymentMethod = method;
+        ReceivedAmount = amount;
+        DeliverySignature = signature;
+        BoardWarrantyDays = warrantyDays;
+        WarrantyUntil = warrantyDays > 0 ? day.AddDays(warrantyDays) : null;
+    }
+
     public uint RowVersion { get; private set; }
     public string? QuoteState { get; private set; }
     public string? QuoteDetail { get; private set; }
@@ -27,6 +41,7 @@ public sealed partial class ServiceOrder
         QuoteDetail = detail;
         QuoteState = "Enviado";
         QuoteSentAt = now;
+        QuoteOpenedAt = null;
         QuoteAnsweredAt = null;
     }
 
@@ -34,6 +49,17 @@ public sealed partial class ServiceOrder
     {
         QuoteState = approved ? "Aprobado" : "Rechazado";
         QuoteAnsweredAt = now;
+        if (!approved)
+        {
+            ServiceCost = CalculateQuote(QuotePolicy(Nexo.Domain.Platform.Pricing.Default)).Total;
+            MaterialsCharged = 0;
+        }
+        var history = Versions();
+        if (history.Length > 0)
+        {
+            history[^1] = history[^1] with { State = QuoteState, AnsweredAt = now };
+            QuoteHistoryJson = JsonSerializer.Serialize(history);
+        }
     }
 
     public void SetBoardReport(string work, int days, DateOnly? warranty)

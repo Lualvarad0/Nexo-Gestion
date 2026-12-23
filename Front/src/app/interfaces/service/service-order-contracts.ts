@@ -42,6 +42,11 @@ export interface Requirement {
 }
 
 export interface CustomerRef {
+  acceptsWhatsApp: boolean;
+  consentAnswered: boolean;
+  prefersCall: boolean;
+  receivers: string[];
+  approverEmails: string[];
   id: string;
   name: string;
   idNumber: string;
@@ -50,7 +55,36 @@ export interface CustomerRef {
   city: string | null;
 }
 
+export interface QuoteTotals {
+  subtotal: number; rate: number; tax: number; total: number; paid: number; balance: number;
+}
+export interface QuoteVersion {
+  number: number; answeredAt: string | null; state: string; sentAt: string; proposal: string; totals: QuoteTotals;
+  lines: { description: string; quantity: number; unitPrice: number; amount: number; labor: boolean }[];
+}
 export interface ServiceOrderDetail {
+  noticePending: boolean;
+  promised: string | null;
+  priority: 'Normal' | 'Urgente';
+  cancellationReason: string | null;
+  waitingForParts: boolean;
+  revision: number;
+  openedAt: string | null;
+  warrantyUntil: string | null;
+  steps: string[];
+  paymentMethods: string[];
+  method: string | null;
+  receivedAmount: number | null;
+  hasSignature: boolean;
+  customerSince: string;
+  previous: { id: string; code: string; receivedAt: string; paymentState: string }[];
+  photos: { id: string; label: string }[];
+  hasSecret: boolean;
+  activity: { at: string; kind: string; text: string; by: string; visible: boolean; receipt?: string; readAt?: string; trackingOpenedAt?: string; unseen?: boolean; manualPhone?: string; manual?: string }[];
+  totals: QuoteTotals;
+  quoteState: string;
+  quoteToken: string | null;
+  versions: QuoteVersion[];
   id: string;
   code: string;
   status: ServiceStatus;
@@ -78,7 +112,9 @@ export interface ServiceOrderDetail {
   deliveryNote: string | null;
   notes: { text: string; at: string; by: string }[];
   statusChanges: { status: ServiceStatus; at: string; by: string }[];
-  parts: { productId: string; code: string; name: string; quantity: number }[];
+  canEditLines: boolean;
+  parts: { id: string; productId: string | null; code: string; name: string; quantity: number; unitPrice: number;
+    labor: boolean; amount: number; available: number; expected: string | null; confirmed: boolean }[];
   attachments: { id: string; fileName: string; at: string; by: string }[];
   requirements: Requirement[];
   reviewFee?: number | null;
@@ -135,6 +171,7 @@ export interface SaveServiceWork {
 }
 
 export interface DeliverServiceOrder {
+  method?: string; amount?: number; signature?: string;
   checkedKeys: string[];
   receiverName: string;
   receiverIdNumber: string;

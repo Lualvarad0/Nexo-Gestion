@@ -113,6 +113,8 @@ export interface SaleProduct {
 }
 
 export interface SaleOptions {
+  pricing: {rate:number;included:boolean;rounding:string};
+  paymentMethods:string[];
   locations: LocationRef[];
   products: SaleProduct[];
   customers: {
@@ -143,6 +145,7 @@ export interface SaleOptions {
 }
 
 export interface CreateSale {
+  finalConsumer?: boolean;
   customerId: string;
   locationId: string;
   paymentMethod: string;

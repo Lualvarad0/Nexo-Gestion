@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './responsive-table.css';
 
 .company-app:has(.new-trigger) .company-content .btn-primary {
   background: var(--color-brand-50);
@@ -748,21 +749,21 @@
   .dl dd {
     margin-bottom: 6px;
   }
-  table.data.stack thead {
+  table.data.stack:not(.rt-cards) thead {
     display: none;
   }
-  table.data.stack,
-  table.data.stack tbody,
-  table.data.stack tr,
-  table.data.stack td {
+  table.data.stack:not(.rt-cards),
+  table.data.stack:not(.rt-cards) tbody,
+  table.data.stack:not(.rt-cards) tr,
+  table.data.stack:not(.rt-cards) td {
     display: block;
     width: 100%;
   }
-  table.data.stack tr {
+  table.data.stack:not(.rt-cards) tr {
     border-bottom: 1px solid var(--color-line);
     padding: 10px 12px;
   }
-  table.data.stack td {
+  table.data.stack:not(.rt-cards) td {
     border: 0;
     padding: 3px 0;
     display: flex;
@@ -770,7 +771,7 @@
     justify-content: space-between;
     text-align: right;
   }
-  table.data.stack td::before {
+  table.data.stack:not(.rt-cards) td::before {
     content: attr(data-label);
     color: var(--color-ink-2);
     font-size: 12px;
@@ -778,7 +779,7 @@
     text-align: left;
     flex: none;
   }
-  table.data.stack td.num {
+  table.data.stack:not(.rt-cards) td.num {
     justify-content: space-between;
   }
   .dialog {
@@ -1368,4 +1369,15 @@ nx-page-header h1 > span {
   --tone-border: #bdeee2;
   --tone-solid: #0d9488;
   --tone-text: #134e4a;
-}
+}
+/* El menú CDK se monta fuera del componente de visitas. */
+@media (min-width:1100px) {
+  body:has(.pending-panel) .field-heading {
+    margin-inline-end:420px;
+    grid-template-columns:40px minmax(0,1fr);
+  }
+  body:has(.pending-panel) .field-heading .field-actions { grid-column:1/-1; }
+}
+@media (max-width:1099px) {
+  body:has(.pending-panel) .field-heading .field-actions { visibility:hidden; }
+}

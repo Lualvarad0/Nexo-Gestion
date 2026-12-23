@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -16,12 +17,12 @@ import type { FollowUp } from '../../interfaces/customers';
 /** Tabla de seguimientos reutilizable (página de seguimientos, resumen y ficha del cliente). */
 @Component({
   selector: 'nx-follow-up-table',
-  imports: [StatusBadge, EmptyState, RouterLink, DatePipe],
+  imports: [ResponsiveTable, StatusBadge, EmptyState, RouterLink, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (items().length) {
-      <table class="data stack">
-        <thead><tr><th>Seguimiento</th>@if (showCustomer()) {<th>Cliente</th>}<th>Responsable</th><th>Fecha</th><th>Origen</th><th>Estado</th><th><span class="sr-only">Acción</span></th></tr></thead>
+      <table nxResponsiveTable="Seguimientos" class="data stack">
+        <thead><tr><th data-rt="titulo" data-rt-icon="user">Seguimiento</th>@if (showCustomer()) {<th data-rt="secundario">Cliente</th>}<th data-rt="dato" data-rt-icon="user">Responsable</th><th data-rt="dato" data-rt-icon="calendar">Fecha</th><th data-rt="dato" data-rt-icon="pin">Origen</th><th data-rt="estado">Estado</th><th data-rt="accion"><span class="sr-only">Acción</span></th></tr></thead>
         <tbody>
           @for (f of items(); track f.id) {
             <tr>

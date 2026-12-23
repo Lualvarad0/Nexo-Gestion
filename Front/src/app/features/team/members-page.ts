@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -14,7 +15,7 @@ import { InviteDialog, MemberDialog } from './team-dialogs';
 
 @Component({
   selector: 'nx-members-page',
-  imports: [PageHeader, Loading, LoadError, EmptyState, Modal, InviteDialog, MemberDialog, LucideDynamicIcon, DatePipe],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, EmptyState, Modal, InviteDialog, MemberDialog, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Usuarios" subtitle="Colaboradores activos e inactivos de la empresa" [icon]="icons.users">
@@ -32,8 +33,8 @@ import { InviteDialog, MemberDialog } from './team-dialogs';
       <nx-load-error message="No pudimos cargar los usuarios." />
     } @else if (members.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Usuario</th><th>Rol</th><th>Sucursales</th><th>Equipos</th><th>Responsable</th><th>Último acceso</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <table nxResponsiveTable="Usuarios" class="data stack">
+          <thead><tr><th data-rt="titulo" data-rt-icon="user">Usuario</th><th data-rt="estado">Rol</th><th data-rt="secundario">Sucursales</th><th data-rt="dato">Equipos</th><th data-rt="dato" data-rt-icon="user">Responsable</th><th data-rt="dato">Último acceso</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody>
             @for (m of members.value(); track m.userId) {
               <tr>

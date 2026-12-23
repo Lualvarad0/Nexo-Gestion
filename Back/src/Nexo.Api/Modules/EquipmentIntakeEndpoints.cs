@@ -13,6 +13,8 @@ namespace Nexo.Api.Modules;
 
 public static class EquipmentIntakeEndpoints
 {
+    /// <summary>Política de límite de intentos de los enlaces públicos (presupuesto, seguimiento y comprobante compartido).</summary>
+    public const string PublicLinkRateLimit = "enlace-publico";
     private const int ImageLimit = 10 * 1024 * 1024;
     private const int RequestLimit = 84 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -23,6 +25,19 @@ public static class EquipmentIntakeEndpoints
     public static void MapEquipmentIntake(this WebApplication app)
     {
         var group = app.MapGroup("/api/servicio").WithTags("Recepción de equipos");
+        var quotes = group.MapGroup("/presupuesto").AllowAnonymous().RequireRateLimiting(PublicLinkRateLimit);
+        quotes.MapGet("/{number:int}", async (int number, [FromHeader(Name = "X-Quote-Token")] Guid token, PublicQuote service, HttpResponse response, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            return (await service.Read(token, null, ct, number)).ToHttp();
+        });
+        quotes.MapGet("", async ([FromHeader(Name = "X-Quote-Token")] Guid token, PublicQuote service, HttpResponse response, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            return (await service.Read(token, null, ct)).ToHttp();
+        });
+        quotes.MapPost("", async ([FromHeader(Name = "X-Quote-Token")] Guid token, QuoteDecision decision, PublicQuote service, CancellationToken ct) =>
+            (await service.Read(token, decision, ct)).ToHttp());
         var secured = group.MapGroup("").RequirePermission(Module.Service, PermissionAction.View);
         secured.MapGet("/tipos-equipo", async (EquipmentIntakeService service, CancellationToken ct) => (await service.Catalog(ct)).ToHttp());
         secured.MapPost("/tipos-equipo", async (IntakeCatalogUpdate body, EquipmentIntakeService service, CancellationToken ct) =>
@@ -61,7 +76,7 @@ public static class EquipmentIntakeEndpoints
             IntakeReceipts receipts, IIntakeReceiptRenderer renderer, IConfiguration config, CancellationToken ct) =>
             Receipt(await receipts.Get(id, ct), formato, http, renderer, config));
         secured.MapPost("/ordenes/{id:guid}/enviar-comprobante", Share);
-        group.MapGet("/seguimiento/{token}", Tracking).AllowAnonymous();
+        group.MapGet("/seguimiento/{token}", Tracking).AllowAnonymous().RequireRateLimiting(PublicLinkRateLimit);
         group.MapGet("/comprobante-compartido", async (string t, HttpContext http, IntakeReceipts receipts,
             IIntakeSharing sharing, IIntakeReceiptRenderer renderer, IConfiguration config, CancellationToken ct) =>
         {
@@ -70,7 +85,7 @@ public static class EquipmentIntakeEndpoints
             return target is { } key
                 ? Receipt(await receipts.Shared(key.Company, key.Order, ct), "a5", http, renderer, config)
                 : Results.NotFound();
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting(PublicLinkRateLimit);
     }
 
     private static async Task<IResult> Create(HttpRequest request, EquipmentIntakeService service, IIntakeImages images, CancellationToken ct)
@@ -149,7 +164,8 @@ public static class EquipmentIntakeEndpoints
         return Results.Content($"""
             <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
             <title>Seguimiento · Nexo Gestión</title></head><body><main><h1>Orden {ServiceOrder.FormatCode(order.Number)}</h1>
-            <p>Estado: <strong>{WebUtility.HtmlEncode(status)}</strong></p><p>Entrega estimada: {order.Delivery:dd/MM/yyyy}</p></main></body></html>
+            <p>Estado: <strong>{WebUtility.HtmlEncode(status)}</strong></p><p>Entrega estimada: {order.Delivery:dd/MM/yyyy}</p>
+            {string.Concat(order.Notes.Select(note => $"<p>{WebUtility.HtmlEncode(note)}</p>"))}</main></body></html>
             """, "text/html; charset=utf-8");
     }
 

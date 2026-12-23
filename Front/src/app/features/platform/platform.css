@@ -1,4 +1,29 @@
 /* Tabla dentro de una tarjeta, con barra de herramientas arriba y paginación abajo. */
+.pt-period {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface-2, #f6f7fb);
+}
+.pt-period button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pt-period button.active {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+}
+.pt-period button:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
 .pt-card {
   background: var(--color-surface);
   border: 1px solid var(--color-line);
@@ -194,148 +219,3 @@
   display: block;
   font-weight: 600;
 }
-
-/* Indicadores del panel: etiqueta en mayúsculas con ícono en recuadro. */
-.pt-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.pt-kpi {
-  display: block;
-  min-width: 0;
-  padding: 16px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  color: inherit;
-  text-decoration: none;
-}
-.pt-kpi[data-tone] { background: var(--tone-bg); border-color: var(--tone-border); color: var(--tone-text); }
-.pt-kpi[data-tone] .lbl, .pt-kpi[data-tone] .hint { color: var(--tone-text); }
-.pt-kpi[data-tone] .pt-ico { background: var(--tone-solid); color: white; }
-a.pt-kpi[data-tone]:hover { background: var(--tone-border); border-color: var(--tone-solid); }
-a.pt-kpi:hover {
-  border-color: var(--color-brand-100);
-  background: var(--color-brand-50);
-}
-a.pt-kpi:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: -2px;
-}
-.pt-kpi .lbl {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-ink-3);
-}
-.pt-kpi .val {
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.2;
-  margin: 12px 0 4px;
-  font-variant-numeric: tabular-nums;
-}
-.pt-kpi .hint {
-  font-size: 12.5px;
-  color: var(--color-ink-2);
-}
-a.pt-kpi .hint {
-  color: var(--color-brand);
-}
-@media (max-width: 1100px) {
-  .pt-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 400px) {
-  .pt-kpi {
-    padding: 12px;
-  }
-  .pt-kpi .lbl {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-}
-
-/* Recuadro de ícono (encabezados de tarjeta e indicadores). */
-.pt-ico {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--color-brand-50);
-  color: var(--color-brand);
-}
-.pt-ico svg {
-  width: 16px;
-  height: 16px;
-}
-.pt-ico.ok {
-  background: var(--color-ok-50);
-  color: var(--color-ok);
-}
-.pt-ico.warn {
-  background: var(--color-warn-50);
-  color: var(--color-warn);
-}
-.pt-ico.err {
-  background: var(--color-err-50);
-  color: var(--color-err);
-}
-.pt-ico.info {
-  background: var(--color-info-50);
-  color: var(--color-info);
-}
-
-.pt-panel {
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-}
-.pt-panel .card-hd {
-  border-bottom: 0;
-  padding-bottom: 6px;
-}
-.pt-sticky {
-  position: sticky;
-  top: 84px;
-}
-.pt-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 2px 0;
-  font-size: 12.5px;
-  color: var(--color-ink-2);
-}
-.pt-note svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-
-@media (max-width: 1023px) {
-  .pt-sticky {
-    position: static;
-  }
-}
-.platform-workspace-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-bottom: 16px; }
-.platform-company-search { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 12px; }
-.platform-company-search .field { flex: 1 1 185px; }
-.platform-workspace { display: flex; align-items: center; gap: 10px; padding-block: 10px; border-bottom: 1px solid var(--color-line); }
-.platform-workspace div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.platform-workspace small { display: block; color: var(--color-ink-2); }
-.platform-workspace:last-of-type { margin-bottom: 8px; }
-@media (max-width: 1023px) { .platform-workspace-grid { grid-template-columns: minmax(0, 1fr); } }

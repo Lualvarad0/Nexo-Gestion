@@ -1,0 +1,45 @@
+﻿:host { display: block; position: relative; z-index: 20; }
+.platform-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+.platform-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(520px, 42vw);
+  min-width: 220px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--color-ink-2);
+  margin-right: auto;
+}
+.platform-search:focus-within { border-color: #8b7bd4; box-shadow: 0 0 0 3px rgb(167 139 250 / 15%); }
+.platform-search > svg { width: 17px; height: 17px; flex: none; }
+.platform-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--color-ink); background: transparent; font: inherit; }
+.platform-search input::placeholder { color: #858197; }
+.platform-search kbd { flex: none; border: 1px solid var(--color-line); border-radius: 5px; padding: 1px 5px; color: var(--color-ink-2); font: 11px/1.5 var(--font-sans); }
+.platform-header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.platform-env { display: inline-flex; align-items: center; gap: 7px; border: 1px solid transparent; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 600; }
+.platform-env i, .platform-notification-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.platform-env[data-tone="green"] { background: #ecfaf3; border-color: #c9efdc; color: #065f46; }
+.platform-env[data-tone="amber"] { background: #fff6e9; border-color: #fde2b8; color: #7a3d00; }
+.platform-env[data-tone="gray"] { background: #f2f4f7; border-color: #e6e9ef; color: #475467; }
+.platform-notification-dot { position: absolute; top: 8px; right: 8px; background: var(--color-err); }
+.platform-create { min-width: 142px; }
+.platform-notification-menu { min-width: 230px; }
+@media (max-width: 900px) {
+  .platform-top { gap: 8px; padding-inline: 12px; }
+  .platform-search { display: none; }
+  .platform-create { min-width: 142px; width: auto; padding-inline: 12px; }
+  .platform-create span { display: inline; }
+}

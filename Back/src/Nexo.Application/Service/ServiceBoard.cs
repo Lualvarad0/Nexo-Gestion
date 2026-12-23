@@ -33,7 +33,7 @@ public sealed record BoardQuoteDecision(bool Aprobado, uint RowVersion);
 public sealed record BoardMoved(Guid EventoId, BoardItem Orden);
 
 public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory directory, TimeProvider clock,
-    IHandler<SendApprovalReminderCommand, Done> approvals, IHandler<SendServicePickupReminderCommand, Done> pickups,
+    IHandler<SendServicePickupReminderCommand, Done> pickups,
     Inventory.MaterialsService materials)
 {
     private static readonly TimeZoneInfo Ecuador = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil");
@@ -56,6 +56,9 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         };
 
     private async Task<Company> Company(Guid id, CancellationToken ct) => await db.Companies.SingleAsync(c => c.Id == id, ct);
+
+    private DateOnly PromisedToday(Company company) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(clock.GetUtcNow(), company.TimeZone).DateTime);
 
     private static BoardSettings Settings(Company company)
     {
@@ -94,22 +97,28 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
     {
         var today = Today;
         return
-        from o in db.ServiceOrders.AsNoTracking()
+        from o in db.ServiceOrders.AsNoTracking().Where(x => x.CancellationReason == null)
         join c in db.Customers.IgnoreQueryFilters(["SoftDelete"]).AsNoTracking() on o.CustomerId equals c.Id
         join i in db.ServiceIntakes.AsNoTracking() on o.Id equals i.OrderId into intake
         from i in intake.DefaultIfEmpty()
                 select new Row
         {
             Order = o, Customer = c.Name, Identification = c.IdNumber,
-            Urgent = i != null && i.Priority == IntakePriority.Urgente,
+            Urgent = (i != null ? i.Priority : o.LegacyPriority) == IntakePriority.Urgente,
             UnderWarranty = o.SerialNumber != "" && db.ServiceOrders.Any(p => p.Id != o.Id &&
                 p.SerialNumber.ToUpper() == o.SerialNumber.ToUpper() && p.WarrantyUntil >= today),
         };
     }
 
-    private IQueryable<Row> Filter(string? q, Guid? technician, string? priority, BoardSettings settings)
+    private IQueryable<Row> Filter(string? q, Guid? technician, string? priority, BoardSettings settings, Guid? branch, DateOnly promisedToday)
     {
         var query = Query();
+        if (branch is { } branchId) query = query.Where(x => x.Order.BranchId == branchId);
+        if (priority == "repuesto") query = query.Where(x => x.Order.WaitingForParts && x.Order.Status != ServiceOrderStatus.Delivered);
+        if (priority == "sin-espera") query = query.Where(x => !x.Order.WaitingForParts);
+        if (priority == "fecha-prometida")
+            query = query.Where(x => x.Order.Status != ServiceOrderStatus.Delivered &&
+                (x.Order.LegacyPromise < promisedToday || db.ServiceIntakes.Any(i => i.OrderId == x.Order.Id && i.EstimatedDelivery < promisedToday)));
         if (technician is { } id) query = query.Where(x => x.Order.TechnicianUserId == id);
         if (priority == "urgente") query = query.Where(x => x.Urgent);
         if (priority == "atrasada")
@@ -143,12 +152,13 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         }).ToArray();
     }
 
-    public async Task<Result<BoardView>> Board(string? q, Guid? technician, string? priority, CancellationToken ct)
+    public async Task<Result<BoardView>> Board(string? q, Guid? technician, string? priority, CancellationToken ct, Guid? branch = null)
     {
         if (tenant.CompanyId is not { } id) return Guard.NoCompany;
-        var settings = Settings(await Company(id, ct));
+        var company = await Company(id, ct);
+        var settings = Settings(company);
         var cutoff = StartDay(Today.AddDays(-6));
-        var rows = await Filter(q, technician, priority, settings).Where(x => x.Order.Status != ServiceOrderStatus.Delivered ||
+        var rows = await Filter(q, technician, priority, settings, branch, PromisedToday(company)).Where(x => x.Order.Status != ServiceOrderStatus.Delivered ||
             x.Order.StateSince >= cutoff).OrderByDescending(x => x.Urgent).ThenBy(x => x.Order.StateSince).ToListAsync(ct);
         var items = await Items(rows, ct);
         var techIds = await db.Memberships.Where(x => x.Status == MembershipStatus.Active &&
@@ -166,11 +176,12 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
     }
 
     public async Task<Result<BoardPage>> List(ServiceOrderStatus? status, string? q, Guid? technician, string? priority,
-        string? sort, int page, int size, CancellationToken ct)
+        string? sort, int page, int size, CancellationToken ct, Guid? branch = null)
     {
         if (tenant.CompanyId is not { } id) return Guard.NoCompany;
-        var settings = Settings(await Company(id, ct));
-        var query = Filter(q, technician, priority, settings);
+        var company = await Company(id, ct);
+        var settings = Settings(company);
+        var query = Filter(q, technician, priority, settings, branch, PromisedToday(company));
         query = status is { } value ? query.Where(x => x.Order.Status == value) : query.Where(x => x.Order.Status != ServiceOrderStatus.Delivered);
         var total = await query.CountAsync(ct);
         size = Math.Clamp(size, 1, 100);
@@ -207,12 +218,17 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         if (order.IsFailure) return order.Error!;
         var o = order.Value;
         if (o.RowVersion != request.RowVersion) return Changed;
+        if (o.IsClosed) return Changed;
         var transition = Transitions[o.Status].FirstOrDefault(t => t.Hacia == request.Hacia);
         if (transition is null) return Error.Conflict("service.transition", "La orden no puede pasar a ese estado desde su estado actual.");
-        var settings = Settings(await Company(company, ct));
+        var configuration = await Company(company, ct);
+        var settings = Settings(configuration);
+        var preferences = configuration.ReadTechnicalPreferences();
+        var exceedsLimit = preferences.Workshop?.RepairLimit is decimal limit &&
+            Math.Max(o.CalculateQuote(preferences.PricePolicy()).Total, o.EstimatedCost ?? 0) > limit;
         if (request.Hacia == ServiceOrderStatus.Repairing &&
             (o.Status == ServiceOrderStatus.PendingApproval ? o.QuoteState != "Aprobado" :
-                !settings.PermiteRepararSinAprobacion && !(o.ServiceValue == 0 && await HasWarranty(o, ct))))
+                (!settings.PermiteRepararSinAprobacion || exceedsLimit) && !(o.ServiceValue == 0 && await HasWarranty(o, ct))))
             return Error.Conflict("service.approval_required", "Registra la aprobación del presupuesto antes de reparar.");
         if (o.Status == ServiceOrderStatus.PendingApproval && request.Hacia == ServiceOrderStatus.ReadyForDelivery && o.QuoteState != "Rechazado")
             return Error.Conflict("service.rejection_required", "Registra el rechazo del presupuesto antes de devolver el equipo sin reparar.");
@@ -222,8 +238,13 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         {
             if (request.Presupuesto is not { Monto: >= 0 and <= 100000000 } quote || quote.Detalle?.Trim().Length is not (>= 4 and <= 2000))
                 return Error.Validation("service.quote", "Ingresa el monto y el detalle del presupuesto.");
-            o.SetBoardQuote(quote.Monto, quote.Detalle.Trim(), now);
+            var sent = o.SendQuote(preferences.PricePolicy(), quote.Detalle.Trim(), now);
+            if (sent.IsFailure) return sent.Error!;
+            await materials.ReleaseReservationsAsync(o, ct);
         }
+        if (o.Status == ServiceOrderStatus.Repairing && request.Hacia == ServiceOrderStatus.ReadyForDelivery &&
+            (o.WaitingForParts || o.Checks.All(x => x.Key != "final-test") || o.Parts.Any(p => p.ProductId != null && !p.Confirmed && p.VisitId == null)))
+            return Error.Conflict("service.test", "Completa los repuestos y la prueba final en la ficha.");
         if (transition.Requiere == "informe")
         {
             if (request.Informe is not { GarantiaDias: >= 0 and <= 3650 } report || report.TrabajoRealizado?.Trim().Length is not (>= 4 and <= 2000))
@@ -233,20 +254,27 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         }
         if (transition.Requiere == "entrega")
         {
+            if (!user.HasPermission(Module.Service, PermissionAction.Deliver))
+                return Error.Forbidden("order.delivery", "Solo caja o administración puede entregar.");
             if (request.Entrega is not { } delivery || delivery.RecibeNombre?.Trim().Length is not (>= 2 and <= 120) ||
                 delivery.RecibeCedula is not { Length: >= 10 and <= 13 } || !delivery.RecibeCedula.All(char.IsAsciiDigit) ||
-                o.Balance > 0 && !TechnicalPreferences.SupportedPaymentMethods.Contains(delivery.FormaPago ?? ""))
+                o.Balance > 0 && !preferences.EffectivePaymentMethods().Contains(delivery.FormaPago ?? ""))
                 return Error.Validation("service.delivery", "Completa los datos de la persona que retira y la forma de pago si hay saldo.");
+            if (o.QuoteState != "Rechazado")
+            {
+                var stock = await materials.ConsumeParts(o, null, ct);
+                if (stock.IsFailure) return stock.Error!;
+            }
             o.SetBoardDelivery(delivery.RecibeNombre.Trim(), delivery.RecibeCedula, delivery.FormaPago, now, actor);
             var secrets = await db.ServiceEquipmentSecrets.Where(s => s.OrderId == id && s.ErasedAt == null).ToListAsync(ct);
             foreach (var secret in secrets) secret.Erase(now);
         }
+        if (request.Hacia == ServiceOrderStatus.Repairing && o.QuoteState == "Aprobado")
+            await materials.ReserveForApprovedQuoteAsync(o, ct);
         var ev = o.MoveOnBoard(request.Hacia, before, actor, now);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }
-        if (settings.NotificarPorCorreo && request.Hacia == ServiceOrderStatus.PendingApproval)
-            await approvals.Handle(new SendApprovalReminderCommand(id), ct);
-        if (settings.NotificarPorCorreo && request.Hacia == ServiceOrderStatus.ReadyForDelivery)
+        if (!o.QuoteToken.HasValue && settings.NotificarPorCorreo && request.Hacia == ServiceOrderStatus.ReadyForDelivery)
             await pickups.Handle(new SendServicePickupReminderCommand(id), ct);
         return new BoardMoved(ev.Id, (await Items(await Query().Where(x => x.Order.Id == id).ToListAsync(ct), ct)).Single());
     }
@@ -265,11 +293,14 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         var result = await ServiceShared.LoadAsync(db, id, ct);
         if (result.IsFailure) return result.Error!;
         var order = result.Value;
+        if (order.CancellationReason != null) return Changed;
         var last = order.StatusChanges.OrderByDescending(x => x.At).ThenByDescending(x => x.Id).FirstOrDefault();
         var supervisor = user.Role is CompanyRole.Supervisor or CompanyRole.CompanyAdmin or CompanyRole.CompanyOwner;
         if (last is null || (request.EventoId != Guid.Empty || !supervisorOverride) && last.Id != request.EventoId || last.BoardBefore is null || last.Status != order.Status ||
             !(supervisorOverride && supervisor) && (last.ByUserId != actor || clock.GetUtcNow() - last.At > TimeSpan.FromMinutes(5)))
             return Error.Conflict("service.undo", "Solo puedes deshacer el último movimiento propio durante cinco minutos.");
+        if (last.Status == ServiceOrderStatus.PendingApproval && order.QuoteToken.HasValue)
+            return Error.Conflict("service.sent", "El presupuesto ya tiene un enlace emitido. Crea una nueva versión.");
         order.UndoBoardMove(last, actor, clock.GetUtcNow());
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return Changed; }
@@ -282,7 +313,7 @@ public sealed class ServiceBoard(IAppDbContext db, ITenantContext tenant, ICurre
         var o = await db.ServiceOrders.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (o is null) return Missing;
         if (o.RowVersion != request.RowVersion) return Changed;
-        if (o.Status != ServiceOrderStatus.PendingApproval || o.QuoteState != "Enviado")
+        if (o.IsClosed || o.Status != ServiceOrderStatus.PendingApproval || o.QuoteState != "Enviado")
             return Error.Conflict("service.quote_decision", "Esta orden no tiene un presupuesto pendiente de respuesta.");
         o.DecideBoardQuote(request.Aprobado, clock.GetUtcNow());
         // Inventario: al aprobar se reservan los repuestos del presupuesto; al rechazar se liberan.

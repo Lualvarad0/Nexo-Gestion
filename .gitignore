@@ -32,3 +32,6 @@ Thumbs.db
 .keys/
 playwright-report/
 test-results/
+
+# Respaldos locales de PostgreSQL (perfil público)
+backups/

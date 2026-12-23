@@ -73,18 +73,23 @@ public static class ServiceEndpoints
         g.MapPost("/orders", (ReceiveEquipmentCommand body, IHandler<ReceiveEquipmentCommand, ServiceOrderListItem> h, CancellationToken ct) =>
                 h.Run(body, ct))
             .RequirePermission(m, PermissionAction.Create);
+        g.MapPut("/orders/{id:guid}/schedule", (Guid id, ScheduleOrder body, IHandler<ScheduleOrder, Done> h, CancellationToken ct) =>
+            h.Run(body with { OrderId = id }, ct)).RequirePermission(m, PermissionAction.Edit);
         g.MapPut("/orders/{id:guid}/work", (Guid id, UpdateServiceWorkCommand body, IHandler<UpdateServiceWorkCommand, Done> h,
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
             .RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/advance", (Guid id, AdvanceServiceOrderCommand body, IHandler<AdvanceServiceOrderCommand, Done> h,
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
             .RequirePermission(m, PermissionAction.Edit);
+        g.MapPost("/orders/{id:guid}/calls", (Guid id, AddServiceNoteCommand body, IHandler<AddServiceNoteCommand, Done> h,
+                CancellationToken ct) => h.Run(body with { OrderId = id, Call = true }, ct))
+            .RequirePermission(m, PermissionAction.View);
         g.MapPost("/orders/{id:guid}/notes", (Guid id, AddServiceNoteCommand body, IHandler<AddServiceNoteCommand, Done> h,
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
             .RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/approval-reminder",
-            (Guid id, IHandler<SendApprovalReminderCommand, Done> h, CancellationToken ct) =>
-                h.Run(new SendApprovalReminderCommand(id), ct)).RequirePermission(m, PermissionAction.Edit);
+            (Guid id, IConfiguration config, IHandler<SendApprovalReminderCommand, Done> h, CancellationToken ct) =>
+                h.Run(new SendApprovalReminderCommand(id, config["App:PublicUrl"]!), ct)).RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/pickup-reminder", (Guid id, IHandler<SendServicePickupReminderCommand, Done> h, CancellationToken ct) =>
             h.Run(new SendServicePickupReminderCommand(id), ct)).RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/parts", (Guid id, AddServicePartCommand body, IHandler<AddServicePartCommand, Done> h,
@@ -98,7 +103,7 @@ public static class ServiceEndpoints
             .RequirePermission(m, PermissionAction.Edit);
         g.MapPost("/orders/{id:guid}/deliver", (Guid id, DeliverServiceOrderCommand body, IHandler<DeliverServiceOrderCommand, Done> h,
                 CancellationToken ct) => h.Run(body with { OrderId = id }, ct))
-            .RequirePermission(m, PermissionAction.Edit);
+            .RequirePermission(m, PermissionAction.Deliver);
         return api;
     }
 }
@@ -132,12 +137,19 @@ public static class PlatformEndpoints
     {
         var g = api.MapGroup("/platform").WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);
         g.MapPlatformTeam();
+        g.MapPlatformSystem();
+        g.MapPlatformAttention();
 
+        g.MapGet("/summary", (string? periodo, IHandler<GetPlatformSummaryQuery, PlatformSummary> h, CancellationToken ct) =>
+            h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));
         g.MapGet("/dashboard", (IHandler<GetPlatformDashboardQuery, PlatformDashboard> h, CancellationToken ct) =>
             h.Run(new GetPlatformDashboardQuery(), ct));
-        g.MapGet("/companies", (string? search, CompanyStatus? status, DateOnly? createdFrom,
+        g.MapGet("/companies", (string? search, CompanyStatus? status, DateOnly? createdFrom, bool? includeTestSpaces,
                 IHandler<ListCompaniesQuery, IReadOnlyList<CompanyListItem>> h, CancellationToken ct) =>
-            h.Run(new ListCompaniesQuery(search, status, createdFrom), ct));
+            h.Run(new ListCompaniesQuery(search, status, createdFrom, includeTestSpaces ?? false), ct));
+        g.MapGet("/companies/directory", (string? search, CompanyStatus? status, DateOnly? createdFrom, bool includeTestSpaces,
+                int page, int size, string? sort, IHandler<ListCompanyDirectoryQuery, PlatformCompanyDirectory> h, CancellationToken ct) =>
+            h.Run(new ListCompanyDirectoryQuery(search, status, createdFrom, includeTestSpaces, page, size, sort ?? "recent"), ct));
         g.MapGet("/email-check", (string email, IHandler<EmailCheckQuery, EmailCheck> h, CancellationToken ct) =>
             h.Run(new EmailCheckQuery(email), ct));
         g.MapGet("/companies/slug-availability", (string slug, IHandler<SlugAvailabilityQuery, SlugAvailability> h, CancellationToken ct) =>

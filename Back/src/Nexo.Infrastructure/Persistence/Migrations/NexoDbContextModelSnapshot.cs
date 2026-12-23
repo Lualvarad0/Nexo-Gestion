@@ -18,7 +18,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
@@ -545,10 +545,22 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AcceptsWhatsApp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("accepts_whats_app");
+
                     b.Property<string>("Address")
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)")
                         .HasColumnName("address");
+
+                    b.Property<string>("BillingEmail")
+                        .HasColumnType("text")
+                        .HasColumnName("billing_email");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date")
+                        .HasColumnName("birth_date");
 
                     b.Property<string>("City")
                         .HasMaxLength(80)
@@ -571,6 +583,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<int?>("CreditDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("credit_days");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -606,21 +622,54 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("email");
 
+                    b.Property<string>("FirstNames")
+                        .HasColumnType("text")
+                        .HasColumnName("first_names");
+
                     b.Property<string>("IdNumber")
                         .IsRequired()
-                        .HasMaxLength(13)
-                        .HasColumnType("character varying(13)")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
                         .HasColumnName("id_number");
+
+                    b.Property<string>("IdentificationType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("Cedula")
+                        .HasColumnName("identification_type");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<string>("Landline")
+                        .HasColumnType("text")
+                        .HasColumnName("landline");
+
+                    b.Property<string>("LastNames")
+                        .HasColumnType("text")
+                        .HasColumnName("last_names");
+
+                    b.Property<string>("LegalName")
+                        .HasColumnType("text")
+                        .HasColumnName("legal_name");
+
+                    b.Property<string>("Mobile")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("mobile");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)")
                         .HasColumnName("name");
+
+                    b.Property<string>("OriginalName")
+                        .HasColumnType("text")
+                        .HasColumnName("original_name");
 
                     b.Property<string>("PersonType")
                         .IsRequired()
@@ -633,11 +682,27 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("phone");
 
+                    b.Property<bool>("PrefersCall")
+                        .HasColumnType("boolean")
+                        .HasColumnName("prefers_call");
+
+                    b.Property<string>("PriceList")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("General")
+                        .HasColumnName("price_list");
+
                     b.Property<string>("Relationship")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("relationship");
+
+                    b.Property<Guid?>("SalespersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("salesperson_id");
 
                     b.Property<string>("Segment")
                         .IsRequired()
@@ -651,6 +716,32 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("size");
 
+                    b.Property<string>("Source")
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.PrimitiveCollection<string[]>("Tags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("tags");
+
+                    b.Property<string>("TaxpayerType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("taxpayer_type");
+
+                    b.Property<string>("Terms")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("Contado")
+                        .HasColumnName("terms");
+
+                    b.Property<string>("TradeName")
+                        .HasColumnType("text")
+                        .HasColumnName("trade_name");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -658,6 +749,14 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
+
+                    b.Property<DateTimeOffset?>("WhatsAppConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("whats_app_consent_at");
+
+                    b.Property<Guid?>("WhatsAppConsentBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("whats_app_consent_by");
 
                     b.HasKey("Id")
                         .HasName("pk_customers");
@@ -683,7 +782,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId", "IdNumber")
                         .IsUnique()
                         .HasDatabaseName("ix_customers_company_id_id_number")
-                        .HasFilter("is_deleted = false");
+                        .HasFilter("is_deleted = false AND id_number NOT IN ('', '9999999999999')");
+
+                    b.HasIndex("CompanyId", "Mobile")
+                        .HasDatabaseName("ix_customers_company_id_mobile");
 
                     b.ToTable("customers", (string)null);
                 });
@@ -696,8 +798,8 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Address")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
                         .HasColumnName("address");
 
                     b.Property<string>("Alias")
@@ -705,6 +807,11 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("alias");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("city");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
@@ -756,6 +863,54 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasFilter("\"primary\" = true");
 
                     b.ToTable("customer_addresses", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Customers.CustomerContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Mobile")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("mobile");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("role");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_contacts");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_customer_contacts_customer_id");
+
+                    b.HasIndex("CompanyId", "CustomerId")
+                        .HasDatabaseName("ix_customer_contacts_company_id_customer_id");
+
+                    b.ToTable("customer_contacts", (string)null);
                 });
 
             modelBuilder.Entity("Nexo.Domain.Customers.CustomerNote", b =>
@@ -1160,6 +1315,14 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<bool>("AllowWrites")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_writes");
+
+                    b.Property<bool>("AsOwner")
+                        .HasColumnType("boolean")
+                        .HasColumnName("as_owner");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
@@ -1579,6 +1742,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnName("company_id");
 
                     b.Property<bool>("Confirmed")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean")
                         .HasColumnName("confirmed");
 
@@ -1590,11 +1754,24 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("confirmed_by_user_id");
 
-                    b.Property<Guid>("LocationId")
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("ImportedPart")
+                        .HasColumnType("boolean")
+                        .HasColumnName("imported_part");
+
+                    b.Property<bool>("Labor")
+                        .HasColumnType("boolean")
+                        .HasColumnName("labor");
+
+                    b.Property<Guid?>("LocationId")
                         .HasColumnType("uuid")
                         .HasColumnName("location_id");
 
-                    b.Property<Guid>("ProductId")
+                    b.Property<Guid?>("ProductId")
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
 
@@ -2334,6 +2511,12 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
+                    b.Property<bool>("IsTest")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_test");
+
                     b.Property<string>("LegalName")
                         .IsRequired()
                         .HasMaxLength(160)
@@ -2360,6 +2543,11 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)")
                         .HasColumnName("logo_initials");
+
+                    b.Property<decimal?>("MetaMensual")
+                        .HasPrecision(11, 2)
+                        .HasColumnType("numeric(11,2)")
+                        .HasColumnName("meta_mensual");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2557,6 +2745,52 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_locations_company_id_responsible_user_id");
 
                     b.ToTable("locations", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.ServerError", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Code")
+                        .HasColumnType("integer")
+                        .HasColumnName("code");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("endpoint");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("message");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_server_errors");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_server_errors_occurred_at");
+
+                    b.HasIndex("Endpoint", "OccurredAt")
+                        .HasDatabaseName("ix_server_errors_endpoint_occurred_at");
+
+                    b.ToTable("server_errors", (string)null);
                 });
 
             modelBuilder.Entity("Nexo.Domain.Purchasing.PurchaseOrder", b =>
@@ -2884,6 +3118,104 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("suppliers", (string)null);
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Sales.CashRegister", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<decimal?>("CountedCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("counted_cash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<decimal?>("ExpectedCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("expected_cash");
+
+                    b.Property<string>("ExpensesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("expenses_json");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opened_by");
+
+                    b.Property<decimal>("OpeningCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("opening_cash");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cash_registers");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_cash_registers_branch_id");
+
+                    b.HasIndex("CompanyId", "BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cash_registers_company_id_branch_id")
+                        .HasFilter("closed_at IS NULL AND NOT is_deleted");
+
+                    b.ToTable("cash_registers", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Sales.Sale", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2956,6 +3288,21 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("establishment");
+
+                    b.Property<decimal?>("InvoiceRate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("invoice_rate");
+
+                    b.Property<decimal?>("InvoiceTax")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("invoice_tax");
+
+                    b.Property<decimal?>("InvoiceTotal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("invoice_total");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
@@ -3768,6 +4115,97 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Service.OrderNotice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("Body")
+                        .HasColumnType("text")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset?>("Claim")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claim");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset?>("Completed")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed");
+
+                    b.Property<DateTimeOffset?>("Delivered")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered");
+
+                    b.Property<string>("Destination")
+                        .HasColumnType("text")
+                        .HasColumnName("destination");
+
+                    b.Property<DateTimeOffset>("Due")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due");
+
+                    b.Property<bool>("Failed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("failed");
+
+                    b.Property<bool>("Fallback")
+                        .HasColumnType("boolean")
+                        .HasColumnName("fallback");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("text")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("ProviderId")
+                        .HasColumnType("text")
+                        .HasColumnName("provider_id");
+
+                    b.Property<DateTimeOffset?>("Read")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_notices");
+
+                    b.HasIndex("Due")
+                        .HasDatabaseName("ix_order_notices_due")
+                        .HasFilter("completed IS NULL");
+
+                    b.HasIndex("CompanyId", "ProviderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_notices_company_id_provider_id");
+
+                    b.HasIndex("OrderId", "Version", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_notices_order_id_version_kind");
+
+                    b.ToTable("order_notices", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Service.ServiceEquipmentSecret", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4028,6 +4466,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("brand");
 
+                    b.Property<string>("CancellationReason")
+                        .HasColumnType("text")
+                        .HasColumnName("cancellation_reason");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -4071,6 +4513,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("delivery_note");
 
+                    b.Property<byte[]>("DeliverySignature")
+                        .HasColumnType("bytea")
+                        .HasColumnName("delivery_signature");
+
                     b.Property<string>("DeviceType")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -4091,6 +4537,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<string>("LegacyPriority")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("legacy_priority");
+
+                    b.Property<DateOnly?>("LegacyPromise")
+                        .HasColumnType("date")
+                        .HasColumnName("legacy_promise");
 
                     b.Property<decimal>("MaterialsCharged")
                         .HasPrecision(14, 2)
@@ -4117,6 +4573,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("payment");
 
+                    b.Property<string>("Prefix")
+                        .HasColumnType("text")
+                        .HasColumnName("prefix");
+
                     b.Property<DateTimeOffset?>("QuoteAnsweredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("quote_answered_at");
@@ -4126,6 +4586,18 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("quote_detail");
 
+                    b.Property<string>("QuoteHistoryJson")
+                        .HasColumnType("text")
+                        .HasColumnName("quote_history_json");
+
+                    b.Property<DateTimeOffset?>("QuoteOpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("quote_opened_at");
+
+                    b.Property<int>("QuoteRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("quote_revision");
+
                     b.Property<DateTimeOffset?>("QuoteSentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("quote_sent_at");
@@ -4134,9 +4606,18 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("quote_state");
 
+                    b.Property<Guid?>("QuoteToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_token");
+
                     b.Property<DateTimeOffset?>("ReadyAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ready_at");
+
+                    b.Property<decimal?>("ReceivedAmount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("received_amount");
 
                     b.Property<DateTimeOffset>("ReceivedAt")
                         .HasColumnType("timestamp with time zone")
@@ -4235,6 +4716,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("ix_service_orders_customer_id");
+
+                    b.HasIndex("QuoteToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_orders_quote_token");
 
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique()
@@ -4352,9 +4837,17 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("by_user_id");
 
+                    b.Property<string>("Channel")
+                        .HasColumnType("text")
+                        .HasColumnName("channel");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
+
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("text")
+                        .HasColumnName("external_id");
 
                     b.Property<Guid?>("ServiceOrderId")
                         .HasColumnType("uuid")
@@ -4366,55 +4859,21 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("text");
 
+                    b.Property<bool>("VisibleToCustomer")
+                        .HasColumnType("boolean")
+                        .HasColumnName("visible_to_customer");
+
                     b.HasKey("Id")
                         .HasName("pk_service_order_notes");
 
                     b.HasIndex("ServiceOrderId")
                         .HasDatabaseName("ix_service_order_notes_service_order_id");
 
+                    b.HasIndex("CompanyId", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_order_notes_company_id_external_id");
+
                     b.ToTable("service_order_notes", (string)null);
-                });
-
-            modelBuilder.Entity("Nexo.Domain.Service.ServiceOrderPart", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("At")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("at");
-
-                    b.Property<Guid>("ByUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("by_user_id");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("product_id");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("integer")
-                        .HasColumnName("quantity");
-
-                    b.Property<Guid?>("ServiceOrderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("service_order_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_service_order_parts");
-
-                    b.HasIndex("ProductId")
-                        .HasDatabaseName("ix_service_order_parts_product_id");
-
-                    b.HasIndex("ServiceOrderId")
-                        .HasDatabaseName("ix_service_order_parts_service_order_id");
-
-                    b.ToTable("service_order_parts", (string)null);
                 });
 
             modelBuilder.Entity("Nexo.Domain.Service.ServiceOrderStatusChange", b =>
@@ -5597,6 +6056,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_customer_addresses_customers_customer_id");
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Customers.CustomerContact", b =>
+                {
+                    b.HasOne("Nexo.Domain.Customers.Customer", null)
+                        .WithMany("Contacts")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_contacts_customers_customer_id");
+                });
+
             modelBuilder.Entity("Nexo.Domain.Customers.CustomerNote", b =>
                 {
                     b.HasOne("Nexo.Domain.Customers.Customer", null)
@@ -5722,18 +6191,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_order_materials_locations_location_id");
 
                     b.HasOne("Nexo.Domain.Catalog.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_order_materials_products_product_id");
 
                     b.HasOne("Nexo.Domain.Service.ServiceOrder", null)
-                        .WithMany()
+                        .WithMany("Parts")
                         .HasForeignKey("ServiceOrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_order_materials_service_orders_service_order_id");
@@ -5995,6 +6462,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_reception_lines_receptions_reception_id");
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Sales.CashRegister", b =>
+                {
+                    b.HasOne("Nexo.Domain.Platform.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cash_registers_branches_branch_id");
+                });
+
             modelBuilder.Entity("Nexo.Domain.Sales.Sale", b =>
                 {
                     b.HasOne("Nexo.Domain.Customers.Customer", null)
@@ -6070,6 +6547,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_service_equipment_fields_equipment_types_equipment_type_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Service.OrderNotice", b =>
+                {
+                    b.HasOne("Nexo.Domain.Service.ServiceOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_notices_service_orders_order_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Service.ServiceEquipmentSecret", b =>
@@ -6161,22 +6648,6 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ServiceOrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_service_order_notes_service_orders_service_order_id");
-                });
-
-            modelBuilder.Entity("Nexo.Domain.Service.ServiceOrderPart", b =>
-                {
-                    b.HasOne("Nexo.Domain.Catalog.Product", null)
-                        .WithMany()
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_service_order_parts_products_product_id");
-
-                    b.HasOne("Nexo.Domain.Service.ServiceOrder", null)
-                        .WithMany("Parts")
-                        .HasForeignKey("ServiceOrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_service_order_parts_service_orders_service_order_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Service.ServiceOrderStatusChange", b =>
@@ -6317,6 +6788,8 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Nexo.Domain.Customers.Customer", b =>
                 {
+                    b.Navigation("Contacts");
+
                     b.Navigation("Notes");
 
                     b.Navigation("SiteAddresses");

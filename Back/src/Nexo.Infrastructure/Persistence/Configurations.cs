@@ -36,6 +36,7 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
     {
         b.ToTable("companies");
         b.HasIndex(x => x.Slug).IsUnique();
+        b.Property(x => x.IsTest).HasDefaultValue(false);
         b.Property(x => x.Name).HasMaxLength(120);
         b.Property(x => x.LegalName).HasMaxLength(160);
         b.Property(x => x.Slug).HasMaxLength(60);
@@ -63,6 +64,7 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         b.Property(x => x.LogoBackground).HasMaxLength(9);
         b.Property(x => x.PrimaryColor).HasMaxLength(40);
         b.Property(x => x.CardSurchargePercent).HasPrecision(5, 2);
+        b.Property(x => x.MetaMensual).HasPrecision(11, 2);
     }
 }
 
@@ -147,9 +149,16 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     {
         b.ToTable("customers");
         b.HasMany(x => x.SiteAddresses).WithOne().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
-        b.HasIndex(x => new { x.CompanyId, x.IdNumber }).IsUnique().HasFilter("is_deleted = false");
+        b.HasIndex(x => new { x.CompanyId, x.IdNumber }).IsUnique()
+            .HasFilter("is_deleted = false AND id_number NOT IN ('', '9999999999999')");
+        b.HasIndex(x => new { x.CompanyId, x.Mobile });
+        b.HasMany(x => x.Contacts).WithOne().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Mobile).HasMaxLength(16);
+        b.Property(x => x.PriceList).HasMaxLength(100).HasDefaultValue("General");
+        b.Property(x => x.Terms).HasDefaultValue(CustomerTerms.Contado);
+        b.Property(x => x.IdentificationType).HasDefaultValue(IdentificationType.Cedula);
         b.Property(x => x.Name).HasMaxLength(160);
-        b.Property(x => x.IdNumber).HasMaxLength(13);
+        b.Property(x => x.IdNumber).HasMaxLength(40);
         b.Property(x => x.DirectoryNotes).HasMaxLength(4000).HasDefaultValue("").IsConcurrencyToken();
         b.Property<string>("DirectoryName").HasComputedColumnSql(
             "translate(lower(normalize(name)), 'áàâäãåéèêëíìîïóòôöõúùûüñç', 'aaaaaaeeeeiiiiooooouuuunc')", stored: true);
@@ -176,6 +185,7 @@ internal sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<Servi
         b.ToTable("service_orders");
         b.Property(x => x.RowVersion).IsRowVersion();
         b.HasIndex(x => new { x.CompanyId, x.Status, x.StateSince });
+        b.HasIndex(x => x.QuoteToken).IsUnique();
         b.Property(x => x.QuoteDetail).HasMaxLength(2000);
         b.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
         b.HasIndex(x => new { x.CompanyId, x.SerialNumber });
@@ -201,7 +211,7 @@ internal sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<Servi
 
         b.HasMany(x => x.Notes).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
         b.HasMany(x => x.StatusChanges).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
-        b.HasMany(x => x.Parts).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
+
         b.HasMany(x => x.Attachments).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
         b.HasMany(x => x.Checks).WithOne().HasForeignKey("ServiceOrderId").OnDelete(DeleteBehavior.Cascade);
     }
@@ -212,6 +222,7 @@ internal sealed class ServiceOrderNoteConfiguration : IEntityTypeConfiguration<S
     public void Configure(EntityTypeBuilder<ServiceOrderNote> b)
     {
         b.ToTable("service_order_notes");
+        b.HasIndex(n => new { n.CompanyId, n.ExternalId }).IsUnique();
         b.Property(x => x.Text).HasMaxLength(2000);
     }
 }
@@ -219,15 +230,6 @@ internal sealed class ServiceOrderNoteConfiguration : IEntityTypeConfiguration<S
 internal sealed class ServiceOrderStatusChangeConfiguration : IEntityTypeConfiguration<ServiceOrderStatusChange>
 {
     public void Configure(EntityTypeBuilder<ServiceOrderStatusChange> b) => b.ToTable("service_order_status_changes");
-}
-
-internal sealed class ServiceOrderPartConfiguration : IEntityTypeConfiguration<ServiceOrderPart>
-{
-    public void Configure(EntityTypeBuilder<ServiceOrderPart> b)
-    {
-        b.ToTable("service_order_parts");
-        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
-    }
 }
 
 internal sealed class ServiceOrderAttachmentConfiguration : IEntityTypeConfiguration<ServiceOrderAttachment>
@@ -332,6 +334,18 @@ internal sealed class SupportAccessGrantConfiguration : IEntityTypeConfiguration
     }
 }
 
+internal sealed class ServerErrorConfiguration : IEntityTypeConfiguration<ServerError>
+{
+    public void Configure(EntityTypeBuilder<ServerError> b)
+    {
+        b.ToTable("server_errors");
+        b.HasIndex(x => x.OccurredAt);
+        b.HasIndex(x => new { x.Endpoint, x.OccurredAt });
+        b.Property(x => x.Endpoint).HasMaxLength(300);
+        b.Property(x => x.Message).HasMaxLength(1000);
+    }
+}
+
 internal sealed class StockLevelConfiguration : IEntityTypeConfiguration<StockLevel>
 {
     public void Configure(EntityTypeBuilder<StockLevel> b)
@@ -393,6 +407,18 @@ internal sealed class InventoryCountLineConfiguration : IEntityTypeConfiguration
 }
 
 
+internal sealed class CustomerContactConfiguration : IEntityTypeConfiguration<CustomerContact>
+{
+    public void Configure(EntityTypeBuilder<CustomerContact> b)
+    {
+        b.ToTable("customer_contacts");
+        b.HasIndex(x => new { x.CompanyId, x.CustomerId });
+        b.Property(x => x.Name).HasMaxLength(160);
+        b.Property(x => x.Mobile).HasMaxLength(16);
+        b.Property(x => x.Email).HasMaxLength(256);
+    }
+}
+
 internal sealed class CustomerAddressConfiguration : IEntityTypeConfiguration<CustomerAddress>
 {
     public void Configure(EntityTypeBuilder<CustomerAddress> b)
@@ -401,7 +427,8 @@ internal sealed class CustomerAddressConfiguration : IEntityTypeConfiguration<Cu
         b.HasIndex(x => new { x.CompanyId, x.CustomerId });
         b.HasIndex(x => new { x.CompanyId, x.CustomerId, x.Primary }).IsUnique().HasFilter("\"primary\" = true");
         b.Property(x => x.Alias).HasMaxLength(80);
-        b.Property(x => x.Address).HasMaxLength(200);
+        b.Property(x => x.City).HasMaxLength(80);
+        b.Property(x => x.Address).HasMaxLength(250);
         b.Property(x => x.Reference).HasMaxLength(200);
         b.Property(x => x.ContactName).HasMaxLength(120);
         b.Property(x => x.ContactPhone).HasMaxLength(40);

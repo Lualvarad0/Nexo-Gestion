@@ -1,3 +1,7 @@
+using Microsoft.EntityFrameworkCore;
+using Nexo.Application.Visits;
+using Nexo.Domain.Platform;
+using Nexo.Domain.Common;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
@@ -16,6 +20,45 @@ internal static class ProfileNotificationEndpoints
 
     public static void MapProfileNotifications(this RouteGroupBuilder group)
     {
+        Nexo.Api.Modules.PendingPush.Map(group);
+        group.MapGet("/pendientes", async (UserManager<AppUser> users, ICurrentUser current,
+            IAppDbContext db, ITenantContext tenant, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (current.IsSupportSession || current.Role is not { } role || tenant.CompanyId is not { } company ||
+                await Find(users, current) is not { } user) return Results.Forbid();
+            var zone = await db.Companies.Where(c => c.Id == company && c.Status == CompanyStatus.Active)
+                .Select(c => c.TimeZone).SingleOrDefaultAsync(ct);
+            if (zone == null) return Results.Forbid();
+            var now = clock.GetUtcNow();
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+            var channels = Read(user).Channels;
+            return Results.Ok(await PendingReminders.Read(db, company, user.Id, role, now, today,
+                key => channels.TryGetValue(key, out var channel) && channel.InApp, ct));
+        });
+        group.MapPost("/pendientes/{key}/{actionName}", async (string key, string actionName,
+            UserManager<AppUser> users, ICurrentUser current, IAppDbContext db, ITenantContext tenant,
+            TimeProvider clock, CancellationToken ct) =>
+        {
+            if (current.IsSupportSession || current.Role is not { } role || tenant.CompanyId is not { } company ||
+                await Find(users, current) is not { } user) return Results.Forbid();
+            if (actionName is not ("visto" or "posponer")) return Results.BadRequest();
+            var zone = await db.Companies.Where(c => c.Id == company && c.Status == CompanyStatus.Active)
+                .Select(c => c.TimeZone).SingleOrDefaultAsync(ct);
+            if (zone == null) return Results.Forbid();
+            var now = clock.GetUtcNow();
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+            var channels = Read(user).Channels;
+            var list = await PendingReminders.Read(db, company, user.Id, role, now, today,
+                k => channels.TryGetValue(k, out var channel) && channel.InApp, ct);
+            var item = list.Items.SingleOrDefault(i => i.Key == key);
+            if (item == null) return Results.NotFound();
+            var seen = actionName == "visto";
+            db.AuditLogs.Add(AuditLog.Create(AuditScope.Company, AuditCategory.Administrative, company, now, user.Id,
+                user.FullName, seen ? "PendingSeen" + today.ToString("yyyyMMdd", CultureInfo.InvariantCulture) : "PendingSnooze",
+                item.Code + (seen ? " visto por hoy" : " pospuesto una hora"), "PendingReminder", key));
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
         group.MapGet("/notificaciones", async (UserManager<AppUser> users, ICurrentUser current) =>
         {
             var user = await Find(users, current);

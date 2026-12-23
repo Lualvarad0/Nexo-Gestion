@@ -38,6 +38,7 @@ internal sealed class SetTechnicalSettingsValidator : AbstractValidator<SetTechn
         RuleFor(x => x.Technical).NotNull();
         When(x => x.Technical is not null, () =>
         {
+            RuleFor(x => x.Technical.ServiceVat).InclusiveBetween(0m, 100m);
             RuleFor(x => x.Technical.GeneralReviewFee).InclusiveBetween(0m, 999999.99m);
             RuleFor(x => x.Technical.DeviceFees).NotNull().Must(fees => fees is { Count: <= 50 });
             RuleForEach(x => x.Technical.DeviceFees).NotNull().ChildRules(fee =>
@@ -81,6 +82,7 @@ internal sealed class SetTechnicalSettingsHandler(IAppDbContext db, ITenantConte
             return Error.Validation("technical.workshop_focus", "Elige un enfoque de taller válido.");
         company.SetTechnicalPreferences(current with
         {
+            ServiceVat = c.Technical.ServiceVat is { } vat ? Math.Round(vat, 2) : current.ServiceVat,
             GeneralReviewFee = c.Technical.GeneralReviewFee is { } general ? Math.Round(general, 2) : null,
             DeviceFees = fees, TicketLogo = c.Technical.TicketLogo,
             WorkshopFocus = c.Technical.WorkshopFocus ?? current.WorkshopFocus,
@@ -127,7 +129,10 @@ internal sealed class SetServicePaymentsHandler(IAppDbContext db, ITenantContext
         var found = await SettingsShared.CompanyAsync(db, tenant, ct);
         if (found.IsFailure) return found.Error!;
         var company = found.Value;
-        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with { PaymentMethods = c.Methods.Distinct().ToList() });
+        var preferences = company.ReadTechnicalPreferences();
+        var methods = c.Methods.Distinct().ToList();
+        if (preferences.PaymentMethods?.Contains("Crédito") == true) methods.Add("Crédito");
+        company.SetTechnicalPreferences(preferences with { PaymentMethods = methods });
         await db.SaveChangesAsync(ct);
         return SettingsShared.Print(company);
     }
@@ -438,7 +443,7 @@ internal sealed class ImportCustomersHandler(IAppDbContext db, ITenantContext te
         var rows = SettingsShared.ParseCsv(c.Csv);
         if (rows.Count == 0) return Error.Validation("import.empty", "El archivo no tiene filas con datos.");
         if (rows.Count > 5000) return Error.Validation("import.too_many", "Importa hasta 5.000 filas a la vez.");
-        var existing = await db.Customers.ToDictionaryAsync(x => x.IdNumber, ct);
+        var existing = await db.Customers.Where(x => x.IdNumber != CustomerIdentification.FinalNumber && x.IdNumber != "").ToDictionaryAsync(x => x.IdNumber, ct);
         int created = 0, updated = 0;
         var errors = new List<ImportRowError>();
         for (var i = 0; i < rows.Count; i++)
@@ -447,7 +452,7 @@ internal sealed class ImportCustomersHandler(IAppDbContext db, ITenantContext te
             var name = SettingsShared.Get(row, "nombre", "razon_social", "cliente");
             var id = new string([.. SettingsShared.Get(row, "identificacion", "cedula", "ruc", "cedula_o_ruc").Where(char.IsDigit)]);
             if (name.Length == 0) { errors.Add(new ImportRowError(i + 2, "Falta el nombre.")); continue; }
-            if (id.Length is not (10 or 13)) { errors.Add(new ImportRowError(i + 2, $"La identificación de «{name}» debe tener 10 o 13 dígitos.")); continue; }
+            if (!CustomerIdentification.ValidLocal(id)) { errors.Add(new ImportRowError(i + 2, $"Revisa la identificación de «{name}».")); continue; }
             var type = SettingsShared.Normalize(SettingsShared.Get(row, "tipo", "tipo_de_persona")).StartsWith('j') || id.Length == 13 && id[2] is '6' or '9'
                 ? PersonType.Legal : PersonType.Natural;
             if (c.CreateOnly && (name.Length > 160 ||
@@ -477,7 +482,7 @@ internal sealed class ImportCustomersHandler(IAppDbContext db, ITenantContext te
             {
                 customer = Customer.Create(name, id, type, Opt("ciudad"), Opt("direccion"), Opt("telefono", "celular"), email, Opt("contacto"));
                 db.Customers.Add(customer);
-                existing[id] = customer;
+                if (id != CustomerIdentification.FinalNumber) existing[id] = customer;
                 created++;
             }
         }

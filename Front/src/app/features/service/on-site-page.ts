@@ -1,4 +1,7 @@
-﻿import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CustomerFlow } from '../customers/customer-quick';
+
+import { VisitPicker } from '../visits/visit-map';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
@@ -12,15 +15,15 @@ import { FieldVisitsApi } from '../../api/visits/field-visits-api';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { ICONS } from '../../shared/icons';
-import { Modal } from '../../shared/modal';
-import { decimalAmount, validEcuadorDocument } from './intake-form';
+
+import { decimalAmount } from './intake-form';
 
 const STEPS = ['Cliente y lugar', 'Trabajo', 'Fecha', 'Confirmar'];
 const WORK_ICONS = { router: LucideRouter.icon, wrench: ICONS.wrench, truck: ICONS.truck, clipboard: ICONS.clipboard };
 
 @Component({
   selector: 'nx-on-site-page',
-  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon, Modal, DatePipe, CurrencyPipe],
+  imports: [VisitPicker, ReactiveFormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './on-site-page.html',
   styleUrl: './on-site-page.css',
@@ -59,9 +62,7 @@ export class OnSitePage {
   protected readonly addressId = signal('');
   protected readonly manual = signal(false);
   protected readonly location = signal(false);
-  protected readonly quick = signal(false);
-  protected readonly quickError = signal('');
-  protected readonly quickForm = this.fb.group({ nombre: '', identificacion: '', telefono: '' });
+  private readonly customerFlow=inject(CustomerFlow);
   protected readonly result = signal<OnSiteResult | null>(null);
   private request = 0;
 
@@ -150,16 +151,9 @@ export class OnSitePage {
     const latitud = Number(match[1]), longitud = Number(match[2]);
     return Math.abs(latitud) <= 90 && Math.abs(longitud) <= 180 ? { latitud, longitud } : {};
   }
-  protected async createClient(): Promise<void> {
-    const value = this.quickForm.getRawValue();
-    if (!value.nombre.trim() || !validEcuadorDocument(value.identificacion)) {
-      this.quickError.set('Escribe el nombre y una cédula o RUC ecuatoriano válido.'); return;
-    }
-    try {
-      const created = await firstValueFrom(this.intake.newClient(value));
-      this.quick.set(false);
-      await this.chooseClient(created);
-    } catch (error) { this.quickError.set(this.message(error)); }
+  protected async newCustomer(){
+    const c=await this.customerFlow.quick();
+    if(c) await this.chooseClient(c);
   }
   protected chooseType(type: OnSiteType): void {
     if (this.data().tipoTrabajo === type.nombre) return;

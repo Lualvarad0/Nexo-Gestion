@@ -1,4 +1,4 @@
-﻿<ng-template #fieldError let-key>
+<ng-template #fieldError let-key>
   @if (errorFor(key); as message) { <p class="intake-field-error" [id]="'intake-error-' + key">{{ message }}</p> }
 </ng-template>
 
@@ -71,7 +71,7 @@
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'clienteId' }" />
               </div>
               <div class="intake-client-meta">
-                <button type="button" class="btn btn-secondary" (click)="quickError.set(''); quickOpen.set(true)"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente nuevo</button>
+                <button type="button" class="btn btn-secondary" (click)="newCustomer()"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar cliente nuevo</button>
                 @if (customer(); as selected) {
                   <span>{{ selected.telefono || 'Sin teléfono' }} · {{ selected.enTaller }} {{ selected.enTaller === 1 ? 'equipo' : 'equipos' }} en taller ahora</span>
                 }
@@ -135,7 +135,7 @@
                           } @else {
                             <div class="intake-secret-wrap">
                               <input class="input" [id]="'intake-custom-' + field.clave" [formControlName]="field.clave"
-                                [type]="field.tipo === 'Secreto' && !reveal().includes(field.clave) ? 'password' : 'text'"
+                                [type]="field.tipo === 'Fecha' ? 'date' : field.tipo === 'Secreto' && !reveal().includes(field.clave) ? 'password' : 'text'"
                                 [attr.inputmode]="field.tipo === 'Numero' || field.formato === 'Imei' ? 'numeric' : null"
                                 [attr.autocomplete]="field.tipo === 'Secreto' ? 'new-password' : 'off'"
                                 [placeholder]="field.placeholder ?? ''" [attr.maxlength]="field.formato === 'Imei' ? 15 : 500"
@@ -289,7 +289,7 @@
             <div class="service-form-body">
               <div class="intake-fields three">
                 <label class="service-form-field">Valor estimado ($)<input class="input" formControlName="valorEstimado" inputmode="decimal" placeholder="0,00" [attr.aria-invalid]="!!errorFor('valorEstimado')" [attr.aria-describedby]="'intake-error-valorEstimado'" (input)="dismissError('valorEstimado')" /><small>Puede cambiar tras el diagnóstico.</small><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'valorEstimado' }" /></label>
-                <label class="service-form-field">Abono recibido ($)<input class="input" formControlName="abono" inputmode="decimal" placeholder="0,00" [readonly]="snapshot().cancelado" [attr.aria-invalid]="!!errorFor('abono')" [attr.aria-describedby]="'intake-error-abono'" (input)="dismissError('abono')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'abono' }" /></label>
+                <label class="service-form-field">Abono recibido ($) @if(config()?.abonoSugerido){<small>Sugerido: $ {{config()?.abonoSugerido}}</small>}<input class="input" formControlName="abono" inputmode="decimal" placeholder="0,00" [readonly]="snapshot().cancelado" [attr.aria-invalid]="!!errorFor('abono')" [attr.aria-describedby]="'intake-error-abono'" (input)="dismissError('abono')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'abono' }" /></label>
                 <label class="service-form-field">Forma de pago
                   <select class="input" formControlName="formaPago" [attr.aria-invalid]="!!errorFor('formaPago')" aria-describedby="intake-error-formaPago"
                     (change)="changePayment(); dismissError('formaPago')">
@@ -354,17 +354,7 @@
     }
   </div>
 }
-@if (quickOpen()) {
-  <nx-modal title="Registrar cliente nuevo" (closed)="quickOpen.set(false)">
-    <form class="intake-body" [formGroup]="quick" (ngSubmit)="addCustomer()">
-      <label class="service-form-field">Nombre<input class="input" formControlName="nombre" autocomplete="name" /></label>
-      <label class="service-form-field">Cédula o RUC<input class="input" formControlName="identificacion" inputmode="numeric" /></label>
-      <label class="service-form-field">Teléfono<input class="input" formControlName="telefono" type="tel" autocomplete="tel" /></label>
-      @if (quickError()) { <p class="intake-error" role="alert">{{ quickError() }}</p> }
-      <button type="submit" class="btn btn-primary" [disabled]="quickBusy()">Guardar cliente</button>
-    </form>
-  </nx-modal>
-}
+
 @if (signatureOpen()) {
   <nx-modal title="Firma del cliente" (closed)="signatureOpen.set(false)">
     <div class="intake-body">

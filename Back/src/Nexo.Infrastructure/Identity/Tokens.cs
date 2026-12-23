@@ -37,7 +37,7 @@ internal sealed class SecureTokens : ISecureTokens
 
 internal sealed class AccessTokenFactory(IOptions<JwtOptions> options, TimeProvider clock)
 {
-    public (string Token, DateTimeOffset ExpiresAt) Create(AppUser user, UserSession session, CompanyRole? role, IReadOnlyList<string> permissions)
+    public (string Token, DateTimeOffset ExpiresAt) Create(AppUser user, UserSession session, CompanyRole? role, IReadOnlyList<string> permissions, bool supportReadOnly = true)
     {
         var o = options.Value;
         var now = clock.GetUtcNow();
@@ -52,12 +52,14 @@ internal sealed class AccessTokenFactory(IOptions<JwtOptions> options, TimeProvi
             [NexoClaims.Email] = user.Email ?? "",
         };
         if (session.CompanyId is { } companyId) claims[NexoClaims.CompanyId] = companyId.ToString();
-        if (role is { } r && session.SupportGrantId is null)
-        {
-            claims[NexoClaims.Role] = r.ToString();
+        if (role is { } r) claims[NexoClaims.Role] = r.ToString();
+        if (role is not null || session.SupportGrantId is not null)
             claims[HttpCurrentUser.PermissionsClaim] = string.Join(' ', permissions);
+        if (session.SupportGrantId is { } grant)
+        {
+            claims[NexoClaims.SupportGrant] = grant.ToString();
+            claims[NexoClaims.SupportReadOnly] = supportReadOnly ? "true" : "false";
         }
-        if (session.SupportGrantId is { } grant) claims[NexoClaims.SupportGrant] = grant.ToString();
         if (user.IsPlatformAdmin && session.CompanyId is null) claims[NexoClaims.PlatformAdmin] = "true";
 
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor

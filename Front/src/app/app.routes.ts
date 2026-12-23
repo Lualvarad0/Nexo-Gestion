@@ -1,6 +1,13 @@
-﻿import { Routes } from '@angular/router';
-import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, permissionGuard, platformGuard, serviceCustomersGuard, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
+import { Routes } from '@angular/router';
+import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, settingsMatch, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
 import { confirmUnsavedChanges } from './shared/unsaved-changes.guard';
+
+const configSections: Routes = ['empresa','servicio-tecnico','documentos','mensajes','recordatorios','ventas','plan'].map(section => ({
+  path: 'configuracion/' + section, pathMatch: 'full', canMatch: [settingsMatch], data: { section },
+  title: 'Configuración de la empresa · Nexo Gestión',
+  canDeactivate: [confirmUnsavedChanges({title:'¿Salir sin guardar?', message:'Se perderán los cambios en esta sección.', tone:'warning', confirmText:'Salir sin guardar'})],
+  loadComponent: () => import('./features/settings/company-config').then(m => m.CompanyConfig),
+}));
 
 const confirmProfileExit = confirmUnsavedChanges({
   title: '¿Salir de Mi perfil?',
@@ -11,6 +18,9 @@ const confirmProfileExit = confirmUnsavedChanges({
 });
 
 export const routes: Routes = [
+  { path: 'seguimiento/:numero', loadComponent: () => import('./features/service/public-quote').then(m => m.PublicQuote) },
+  { path: 'presupuesto', loadComponent: () => import('./features/service/public-quote').then(m => m.PublicQuote) },
+  { path: 'servicio-tecnico/:id', redirectTo: 'app/servicio/ordenes/:id' },
   { path: '', pathMatch: 'full', redirectTo: 'app' },
   {
     path: 'conteo-asignado',
@@ -38,6 +48,7 @@ export const routes: Routes = [
   },
   {
     path: 'plataforma',
+    canMatch: [platformCanMatchGuard],
     canActivate: [authGuard, platformGuard],
     canActivateChild: [authGuard, platformGuard],
     loadComponent: () => import('./layout/platform/shell/platform-shell').then((m) => m.PlatformShell),
@@ -45,6 +56,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
+    canMatch: [platformCanMatchGuard],
     canActivate: [authGuard, platformGuard],
     canActivateChild: [authGuard, platformGuard],
     loadComponent: () => import('./layout/platform/shell/platform-shell').then((m) => m.PlatformShell),
@@ -84,8 +96,31 @@ export const routes: Routes = [
       {
         path: 'inicio',
         title: 'Inicio · Nexo Gestión',
+        canMatch: [ownerHomeGuard],
+        canActivate: [permissionGuard('Home')],
+        loadComponent: () => import('./features/home/owner-home-page').then((m) => m.InicioPropietarioComponent),
+      },
+      {
+        path: 'inicio',
+        title: 'Inicio · Nexo Gestión',
         canActivate: [permissionGuard('Home')],
         loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+      },
+      {
+        path: 'inicio/arqueo',
+        title: 'Arqueo de caja · Nexo Gestión',
+        canMatch: [ownerHomeGuard],
+        canActivate: [permissionGuard('Sales')],
+        data: { cashRegister: true },
+        loadComponent: () => import('./features/home/owner-cash').then(m => m.OwnerCashPanel),
+      },
+      {
+        path: 'inicio/por-cobrar',
+        title: 'Por cobrar · Nexo Gestión',
+        canMatch: [ownerHomeGuard],
+        canActivate: [permissionGuard('Home')],
+        data: { receivables: true },
+        loadComponent: () => import('./features/home/owner-home-page').then((m) => m.InicioPropietarioComponent),
       },
       {
         path: 'inventario',
@@ -112,6 +147,7 @@ export const routes: Routes = [
         canActivate: [permissionGuard('Calendar')],
         loadChildren: () => import('./features/calendar/calendar.routes').then((m) => m.CALENDAR_ROUTES),
       },
+      { path: 'visitas/mi-dia', pathMatch: 'full', redirectTo: 'visitas' },
       {
         path: 'visitas',
         pathMatch: 'full',
@@ -157,20 +193,17 @@ export const routes: Routes = [
         pathMatch: 'full',
         redirectTo: 'configuracion/servicio-tecnico',
       },
+      ...configSections,
+      { path: 'configuracion', pathMatch: 'full', redirectTo: 'configuracion/empresa' },
       {
-        path: 'configuracion/servicio-tecnico',
-        pathMatch: 'full',
-        redirectTo: 'configuracion/servicio-tecnico/comprobante',
-      },
-      {
-        path: 'configuracion/servicio-tecnico/:seccion',
+        path: 'configuracion/servicio-tecnico/:seccion', canMatch: [settingsMatch],
         title: 'Configuración técnica · Nexo Gestión',
         canActivate: [technicalSettingsGuard],
         data: { technical: true },
         loadComponent: () => import('./features/settings/settings-page').then(m => m.SettingsPage),
       },
       {
-        path: 'configuracion',
+        path: 'configuracion/avanzada', canMatch: [settingsMatch],
         title: 'Configuración · Nexo Gestión',
         canActivate: [technicalSettingsGuard],
         data: { technical: false },
@@ -218,6 +251,9 @@ export const routes: Routes = [
         title: 'Servicio en sitio · Nexo Gestión',
         canActivate: [actionGuard('Service', 'Create')],
         loadComponent: () => import('./features/service/on-site-page').then(m => m.OnSitePage),
+      },
+      {
+        path: 'servicio-tecnico/:id', redirectTo: 'servicio/ordenes/:id',
       },
       {
         path: ':module',

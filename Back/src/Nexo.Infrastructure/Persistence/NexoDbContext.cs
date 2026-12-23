@@ -62,6 +62,7 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<OrderNotice> OrderNotices => Set<OrderNotice>();
     public DbSet<ServiceOrder> ServiceOrders => Set<ServiceOrder>();
     public DbSet<EquipmentType> EquipmentTypes => Set<EquipmentType>();
     public DbSet<EquipmentField> EquipmentFields => Set<EquipmentField>();
@@ -92,6 +93,7 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<Reception> Receptions => Set<Reception>();
     public DbSet<CustomerOrder> CustomerOrders => Set<CustomerOrder>();
     public DbSet<Sale> Sales => Set<Sale>();
+    public DbSet<CashRegister> CashRegisters => Set<CashRegister>();
     public DbSet<Visit> Visits => Set<Visit>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
     public DbSet<WorkTeam> Teams => Set<WorkTeam>();
@@ -99,6 +101,7 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<TicketMensaje> TicketMensajes => Set<TicketMensaje>();
     public DbSet<TicketAdjunto> TicketAdjuntos => Set<TicketAdjunto>();
     public DbSet<TicketEvento> TicketEventos => Set<TicketEvento>();
+    public DbSet<ServerError> ServerErrors => Set<ServerError>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -113,6 +116,16 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<OrderNotice>(b =>
+        {
+            b.ToTable("order_notices");
+            b.HasIndex(n => new { n.CompanyId, n.ProviderId }).IsUnique();
+            b.Property(n => n.Read).IsConcurrencyToken();
+            b.Property(n => n.Delivered).IsConcurrencyToken();
+            b.HasIndex(n => new { n.OrderId, n.Version, n.Kind }).IsUnique();
+            b.HasIndex(n => n.Due).HasFilter("completed IS NULL");
+            b.HasOne<ServiceOrder>().WithMany().HasForeignKey(n => n.OrderId);
+        });
         builder.ApplyConfigurationsFromAssembly(typeof(NexoDbContext).Assembly);
         IdentityTables.Configure(builder);
         builder.HasSequence<long>("support_ticket_number");

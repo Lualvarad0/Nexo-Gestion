@@ -13,11 +13,11 @@ public static class ServiceBoardEndpoints
     {
         var group = app.MapGroup("/api/servicio").WithTags("Tablero de servicio")
             .RequirePermission(Module.Service, PermissionAction.View);
-        group.MapGet("/tablero", async (string? q, Guid? tecnicoId, string? prioridad, ServiceBoard service, CancellationToken ct) =>
-            (await service.Board(q, tecnicoId, prioridad, ct)).ToHttp());
+        group.MapGet("/tablero", async (string? q, Guid? tecnicoId, string? prioridad, Guid? sucursalId, ServiceBoard service, CancellationToken ct) =>
+            (await service.Board(q, tecnicoId, prioridad, ct, sucursalId)).ToHttp());
         group.MapGet("/ordenes", async (ServiceOrderStatus? estado, string? q, Guid? tecnicoId, string? prioridad, string? orden,
-            int? pagina, int? tamano, ServiceBoard service, CancellationToken ct) =>
-            (await service.List(estado, q, tecnicoId, prioridad, orden, pagina ?? 1, tamano ?? 25, ct)).ToHttp());
+            int? pagina, int? tamano, Guid? sucursalId, ServiceBoard service, CancellationToken ct) =>
+            (await service.List(estado, q, tecnicoId, prioridad, orden, pagina ?? 1, tamano ?? 25, ct, sucursalId)).ToHttp());
         group.MapGet("/historial-serie", async (string? serie, ServiceBoard service, CancellationToken ct) =>
             (await service.History(serie, ct)).ToHttp());
         group.MapGet("/transiciones", () => Results.Ok(ServiceBoard.Transitions.ToDictionary(x => x.Key.ToString(), x => x.Value)));

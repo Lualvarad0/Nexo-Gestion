@@ -8,8 +8,44 @@ public sealed class SettingsTests(NexoApiFactory factory)
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
+    [Fact]
+    public void Tax_policy_separates_included_tax_and_rounds_at_invoice_level()
+    {
+        Assert.Equal((100m, 15m, 115m), new Nexo.Domain.Platform.Pricing().Calculate(100m));
+        Assert.Equal((100m, 15m, 115m), new Nexo.Domain.Platform.Pricing(15, true).Calculate(115m));
+        Assert.Equal(12m, new Nexo.Domain.Platform.Pricing(15, false, "Unidad").Calculate(10m).Total);
+    }
+
     // PNG de 1×1 píxel.
     private const string Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    [Fact]
+    public async Task Configuration_validates_concurrency_logo_and_workshop()
+    {
+        const string url = "/api/v1/settings/configuration";
+        var ct = TestContext.Current.CancellationToken;
+        var (tech, _) = await factory.LoginAsync("mvelez@tecnosur.ec");
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync(url, ct)).StatusCode);
+        var (owner, _) = await factory.LoginAsync("hmendoza@tecnosur.ec");
+        var payload = await owner.GetFromJsonAsync<System.Text.Json.Nodes.JsonObject>(url, ct);
+        var version = payload!["rowVersion"]!.GetValue<uint>();
+        var invalid = await owner.PostAsJsonAsync(url + "/logo", new { rowVersion = version, logo = "not an image" }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        payload["sales"]!["rate"] = -1;
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, payload, ct)).StatusCode);
+        payload.Remove("sales");
+        var workshop = payload["workshop"]!;
+        var red = workshop["red"]!.GetValue<int>();
+        workshop["red"] = workshop["amber"]!.GetValue<int>();
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, payload, ct)).StatusCode);
+        workshop["red"] = red;
+        var next = workshop["rules"]!["next"]!.GetValue<int>();
+        workshop["rules"]!["next"] = workshop["last"]!.GetValue<int>();
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, payload, ct)).StatusCode);
+        workshop["rules"]!["next"] = next;
+        (await owner.PutAsJsonAsync(url, payload, ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync(url, payload, ct)).StatusCode);
+    }
 
     [Fact]
     public async Task Owner_updates_identity_logo_and_service_ticket()
@@ -106,7 +142,7 @@ public sealed class SettingsTests(NexoApiFactory factory)
         var suffix = Random.Shared.Next(10_000_000, 99_999_999).ToString();
         var customers = await owner.PostAsJsonAsync("/api/v1/settings/import/customers", new
         {
-            csv = $"Nombre;Identificación;Tipo;Ciudad;Correo\nTaller Importado;09{suffix};Natural;Guayaquil;taller@ejemplo.test\nSin cédula;123;Natural;Quito;\n",
+            csv = $"Nombre;Identificación;Tipo;Ciudad;Correo\nTaller Importado;3012345678;Natural;Guayaquil;taller@ejemplo.test\nSin cédula;123;Natural;Quito;\n",
         }, Ct);
         customers.EnsureSuccessStatusCode();
         var result = await customers.Content.ReadFromJsonAsync<JsonElement>(Ct);

@@ -1,0 +1,522 @@
+/* ------------------------------------------------------------------------------------------------
+   Tablas en móvil (docs/arquitectura.md · «Tablas en móvil»): en 768 px o menos ninguna tabla se desliza en horizontal.
+   Sin @layer a propósito: debe ganar a los estilos de tabla de cada componente.
+   La directiva nxResponsiveTable agrega .rt-cards y los papeles .rt-titulo, .rt-estado, .rt-secundario, .rt-dato, .rt-importe,
+   .rt-accion, .rt-seleccion, .rt-bloque y .rt-oculta a cada celda. Por encima de 768 px estas clases no existen.
+   ------------------------------------------------------------------------------------------------ */
+.table-wrap:has(> table.rt-cards),
+.table-wrap:has(> .budget-scroll > table.rt-cards) {
+  overflow: visible;
+}
+table.rt-cards,
+table.rt-cards > tbody,
+table.rt-cards > tfoot {
+  display: block;
+  width: 100%;
+  min-width: 0 !important;
+}
+table.rt-cards > thead {
+  display: none;
+}
+table.rt-cards > tbody > tr,
+table.rt-cards > tfoot > tr {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+  text-align: left;
+}
+table.rt-cards > tbody > tr:last-child {
+  border-bottom: 0;
+}
+/* Saltos entre la fila 1 (título y estado), la fila 3 (datos) y el pie (acciones). */
+table.rt-cards > tbody > tr.rt-row:not(.rt-full)::before,
+table.rt-cards > tbody > tr.rt-row:not(.rt-full)::after {
+  content: '';
+  order: 35;
+  flex-basis: 100%;
+  height: 0;
+}
+table.rt-cards > tbody > tr.rt-row:not(.rt-full)::after {
+  order: 45;
+}
+table.rt-cards > tbody > tr > td,
+table.rt-cards > tfoot > tr > td,
+table.rt-cards > tfoot > tr > th {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+table.rt-cards > tbody > tr.rt-full > td {
+  flex: 1 1 100%;
+}
+table.rt-cards td.rt-titulo {
+  order: 10;
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+table.rt-cards td.rt-titulo > :not(.rt-avatar) {
+  min-width: 0;
+}
+table.rt-cards td.rt-titulo a {
+  color: inherit;
+}
+table.rt-cards td.rt-titulo .sub,
+table.rt-cards td.rt-titulo small {
+  display: block;
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--color-ink-2);
+}
+table.rt-cards td.rt-dato .sub,
+table.rt-cards td.rt-importe .sub,
+table.rt-cards td.rt-estado .sub {
+  display: inline;
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+table.rt-cards td.rt-importe .sub,
+table.rt-cards td.rt-estado .sub {
+  display: block;
+  margin-left: 0;
+  font-weight: 400;
+}
+table.rt-cards .rt-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--color-brand-50);
+  color: var(--color-brand-hover);
+}
+table.rt-cards .rt-avatar .rt-icon {
+  width: 18px;
+  height: 18px;
+}
+table.rt-cards td.rt-estado {
+  order: 20;
+  flex: none;
+  margin-left: auto;
+  text-align: right;
+}
+table.rt-cards td.rt-importe {
+  order: 25;
+  flex: none;
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+table.rt-cards td.rt-importe .rt-k {
+  display: none;
+}
+table.rt-cards td.rt-secundario {
+  order: 30;
+  flex: 1 1 100%;
+  color: var(--color-ink-2);
+  font-size: 13px;
+}
+table.rt-cards td.rt-dato {
+  order: 40;
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  font-size: 13px;
+  color: var(--color-ink-3);
+}
+table.rt-cards .rt-k {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-ink-2);
+}
+table.rt-cards .rt-k .rt-icon {
+  width: 15px;
+  height: 15px;
+}
+table.rt-cards .rt-k-text {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+table.rt-cards .rt-k-text::after {
+  content: ' ·';
+}
+table.rt-cards td.rt-bloque {
+  order: 42;
+  flex: 1 1 100%;
+}
+table.rt-cards td.rt-accion {
+  order: 50;
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 8px !important;
+  border-top: 1px dashed var(--color-line) !important;
+}
+table.rt-cards td.rt-accion > div {
+  display: contents;
+}
+table.rt-cards td.rt-accion:empty {
+  display: none;
+}
+table.rt-cards td.rt-oculta,
+table.rt-cards .rt-overflow {
+  display: none !important;
+}
+/* Áreas táctiles de 44 px. */
+table.rt-cards td.rt-accion :is(button, a.btn, .btn),
+table.rt-cards .rt-more {
+  min-height: 44px;
+  min-width: 44px;
+}
+table.rt-cards .rt-more {
+  display: inline-grid;
+  place-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+table.rt-cards td :is(input, select, textarea).input {
+  min-height: 44px;
+}
+table.rt-cards tr.rt-tap {
+  cursor: pointer;
+}
+table.rt-cards tr.rt-tap:active {
+  background: var(--color-brand-50);
+}
+table.rt-cards tr.rt-tap:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+}
+/* Selección múltiple: la casilla aparece en modo selección (mantener presionada una tarjeta). */
+table.rt-cards td.rt-seleccion {
+  order: 5;
+  display: none;
+}
+table.rt-cards.rt-selecting td.rt-seleccion {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+table.rt-cards.rt-selecting td.rt-seleccion input {
+  width: 20px;
+  height: 20px;
+}
+table.rt-cards tr.rt-selected {
+  background: var(--color-brand-50);
+  box-shadow: inset 3px 0 0 var(--color-brand);
+}
+table.rt-cards > tfoot > tr {
+  justify-content: space-between;
+  background: var(--color-muted);
+  font-weight: 600;
+}
+table.rt-cards > tbody > tr > td.num,
+table.rt-cards > tfoot td.num {
+  text-align: inherit;
+}
+table.rt-cards td.rt-importe.num,
+table.rt-cards td.rt-estado.num {
+  text-align: right;
+}
+
+/* Panel inferior de acciones (CDK Overlay). */
+.rt-sheet-pane {
+  width: 100%;
+}
+.rt-sheet {
+  display: block;
+  width: 100%;
+}
+.rt-sheet-panel {
+  max-height: 80dvh;
+  overflow-y: auto;
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--color-surface);
+  box-shadow: 0 -12px 32px -12px rgb(15 24 56 / 35%);
+  animation: rt-sheet-in 160ms ease-out;
+}
+.rt-sheet-grip {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 2px auto 10px;
+  border-radius: 4px;
+  background: var(--color-line-strong);
+  opacity: 0.5;
+}
+.rt-sheet-title {
+  margin: 0 4px 8px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rt-sheet-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rt-sheet-item,
+.rt-sheet-cancel {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.rt-sheet-item:hover:not([disabled]),
+.rt-sheet-item:focus-visible {
+  background: var(--color-muted);
+}
+.rt-sheet-item.danger {
+  color: var(--color-err, #b42318);
+}
+.rt-sheet-item[disabled] {
+  opacity: 0.45;
+}
+.rt-sheet-cancel {
+  justify-content: center;
+  margin-top: 6px;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+  font-weight: 600;
+}
+@keyframes rt-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* Filtros de lista en móvil (directiva nxMobileFilters): búsqueda fija arriba y panel inferior con los filtros. */
+.mf-bar {
+  position: sticky;
+  top: var(--mf-top, 60px);
+  z-index: 15;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 -4px 12px;
+  padding: 8px 4px;
+  background: color-mix(in srgb, var(--color-page) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+.mf-bar > [nxlistsearch] {
+  flex: 1 1 auto;
+  min-width: 0 !important;
+  margin: 0;
+}
+.mf-bar > [nxlistsearch] label,
+.mf-bar > [nxlistsearch] .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.mf-bar > [nxlistsearch] .input,
+.mf-bar > [nxlistsearch] input {
+  width: 100%;
+  min-height: 44px;
+}
+.mf-button {
+  flex: none;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mf-button.on {
+  border-color: var(--color-brand);
+  background: var(--color-brand-50);
+  color: var(--color-brand-hover);
+}
+.mf-sheet {
+  position: fixed !important;
+  inset: auto 0 0 0 !important;
+  z-index: 1001 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch !important;
+  gap: 14px !important;
+  width: 100% !important;
+  max-width: none !important;
+  max-height: 85dvh;
+  margin: 0 !important;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom)) !important;
+  overflow-y: auto;
+  border-radius: 18px 18px 0 0 !important;
+  background: var(--color-surface) !important;
+  box-shadow: 0 -12px 32px -12px rgb(15 24 56 / 35%) !important;
+  transform: translateY(105%);
+  visibility: hidden;
+  transition: transform 180ms ease-out, visibility 0s linear 180ms;
+}
+.mf-sheet.mf-open {
+  transform: none;
+  visibility: visible;
+  transition: transform 180ms ease-out;
+}
+.mf-sheet .filters,
+.mf-sheet.filters {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.mf-sheet > * {
+  min-width: 0 !important;
+}
+.mf-sheet .field {
+  width: 100%;
+}
+.mf-sheet .input,
+.mf-sheet select {
+  width: 100%;
+  min-height: 44px;
+}
+.mf-sheet .chip {
+  min-height: 40px;
+}
+.mf-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 14px 16px 10px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-line);
+}
+.mf-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.mf-done {
+  min-height: 44px;
+}
+.mf-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgb(16 24 40 / 45%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms;
+}
+.mf-backdrop.mf-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+html.mf-lock {
+  overflow: hidden;
+}
+/* «Cargar más» en lugar de la paginación numérica. */
+.load-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.load-more .btn {
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-sheet,
+  .mf-backdrop,
+  .rt-sheet-panel {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Texto que solo aparece en la tarjeta móvil (p. ej. «× precio» junto a la cantidad). */
+.rt-only {
+  display: none;
+}
+table.rt-cards .rt-only {
+  display: inline;
+}
+
+@media (max-width: 768px) {
+  table.rt-cards:not(.sr-only) { max-width:100%; border-spacing:0; }
+  table.rt-cards.sr-only, table.rt-cards.sr-only > tbody { width:1px; max-width:1px; }
+  table.rt-cards > tbody > tr > :is(td,th) { width:auto; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+  table.rt-cards :is(.mono, .sub, .whitespace-nowrap) { white-space:normal; overflow-wrap:anywhere; }
+  table.rt-cards td.rt-titulo:has(> .sub) { flex-wrap:wrap; column-gap:8px; row-gap:1px; }
+  table.rt-cards td.rt-titulo > .sub { flex:1 1 100%; }
+  table.rt-cards td.rt-extra .rt-k { margin-right:8px; }
+  table.rt-cards th.rt-titulo { flex:1 1 100%; display:flex; gap:8px; align-items:center; padding:0; }
+  table.rt-cards input:not([type=checkbox]), table.rt-cards select { min-width:0; max-width:100%; font-size:16px; }
+  table.rt-cards tr:focus-visible { outline:2px solid var(--color-brand); outline-offset:-2px; }
+}
+
+@media(max-width:768px) {
+  table.rt-cards > tbody > tr { border:1px solid var(--color-line); border-radius:14px; margin-bottom:10px; }
+  table.rt-cards > tbody > tr:last-child { border-bottom:1px solid var(--color-line); margin-bottom:0; }
+  .table-wrap:has(> table.rt-cards) { background:transparent; border:none; box-shadow:none; }
+  table.rt-cards td.rt-titulo .sub { white-space:normal; }
+  table.rt-cards td.rt-dato > .sub { max-width:100%; }
+  .rt-extra { color:var(--color-ink-2); }
+}

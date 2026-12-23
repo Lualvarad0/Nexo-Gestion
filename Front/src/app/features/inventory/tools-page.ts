@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters, ListSearch } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -20,7 +21,7 @@ interface ToolEditor {
 
 @Component({
   selector: 'nx-tools-page',
-  imports: [
+  imports: [ResponsiveTable, MobileFilters, ListSearch,
     PageHeader,
     StatusBadge,
     EmptyState,
@@ -36,6 +37,7 @@ interface ToolEditor {
   styleUrl: './tools-page.css',
 })
 export class ToolsPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(ToolsApi);
   private readonly toaster = inject(Toaster);

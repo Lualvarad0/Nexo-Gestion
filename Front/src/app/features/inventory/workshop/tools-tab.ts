@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters, ListSearch } from '../../../shared/responsive';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -26,13 +27,14 @@ type Dialog =
 /** Pestaña «Herramientas»: préstamos, devoluciones, mantenimiento y baja (nunca se borran). */
 @Component({
   selector: 'nx-tools-tab',
-  imports: [FormsModule, LucideDynamicIcon, Modal, EmptyState, Loading, LoadError],
+  imports: [ResponsiveTable, MobileFilters, ListSearch, FormsModule, LucideDynamicIcon, Modal, EmptyState, Loading, LoadError],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workshop.css',
   host: { '(document:keydown.escape)': 'menu.set(null)', '(document:click)': 'menu.set(null)' },
   templateUrl: './tools-tab.html',
 })
 export class ToolsTab {
+
   protected readonly state = inject(InventoryState);
   private readonly api = inject(WorkshopApi);
   private readonly toaster = inject(Toaster);

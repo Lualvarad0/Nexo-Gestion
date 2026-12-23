@@ -13,6 +13,29 @@ public static class CustomerEndpoints
     {
         var g = api.MapGroup("/customers").WithTags("Clientes");
         const Module m = Module.Customers;
+        static bool CanComplete(ICurrentUser user) => user.HasPermission(Module.Service, PermissionAction.Deliver) ||
+            user.HasPermission(Module.Sales, PermissionAction.Create);
+        g.MapPost("/{id:guid}/whatsapp-consent", async (Guid id, ConsentAnswer body, CustomerProfiles profiles, CancellationToken ct) =>
+            (await profiles.Answer(id, body, ct)).ToHttp()).RequireAuthorization(NexoPolicies.CompanyMember);
+        g.MapPost("/quick", async (QuickCustomer body, CustomerProfiles profiles, ICurrentUser user, CancellationToken ct) =>
+        {
+            if(!user.HasPermission(m, PermissionAction.Create) && !user.HasPermission(Module.Service, PermissionAction.Create)
+                && !user.HasPermission(Module.Visits, PermissionAction.Create) && !user.HasPermission(Module.Sales, PermissionAction.Create))
+                return Results.Forbid();
+            return (await profiles.Quick(body,ct)).ToHttp();
+        }).RequireAuthorization(NexoPolicies.CompanyMember);
+        g.MapGet("/{id:guid}/missing", async (Guid id, CustomerProfiles profiles, ICurrentUser user, CancellationToken ct) =>
+            CanComplete(user) ? (await profiles.Missing(id,ct)).ToHttp() : Results.Forbid()).RequireAuthorization(NexoPolicies.CompanyMember);
+        g.MapPost("/{id:guid}/missing", async (Guid id, CompleteCustomer body, CustomerProfiles profiles, ICurrentUser user, CancellationToken ct) =>
+            CanComplete(user) ? (await profiles.Complete(id,body,ct)).ToHttp() : Results.Forbid()).RequireAuthorization(NexoPolicies.CompanyMember);
+        g.MapGet("/sellers", (CustomerProfiles profiles, CancellationToken ct) => profiles.Sellers(ct))
+            .RequirePermission(m, PermissionAction.View);
+        g.MapGet("/{id:guid}/profile", async (Guid id, CustomerProfiles profiles, CancellationToken ct) =>
+            (await profiles.Get(id, ct)).ToHttp()).RequirePermission(m, PermissionAction.Edit);
+        g.MapPost("/profile", async (ProfileData body, CustomerProfiles profiles, CancellationToken ct) =>
+            (await profiles.Save(null, body, ct)).ToHttp()).RequirePermission(m, PermissionAction.Create);
+        g.MapPut("/{id:guid}/profile", async (Guid id, ProfileData body, CustomerProfiles profiles, CancellationToken ct) =>
+            (await profiles.Save(id, body, ct)).ToHttp()).RequirePermission(m, PermissionAction.Edit);
 
         g.MapGet("/", (string? search, PersonType? personType, CompanySize? size, string? relationship, CustomerSegment? segment,
                 IHandler<ListCustomersQuery, IReadOnlyList<CustomerListItem>> h, CancellationToken ct) =>

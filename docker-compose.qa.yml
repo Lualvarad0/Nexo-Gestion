@@ -1,0 +1,23 @@
+services:
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Push__Key: "${QA_PUSH_KEY:-}"
+      RateLimiting__LoginPerMinute: "${QA_LOGIN_PER_MINUTE:-120}"
+      Seed__Enabled: "true"
+      Seed__Password: ${SEED_PASSWORD:?Define SEED_PASSWORD para QA}
+      PlatformBootstrap__Enabled: "false"
+      PlatformBootstrap__Password: ""
+      App__PublicUrl: http://localhost:8081
+      Https__Redirect: "false"
+      Email__Host: mailpit
+      Email__Port: "1025"
+      Email__Security: None
+      Email__UserName: ""
+      Email__Password: ""
+  db:
+    ports: !reset []
+  mailpit:
+    ports: !override ["127.0.0.1:8026:8025"]
+  web:
+    ports: !override ["127.0.0.1:8081:80"]

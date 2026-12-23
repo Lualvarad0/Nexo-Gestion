@@ -10,10 +10,10 @@ using Nexo.Domain.Visits;
 using Nexo.Domain.Calendar;
 using Nexo.Domain.Team;
 using Nexo.Domain.Purchasing;
-using Nexo.Domain.Platform;
 using Nexo.Domain.Service;
 using Nexo.Domain.Tools;
 using Nexo.Domain.Support;
+using Nexo.Domain.Platform;
 
 namespace Nexo.Application.Common;
 
@@ -55,6 +55,7 @@ public interface IAppDbContext
     DbSet<Invitation> Invitations { get; }
     DbSet<Product> Products { get; }
     DbSet<Customer> Customers { get; }
+    DbSet<OrderNotice> OrderNotices { get; }
     DbSet<ServiceOrder> ServiceOrders { get; }
     DbSet<EquipmentType> EquipmentTypes { get; }
     DbSet<EquipmentField> EquipmentFields { get; }
@@ -85,6 +86,7 @@ public interface IAppDbContext
     DbSet<Reception> Receptions { get; }
     DbSet<CustomerOrder> CustomerOrders { get; }
     DbSet<Sale> Sales { get; }
+    DbSet<CashRegister> CashRegisters { get; }
     DbSet<Visit> Visits { get; }
     DbSet<CalendarEvent> CalendarEvents { get; }
     DbSet<WorkTeam> Teams { get; }
@@ -92,6 +94,7 @@ public interface IAppDbContext
     DbSet<TicketMensaje> TicketMensajes { get; }
     DbSet<TicketAdjunto> TicketAdjuntos { get; }
     DbSet<TicketEvento> TicketEventos { get; }
+    DbSet<ServerError> ServerErrors { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

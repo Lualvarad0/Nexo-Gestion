@@ -22,12 +22,14 @@
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "assets": [
+              { "glob": "brand-whatsapp.svg", "input": "node_modules/@tabler/icons/icons/outline", "output": "icons" },
               {
                 "glob": "**/*",
                 "input": "public"
               }
             ],
             "styles": [
+              "node_modules/leaflet/dist/leaflet.css",
               "src/styles.css"
             ]
           },

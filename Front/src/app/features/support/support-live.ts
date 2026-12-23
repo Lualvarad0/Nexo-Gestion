@@ -1,4 +1,4 @@
-﻿import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
@@ -15,6 +15,7 @@ export class SupportLive {
   private readonly badgeRefresh = signal(0);
   private readonly revision = signal(0);
   readonly version = this.revision.asReadonly();
+  readonly pendingVersion = signal(0);
   readonly connected = signal(false);
   readonly typing = signal<{ id: string; at: number } | null>(null);
   readonly admin = computed(() => this.auth.isPlatformAdmin());
@@ -49,15 +50,16 @@ export class SupportLive {
       };
       const start = () => void hub.start().then(() => {
         if (stopped) { void hub.stop(); return; }
-        this.connected.set(true);
+        this.connected.set(true); this.pendingVersion.update(n => n + 1);
         this.invalidate();
       }).catch(reconnect);
+      hub.on('PendientesActualizados', () => this.pendingVersion.update(n => n + 1));
       hub.on('MensajeNuevo', () => this.invalidate());
       hub.on('EstadoCambiado', () => this.invalidate());
       hub.on('Leido', () => this.invalidate());
       hub.on('Escribiendo', (id: string) => this.typing.set({ id, at: Date.now() }));
       hub.onreconnecting(() => this.connected.set(false));
-      hub.onreconnected(() => { this.connected.set(true); this.invalidate(); });
+      hub.onreconnected(() => { this.connected.set(true); this.pendingVersion.update(n => n + 1); this.invalidate(); });
       hub.onclose(reconnect);
       start();
       cleanup(() => {

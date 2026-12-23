@@ -56,7 +56,7 @@ public sealed class CatalogAndServiceTests(NexoApiFactory factory)
     }
 
     [Fact]
-    public async Task Technician_moves_an_order_and_delivery_requires_company_requirements()
+    public async Task Delivery_requires_cashier_and_company_requirements()
     {
         var (client, auth) = await factory.LoginAsync("mvelez@tecnosur.ec");
         var summary = await client.GetFromJsonAsync<JsonElement>("/api/v1/service/summary", Ct);
@@ -65,8 +65,16 @@ public sealed class CatalogAndServiceTests(NexoApiFactory factory)
         var orders = await client.GetFromJsonAsync<JsonElement>("/api/v1/service/orders?search=ST-1030", Ct);
         var orderId = orders[0].GetProperty("id").GetGuid();
 
-        var deliver = new { checkedKeys = new[] { "final-check" }, receiverName = "Wilson Pincay", receiverIdNumber = "0912345670",
+        var before = await client.GetFromJsonAsync<JsonElement>($"/api/v1/service/orders/{orderId}", Ct);
+        var deliver = new { method = before.GetProperty("paymentMethods")[0].GetString(),
+            amount = before.GetProperty("totals").GetProperty("balance").GetDecimal(),
+            signature = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6QAAAABJRU5ErkJggg==",
+            checkedKeys = new[] { "final-check" }, receiverName = "Wilson Pincay", receiverIdNumber = "0912345670",
             payment = "PaidAtCashier", note = (string?)null };
+        var denied = await client.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/deliver", deliver, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        var technician = client;
+        (client, auth) = await factory.LoginAsync("kjaramillo@tecnosur.ec");
         var missing = await client.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/deliver", deliver, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
         var problem = await missing.Content.ReadFromJsonAsync<JsonElement>(Ct);
@@ -79,7 +87,7 @@ public sealed class CatalogAndServiceTests(NexoApiFactory factory)
         Assert.Equal("Delivered", detail.GetProperty("status").GetString());
         Assert.Equal(auth.Session.User.FullName, detail.GetProperty("deliveredBy").GetProperty("name").GetString());
 
-        var note = await client.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/notes", new { text = "Después de entregar" }, Ct);
+        var note = await technician.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/notes", new { text = "Después de entregar" }, Ct);
         Assert.Equal(HttpStatusCode.Conflict, note.StatusCode);
     }
 

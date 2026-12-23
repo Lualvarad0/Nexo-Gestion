@@ -1,3 +1,5 @@
+import { ResponsiveTable } from '../../shared/responsive';
+import { visitLabel } from './visit-label';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -14,21 +16,21 @@ import { VisitsApi } from '../../api/visits';
 /** Tabla de visitas; al hacer clic en una fila se abre su detalle. */
 @Component({
   selector: 'nx-visit-table',
-  imports: [StatusBadge, EmptyState, DatePipe],
+  imports: [ResponsiveTable, StatusBadge, EmptyState, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (items().length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Visita</th><th>Fecha y hora</th><th>Cliente</th><th>Dirección</th><th>Motivo</th><th>Responsable</th><th>Estado</th><th>Próxima acción</th></tr></thead>
+        <table nxResponsiveTable="Visitas" class="data stack">
+          <thead><tr><th data-rt="dato">Visita</th><th data-rt="secundario">Fecha y hora</th><th data-rt="titulo" data-rt-icon="receipt">Cliente</th><th data-rt="dato">Dirección</th><th data-rt="dato">Motivo</th><th data-rt="dato" data-rt-icon="user">Responsable</th><th data-rt="estado">Estado</th><th data-rt="accion">Próxima acción</th></tr></thead>
           <tbody>
             @for (v of items(); track v.id) {
-              <tr class="cursor-pointer hover:bg-muted/50" (click)="open.emit(v.id)">
+              <tr data-rt-open class="cursor-pointer hover:bg-muted/50" (click)="open.emit(v.id)">
                 <td data-label="Visita"><button class="mono font-semibold text-brand-hover hover:underline" (click)="$event.stopPropagation(); open.emit(v.id)">{{ v.code }}</button></td>
                 <td data-label="Fecha" class="whitespace-nowrap">{{ v.date | date: 'dd/MM/yyyy' : 'UTC' }} {{ v.time.slice(0, 5) }}</td>
                 <td data-label="Cliente">{{ v.customer }}</td>
                 <td data-label="Dirección">{{ v.address }}<span class="sub">{{ v.city }}{{ v.province ? ', ' + v.province : '' }}</span></td>
-                <td data-label="Motivo"><div>@if (v.visitType) { <b class="block">{{ v.visitType }}</b> }{{ v.reason }}</div></td>
+                <td data-label="Motivo"><div>@if (v.visitType) { <b class="block">{{ visitLabel(v.visitType) }}</b> }{{ v.reason }}</div></td>
                 <td data-label="Responsable">{{ v.assigned }}</td>
                 <td data-label="Estado"><nx-status [look]="statuses[v.status]" /></td>
                 <td data-label="Próxima acción">{{ v.nextAction ?? '—' }}</td>
@@ -43,6 +45,7 @@ import { VisitsApi } from '../../api/visits';
   `,
 })
 export class VisitTable {
+  protected readonly visitLabel = visitLabel;
   protected readonly icons = ICONS;
   protected readonly statuses = VISIT_STATUS;
   readonly items = input.required<Visit[]>();

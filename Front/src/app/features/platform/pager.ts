@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { ICONS } from '../../shared/icons';
+import { LoadMore, injectMobileList } from '../../shared/responsive';
 
-/** Paginación simple para las tablas de la plataforma: «1–10 de 24» y botones anterior/siguiente. */
+/**
+ * Paginación simple para las tablas de la plataforma: «1–10 de 24» y botones anterior/siguiente.
+ * En 768 px o menos muestra «Cargar más»: la lista debe acumular las páginas (pageOf con mobile o accumulatePages).
+ */
 @Component({
   selector: 'nx-pager',
-  imports: [LucideDynamicIcon],
+  imports: [LucideDynamicIcon, LoadMore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -49,12 +53,20 @@ import { ICONS } from '../../shared/icons';
       border-color: var(--color-brand);
       color: #fff;
     }
+    :host(.pager-more) {
+      display: block;
+      border-top: 0;
+    }
     .pg svg {
       width: 16px;
       height: 16px;
     }
   `,
+  host: { '[class.pager-more]': 'mobile()' },
   template: `
+    @if (mobile()) {
+      <nx-load-more [shown]="to()" [total]="total()" (more)="page.set(page() + 1)" />
+    } @else {
     <span aria-live="polite">{{ from() }}–{{ to() }} de {{ total() }}</span>
     <nav class="pages" aria-label="Paginación">
       <button type="button" class="pg" [disabled]="page() === 0" (click)="page.set(page() - 1)" aria-label="Página anterior">
@@ -71,10 +83,12 @@ import { ICONS } from '../../shared/icons';
         <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg>
       </button>
     </nav>
+    }
   `,
 })
 export class Pager {
   protected readonly icons = ICONS;
+  protected readonly mobile = injectMobileList();
   readonly total = input.required<number>();
   readonly size = input(10);
   readonly page = model(0);
@@ -92,7 +106,7 @@ export class Pager {
   });
 }
 
-/** Devuelve la porción de la lista que corresponde a la página. */
-export function pageOf<T>(items: readonly T[], page: number, size = 10): T[] {
-  return items.slice(page * size, page * size + size);
+/** Devuelve la porción de la lista que corresponde a la página; en móvil («Cargar más») devuelve todas hasta esa página. */
+export function pageOf<T>(items: readonly T[], page: number, size = 10, mobile = false): T[] {
+  return items.slice(mobile ? 0 : page * size, page * size + size);
 }

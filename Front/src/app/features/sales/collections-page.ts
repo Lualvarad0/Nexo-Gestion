@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -11,7 +12,7 @@ import { SalesApi } from '../../api/sales';
 
 @Component({
   selector: 'nx-collections-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, StatusBadge, SalePaymentDialog, SaleDetailDialog, CurrencyPipe, DatePipe],
+  imports: [ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, StatusBadge, SalePaymentDialog, SaleDetailDialog, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Pagos y abonos" subtitle="Pagos completos, abonos y saldos por factura" [icon]="icons.dollar" />
@@ -30,15 +31,15 @@ import { SalesApi } from '../../api/sales';
           <div class="card-hd"><h3>Facturas con saldo</h3></div>
           @if (d.debts.length) {
             <div class="table-wrap border-0">
-              <table class="data">
+              <table nxResponsiveTable="Cobros" class="data">
                 <tbody>
                   @for (s of d.debts; track s.id) {
                     <tr>
-                      <td><button class="mono small font-semibold text-brand-hover hover:underline" (click)="detail.set(s.id)">{{ s.invoice }}</button><span class="sub">{{ s.customer }}</span></td>
-                      <td class="small whitespace-nowrap">Vence {{ s.dueOn | date: 'dd/MM/yyyy' : 'UTC' }}</td>
-                      <td class="num">{{ s.balance | currency: 'USD' }}</td>
-                      <td><nx-status [look]="status[s.paymentStatus]" /></td>
-                      <td>
+                      <td data-rt="titulo" data-rt-icon="receipt"><button class="mono small font-semibold text-brand-hover hover:underline" (click)="detail.set(s.id)">{{ s.invoice }}</button><span class="sub">{{ s.customer }}</span></td>
+                      <td data-rt="secundario" class="small whitespace-nowrap">Vence {{ s.dueOn | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                      <td data-rt="importe" class="num">{{ s.balance | currency: 'USD' }}</td>
+                      <td data-rt="estado"><nx-status [look]="status[s.paymentStatus]" /></td>
+                      <td data-rt="accion">
                         @if (auth.can('Sales', 'Create')) {
                           <button class="btn btn-sm btn-secondary" (click)="paying.set(s)">Registrar pago</button>
                         }
@@ -56,14 +57,14 @@ import { SalesApi } from '../../api/sales';
           <div class="card-hd"><h3>Pagos recibidos</h3></div>
           @if (d.payments.length) {
             <div class="table-wrap border-0">
-              <table class="data">
+              <table nxResponsiveTable="Cobros" class="data">
                 <tbody>
                   @for (p of d.payments.slice(0, 15); track $index) {
                     <tr>
-                      <td class="whitespace-nowrap">{{ p.at | date: 'dd/MM/yyyy HH:mm' }}</td>
-                      <td>{{ p.customer }}<span class="sub mono">{{ p.invoice }}</span></td>
-                      <td>{{ p.method }}<span class="sub">{{ p.kind }}</span></td>
-                      <td class="num"><b>{{ p.amount | currency: 'USD' }}</b></td>
+                      <td data-rt="secundario" class="whitespace-nowrap">{{ p.at | date: 'dd/MM/yyyy HH:mm' }}</td>
+                      <td data-rt="titulo" data-rt-icon="receipt">{{ p.customer }}<span class="sub mono">{{ p.invoice }}</span></td>
+                      <td data-rt="dato" data-rt-icon="clock">{{ p.method }}<span class="sub">{{ p.kind }}</span></td>
+                      <td data-rt="importe" class="num"><b>{{ p.amount | currency: 'USD' }}</b></td>
                     </tr>
                   }
                 </tbody>

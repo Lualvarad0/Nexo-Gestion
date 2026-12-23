@@ -1,0 +1,124 @@
+<a class="btn btn-ghost btn-sm detail-back" routerLink="/plataforma/empresas">
+  <svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Empresas
+</a>
+@if (data.value(); as summary) {
+  @let workspace = summary.company;
+  <section class="detail-hero" aria-labelledby="detail-name" [style.--company-color]="workspace.logoBackground || 'var(--color-brand-600)'">
+    <div class="detail-band"></div>
+    <div class="detail-intro">
+      <span class="detail-logo">{{ workspace.logoInitials || workspace.name.slice(0, 2).toUpperCase() }}</span>
+      <div class="detail-identity">
+        <div class="detail-title">
+          <h1 id="detail-name">{{ workspace.name }}</h1>
+          <nx-status [look]="status(workspace)" />
+          <span class="detail-plan">Plan {{ plans[workspace.plan] }}</span>
+        </div>
+        <p>
+          @if (workspace.legalName && workspace.legalName !== workspace.name) { {{ workspace.legalName }} · }
+          @if (workspace.taxId) { RUC {{ workspace.taxId }} · }
+          {{ workspace.activity ? activities[workspace.activity] : 'Sin clasificar' }} ·
+          @if (workspace.city) { {{ workspace.city }}, }
+          {{ workspace.country }} ·
+          <button type="button" class="detail-slug" aria-label="Copiar identificador" title="Copiar identificador" (click)="copy(workspace.slug)"><code>{{ workspace.slug }}</code></button>
+        </p>
+      </div>
+      <div class="detail-actions">
+        <button type="button" class="btn btn-sm btn-secondary" (click)="open('notice')" [disabled]="workspace.status === 'Archived'">
+          <svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Enviar aviso
+        </button>
+        <button type="button" class="btn btn-sm detail-enter" (click)="open('support')" [disabled]="workspace.status !== 'Active'">
+          <svg [lucideIcon]="icons.login2" aria-hidden="true"></svg>Entrar a la empresa
+        </button>
+      </div>
+    </div>
+    <div class="detail-stats">
+      <div><span>Usuarios</span><strong [class.near]="workspace.userLimit && workspace.users >= workspace.userLimit * 0.85" [class.over]="workspace.userLimit && workspace.users > workspace.userLimit">{{ workspace.users }} de {{ workspace.userLimit ?? "∞" }}</strong></div>
+      <div><span>Órdenes · 30 días</span><strong>{{ summary.orders30Days | number }}</strong>
+        @if (summary.ordersVariation !== null) { <small [class.negative]="summary.ordersVariation < 0">{{ summary.ordersVariation > 0 ? '+' : '' }}{{ summary.ordersVariation }} %</small> }
+      </div>
+      <div><span>Ventas · 30 días</span><strong>${{ summary.sales30Days | number:'1.0-0' }}</strong>
+        @if (summary.salesVariation !== null) { <small [class.negative]="summary.salesVariation < 0">{{ summary.salesVariation > 0 ? '+' : '' }}{{ summary.salesVariation }} %</small> }
+      </div>
+      <div><span>Último acceso</span><strong>{{ workspace.lastActivity | platformRelativeDate }}</strong></div>
+      <div><span>Cliente desde</span><strong>{{ workspace.createdAt | date:'MMM yyyy' }}</strong></div>
+      <div><span>Próximo cobro</span><strong>{{ summary.nextCharge ? (summary.nextCharge | date:'d MMM') : 'Sin programar' }}</strong></div>
+    </div>
+  </section>
+
+  <div class="detail-layout">
+    <nav class="detail-nav" aria-label="Secciones de la empresa">
+      @for (item of tabs; track item.path) {
+        <a [class.risk]="item.path === 'riesgo'" [attr.aria-current]="section() === item.path ? 'page' : null"
+          [routerLink]="['/plataforma/empresas', company()]" [queryParams]="item.path === 'resumen' ? {} : { seccion: item.path }">
+          <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>{{ item.label }}
+          @if (item.path === 'usuarios') { <small>{{ workspace.users }}</small> }
+        </a>
+      }
+    </nav>
+    <div class="detail-pane">
+      @switch (section()) {
+        @case ('usuarios') { <nx-platform-team (changed)="data.reload()" [company]="company()" [embedded]="true" /> }
+        @case ('plan') { <nx-companies-page mode="plan" [companyScope]="company()" (changed)="data.reload()" /> }
+        @case ('modulos') { <nx-platform-team [modulesOnly]="true" [company]="company()" [embedded]="true" /> }
+        @case ('invitaciones') { <nx-invitations-page (changed)="data.reload()" [empresa]="company()" [embedded]="true" /> }
+        @case ('datos') {
+          <section class="card card-bd data-info">
+            <h2>Datos y respaldos</h2>
+            <p>{{ summary.customers | number }} clientes · {{ summary.serviceOrders | number }} órdenes de servicio · {{ summary.products | number }} productos</p>
+            <button class="btn btn-secondary" (click)="exportSummary(summary)">Descargar resumen en JSON</button>
+            <p class="muted">Incluye la ficha, las cifras de uso y la salud de la cuenta. La exportación de registros y los respaldos completos aún no están disponibles desde plataforma.</p>
+          </section>
+        }
+        @case ('historial') { <h2>Historial de {{ workspace.name }}</h2><nx-audit-page [empresa]="company()" [nombre]="workspace.name" [embedded]="true" /> }
+        @case ('resumen') {
+          <nx-company-control-summary [name]="workspace.name" [active]="workspace.status === 'Active'"
+            [daily]="summary.dailyOrders" [health]="summary.health" (activate)="runControl($event)" />
+        }
+        @case ('tecnica') {
+          <section class="card card-bd technical-info mb-4">
+            <h2>Configuración técnica</h2>
+            <p>Identificador · {{ workspace.slug }}</p>
+            <p>Zona horaria · {{ summary.timeZone }}</p>
+            <p>Moneda · {{ summary.currency }}</p>
+          </section>
+          <nx-companies-page [companyScope]="company()" (changed)="data.reload()" /> }
+        @case ('riesgo') { <nx-companies-page mode="riesgo" [companyScope]="company()" (changed)="data.reload()" /> }
+        @default {
+          <section class="detail-placeholder">
+            <h2>{{ sectionLabel() }}</h2>
+            <p>Próximamente</p>
+          </section>
+        }
+      }
+    </div>
+  </div>
+} @else if (data.error()) {
+  <nx-load-error message="No pudimos cargar esta empresa."><button class="btn btn-secondary" (click)="data.reload()">Reintentar</button></nx-load-error>
+} @else { <nx-loading /> }
+
+@if (action(); as current) {
+  <nx-modal [title]="current === 'notice' ? 'Enviar aviso' : 'Entrar a la empresa'" (closed)="!busy() && action.set(null)">
+    @if (current === 'notice') {
+      <label class="field">Asunto<input class="input" [(ngModel)]="form.subject" maxlength="120" /></label>
+      <label class="field">Mensaje<textarea class="input" [(ngModel)]="form.message" maxlength="2000" rows="4"></textarea></label>
+    } @else {
+      <label class="field">Entrar como<select class="input" [(ngModel)]="form.asOwner">
+        <option [ngValue]="false">Soporte</option><option [ngValue]="true">Propietario</option>
+      </select></label>
+      <label class="field">Duración<select class="input" [(ngModel)]="form.duration">
+        <option [ngValue]="30">30 minutos</option><option [ngValue]="60">1 hora</option><option [ngValue]="120">2 horas</option>
+      </select></label>
+      <label class="detail-read-only"><input type="checkbox" [(ngModel)]="form.readOnly" /> Solo lectura</label>
+      <p>Se avisará al propietario y se registrará el acceso en el historial.</p>
+    }
+    <label class="field">Motivo<textarea class="input" [(ngModel)]="form.reason" maxlength="300" rows="2"></textarea></label>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <div footer>
+      <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="action.set(null)">Cancelar</button>
+      <button type="button" class="btn btn-primary" (click)="submit()"
+        [disabled]="busy() || form.reason.trim().length < 8 || (current === 'notice' && (!form.subject.trim() || !form.message.trim()))">
+        {{ current === 'notice' ? 'Enviar aviso' : 'Entrar' }}
+      </button>
+    </div>
+  </nx-modal>
+}

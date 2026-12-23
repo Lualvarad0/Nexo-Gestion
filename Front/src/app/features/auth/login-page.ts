@@ -21,6 +21,8 @@ export class LoginPage {
   private readonly router = inject(Router);
   protected readonly icons = ICONS;
 
+  readonly empresa = input<string>();
+  protected readonly noLogo = signal(false);
   readonly volver = input<string>();
   readonly motivo = input<string>();
 
@@ -42,7 +44,17 @@ export class LoginPage {
     } catch (error) {
       const e = error as ApiError;
       if (e.code === 'auth.totp_required') this.needsTotp.set(true);
-      this.error.set(e.message);
+      if (e.status === 429) {
+        this.error.set('Demasiados intentos. Intenta de nuevo en 1 minuto');
+      } else if (e.status === 401) {
+        this.error.set(
+          ['auth.locked_out', 'auth.totp_required', 'auth.totp_invalid'].includes(e.code ?? '')
+            ? e.message
+            : 'Correo o contraseña incorrectos',
+        );
+      } else {
+        this.error.set('No pudimos conectar con Nexo. Intenta en unos minutos');
+      }
     } finally {
       this.busy.set(false);
     }

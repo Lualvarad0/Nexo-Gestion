@@ -1,0 +1,69 @@
+<section class="control-card launcher">
+  <h2><svg [lucideIcon]="icons.zap" aria-hidden="true"></svg> ¿Qué quieres hacer con {{ name() }}?</h2>
+  <div class="action-search">
+    <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+    <input #search role="combobox" aria-label="Buscar acciones" aria-autocomplete="list" autocomplete="off"
+      [attr.aria-expanded]="expanded() && !!query().trim()" [attr.aria-controls]="expanded() && query().trim() ? 'company-actions' : null"
+      [attr.aria-activedescendant]="expanded() && focused() >= 0 ? 'company-action-' + focused() : null"
+      [value]="query()" (input)="update(search.value)" (keydown)="keys($event)" (focus)="expanded.set(true)"
+      placeholder="Ej.: cambiar plan, restablecer contraseña, exportar clientes…" />
+    <kbd>/</kbd>
+    @if (expanded() && query().trim()) {
+      <div class="action-results" id="company-actions" role="listbox" aria-label="Acciones encontradas">
+        @for (action of hits(); track $index; let index = $index) {
+          <button type="button" role="option" tabindex="-1" [id]="'company-action-' + index"
+            [attr.aria-selected]="focused() === index" [attr.aria-disabled]="!available(action[0])"
+            [title]="available(action[0]) ? '' : 'Próximamente'" (mousedown)="$event.preventDefault()" (click)="select(action[0])">
+            {{ action[1] }} @if (!available(action[0])) { <small>Próximamente</small> }
+          </button>
+        } @empty { <p>Sin acciones que coincidan.</p> }
+      </div>
+    }
+  </div>
+  <div class="control-shortcuts">
+    @for (shortcut of shortcuts; track shortcut.label) {
+      <button type="button" [attr.aria-disabled]="!available(shortcut.id)" [title]="available(shortcut.id) ? '' : 'Próximamente'" (click)="select(shortcut.id)">
+        <svg [lucideIcon]="shortcut.icon" aria-hidden="true"></svg>{{ shortcut.label }}
+      </button>
+    }
+  </div>
+</section>
+
+<div class="control-groups">
+  @for (group of groups; track group.name) {
+    <section class="control-card action-group">
+      <header>
+        <span class="control-icon" [attr.data-tone]="group.tone"><svg [lucideIcon]="group.icon" aria-hidden="true"></svg></span>
+        <div><h2>{{ group.name }}</h2><small>{{ group.hint }}</small></div>
+      </header>
+      <ul>
+        @for (action of group.actions; track action[1]) {
+          <li><button type="button" [attr.aria-disabled]="!available(action[0])" [title]="available(action[0]) ? '' : 'Próximamente'" (click)="select(action[0])">
+            <span>@if (action[0] === 'support') { <svg [lucideIcon]="icons.login2" aria-hidden="true"></svg> }{{ action[1] }}</span>
+            @if (available(action[0])) { <svg [lucideIcon]="icons.chevronRight" aria-hidden="true"></svg> }
+          </button></li>
+        }
+      </ul>
+    </section>
+  }
+</div>
+
+<div class="control-insights">
+  <section class="control-card">
+    <h2>Uso · últimos 14 días</h2>
+    <div class="control-bars" aria-label="Órdenes por día">
+      @for (count of daily(); track $index) {
+        <span [style.height.%]="max() ? 100 * count / max() : 0" [title]="count + (count === 1 ? ' orden' : ' órdenes')"></span>
+      }
+    </div>
+    <div class="control-axis"><span>Hace 13 días</span><span>Hoy</span></div>
+  </section>
+  <section class="control-card">
+    <h2>Salud de la cuenta</h2>
+    <ul class="control-health">
+      @for (point of health(); track point.text) {
+        <li><i [style.background]="point.tone === 'red' ? '#dc2626' : null" [class.amber]="point.tone === 'amber'"></i>{{ point.text }}</li>
+      }
+    </ul>
+  </section>
+</div>

@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -19,7 +20,7 @@ function isoDay(d: Date): string {
 
 @Component({
   selector: 'nx-sales-list-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, StatusBadge, SaleDetailDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [ResponsiveTable, MobileFilters, PageHeader, EmptyState, Loading, LoadError, StatusBadge, SaleDetailDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Ventas y facturas" [subtitle]="subtitle()" [icon]="icons.receipt">
@@ -27,7 +28,7 @@ function isoDay(d: Date): string {
         <a class="btn btn-primary" routerLink="/app/ventas/nueva"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar venta</a>
       }
     </nx-page-header>
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <div class="field">
         <label for="v1">Fecha</label>
         <select id="v1" class="input" [ngModel]="from()" (ngModelChange)="from.set($event)">
@@ -79,16 +80,16 @@ function isoDay(d: Date): string {
       <nx-load-error message="No pudimos cargar las ventas." />
     } @else if (sales.value()?.length) {
       <div class="table-wrap">
-        <table class="data stack">
-          <thead><tr><th>Factura</th><th>Fecha</th><th>Cliente</th><th>Ubicación</th><th>Forma de pago</th><th>Responsable</th><th class="num">Valor</th><th>Cobro</th><th>Entrega</th></tr></thead>
+        <table nxResponsiveTable="Facturas" class="data stack">
+          <thead><tr><th data-rt="secundario">Factura</th><th data-rt="dato" data-rt-icon="calendar">Fecha</th><th data-rt="titulo" data-rt-icon="receipt">Cliente</th><th data-rt="oculta">Ubicación</th><th data-rt="dato" data-rt-icon="receipt">Forma de pago</th><th data-rt="oculta">Responsable</th><th data-rt="dato" data-rt-icon="dollar" class="num">Valor</th><th data-rt="estado">Cobro</th><th data-rt="oculta">Entrega</th></tr></thead>
           <tbody>
             @for (s of sales.value(); track s.id) {
-              <tr class="cursor-pointer hover:bg-muted/50" [class.bg-brand-50]="s.id === highlight()" (click)="open.set(s.id)">
+              <tr data-rt-open class="cursor-pointer hover:bg-muted/50" [class.bg-brand-50]="s.id === highlight()" (click)="open.set(s.id)">
                 <td data-label="Factura">
                   <button class="mono font-semibold text-brand-hover hover:underline" (click)="$event.stopPropagation(); open.set(s.id)">{{ s.invoice }}</button>
                 </td>
                 <td data-label="Fecha" class="whitespace-nowrap">{{ s.soldAt | date: 'dd/MM/yyyy' }}</td>
-                <td data-label="Cliente">{{ s.customer }}<span class="sub">{{ s.relationship }}</span></td>
+                <td data-label="Cliente"><span>{{ s.customer }}<span class="sub">{{ s.relationship }}</span></span></td>
                 <td data-label="Ubicación">{{ s.location }}</td>
                 <td data-label="Forma de pago">{{ s.paymentMethod }}</td>
                 <td data-label="Responsable">{{ s.soldBy }}</td>
@@ -118,6 +119,7 @@ function isoDay(d: Date): string {
   `,
 })
 export class SalesListPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(SalesApi);
   private readonly inventory = inject(StockApi);

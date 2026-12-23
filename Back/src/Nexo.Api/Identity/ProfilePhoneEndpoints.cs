@@ -15,9 +15,34 @@ public interface IProfilePhoneSender
     Task<bool> Send(string phone, string code, CancellationToken ct);
 }
 
-internal sealed class WhatsAppProfilePhoneSender(HttpClient http, IConfiguration configuration) : IProfilePhoneSender
+internal sealed class DisabledPhoneSender : IProfilePhoneSender
 {
-    private readonly IConfigurationSection settings = configuration.GetSection("WhatsApp:ProfileVerification");
+    public bool Enabled => false;
+    public Task<bool> Send(string phone, string code, CancellationToken ct) => Task.FromResult(false);
+}
+
+internal sealed class WhatsAppProfilePhoneSender(HttpClient http, IConfiguration configuration)
+    : WhatsAppTransport(http, configuration.GetSection("WhatsApp:ProfileVerification")), IProfilePhoneSender
+{
+    public Task<bool> Send(string phone, string code, CancellationToken ct)
+    {
+        var parameter = new[] { new { type = "text", text = code } };
+        return SendTemplate(phone, [
+            new { type = "body", parameters = parameter },
+            new { type = "button", sub_type = "url", index = "0", parameters = parameter }
+        ], ct);
+    }
+}
+
+internal sealed class OrderWhatsApp(HttpClient http, IConfiguration configuration)
+    : WhatsAppTransport(http, configuration.GetSection("WhatsApp:ServiceOrders"))
+{
+    public Task<bool> Notify(string phone, string company, string code, string title, string url, CancellationToken ct) =>
+        SendTemplate(phone, [new { type = "body", parameters = new[] { company, code, title, url }.Select(text => new { type = "text", text }) }], ct);
+}
+
+internal abstract class WhatsAppTransport(HttpClient http, IConfigurationSection settings)
+{
 
     public bool Enabled =>
         settings["SenderId"] is { Length: > 0 } id && id.All(char.IsAsciiDigit) &&
@@ -25,12 +50,11 @@ internal sealed class WhatsAppProfilePhoneSender(HttpClient http, IConfiguration
         version[1..].All(c => char.IsAsciiDigit(c) || c == '.') &&
         !string.IsNullOrWhiteSpace(settings["AccessToken"]) && !string.IsNullOrWhiteSpace(settings["Template"]);
 
-    public async Task<bool> Send(string phone, string code, CancellationToken ct)
+    protected async Task<bool> SendTemplate(string phone, object[] components, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"https://graph.facebook.com/{settings["GraphVersion"]}/{settings["SenderId"]}/messages");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings["AccessToken"]);
-        var parameter = new[] { new { type = "text", text = code } };
         request.Content = JsonContent.Create(new
         {
             messaging_product = "whatsapp",
@@ -40,11 +64,7 @@ internal sealed class WhatsAppProfilePhoneSender(HttpClient http, IConfiguration
             {
                 name = settings["Template"],
                 language = new { code = settings["Language"] ?? "es" },
-                components = new object[]
-                {
-                    new { type = "body", parameters = parameter },
-                    new { type = "button", sub_type = "url", index = "0", parameters = parameter },
-                },
+                components,
             },
         });
         try

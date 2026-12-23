@@ -1,8 +1,9 @@
 import type { CompanyRole } from '../auth';
 
 export type CompanyStatus = 'Pending' | 'Active' | 'Suspended' | 'Archived';
-export type BusinessActivity = 'MobileRepair' | 'ComputerRepair' | 'ElectronicsRetail' | 'FieldServices' | 'Other';
+export type BusinessActivity = 'MobileRepair' | 'ComputerRepair' | 'ElectronicsRetail' | 'FieldServices' | 'Other' | 'TechnicalService';
 export const BUSINESS_ACTIVITIES: Record<BusinessActivity, string> = {
+  TechnicalService: 'Servicio técnico',
   MobileRepair: 'Reparación de celulares',
   ComputerRepair: 'Soporte informático',
   ElectronicsRetail: 'Venta de electrónica',
@@ -36,10 +37,31 @@ export interface CompanyItem {
   pendingInvitations: number;
   activity?: BusinessActivity | null;
   planAssignedAt?: string | null;
+  city?: string | null;
+  lastActivity?: string | null;
+  isTest?: boolean;
   invitation: OwnerInvitationState;
   invitationSentAt: string | null;
   invitationExpiresAt: string | null;
+  taxId?: string | null;
+  logoBackground?: string | null;
+  logoInitials?: string | null;
+  orders30Days?: number;
+  orders14Days?: number[];
+  activationStep?: number;
+  invitationExpired?: boolean;
+  atencion?: string | null;
+  invitationUrl?: string | null;
   inventoryMode: InventoryMode;
+}
+
+export interface CompanyDirectoryPage {
+  items: CompanyItem[];
+  total: number;
+  page: number;
+  size: number;
+  statusCounts: Partial<Record<CompanyStatus, number>>;
+  hiddenTestCount?: number;
 }
 
 export interface CompanyInviter {
@@ -75,9 +97,22 @@ export interface PlatformDashboard {
   pending: number;
   suspended: number;
   users: number;
-  createdPerMonth: { year: number; month: number; count: number }[];
+  createdPerMonth: { year: number; month: number; count: number; realCount: number; testCount: number }[];
   recentActions: AuditEntry[];
   expiredInvitations: CompanyItem[];
+}
+
+export interface PlatformSummary {
+  activeCompanies: number;
+  newCompaniesThisMonth: number;
+  companiesUsedThisWeek: number;
+  pendingCompanies: number;
+  expiredInvitations: number;
+  openTickets: number;
+  ticketsWithoutResponse24Hours: number;
+  activeUsers: number;
+  registeredUsers: number;
+  ordersCreated: number;
 }
 export interface EmailCheck {
   email: string;
@@ -117,6 +152,9 @@ export interface UpdateCompany {
 }
 
 export interface SendOwnerInvitation {
+  copyOnly?: boolean;
+  pendingOnly?: boolean;
+  reason?: string;
   fullName: string;
   email: string;
   role: CompanyRole;

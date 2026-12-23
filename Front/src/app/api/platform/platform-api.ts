@@ -5,10 +5,12 @@ import type {
   AuditCategory,
   AuditEntry,
   CompanyItem,
+  CompanyDirectoryPage,
   CompanyStatus,
   CreateCompany,
   EmailCheck,
   PlatformDashboard,
+  PlatformSummary,
   SendOwnerInvitation,
   SlugAvailability,
   UpdateCompany,
@@ -22,8 +24,24 @@ export class PlatformApi {
     return this.api.get<PlatformDashboard>('/platform/dashboard');
   }
 
-  companies(search?: string, status?: CompanyStatus | '', createdFrom?: string) {
-    return this.api.get<CompanyItem[]>('/platform/companies', { search, status, createdFrom });
+  summary(periodo: '1d' | '7d' | '30d') {
+    return this.api.get<PlatformSummary>('/platform/summary', { periodo });
+  }
+
+  systemStatus() {
+    return this.api.get<PlatformSystemService[]>('/platform/status');
+  }
+
+  attention() {
+    return this.api.get<PlatformAttention[]>('/platform/attention');
+  }
+
+  companies(search?: string, status?: CompanyStatus | '', createdFrom?: string, includeTestSpaces = false) {
+    return this.api.get<CompanyItem[]>('/platform/companies', { search, status, createdFrom, includeTestSpaces });
+  }
+
+  companyDirectory(params: { search?: string; status?: CompanyStatus | ''; createdFrom?: string; includeTestSpaces: boolean; page: number; size: number; sort: string }) {
+    return this.api.get<CompanyDirectoryPage>('/platform/companies/directory', params);
   }
 
   company(id: string) {
@@ -81,4 +99,20 @@ export class PlatformApi {
   audit(search?: string, category?: AuditCategory | '', companyId?: string) {
     return this.api.get<AuditEntry[]>('/platform/audit', { search, category, companyId });
   }
+}
+
+export interface PlatformSystemService {
+  name: string;
+  status: 'ok' | 'degradado' | 'caído';
+  metric: string;
+}
+
+export interface PlatformAttention {
+  type: 'support' | 'invitations' | 'capacity' | 'suspended' | 'server-error';
+  title: string;
+  detail: string;
+  severity: 'high' | 'medium' | 'low';
+  action: string;
+  targetId: string | null;
+  count: number;
 }

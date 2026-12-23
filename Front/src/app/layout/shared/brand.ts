@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal, computed, Injectable, inject } from '@angular/core';
+
+@Injectable({ providedIn: 'root' })
+export class BrandVersion { readonly revision = signal(0); }
 
 /** Símbolo de Nexo Gestión. */
 @Component({
@@ -23,9 +26,15 @@ export class BrandMark {
     '[style.font-size.px]': "size() === 'sm' ? 11 : 13",
     'aria-hidden': 'true',
   },
-  template: `{{ initials() }}`,
+  template: `@if (source() && failed() !== source()) {
+    <img [src]="source()" (error)="failed.set(source())" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">
+  } @else { {{ initials() }} }`,
 })
 export class CompanyLogo {
+  readonly slug = input('');
+  private readonly brand = inject(BrandVersion);
+  protected readonly failed = signal('');
+  protected readonly source = computed(() => this.slug() ? '/api/v1/settings/brand/' + encodeURIComponent(this.slug()) + '?v=' + this.brand.revision() : '');
   readonly initials = input.required<string>();
   readonly background = input('#2563EB');
   readonly size = input<'sm' | 'md'>('md');

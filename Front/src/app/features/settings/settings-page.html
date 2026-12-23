@@ -46,6 +46,7 @@
       <svg [lucideIcon]="icons.receipt" aria-hidden="true"></svg> Comprobante
     </button>
     @if (canManageService()) {
+      <button type="button" [class.on]="section() === 'whatsapp'" (click)="section.set('whatsapp')"><svg [lucideIcon]="icons.phone"></svg>WhatsApp</button>
       <button
         type="button"
         [class.on]="section() === 'reminders'"
@@ -77,6 +78,7 @@
   }
   <div [attr.id]="technical() ? 'technical-panel' : null" [attr.role]="technical() ? 'tabpanel' : null"
     [attr.aria-labelledby]="technical() ? 'technical-tab-' + activeTab() : null">
+  @if (section() === 'whatsapp' && canManageService()) { <nx-whatsapp /> }
   @if (section() === 'orders') {
     @if (canManageService()) {
       <section class="card mb-4">
@@ -515,6 +517,10 @@
                   por confirmar.</small
                 >
               </div>
+              <label class="field">IVA del servicio (%)
+                <input class="input" type="number" min="0" max="100" step="0.01" [disabled]="busy() || !canManageService()"
+                  [ngModel]="preferences().serviceVat ?? 15" (ngModelChange)="setVat($event)" />
+              </label>
               <datalist id="technical-device-types">
                 @for (device of deviceTypes; track device) {
                   <option [value]="device">{{ device }}</option>

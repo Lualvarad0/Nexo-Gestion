@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -14,7 +15,7 @@ import { SalesApi } from '../../api/sales';
 
 @Component({
   selector: 'nx-sales-summary-page',
-  imports: [PageHeader, Kpi, Loading, LoadError, StatusBadge, SaleDetailDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
+  imports: [ResponsiveTable, MobileFilters, PageHeader, Kpi, Loading, LoadError, StatusBadge, SaleDetailDialog, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Resumen de ventas" subtitle="Facturación, cobros y retiros pendientes" [icon]="icons.receipt">
@@ -22,7 +23,7 @@ import { SalesApi } from '../../api/sales';
         <a class="btn btn-primary" routerLink="/app/ventas/nueva"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Registrar venta</a>
       }
     </nx-page-header>
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <div class="field">
         <label for="rs1">Sucursal</label>
         <select id="rs1" class="input" [ngModel]="branchId()" (ngModelChange)="branchId.set($event)">
@@ -115,11 +116,11 @@ import { SalesApi } from '../../api/sales';
       <section class="card">
         <div class="card-hd"><h3>Últimas facturas</h3></div>
         <div class="table-wrap border-0">
-          <table class="data">
+          <table nxResponsiveTable="Últimas ventas" class="data">
             <tbody>
               @for (f of s.latest; track f.id) {
-                <tr class="cursor-pointer hover:bg-muted/50" (click)="open.set(f.id)">
-                  <td class="mono small">{{ f.invoice }}</td><td>{{ f.customer }}</td><td class="num">{{ f.total | currency: 'USD' }}</td><td><nx-status [look]="status[f.paymentStatus]" /></td>
+                <tr data-rt-open class="cursor-pointer hover:bg-muted/50" (click)="open.set(f.id)">
+                  <td data-rt="secundario" class="mono small">{{ f.invoice }}</td><td data-rt="titulo" data-rt-icon="receipt">{{ f.customer }}</td><td data-rt="importe" class="num">{{ f.total | currency: 'USD' }}</td><td data-rt="estado"><nx-status [look]="status[f.paymentStatus]" /></td>
                 </tr>
               }
             </tbody>
@@ -134,6 +135,7 @@ import { SalesApi } from '../../api/sales';
   `,
 })
 export class SalesSummaryPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(SalesApi);
   private readonly inventory = inject(StockApi);

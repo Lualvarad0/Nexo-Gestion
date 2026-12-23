@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../shared/responsive';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -17,7 +18,7 @@ type Action = 'history' | 'remind' | 'response' | 'deliver';
 
 @Component({
   selector: 'nx-pickups-page',
-  imports: [PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, DatePipe],
+  imports: [ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Entregas" subtitle="Productos vendidos pendientes de retiro y entregas registradas" [icon]="icons.truck" />
@@ -33,8 +34,8 @@ type Action = 'history' | 'remind' | 'response' | 'deliver';
       <h2 class="mt-2 mb-2.5 text-base">Pendientes de retiro</h2>
       @if (d.pending.length) {
         <div class="table-wrap">
-          <table class="data stack">
-            <thead><tr><th>Cliente</th><th>Productos</th><th>Lista desde</th><th class="num">Días</th><th>Avisos</th><th>Próximo recordatorio</th><th>Respuesta del cliente</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+          <table nxResponsiveTable="Entregas" class="data stack">
+            <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Cliente</th><th data-rt="secundario">Productos</th><th data-rt="dato" data-rt-icon="calendar">Lista desde</th><th data-rt="dato" class="num">Días</th><th data-rt="dato">Avisos</th><th data-rt="dato">Próximo recordatorio</th><th data-rt="dato" data-rt-icon="user">Respuesta del cliente</th><th data-rt="accion"><span class="sr-only">Acciones</span></th></tr></thead>
             <tbody>
               @for (p of d.pending; track p.saleId) {
                 <tr>
@@ -65,8 +66,8 @@ type Action = 'history' | 'remind' | 'response' | 'deliver';
       <h2 class="mt-6 mb-2.5 text-base">Entregados recientemente</h2>
       @if (d.delivered.length) {
         <div class="table-wrap">
-          <table class="data stack">
-            <thead><tr><th>Factura</th><th>Cliente</th><th>Fecha</th><th>Ubicación</th><th>Retiró</th><th>Estado</th></tr></thead>
+          <table nxResponsiveTable="Entregas" class="data stack">
+            <thead><tr><th data-rt="titulo" data-rt-icon="receipt">Factura</th><th data-rt="secundario">Cliente</th><th data-rt="dato" data-rt-icon="calendar">Fecha</th><th data-rt="dato" data-rt-icon="pin">Ubicación</th><th data-rt="dato">Retiró</th><th data-rt="estado">Estado</th></tr></thead>
             <tbody>
               @for (s of d.delivered; track s.saleId) {
                 <tr>

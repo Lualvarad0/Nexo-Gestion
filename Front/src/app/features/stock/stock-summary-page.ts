@@ -1,3 +1,4 @@
+import { ResponsiveTable, MobileFilters } from '../../shared/responsive';
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -12,7 +13,7 @@ import { StockApi } from '../../api/stock';
 
 @Component({
   selector: 'nx-stock-summary-page',
-  imports: [PageHeader, Kpi, StatusBadge, EmptyState, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
+  imports: [ResponsiveTable, MobileFilters, PageHeader, Kpi, StatusBadge, EmptyState, Loading, LoadError, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Resumen de stock" subtitle="Existencias, valor y rotación de tu inventario" [icon]="icons.package">
@@ -21,7 +22,7 @@ import { StockApi } from '../../api/stock';
         <a class="btn btn-primary" routerLink="/app/stock/ingreso"><svg [lucideIcon]="icons.inbox" aria-hidden="true"></svg>Ingresar mercadería</a>
       }
     </nx-page-header>
-    <div class="filters">
+    <div nxMobileFilters class="filters">
       <div class="field">
         <label for="sb">Sucursal</label>
         <select id="sb" class="input" [ngModel]="branch()" (ngModelChange)="branch.set($event)">
@@ -46,8 +47,8 @@ import { StockApi } from '../../api/stock';
       <div class="mb-4 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 max-lg:grid-cols-1">
         <section class="card">
           <div class="card-hd"><h3>Lo que más sale este mes</h3></div>
-          <table class="data stack">
-            <thead><tr><th>Producto</th><th class="num">Salidas</th><th class="num">Stock</th><th>Estado</th></tr></thead>
+          <table nxResponsiveTable="Resumen de stock" class="data stack">
+            <thead><tr><th data-rt="titulo" data-rt-icon="package">Producto</th><th data-rt="dato" class="num">Salidas</th><th data-rt="dato" class="num">Stock</th><th data-rt="estado">Estado</th></tr></thead>
             <tbody>
               @for (p of s.topOutflows; track p.productId) {
                 <tr>
@@ -110,12 +111,12 @@ import { StockApi } from '../../api/stock';
                 </div>
               }
             </div>
-            <table class="sr-only">
+            <table nxResponsiveTable="Historial mensual" class="sr-only">
               <caption>Entradas y salidas por mes</caption>
-              <tr><th>Mes</th><th>Entradas</th><th>Salidas</th></tr>
+              <thead><tr><th data-rt="titulo" data-rt-icon="calendar">Mes</th><th data-rt="dato" data-rt-icon="clock">Entradas</th><th data-rt="dato" data-rt-icon="clock">Salidas</th></tr></thead><tbody>
               @for (f of s.flows; track f.month) {
                 <tr><td>{{ months[f.month - 1] }} {{ f.year }}</td><td>{{ f.entries }}</td><td>{{ f.outflows }}</td></tr>
-              }
+              }</tbody>
             </table>
           </div>
         </section>
@@ -124,6 +125,7 @@ import { StockApi } from '../../api/stock';
   `,
 })
 export class StockSummaryPage {
+
   protected readonly auth = inject(AuthStore);
   private readonly api = inject(StockApi);
   private readonly router = inject(Router);

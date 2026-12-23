@@ -29,10 +29,11 @@ export class AuthApi {
     durationMinutes: number,
     ticket: string | null,
     token: string | null,
+    mode: { asOwner: boolean; readOnly: boolean },
   ) {
     return this.call(
       `/api/v1/platform/companies/${companyId}/support-access`,
-      { reason, durationMinutes, ticket },
+      { reason, durationMinutes, ticket, ...mode },
       token,
     );
   }

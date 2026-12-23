@@ -1,6 +1,11 @@
 import { Routes } from '@angular/router';
 
 export const CUSTOMER_ROUTES: Routes = [
+  ...['nuevo', ':id/editar'].map(path=>({
+    path, title: path==='nuevo'?'Nuevo cliente · Nexo Gestión':'Editar cliente · Nexo Gestión',
+    canDeactivate:[(page: import('./customer-editor').CustomerEditor)=>page.leave()],
+    loadComponent:()=>import('./customer-editor').then(m=>m.CustomerEditor)
+  })),
   { path: '', pathMatch: 'full', redirectTo: 'resumen' },
   { path: 'resumen', title: 'Resumen de clientes · Nexo Gestión', loadComponent: () => import('./customers-summary-page').then((m) => m.CustomersSummaryPage) },
   { path: 'directorio', title: 'Directorio de clientes · Nexo Gestión', loadComponent: () => import('./directory-page').then((m) => m.DirectoryPage) },

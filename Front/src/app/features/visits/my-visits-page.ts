@@ -1,3 +1,4 @@
+import { visitLabel } from './visit-label';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -36,7 +37,7 @@ import { VisitsApi } from '../../api/visits';
             <nx-status [look]="statuses[v.status]" />
           </div>
           <h2 class="mt-1 mb-1 text-[19px]">{{ v.customer }}</h2>
-          <p class="mt-0 mb-2.5">@if (v.visitType) { <b class="block">{{ v.visitType }}</b> }{{ v.reason }}</p>
+          <p class="mt-0 mb-2.5">@if (v.visitType) { <b class="block">{{ visitLabel(v.visitType) }}</b> }{{ v.reason }}</p>
           <a class="small flex items-center gap-1.5" [href]="mapUrl(v)" target="_blank" rel="noopener"><svg [lucideIcon]="icons.pin" class="size-4" aria-hidden="true"></svg>{{ v.address }}, {{ v.city }}</a>
           @if (v.customerPhone) {
             <a class="small mt-1 flex items-center gap-1.5" [href]="'tel:' + v.customerPhone.replaceAll(' ', '')"><svg [lucideIcon]="icons.phone" class="size-4" aria-hidden="true"></svg>{{ v.customerPhone }}{{ v.contactName ? ' · ' + v.contactName : '' }}</a>
@@ -101,6 +102,7 @@ import { VisitsApi } from '../../api/visits';
   `,
 })
 export class MyVisitsPage {
+  protected readonly visitLabel = visitLabel;
   protected readonly auth = inject(AuthStore);
   protected readonly api = inject(VisitsApi);
   private readonly toaster = inject(Toaster);

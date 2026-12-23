@@ -1,7 +1,8 @@
-﻿import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { CalendarApi } from '../../../api/calendar';
+import { StockApi } from '../../../api/stock/stock-api';
 import { ServiceApi } from '../../../api/service';
 import { FieldVisitsApi } from '../../../api/visits/field-visits-api';
 import { AuthStore } from '../../../core/auth/auth-store';
@@ -15,6 +16,7 @@ export interface RecentItem {
 export class SidebarData {
   private readonly auth = inject(AuthStore);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly stock = inject(StockApi);
   private readonly services = inject(ServiceApi);
   private readonly visitsApi = inject(FieldVisitsApi);
   private readonly calendar = inject(CalendarApi);
@@ -35,7 +37,7 @@ export class SidebarData {
   });
 
   private readonly orderSummary = rxResource({
-    params: () => this.auth.can('Service') ? this.workspace() : undefined,
+    params: () => this.auth.can('Service') && this.workspace() ? { workspace: this.workspace(), revision: this.visitsApi.revision() } : undefined,
     stream: () => this.services.summary(),
   });
 
@@ -45,11 +47,17 @@ export class SidebarData {
   });
 
   private readonly calendarItems = rxResource({
-    params: () => this.auth.can('Calendar') ? this.workspace() : undefined,
+    params: () => this.auth.can('Calendar') && this.workspace() ? { workspace: this.workspace(), revision: this.visitsApi.revision() } : undefined,
     stream: () => this.calendar.items({ from: this.today(), to: this.today() }),
   });
 
-  readonly openOrders = computed(() => this.orderSummary.hasValue() ? this.orderSummary.value().myOpen : undefined);
+  private readonly stockSummary = rxResource({
+    params: () => this.auth.can('Inventory') ? this.workspace() : undefined,
+    stream: () => this.stock.summary(),
+  });
+
+  readonly openOrders = computed(() => this.orderSummary.hasValue() ? this.orderSummary.value().inProcess : undefined);
+  readonly lowStock = computed(() => this.stockSummary.hasValue() ? this.stockSummary.value().lowCount : undefined);
   readonly ready = computed(() => this.orderSummary.hasValue() ? this.orderSummary.value().myReady : undefined);
   readonly pickups = computed(() => this.calendarItems.hasValue() ? this.calendarItems.value().filter(
     (item) => item.kind === 'ServiceReady' || item.kind === 'SalePickup',

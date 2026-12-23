@@ -43,7 +43,17 @@ public sealed partial class Sale : TenantEntity
     public IReadOnlyList<SaleNotice> Notices => _notices;
 
     public string Invoice => $"{Establishment}-{EmissionPoint}-{Sequence:D9}";
-    public decimal Total => _lines.Sum(l => l.Subtotal);
+    public decimal? InvoiceTotal { get; private set; }
+    public decimal? InvoiceTax { get; private set; }
+    public decimal? InvoiceRate { get; private set; }
+    public decimal Total => InvoiceTotal ?? _lines.Sum(l => l.Subtotal);
+    public void ApplyPricing(Nexo.Domain.Platform.Pricing policy)
+    {
+        var amounts = policy.Calculate(_lines.Sum(l => l.Subtotal));
+        InvoiceTotal = amounts.Total;
+        InvoiceTax = amounts.Tax;
+        InvoiceRate = policy.Rate;
+    }
     public decimal Paid => _payments.Sum(p => p.Amount);
     public decimal Balance => Math.Max(0, Total - Paid);
     public bool IsOverdue(DateOnly today) => Balance > 0 && DueOn < today;

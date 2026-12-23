@@ -31,13 +31,16 @@ public sealed class SeedOptions
 /// Solo corre si <c>Seed:Enabled</c> es true y la base no tiene empresas.
 /// </summary>
 public sealed partial class DevSeeder(
-    ISystemDbContext systemDb, UserManager<AppUser> userManager, IOptions<SeedOptions> options, ILogger<DevSeeder> logger)
+    ISystemDbContext systemDb, UserManager<AppUser> userManager, IOptions<SeedOptions> options, ILogger<DevSeeder> logger, Nexo.Application.Service.IIntakeCryptography crypto)
 {
     private static readonly TimeSpan Ecuador = TimeSpan.FromHours(-5);
+
+    /// <summary>Fecha de alta que el seed pone a todas sus cuentas de ejemplo; sirve para reconocerlas en una base pública.</summary>
+    public static DateTimeOffset DemoAccountsCreatedAt => At("01/01/2025 09:00");
     private readonly NexoDbContext _db = (NexoDbContext)systemDb;
     private readonly Dictionary<string, AppUser> _users = new(StringComparer.OrdinalIgnoreCase);
 
-    public async Task SeedAsync(CancellationToken ct)
+    public async Task SeedAsync(CancellationToken ct, bool development)
     {
         if (!options.Value.Enabled) return;
         if (await _db.Companies.AnyAsync(ct))
@@ -49,8 +52,13 @@ public sealed partial class DevSeeder(
             await SeedMissingVisitsAsync(ct);
             await SeedMissingCalendarAsync(ct);
             await SeedMissingTeamsAsync(ct);
-            await SeedMissingSettingsAsync(ct);
+            await SeedMissingSettingsAsync(development, ct);
             await SeedMissingInventoryAsync(ct);
+            if (development)
+            {
+                await SeedCrossRoleHomeAsync(ct);
+                await CompleteDemoQuotes(ct);
+            }
             return;
         }
         if (string.IsNullOrWhiteSpace(options.Value.Password))
@@ -88,12 +96,49 @@ public sealed partial class DevSeeder(
         _ = climatec;
 
         await _db.SaveChangesAsync(ct);
-        await SeedMissingSettingsAsync(ct);
+        await SeedMissingSettingsAsync(development, ct);
         await SeedMissingInventoryAsync(ct);
+        if (development)
+        {
+            await SeedCrossRoleHomeAsync(ct);
+            await CompleteDemoQuotes(ct);
+        }
         LogSeeded(_users.Count);
     }
 
     // ---------------------------------------------------------------- TecnoSur
+
+    private async Task CompleteDemoQuotes(CancellationToken ct)
+    {
+        var company = await _db.Companies.SingleOrDefaultAsync(c => c.Slug == "ws-tecnosur", ct);
+        if (company is null) return;
+        var demo = _db.ServiceOrders.Where(o => o.CompanyId == company.Id);
+        if (!await demo.AnyAsync(o => o.SerialNumber == "DEMO-CLAVE", ct) &&
+            await demo.Where(o => o.Number == 1044 || o.Number == 1036).OrderByDescending(o => o.Number).FirstOrDefaultAsync(ct) is { } sample)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var device = ServiceOrder.Receive(company.Id, await demo.MaxAsync(o => o.Number, ct) + 1,
+                sample.CustomerId, null, "Laptop", "Asus", "ZenBook", "DEMO-CLAVE", "Cargador", "Bueno",
+                "Revisión del teclado", sample.TechnicianUserId, sample.ReceivedByUserId, now);
+            _db.ServiceOrders.Add(device);
+            _db.ServiceEquipmentSecrets.Add(ServiceEquipmentSecret.Create(device, "pin",
+                crypto.Encrypt(company.Id, device.Id, "pin", Guid.NewGuid().ToString("N")[..8]), now));
+            await _db.SaveChangesAsync(ct);
+        }
+        var orders = await _db.ServiceOrders.Include(o => o.Parts).Where(o => o.CompanyId == company.Id &&
+            o.Status == ServiceOrderStatus.PendingApproval && o.QuoteHistoryJson == null).ToListAsync(ct);
+        foreach (var order in orders)
+        {
+            if (order.Parts.Count == 0)
+                order.AddBudgetLine(Nexo.Domain.Inventory.OrderMaterial.BudgetLine(company.Id, order.Id, true,
+                    "Diagnóstico y revisión técnica", 1, order.ServiceCost > 0 ? order.ServiceCost : order.ReviewFee is > 0 ? order.ReviewFee.Value : 25m));
+            var before = order.CaptureBoardState();
+            order.SendQuote(company.ReadTechnicalPreferences().ServiceVat ?? 15m, before.QuoteDetail ?? "", before.QuoteSentAt ?? order.StateSince);
+            if (before.QuoteState is "Aprobado" or "Rechazado")
+                order.DecideBoardQuote(before.QuoteState == "Aprobado", before.QuoteAnsweredAt ?? order.StateSince);
+        }
+        await _db.SaveChangesAsync(ct);
+    }
 
     private async Task<Company> TecnoSurAsync(CancellationToken ct)
     {
@@ -323,6 +368,10 @@ public sealed partial class DevSeeder(
         CompanyStatus status)
     {
         var company = Company.Create(name, legal, slug, owner, email, country, CompanyPlan.Professional, InventoryMode.OwnLocations).Value;
+        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with
+        {
+            FieldVisitChecklists = Nexo.Application.Visits.FieldVisits.InitialChecks()
+        });
         company.MarkCreated(At(created + " 09:00"), null);
         if (status != CompanyStatus.Pending) company.Activate();
         _db.Companies.Add(company);
@@ -349,7 +398,7 @@ public sealed partial class DevSeeder(
     private async Task<AppUser> UserAsync(string email, string fullName, bool platformAdmin = false)
     {
         if (_users.TryGetValue(email, out var existing)) return existing;
-        var user = AppUser.Create(email, fullName, At("01/01/2025 09:00"));
+        var user = AppUser.Create(email, fullName, DemoAccountsCreatedAt);
         user.IsPlatformAdmin = platformAdmin;
         var result = await userManager.CreateAsync(user, options.Value.Password);
         if (!result.Succeeded)

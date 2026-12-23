@@ -26,7 +26,7 @@ export type Module =
   | 'Team'
   | 'Settings';
 
-export type PermissionAction = 'View' | 'Create' | 'Edit' | 'Approve' | 'Delete' | 'Export' | 'VerSecretosEquipo';
+export type PermissionAction = 'View' | 'Create' | 'Edit' | 'Approve' | 'Delete' | 'Export' | 'VerSecretosEquipo' | 'Deliver';
 
 export interface SessionUser {
   photo?: string | null;
@@ -60,9 +60,13 @@ export interface CurrentWorkspace {
   cardSurchargePercent: number;
   timeZone: string;
   currency: string;
+  city?: string | null;
+  branchCount?: number;
 }
 
 export interface SupportInfo {
+  asOwner: boolean;
+  readOnly: boolean;
   grantId: string;
   reason: string;
   ticket: string | null;

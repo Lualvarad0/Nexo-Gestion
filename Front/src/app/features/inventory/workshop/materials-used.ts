@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '../../../shared/responsive';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +22,7 @@ interface Draft { articuloId: string; nombre: string; codigo: string; tipo: Mate
  */
 @Component({
   selector: 'nx-materiales-usados',
-  imports: [FormsModule, LucideDynamicIcon, Loading, LoadError],
+  imports: [ResponsiveTable, FormsModule, LucideDynamicIcon, Loading, LoadError],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./workshop.css', './materials-used.css'],
   templateUrl: './materials-used.html',
@@ -55,7 +56,9 @@ export class MaterialsUsed {
   protected readonly view = computed(() => (this.data.hasValue() ? this.data.value() : null));
   protected readonly lines = signal<Draft[]>([]);
   protected readonly serviceType = signal<string | null>(null);
-  protected readonly dirty = signal(false);
+  readonly dirty = signal(false);
+  readonly pending = computed(() => this.busy() || this.data.isLoading() || !this.view() ||
+    this.dirty() || (this.lines().length > 0 && !this.view()?.confirmado));
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly query = signal('');

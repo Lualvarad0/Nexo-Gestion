@@ -8,25 +8,16 @@
 - [x] Verificar ConfirmDialogService CDK, foco seguro, hoja móvil, HasUnsavedChanges/CanDeactivate, beforeunload y lint contra diálogos nativos.
 
 ## B · Mi perfil
-- [ ] Backend de datos propios y administración: nombre, ciudad, nacimiento, teléfono E.164 verificado, foto y firma; restringir correo, cargo y cédula validada al administrador. Foto cuadrada 400px ≤2 MB sin EXIF, firma PNG recortada reutilizada en comprobantes. Teléfono por WhatsApp, código 6 dígitos, vence 10 min y máximo 5 intentos; verificar antes de cambiarlo.
-- [ ] Seguridad: contraseña actual y nueva de ≥8 caracteres con mayúscula, número y símbolo; revocar otras sesiones; TOTP con QR y códigos de respaldo; listar y revocar sesiones con actividad, dispositivo y ubicación aproximada si disponible.
-- [ ] Notificaciones y preferencias: 7 eventos (visita y orden asignadas, presupuesto aprobado, respuesta soporte, devolución herramienta, reponer kit y resumen diario) × Nexo/correo/WhatsApp; No molestar por defecto 20:00–07:00 afecta canales externos. Tema, sidebar contraído, pantalla inicial, vista del tablero y Recientes aplicados al iniciar.
-- [ ] Perfil con URL /datos, /seguridad, /notificaciones, /preferencias, /empresas. Encabezado avatar, rol, empresa y correo; pestañas con subrayado. Foto y firma táctil; datos bloqueados explicados; fortaleza de contraseña y respaldo 2FA; sesiones; tabla de canales y horario; miniaturas de tema y preferencias; empresas, sucursales, fecha de alta, permisos y cambio de empresa.
-- [ ] Estado de edición transversal, barra fija de guardado y confirmación al salir, actualizar avatar/nombre en sidebar. Pruebas de contraseña, verificación, sesiones, preferencias y navegador.
+- [x] Cinco rutas, datos personales, avatar y firma, seguridad, canales, preferencias, empresas y protección de cambios. El detalle de avances y excepciones (teléfono, 2FA, temas y permisos) se mantiene en perfil-PENDIENTE.md.
+- [x] Clientes C1–C8 y recordatorios R1–R11. Se reutilizan la validación de identificación y el motor de avisos.
 
 ## C · Configuración técnica
-- [ ] Modelo por empresa con RowVersion y seed: prefijo y secuencia (mayor a última orden), días de entrega 3, garantía 90, reparación sin aprobación, umbrales 3/7 con rojo mayor; comprobante (título, A5/A4/Ticket80, copias, logo, 12 flags, abandono 90, condiciones y pie); avisos por WhatsApp y frecuencia/máximo del retiro; pagos y mínimo fijo/porcentaje (mayor de ambos).
-- [ ] GET/PUT configuración con 409; POST/DELETE logo ≤300KB PNG/JPG/WebP 400px; PDF prueba sin guardar con la plantilla real. Validar variables permitidas en servidor (empresa, dias_abandono, dias_garantia, telefono_empresa en condiciones; cliente, equipo, codigo, saldo, enlace_seguimiento, empresa, horario en avisos).
-- [ ] CRUD y activación de tipos/campos; conservar tipos globales y personalizar por copia, chips, campos dinámicos, orden arrastrable y secretos cifrados.
-- [ ] Ruta /app/configuracion/servicio-tecnico con URL /ordenes, /comprobante, /recordatorios, /pagos. Cards, encabezado con rol, pestañas subrayadas. Numeración y barra proporcional; formato, copias, logo y 12 switches; variables con inserción al cursor; vista previa en vivo compartida con real (hoja dividida, ticket 80, PDF prueba); avisos con burbuja y pagos/abonos.
-- [ ] Estado transversal, barra fija, validación y foco, conflicto CDK, guard de cambios. Integrar recepción, tablero y PDF real; caché invalidada al guardar y job de avisos (wa.me como alternativa). Pruebas de umbrales, variables, concurrencia y ticket real.
+- [x] Preferencias de tablero, tarifas, impresión, recordatorio de retiro y medios de pago iniciales.
+- [x] Conexión, plantillas y seguimiento de mensajería existentes. Prueba real M10 pendiente en mensajeria-PENDIENTE.md.
+- [ ] Continuación de configuración en configuracion-PENDIENTE.md, K1–K12.
 
 ## D · Paleta global
-- [x] Overlay arriba 12vh y 660px, campo enfocado sin encabezado, Esc, pie de atajos y conteo. Abrir clic, Ctrl+K, Cmd+K y /; cerrar con Esc/fondo/elección y restaurar foco. Móvil pantalla completa con Cancelar.
-- [x] Estado inicial: cinco Recientes del sidebar, acciones y destinos filtrados por rol.
-- [ ] Ampliar los metadatos compartidos de Recientes para mostrar subtítulo e indicador de estado; actualmente conserva título y ruta.
-- [ ] Búsqueda 200ms por único endpoint: grupos Órdenes, Clientes, Equipos por serie, Inventario y Visitas, 4 por grupo (20 filtrado), totales, chips oscuros con Tab/Shift+Tab, resaltado seguro y ver todos. Prioridad exacta y sin duplicar por código, serie, identificación y teléfono +593; lector + Enter. Acciones contextuales sin resultados.
-- [ ] Navegación ↑/↓/Enter y mouse, combobox/listbox con opción activa y aria-live, registrar recientes. Backend tenant y permisos, normalización de tildes/caso/teléfono, índices y pruebas de búsqueda exacta, acentos, +593 y aislamiento.
+- [x] Implementación y pruebas detalladas debajo. Pendientes trasladados a busqueda-PENDIENTE.md.
 
 ## Verificación transversal
 - [ ] Revisar 1920×1000, 1366×768, 390×844; una columna, pestañas desplazables, barra guardado, 44 px táctiles, inputs de 16px, tabs con flechas, switches reales, foco y estados anunciados.

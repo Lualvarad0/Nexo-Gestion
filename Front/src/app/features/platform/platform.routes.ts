@@ -20,8 +20,12 @@ export const PLATFORM_ROUTES: Routes = [
   })),
   {
     path: 'control',
-    title: 'Control del sistema · Nexo Gestión',
-    loadComponent: () => import('./system-control-page').then(m => m.SystemControlPage),
+    pathMatch: 'full', redirectTo: 'estado',
+  },
+  {
+    path: 'estado',
+    title: 'Estado del sistema · Nexo Gestión',
+    loadComponent: () => import('./platform-status-page').then(m => m.PlatformStatusPage),
   },
   {
     path: 'planes',
@@ -30,8 +34,17 @@ export const PLATFORM_ROUTES: Routes = [
   },
   {
     path: 'contrasenas',
-    title: 'Restablecer contraseñas · Nexo Gestión',
+    pathMatch: 'full', redirectTo: 'usuarios',
+  },
+  {
+    path: 'usuarios',
+    title: 'Usuarios · Nexo Gestión',
     loadComponent: () => import('./password-admin-page').then(m => m.PasswordAdminPage),
+  },
+  {
+    path: 'facturacion',
+    title: 'Facturación · Nexo Gestión',
+    loadComponent: () => import('./platform-billing-page').then(m => m.PlatformBillingPage),
   },
   {
     path: 'crear',

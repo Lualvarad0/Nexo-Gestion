@@ -1,0 +1,106 @@
+<header class="owner-heading">
+  <div>
+    <h1>{{ greeting() }}</h1>
+    <p class="muted">Así va {{ company()?.name }} {{ period().description }}@if (updated(); as label) { · {{ label }} }</p>
+  </div>
+
+  <div class="owner-filters">
+    <div class="owner-period" data-tone="violet" role="group" aria-label="Periodo">
+      @for (option of periods; track option.key) {
+        <button type="button" [attr.aria-pressed]="period().key === option.key" (click)="setPeriod(option.key)">{{ option.label }}</button>
+      }
+    </div>
+    <select #branchSelect class="owner-branch" aria-label="Sucursal" (change)="setBranch(branchSelect.value)">
+      <option value="" [selected]="!branch()">Todas las sucursales</option>
+      @if (branch() && !branches().length) { <option [value]="branch()" [selected]="true">Sucursal seleccionada</option> }
+      @for (option of branches(); track option.id) {
+        <option [value]="option.id" [selected]="branch() === option.id">{{ option.name }}</option>
+      }
+    </select>
+  </div>
+</header>
+
+@if (summary.hasValue()) {
+  @let data = summary.value();
+  @if (details) {
+    <section class="card receivables">
+      <header><h2>Por cobrar</h2><a routerLink="/app/inicio" [queryParams]="filters()">Volver al inicio</a></header>
+      <ul>
+        @for (row of data.debts; track row.id) {
+          <li>
+            <a [routerLink]="row.service ? ['/app/servicio/ordenes', row.id] : ['/app/ventas/pagos']">{{ row.reference }}</a>
+            <span>{{ row.customer }}</span>
+            <strong>{{ row.balance | currency:'USD' }}</strong>
+          </li>
+        } @empty { <li>Sin saldos pendientes en la sucursal seleccionada.</li> }
+      </ul>
+    </section>
+  } @else {
+    <section class="owner-metrics" aria-label="Indicadores de la empresa">
+      @if (data.income !== null) {
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="blue" link="/app/reportes" [query]="filters()"
+          label="Ingresos del periodo" [value]="(data.income | currency:'USD':'symbol':'1.0-0') ?? ''" [icon]="icons.receipt">
+          @if (data.incomeChange !== null) {
+            <span class="metric-detail"><b [class.negative]="data.incomeChange < 0" [class.positive]="data.incomeChange >= 0">
+              {{ data.incomeChange < 0 ? '▼' : '▲' }} {{ (data.incomeChange < 0 ? -data.incomeChange : data.incomeChange) | number:'1.0-1' }} %
+            </b> vs. periodo anterior a esta fecha</span>
+          } @else { <span class="metric-detail">Sin ingresos en el periodo anterior a esta fecha</span> }
+          @if (showSpark(data.spark)) {
+            <span class="spark" aria-hidden="true">
+              @for (bar of data.spark; track $index) { <i [style.height.%]="sparkHeight(bar, data.spark)"></i> }
+            </span>
+          }
+        </nx-home-metric>
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="amber" link="/app/inicio/por-cobrar" [query]="filters()"
+          label="Por cobrar" [value]="(data.receivable | currency:'USD':'symbol':'1.0-0') ?? ''" [icon]="icons.clock">
+          <span class="metric-detail">{{ data.deliveredWithBalance }} {{ data.deliveredWithBalance === 1 ? 'orden entregada' : 'órdenes entregadas' }} con saldo</span>
+        </nx-home-metric>
+      }
+      @if (data.openOrders !== null && data.readyOrders !== null) {
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="violet" link="/app/servicio-tecnico"
+          label="Órdenes en curso" [value]="data.openOrders" [icon]="icons.wrench">
+          <span class="metric-detail"><span [class.negative]="data.lateOrders > 0">{{ data.lateOrders }} {{ data.lateOrders === 1 ? 'atrasada' : 'atrasadas' }}</span>
+            · {{ data.readyOrders }} {{ data.readyOrders === 1 ? 'lista' : 'listas' }} para entregar</span>
+        </nx-home-metric>
+      }
+      @if (data.averageTicket !== null || data.missingCosts > 0 || data.income !== null) {
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="green" link="/app/reportes" [query]="filters()"
+          label="Margen bruto" [value]="data.grossMargin === null ? '—' : (data.grossMargin | number:'1.0-1') + ' %'" [icon]="icons.chartPie">
+          <span class="metric-detail">
+            @if (data.marginChange !== null) {
+              <b [class.negative]="data.marginChange < 0" [class.positive]="data.marginChange >= 0">
+                {{ data.marginChange < 0 ? '▼' : '▲' }} {{ (data.marginChange < 0 ? -data.marginChange : data.marginChange) | number:'1.0-1' }} pts
+              </b>
+            }
+            @if (data.averageTicket !== null) { Ticket promedio {{ data.averageTicket | currency:'USD' }} }
+          </span>
+          @if (data.missingCosts) {
+            <span class="metric-detail">Sin costo en {{ data.missingCosts }} {{ data.missingCosts === 1 ? 'producto' : 'productos' }}</span>
+          }
+        </nx-home-metric>
+      }
+      @if (data.newCustomers !== null) {
+        <nx-home-metric class="owner-metric" [owner]="true" data-tone="red" link="/app/clientes"
+          label="Clientes nuevos" [value]="data.newCustomers" [icon]="icons.userPlus">
+          <span class="metric-detail">{{ data.repeatCustomers === null ? 'Sin datos de recompra' : (data.repeatCustomers | number:'1.0-1') + ' % vuelve a comprar' }}</span>
+        </nx-home-metric>
+      }
+    </section>
+  }
+} @else if (summary.isLoading()) {
+  <p role="status">Cargando indicadores…</p>
+} @else if (summary.error()) {
+  <p role="alert">No pudimos cargar los indicadores con estos filtros.
+    <button class="btn btn-secondary" type="button" (click)="summary.reload()">Reintentar</button>
+    @if (branch()) { <button class="btn btn-secondary" type="button" (click)="setBranch('')">Ver todas las sucursales</button> }
+  </p>
+}
+
+@if (!details) {
+  <nx-owner-home-sections [branch]="branch()" [period]="period().key" />
+  <div class="owner-lower">
+    @if (company()?.role === 'CompanyOwner') { <nx-owner-decisions [branch]="branch()" /> }
+    @if (canSeeTeam()) { <nx-owner-team [branch]="branch()" /> }
+    @if (canSeeCash()) { <nx-owner-cash [branch]="branch()" /> }
+  </div>
+}

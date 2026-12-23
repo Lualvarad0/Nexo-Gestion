@@ -1,4 +1,6 @@
-﻿import { DatePipe } from '@angular/common';
+import { CustomerFlow } from '../customers/customer-quick';
+import { visitLabel } from './visit-label';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -10,6 +12,7 @@ import { Modal } from '../../shared/modal';
 import { LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { apiMessage } from '../sales/sale-dialogs';
 import type { CreateVisit, Visit } from '../../interfaces/visits';
+import { VisitPicker, type Point } from './visit-map';
 import { FieldVisitsApi, type FieldVisitType } from '../../api/visits/field-visits-api';
 import { decimalAmount } from '../service/intake-form';
 import { VisitsApi } from '../../api/visits';
@@ -21,7 +24,7 @@ export function isoDay(d: Date): string {
 /** Asigna una visita a un colaborador. */
 @Component({
   selector: 'nx-visit-create-dialog',
-  imports: [Modal, Loading, FormsModule, LucideDynamicIcon],
+  imports: [VisitPicker, Modal, Loading, FormsModule, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-modal title="Asignar visita" subtitle="La persona asignada la verá en su celular" (closed)="closed.emit()">
@@ -38,6 +41,7 @@ export function isoDay(d: Date): string {
                 <option [value]="c.id">{{ c.name }} · {{ c.idNumber }}</option>
               }
             </select>
+              <button type="button" class="btn btn-secondary" (click)="newCustomer()">+ Cliente nuevo</button>
           </div>
           <div class="field">
             <label for="visit-type">Tipo de visita</label>
@@ -63,6 +67,7 @@ export function isoDay(d: Date): string {
             </div>
           }
           <div class="field col-span-full"><label for="vc2">Dirección <span class="req">*</span></label><input id="vc2" class="input" [(ngModel)]="form.address" /></div>
+          <nx-visit-picker class="col-span-full" (marked)="point = $event" />
           <div class="field"><label for="vc3">Ciudad</label><input id="vc3" class="input" [(ngModel)]="form.city" /></div>
           <div class="field">
             <label for="vc4">Provincia</label>
@@ -101,8 +106,18 @@ export function isoDay(d: Date): string {
   `,
 })
 export class VisitCreateDialog implements OnInit {
+  private readonly customerFlow=inject(CustomerFlow);
+  protected async newCustomer(){
+    const c=await this.customerFlow.quick();
+    if(c){
+      this.setCustomer(c.id);
+      if(this.placeType()==='Customer')this.form.phone=c.telefono??'';
+      this.options.reload();
+    }
+  }
   private readonly api = inject(VisitsApi);
   private readonly toaster = inject(Toaster);
+  protected point?: Point;
   private readonly fieldApi = inject(FieldVisitsApi);
   protected readonly icons = ICONS;
   readonly customerId = input<string>();
@@ -178,7 +193,7 @@ export class VisitCreateDialog implements OnInit {
         return;
       }
       const visit = await firstValueFrom(this.fieldApi.schedule({
-        clienteId: form.customerId, tipo: form.visitType, direccion: form.address.trim(), ciudad: form.city.trim(),
+        ...this.point, clienteId: form.customerId, tipo: form.visitType, direccion: form.address.trim(), ciudad: form.city.trim(),
         provincia: form.province, descripcion: form.reason.trim(), tecnicoId: form.assignedUserId, fecha: form.date,
         hora: form.time, duracionMinutos: form.duration, contacto: form.contact, telefono: form.phone, saldo,
       }));
@@ -225,7 +240,7 @@ type Mode = 'view' | 'reschedule' | 'cancel';
                   <dt>Estado</dt><dd><nx-status [look]="statuses[v.status]" /></dd>
                   <dt>Dirección</dt><dd>{{ v.address }}, {{ v.city }}{{ v.province ? ', ' + v.province : '' }}</dd>
                   <dt>Contacto</dt><dd>{{ v.contactName ?? '—' }}{{ v.customerPhone ? ' · ' + v.customerPhone : '' }}</dd>
-                  @if (v.visitType) { <dt>Tipo de visita</dt><dd>{{ v.visitType }}</dd> }
+                  @if (v.visitType) { <dt>Tipo de visita</dt><dd>{{ visitLabel(v.visitType) }}</dd> }
                   <dt>Motivo</dt><dd>{{ v.reason }}</dd>
                   @if (v.startedAt) {
                     <dt>Iniciada</dt><dd>{{ v.startedAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
@@ -294,6 +309,7 @@ type Mode = 'view' | 'reschedule' | 'cancel';
   `,
 })
 export class VisitDetailDialog {
+  protected readonly visitLabel = visitLabel;
   protected readonly api = inject(VisitsApi);
   private readonly toaster = inject(Toaster);
   protected readonly icons = ICONS;

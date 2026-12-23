@@ -1,0 +1,181 @@
+<h1>Configuración de la empresa</h1>
+<p class="muted">{{original()?.identity?.name}} · Administra los ajustes de tu empresa</p>
+<div class="settings">
+  <nav aria-label="Configuración">
+    @for(tab of tabs;track tab[0]){
+      <a [routerLink]="['/app/configuracion',tab[0]]" [attr.aria-current]="section===tab[0]?'page':null">
+        <svg [lucideIcon]="tab[2]" aria-hidden="true"></svg>{{tab[1]}}
+      </a>
+    }
+  </nav>
+  <div class="content">
+    @if(original();as data){
+      @if(section==='empresa'){
+        <form [formGroup]="identity">
+          <section>
+            <h2><svg [lucideIcon]="icons.building"></svg>Datos de la empresa</h2>
+            <div class="brand">
+              @if(logo()){<img [src]="logo()" alt="Logo de la empresa">}
+              @else{<span>{{identity.controls.name.value.slice(0,2).toUpperCase()}}</span>}
+              <div><b>Logo de la empresa</b><small>PNG, JPG o WebP · Hasta 300 KB · Recorte cuadrado de 400 px</small></div>
+              <input hidden #file type="file" accept="image/png,image/jpeg,image/webp" (change)="choose(file)">
+              <button type="button" class="btn btn-secondary" (click)="file.click()">{{logo()?'Cambiar':'Subir logo'}}</button>
+              @if(logo()){<button class="remove" type="button" (click)="remove()">Quitar</button>}
+            </div>
+            <div class="grid-fields">
+              @for(field of fields;track field[0]){
+                <label [class.wide]="field[0]==='address'">{{field[1]}}
+                  <input [formControlName]="field[0]" [type]="field[0]==='email'?'email':'text'" [placeholder]="field[0]==='website'?'https://':''">
+                  @if(field[0]==='taxId' && ruc()?.mensaje){<small [class.remove]="!ruc()?.valida">{{ruc()?.mensaje}}</small>}
+                </label>
+              }
+              <label>Zona horaria<select formControlName="zone">@for(zone of zones;track zone){<option>{{zone}}</option>}</select></label>
+            </div>
+          </section>
+          <section formArrayName="branches">
+            <h2><svg [lucideIcon]="icons.pin"></svg>Sucursales</h2>
+            @for(b of branches.controls;track b;let i=$index){
+              <div class="office" [formGroupName]="i">
+                <label>{{b.controls.main.value?'Principal':'Sucursal'}}<input formControlName="name"></label>
+                <label>Dirección<input formControlName="address"></label>
+                <label>Teléfono<input formControlName="phone"></label>
+                <label>Encargado<input formControlName="manager"></label>
+                @if(!b.controls.main.value){<button type="button" class="remove" (click)="branches.removeAt(i)">Quitar</button>}
+              </div>
+            }
+            <button type="button" class="btn btn-secondary" (click)="addBranch()">+ Agregar sucursal</button>
+          </section>
+          <a routerLink="/app/configuracion/avanzada">Importación, módulos e inventario</a>
+        </form>
+      } @else if(section==='servicio-tecnico'){
+        <div class="tabs"><button [class.active]="!catalogOpen()" (click)="catalogOpen.set(false)">Órdenes</button><button [class.active]="catalogOpen()" (click)="catalogOpen.set(true)">Tipos de equipo y campos</button></div>
+        @if(!catalogOpen()){
+          <div [formGroup]="workshop">
+            <section formGroupName="rules">
+              <h2><svg [lucideIcon]="icons.receipt"></svg>Numeración</h2>
+              <div class="grid-fields"><label>Prefijo<input formControlName="prefix" maxlength="12"></label>
+                <label>Siguiente número<input type="number" formControlName="next" [min]="data.workshop.last+1"></label>
+              </div>
+              <div class="preview">Próxima orden: <b>{{rules.controls.prefix.value}}{{(rules.controls.next.value || 0).toString().padStart(4,'0')}}</b></div>
+            </section>
+            <section>
+              <h2><svg [lucideIcon]="icons.clock"></svg>Plazos y garantía</h2>
+              <div class="grid-fields">
+                <label>Entrega por defecto (días)<input type="number" formControlName="deliveryDays" min="0"></label>
+                <label>Garantía (días)<input type="number" formControlName="warrantyDays" min="0"></label>
+                <ng-container formGroupName="rules">
+                  <label>Abandono del equipo (días)<input type="number" formControlName="abandonmentDays" min="1"></label>
+                  <label>Bodegaje diario ($) · opcional<input type="number" step=".01" min="0" formControlName="storageFee"></label>
+                </ng-container>
+                <label><i class="amber"></i>En riesgo (días)<input type="number" min="1" formControlName="amber"></label>
+                <label><i class="red"></i>Atrasada (días)<input type="number" min="2" formControlName="red"></label>
+              </div>
+            </section>
+            <section>
+              <h2><svg [lucideIcon]="icons.wrench"></svg>Reglas de trabajo</h2>
+              <label class="toggle"><input type="checkbox" role="switch" formControlName="allowRepair">Permitir reparar sin aprobación</label>
+              <div formGroupName="rules" class="grid-fields">
+                @if(workshop.controls.allowRepair.value){<label class="wide">Hasta ($)<input type="number" min="0" step=".01" formControlName="repairLimit"></label>}
+                <label class="toggle"><input type="checkbox" role="switch" formControlName="chargeDiagnosis">Cobrar diagnóstico si el cliente rechaza</label>
+                @if(rules.controls.chargeDiagnosis.value){<label>Diagnóstico ($)<input type="number" step=".01" min="0" formControlName="diagnosisFee"></label>}
+                <label>Abono mínimo sugerido ($)<input type="number" min="0" step=".01" formControlName="minimumDeposit"></label>
+              </div>
+            </section>
+          </div>
+        } @else {
+          <section><h2><svg [lucideIcon]="icons.package"></svg>Tipos de equipo</h2>
+            <div class="type-list">
+              @for(t of types();track t;let i=$index){<button [class.active]="selected()===i" (click)="editing.set(null);selected.set(i)">{{t.name||'Nuevo tipo'}}{{t.active?'':' · Inactivo'}}</button>}
+              <button (click)="addType()">+ Nuevo tipo</button>
+            </div>
+            @if(types()[selected()];as t){
+              @if(t.global){
+                <div class="preview copy-note">Personaliza por copia para editar
+                  <button class="btn btn-secondary" (click)="addType(t)">Personalizar por copia</button>
+                </div>
+              } @else {
+                <div class="grid-fields"><label>Nombre del tipo<input #name [value]="t.name" (input)="t.name=name.value;editTypes()"></label>
+                <label class="toggle"><input type="checkbox" role="switch" [checked]="t.active" (change)="t.active=!t.active;editTypes()">Activo</label></div>
+              }
+              <div class="field-list" cdkDropList [cdkDropListDisabled]="t.global" (cdkDropListDropped)="sort(t,$event.previousIndex,$event.currentIndex)">
+                @for(f of t.fields;track f;let i=$index){
+                  <div class="field" cdkDrag [cdkDragDisabled]="t.global" cdkDragLockAxis="y">
+                    <div class="field-row">
+                      <button cdkDragHandle [disabled]="t.global" [attr.aria-label]="'Mover '+f.etiqueta" title="Arrastra o usa las flechas arriba y abajo"
+                        (keydown.arrowup)="$event.preventDefault();sort(t,i,i-1)" (keydown.arrowdown)="$event.preventDefault();sort(t,i,i+1)">
+                        <svg [lucideIcon]="icons.gripVertical"></svg>
+                      </button>
+                      <strong>{{f.etiqueta || 'Nuevo campo'}}</strong>
+                      <span class="kind" [attr.data-kind]="f.tipo">@if(f.tipo==='Secreto'){<svg [lucideIcon]="icons.lock"></svg>}{{kinds[f.tipo]}}</span>
+                      <label class="toggle"><input type="checkbox" role="switch" [disabled]="t.global" [checked]="f.obligatorio"
+                        (change)="f.obligatorio=!f.obligatorio;editTypes()">Obligatorio</label>
+                      @if(!t.global){
+                        <div class="actions">
+                          <button [attr.aria-expanded]="editing()===f" (click)="editing.set(editing()===f?null:f)">{{editing()===f?'Listo':'Editar'}}</button>
+                          <button class="remove" (click)="editing.set(null);t.fields.splice(i,1);editTypes()">Quitar</button>
+                        </div>
+                      }
+                    </div>
+                    @if(!t.global && editing()===f){
+                      <div class="grid-fields editor">
+                        <label>Nombre del campo<input #label [value]="f.etiqueta" (input)="f.etiqueta=label.value;editTypes()"></label>
+                        <label>Tipo de campo<select #kind (change)="changeKind(f,kind.value)">
+                          @for(k of kindKeys;track k){<option [value]="k" [selected]="k===f.tipo">{{kinds[k]}}</option>}
+                        </select></label>
+                        @if(f.tipo==='Seleccion'){<label class="wide">Opciones separadas por comas<input #opts [value]="f.opciones.join(', ')" (change)="options(f,opts.value)"></label>}
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+              @if(!t.global){
+                <div class="field-actions"><button class="btn btn-secondary" (click)="addField(t)">+ Agregar campo</button><button class="remove" (click)="deleteType(t)">Quitar tipo</button></div>
+              }
+            }
+          </section>
+        }
+      } @else if(section==='ventas'){
+        <div [formGroup]="sales">
+          <section>
+            <h2><svg [lucideIcon]="icons.receipt"></svg>Impuestos y redondeo</h2>
+            <div class="grid-fields">
+              <label>IVA por defecto (%)<input type="number" formControlName="rate" min="0" max="100" step="0.01"></label>
+              <label>Redondeo del total<select formControlName="rounding"><option>Centavos</option><option value="Unidad">Dólar entero</option></select></label>
+            </div>
+            <label class="toggle"><input type="checkbox" role="switch" formControlName="included">Los precios incluyen IVA</label>
+          </section>
+          <section>
+            <h2><svg [lucideIcon]="icons.receipt"></svg>Formas de pago</h2>
+            <div class="payments">
+              @for(m of ['Efectivo','Tarjeta','Transferencia','Crédito','Cheque'];track m){
+                <label class="toggle"><input type="checkbox" role="switch" [checked]="sales.controls.methods.value.includes(m)" (change)="toggleMethod(m)">{{m}}</label>
+              }
+            </div>
+          </section>
+          <section>
+            <h2><svg [lucideIcon]="icons.package"></svg>Listas de precios</h2>
+            <div class="payments">
+              @for(l of sales.controls.lists.value;track l){
+                <button type="button" class="btn btn-secondary" (click)="removeList(l)" [attr.aria-label]="'Quitar '+l">{{l}} ×</button>
+              }
+            </div>
+            <div class="payments"><input #list aria-label="Nueva lista" maxlength="80" placeholder="Nombre de la lista" (keydown.enter)="addList(list)">
+              <button type="button" class="btn btn-secondary" (click)="addList(list)">+ Agregar lista</button>
+            </div>
+          </section>
+        </div>
+      } @else if(legacy[section]){
+        <a class="btn btn-secondary" [routerLink]="['/app/configuracion/servicio-tecnico',legacy[section]]">Abrir ajustes actuales</a>
+      } @else { <a routerLink="/app/equipo">Ver usuarios del equipo</a> }
+    } @else if(!error()){<p>Cargando configuración…</p>}
+    @if(error()&&!changed()){<p role="alert">{{error()}}</p><button (click)="load(true)">Reintentar</button>}
+    @if(changed()){
+      <footer>
+        @if(error()){<p role="alert">{{error()}}</p>}
+        <span role="status"><i data-tone="amber" aria-hidden="true"></i>Tienes cambios sin guardar</span>
+        <button class="btn btn-secondary" [disabled]="busy()" (click)="discardDraft()">Descartar</button>
+        <button class="btn save-changes" [disabled]="busy()" (click)="save()">Guardar cambios</button>
+      </footer>
+    }
+  </div>
+</div>

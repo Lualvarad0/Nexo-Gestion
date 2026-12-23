@@ -1,4 +1,6 @@
-﻿import { CurrencyPipe, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
+import { CustomerFlow } from '../customers/customer-quick';
+
+import { CurrencyPipe, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, PLATFORM_ID, afterNextRender,
@@ -17,7 +19,7 @@ import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import type { HasUnsavedChanges } from '../../shared/unsaved-changes.guard';
 import { Modal } from '../../shared/modal';
 import { decimalAmount, deliveryDate, dynamicControls, pendingBalance, PHOTO_LABELS,
-  preparePhoto, publicFields, validEcuadorDocument, type PhotoLabel } from './intake-form';
+  preparePhoto, publicFields, type PhotoLabel } from './intake-form';
 
 interface Photo { id: string; file: Blob; name: string; preview: string | null; label: PhotoLabel }
 interface Outcome { order: IntakeCreated; customer: string; equipment: string; technician: string; photos: number }
@@ -131,14 +133,7 @@ export class ReceptionPage implements HasUnsavedChanges {
   private pointer: number | null = null;
   private destroyed = false;
 
-  protected readonly quickOpen = signal(false);
-  protected readonly quick = this.fb.group({
-    nombre: this.fb.control('', Validators.required),
-    identificacion: this.fb.control('', control => validEcuadorDocument(control.value) ? null : { document: true }),
-    telefono: this.fb.control(''),
-  });
-  protected readonly quickBusy = signal(false);
-  protected readonly quickError = signal('');
+  private readonly customerFlow=inject(CustomerFlow);
   protected readonly submitted = signal(false);
   protected readonly busy = signal(false);
   protected readonly progress = signal(0);
@@ -291,17 +286,9 @@ export class ReceptionPage implements HasUnsavedChanges {
     if (dirty) this.dirty.set(true);
   }
 
-  protected async addCustomer(): Promise<void> {
-    this.quick.markAllAsTouched();
-    if (this.quick.invalid || this.quickBusy()) return;
-    this.quickBusy.set(true);
-    this.quickError.set('');
-    try {
-      this.chooseCustomer(await firstValueFrom(this.api.newClient(this.quick.getRawValue())));
-      this.quickOpen.set(false);
-      this.quick.reset();
-    } catch (error) { this.quickError.set(this.message(error, 'No se pudo registrar el cliente.')); }
-    finally { this.quickBusy.set(false); }
+  protected async newCustomer(){
+    const c=await this.customerFlow.quick();
+    if(c) this.chooseCustomer(c);
   }
 
   protected checkHistory(): void { this.immediateHistory.set(this.raw().serie.trim()); }

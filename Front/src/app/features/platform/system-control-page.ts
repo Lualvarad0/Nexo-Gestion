@@ -9,7 +9,7 @@ import { PlatformApi } from '../../api/platform';
 @Component({
   selector: 'nx-system-control',
   imports: [LoadError, Loading, PageHeader, RouterLink],
-  styleUrl: './platform.css',
+  styleUrls: ['./platform.css', './platform-panels.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Control del sistema" subtitle="Empresas, acceso y supervisión de la plataforma" [icon]="icons.shield">
