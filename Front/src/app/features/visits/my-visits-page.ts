@@ -14,11 +14,12 @@ import { apiMessage } from '../sales/sale-dialogs';
 import { isoDay } from './visit-dialogs';
 import type { Visit } from '../../interfaces/visits';
 import { VisitsApi } from '../../api/visits';
+import { DateField } from '../../shared/date';
 
 /** Vista para el celular de la persona asignada: su visita actual, el cierre con resultado y la siguiente. */
 @Component({
   selector: 'nx-my-visits-page',
-  imports: [Loading, LoadError, EmptyState, StatusBadge, Modal, FormsModule, LucideDynamicIcon, DatePipe],
+  imports: [DateField, Loading, LoadError, EmptyState, StatusBadge, Modal, FormsModule, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mx-auto max-w-md">
@@ -91,7 +92,7 @@ import { VisitsApi } from '../../api/visits';
     @if (followUp() && current(); as v) {
       <nx-modal title="Crear seguimiento" [subtitle]="v.customer" (closed)="followUp.set(false)">
         <div class="field"><label for="fu1">Qué hay que hacer <span class="req">*</span></label><input id="fu1" class="input" [(ngModel)]="followUpText" /></div>
-        <div class="field mt-2"><label for="fu2">Para el</label><input id="fu2" class="input" type="date" [(ngModel)]="followUpDue" /></div>
+        <div class="field mt-2"><label for="fu2">Para el</label><nx-date-field inputId="fu2" rule="visita" required [(ngModel)]="followUpDue" /></div>
         <ng-container footer>
           <button class="btn btn-secondary" (click)="followUp.set(false)">Cancelar</button>
           <button class="btn btn-primary" [disabled]="busy() || !followUpText.trim()"

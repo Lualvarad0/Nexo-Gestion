@@ -129,6 +129,7 @@ public sealed class InventoryService(IAppDbContext db, InventoryAccess access, S
     {
         if (!access.CanManage) return InventoryAccess.Denied;
         if (body.Lineas is not { Count: > 0 }) return Error.Validation("entry.lines", "Agrega al menos un artículo.");
+        if (DateRules.Check(DateField.Purchase, body.Fecha, clock) is { } dateError) return dateError;
         var location = body.UbicacionId is { } locId
             ? await db.Locations.FirstOrDefaultAsync(l => l.Id == locId && l.IsActive, ct)
             : await MainWarehouseAsync(ct);
@@ -200,6 +201,8 @@ public sealed class InventoryService(IAppDbContext db, InventoryAccess access, S
         Guid? ordenId, int limite, CancellationToken ct)
     {
         if (!access.CanView) return InventoryAccess.Denied;
+        if (DateRules.Check(DateField.Report, desde, clock) is { } fromError) return fromError;
+        if (DateRules.Check(DateField.Report, hasta, clock) is { } toError) return toError;
         var query = db.StockMovements.AsNoTracking().AsQueryable();
         if (desde is { } from) query = query.Where(m => m.At >= StartOf(from));
         if (hasta is { } to) query = query.Where(m => m.At < StartOf(to.AddDays(1)));

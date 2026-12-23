@@ -11,6 +11,7 @@ import { ICONS } from '../../shared/icons';
 import { Modal } from '../../shared/modal';
 import { Loading, Toaster } from '../../shared/ui';
 import { apiMessage } from '../sales/sale-dialogs';
+import { DateField } from '../../shared/date';
 
 export const EVENT_TYPES: { value: EventType; label: string; fixed?: boolean }[] = [
   { value: 'InternalMeeting', label: 'Reunión interna' },
@@ -25,7 +26,7 @@ const PLATFORMS = ['Google Meet', 'Microsoft Teams', 'Zoom', 'Otra'];
 /** Crea o edita un evento propio; antes de guardar revisa choques de horario y sugiere horarios libres. */
 @Component({
   selector: 'nx-event-dialog',
-  imports: [Modal, Loading, FormsModule, LucideDynamicIcon, DatePipe],
+  imports: [DateField, Modal, Loading, FormsModule, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-modal [title]="item() ? 'Editar evento' : 'Nuevo evento'" subtitle="Se revisan choques con reuniones, visitas, eventos fijos y festivos" [wide]="true" (closed)="closed.emit()">
@@ -68,7 +69,7 @@ const PLATFORMS = ['Google Meet', 'Microsoft Teams', 'Zoom', 'Otra'];
               }
             </select>
           </div>
-          <div class="field"><label for="ev3">Fecha</label><input id="ev3" class="input" type="date" [(ngModel)]="form.date" (ngModelChange)="check.set(null)" /></div>
+          <div class="field"><label for="ev3">Fecha</label><nx-date-field inputId="ev3" rule="agenda" required [(ngModel)]="form.date" (ngModelChange)="check.set(null)" /></div>
           @if (form.type !== 'Holiday') {
             <label class="flex items-center gap-2 self-end pb-2 text-[13px]"><input type="checkbox" [(ngModel)]="form.allDay" (ngModelChange)="check.set(null)" />Todo el día</label>
           }

@@ -18,6 +18,7 @@ import { apiMessage } from '../sales/sale-dialogs';
 import { validEcuadorDocument } from '../service/intake-form';
 import { ProfileSignature } from './profile-signature';
 import { SidebarService } from '../../layout/company/sidebar/sidebar.service';
+import { DateField } from '../../shared/date';
 
 const TABS = [
   { id: 'datos', label: 'Datos personales', icon: ICONS.user },
@@ -31,7 +32,7 @@ type Tab = typeof TABS[number]['id'];
 /** Mi perfil: datos personales, contraseña, verificación en dos pasos, sesiones abiertas y empresas a las que pertenece. */
 @Component({
   selector: 'nx-profile-page',
-  imports: [ResponsiveTable, Loading, LoadError, PasswordInput, ProfileSignature, FormsModule, LucideDynamicIcon, DatePipe, RouterLink],
+  imports: [DateField, ResponsiveTable, Loading, LoadError, PasswordInput, ProfileSignature, FormsModule, LucideDynamicIcon, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './profile-page.css',
   template: `
@@ -149,7 +150,7 @@ type Tab = typeof TABS[number]['id'];
                 </div>
                 <div class="field">
                   <label for="pf7">Fecha de nacimiento <span class="profile-help">· opcional</span></label>
-                  <input id="pf7" type="date" class="input" aria-describedby="pf7h" [(ngModel)]="form.birthDate" />
+                  <nx-date-field inputId="pf7" rule="nacimiento" describedby="pf7h" [(ngModel)]="form.birthDate" />
                   <small id="pf7h">Solo para el aviso de cumpleaños en el equipo.</small>
                 </div>
               </div>

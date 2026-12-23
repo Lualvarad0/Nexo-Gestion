@@ -10,11 +10,12 @@ import type { MovementRow, MovementType } from '../../../interfaces/inventory/wo
 import { EmptyState, LoadError, Loading } from '../../../shared/ui';
 import { downloadCsv, MOVEMENT_LOOK, withUnit } from './inventory-format';
 import { InventoryState } from './inventory-state';
+import { DateRangeField } from '../../../shared/date';
 
 /** Pestaña «Movimientos»: libro de movimientos con filtros y exportación a Excel. */
 @Component({
   selector: 'nx-movements-tab',
-  imports: [ResponsiveTable, MobileFilters, FormsModule, LucideDynamicIcon, RouterLink, DatePipe, EmptyState, Loading, LoadError],
+  imports: [DateRangeField, ResponsiveTable, MobileFilters, FormsModule, LucideDynamicIcon, RouterLink, DatePipe, EmptyState, Loading, LoadError],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workshop.css',
   template: `
@@ -25,10 +26,7 @@ import { InventoryState } from './inventory-state';
           <option value="">Todos los tipos</option>
           @for (t of types; track t[0]) { <option [value]="t[0]">{{ t[1].text }}</option> }
         </select>
-        <div class="field" style="margin: 0"><label class="sr-only" for="mv-from">Desde</label>
-          <input id="mv-from" class="input" type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" /></div>
-        <div class="field" style="margin: 0"><label class="sr-only" for="mv-to">Hasta</label>
-          <input id="mv-to" class="input" type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" /></div>
+        <nx-date-range label="Fechas de los movimientos" [(from)]="from" [(to)]="to" />
         <input class="input" style="width: 160px" aria-label="Filtrar por orden (ST-1058)" placeholder="Orden (ST-1058)" [ngModel]="order()" (ngModelChange)="order.set($event)" />
         @if (article()) {
           <button type="button" class="tag" data-tone="blue" style="cursor: pointer" (click)="article.set('')">{{ articleName() }} ✕</button>

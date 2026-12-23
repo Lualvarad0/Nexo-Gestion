@@ -373,6 +373,7 @@ internal sealed class CreateSaleHandler(IAppDbContext db, ITenantContext tenant,
     public async Task<Result<SaleCreated>> Handle(CreateSaleCommand c, CancellationToken ct)
     {
         if (tenant.CompanyId is not { } companyId) return Guard.NoCompany;
+        if (c.PendingPickup && DateRules.Check(DateField.Promise, c.PickupOn, clock) is { } dateError) return dateError;
         var customer = await db.Customers.FirstOrDefaultAsync(x => x.Id == c.CustomerId, ct);
         if (customer is null) return Error.NotFound("customer.not_found", "No encontramos el cliente.");
         var location = await db.Locations.FirstOrDefaultAsync(l => l.Id == c.LocationId && l.IsActive, ct);
@@ -558,6 +559,7 @@ internal sealed class RecordPickupResponseHandler(IAppDbContext db, ICurrentUser
     {
         var sale = await SaleShared.LoadAsync(db, c.SaleId, ct);
         if (sale is null) return SaleShared.NotFound;
+        if (DateRules.Check(DateField.Promise, c.PickupOn, clock, sale.PickupOn) is { } dateError) return dateError;
         var recorded = sale.RecordResponse(c.Channel, c.Response ?? "", c.PickupOn, clock.GetUtcNow(), user.UserId!.Value);
         if (recorded.IsFailure) return recorded.Error!;
         await db.SaveChangesAsync(ct);

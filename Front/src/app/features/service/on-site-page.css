@@ -62,3 +62,4 @@ label .site-muted { font-weight:400; }
 .site-material { display:flex; align-items:center; gap:.45rem; padding:.35rem 0; border-bottom:1px solid var(--color-line); }
 .site-material div { flex:1; min-width:0; }
 .site-material small { display:block; color:var(--color-ink-2); }
+.site-date { --date-height:44px; --date-radius:10px; }

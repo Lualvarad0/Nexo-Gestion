@@ -20,6 +20,7 @@ import type { HasUnsavedChanges } from '../../shared/unsaved-changes.guard';
 import { Modal } from '../../shared/modal';
 import { decimalAmount, deliveryDate, dynamicControls, pendingBalance, PHOTO_LABELS,
   preparePhoto, publicFields, type PhotoLabel } from './intake-form';
+import { DateField, type DateRule } from '../../shared/date';
 
 interface Photo { id: string; file: Blob; name: string; preview: string | null; label: PhotoLabel }
 interface Outcome { order: IntakeCreated; customer: string; equipment: string; technician: string; photos: number }
@@ -34,7 +35,7 @@ const trimmedIssue: ValidatorFn = control => String(control.value).trim().length
 
 @Component({
   selector: 'nx-reception-page',
-  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [DateField, ReactiveFormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CdkDropList, CdkDrag, CdkDragHandle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reception-page.html',
   styleUrls: ['./service-form.css', './reception-page.css'],
@@ -246,6 +247,9 @@ export class ReceptionPage implements HasUnsavedChanges {
     this.form.controls.tipoEquipoId.setValue(type.id);
     this.reveal.set([]);
   }
+
+  /** Una fecha de compra o de factura no puede ser futura: la misma regla que aplica la API. */
+  protected dateRule(label: string): DateRule { return /compra|factura/i.test(label) ? 'compra' : 'libre'; }
 
   protected toggleSecret(key: string): void {
     this.reveal.update(keys => keys.includes(key) ? keys.filter(item => item !== key) : [...keys, key]);

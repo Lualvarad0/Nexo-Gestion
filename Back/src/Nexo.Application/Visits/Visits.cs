@@ -110,7 +110,9 @@ internal static class VisitShared
 
     public static Task<Visit?> LoadAsync(IAppDbContext db, Guid id, CancellationToken ct) => db.Visits.WithDetails().FirstOrDefaultAsync(v => v.Id == id, ct);
 
-    public static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(-5)).DateTime);
+    public static DateOnly Today(TimeProvider clock) => LocalDay(clock.GetUtcNow());
+
+    public static DateOnly LocalDay(DateTimeOffset at) => DateOnly.FromDateTime(at.ToOffset(TimeSpan.FromHours(-5)).DateTime);
 
     /// <summary>La persona asignada actúa sobre su visita; el resto necesita «Editar» en Visitas.</summary>
     public static bool CanAct(ICurrentUser user, Visit v) =>
@@ -258,7 +260,7 @@ internal sealed class CreateVisitValidator : AbstractValidator<CreateVisitComman
     }
 }
 
-internal sealed class CreateVisitHandler(IAppDbContext db, ITenantContext tenant) : IHandler<CreateVisitCommand, Guid>
+internal sealed class CreateVisitHandler(IAppDbContext db, ITenantContext tenant, TimeProvider clock) : IHandler<CreateVisitCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(CreateVisitCommand c, CancellationToken ct)
     {
@@ -285,6 +287,7 @@ internal sealed class CreateVisitHandler(IAppDbContext db, ITenantContext tenant
         var created = Visit.Create(companyId, number, customer.Id, address, city, province,
             c.Reason, c.AssignedUserId, c.Date, c.Time, c.VisitType);
         if (created.IsFailure) return created.Error!;
+        if (DateRules.Check(DateField.Visit, c.Date, clock) is { } dateError) return dateError;
         db.Visits.Add(created.Value);
         await db.SaveChangesAsync(ct);
         return created.Value.Id;
@@ -343,7 +346,8 @@ internal sealed class RescheduleVisitHandler(IAppDbContext db, ICurrentUser user
     : VisitCommandHandler<RescheduleVisitCommand>(db, user, clock)
 {
     protected override Guid VisitId(RescheduleVisitCommand c) => c.VisitId;
-    protected override Result Apply(Visit v, RescheduleVisitCommand c, DateTimeOffset now, Guid by) => v.Reschedule(c.Date, c.Time, c.Reason, now, by);
+    protected override Result Apply(Visit v, RescheduleVisitCommand c, DateTimeOffset now, Guid by) =>
+        DateRules.Check(DateField.Visit, c.Date, VisitShared.LocalDay(now), v.Date) is { } dateError ? dateError : v.Reschedule(c.Date, c.Time, c.Reason, now, by);
 }
 
 internal sealed class CancelVisitHandler(IAppDbContext db, ICurrentUser user, TimeProvider clock) : VisitCommandHandler<CancelVisitCommand>(db, user, clock)
@@ -365,7 +369,7 @@ internal sealed class CreateVisitFollowUpValidator : AbstractValidator<CreateVis
         RuleFor(x => x.Description).NotEmpty().WithMessage("Describe qué hay que hacer.").MaximumLength(300);
 }
 
-internal sealed class CreateVisitFollowUpHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user) : IHandler<CreateVisitFollowUpCommand, Done>
+internal sealed class CreateVisitFollowUpHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, TimeProvider clock) : IHandler<CreateVisitFollowUpCommand, Done>
 {
     public async Task<Result<Done>> Handle(CreateVisitFollowUpCommand c, CancellationToken ct)
     {
@@ -373,6 +377,7 @@ internal sealed class CreateVisitFollowUpHandler(IAppDbContext db, ITenantContex
         var visit = await db.Visits.FirstOrDefaultAsync(v => v.Id == c.VisitId, ct);
         if (visit is null) return VisitShared.NotFound;
         if (!VisitShared.CanAct(user, visit)) return VisitShared.NotYours;
+        if (DateRules.Check(DateField.Visit, c.DueOn, clock) is { } dateError) return dateError;
         // El número es correlativo por empresa: si otra persona tomó el mismo al mismo tiempo, se reintenta con el siguiente.
         for (var attempt = 0; ; attempt++)
         {

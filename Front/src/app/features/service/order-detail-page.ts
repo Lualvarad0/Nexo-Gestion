@@ -28,12 +28,13 @@ import { ServiceTicket } from './service-ticket';
 import { PickupReminderPreview, pickupReminderPresets, renderPickupReminder } from './pickup-reminder';
 import { SettingsApi } from '../../api/settings';
 import { ServiceApi } from '../../api/service';
+import { DateField } from '../../shared/date';
 
 const DAY = 86_400_000;
 
 @Component({
   selector: 'nx-order-detail-page',
-  imports: [ResponsiveTable, WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
+  imports: [DateField, ResponsiveTable, WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
   styleUrls: ['./service-form.css', './order-budget.css', './order-detail.css'],

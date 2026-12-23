@@ -13,12 +13,13 @@ import { EmptyState, LoadError, Loading, PageHeader, StatusBadge, Toaster } from
 import { apiMessage } from './sale-dialogs';
 import type { PickupItem } from '../../interfaces/sales';
 import { SalesApi } from '../../api/sales';
+import { DateField } from '../../shared/date';
 
 type Action = 'history' | 'remind' | 'response' | 'deliver';
 
 @Component({
   selector: 'nx-pickups-page',
-  imports: [ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, DatePipe],
+  imports: [DateField, ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Entregas" subtitle="Productos vendidos pendientes de retiro y entregas registradas" [icon]="icons.truck" />
@@ -137,7 +138,7 @@ type Action = 'history' | 'remind' | 'response' | 'deliver';
                   }
                 </select>
               </div>
-              <div class="field"><label for="rp2">Retirará el</label><input id="rp2" class="input" type="date" [(ngModel)]="pickupOn" /></div>
+              <div class="field"><label for="rp2">Retirará el</label><nx-date-field inputId="rp2" rule="entrega" [(ngModel)]="pickupOn" /></div>
               <div class="field col-span-full"><label for="rp3">Respuesta</label><textarea id="rp3" class="input" rows="3" placeholder="Ej.: Pasará su hijo con copia de la cédula" [(ngModel)]="response"></textarea></div>
             </div>
             <ng-container footer>

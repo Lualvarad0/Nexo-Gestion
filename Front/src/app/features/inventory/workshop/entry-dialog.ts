@@ -8,13 +8,14 @@ import { Modal } from '../../../shared/modal';
 import { Toaster } from '../../../shared/ui';
 import { errorText } from './inventory-state';
 import { isKit, money, todayIso, unitName } from './inventory-format';
+import { DateField } from '../../../shared/date';
 
 interface Line { articuloId: string; cantidad: number | null; costoUnitario: number | null; series: string }
 
 /** «Registrar entrada»: factura del proveedor con sus líneas. Recalcula el costo promedio en el servidor. */
 @Component({
   selector: 'nx-entry-dialog',
-  imports: [Modal, FormsModule, LucideDynamicIcon],
+  imports: [DateField, Modal, FormsModule, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workshop.css',
   template: `
@@ -25,7 +26,7 @@ interface Line { articuloId: string; cantidad: number | null; costoUnitario: num
         <div class="field"><label for="en-inv">N.º de factura</label>
           <input id="en-inv" class="input" [(ngModel)]="invoice" placeholder="001-002-000012345" /></div>
         <div class="field"><label for="en-date">Fecha</label>
-          <input id="en-date" class="input" type="date" [(ngModel)]="date" /></div>
+          <nx-date-field inputId="en-date" rule="compra" [(ngModel)]="date" /></div>
         <div class="field"><label for="en-loc">Ingresa a</label>
           <select id="en-loc" class="input" [(ngModel)]="locationId">
             @for (l of warehouses(); track l.id) { <option [value]="l.id">{{ l.nombre }}</option> }

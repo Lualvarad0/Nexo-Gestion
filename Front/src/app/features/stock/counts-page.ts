@@ -14,11 +14,12 @@ import { Modal } from '../../shared/modal';
 import { EmptyState, Kpi, LoadError, Loading, PageHeader, StatusBadge, Toaster } from '../../shared/ui';
 import type { CountLine } from '../../interfaces/stock';
 import { StockApi } from '../../api/stock';
+import { DateField } from '../../shared/date';
 
 /** Toma física: conteo por ubicación, explicación de diferencias, revisión y aprobación de ajustes. */
 @Component({
   selector: 'nx-counts-page',
-  imports: [ResponsiveTable, PageHeader, Kpi, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, LucideDynamicIcon, DatePipe, CurrencyPipe],
+  imports: [DateField, ResponsiveTable, PageHeader, Kpi, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, LucideDynamicIcon, DatePipe, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './counts-page.html',
 })

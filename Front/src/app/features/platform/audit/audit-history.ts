@@ -8,11 +8,12 @@ import { debounceTime, firstValueFrom } from 'rxjs';
 import { Toaster } from '../../../shared/toaster';
 import { AUDIT_CATEGORIES, AuditApi, dayKey, dayTitle, daysAgo, iconOf, lookOf, resultTone, timeOf, type AuditFilters, type AuditItem } from './audit-data';
 import { AuditDetail } from './audit-detail';
+import { DateRangeField } from '../../../shared/date';
 
 /** Historial de acciones: filtros, lista agrupada por día y panel de detalle. También se usa dentro de la ficha de cada empresa. */
 @Component({
   selector: 'nx-audit-history',
-  imports: [LucideDynamicIcon, AuditDetail],
+  imports: [DateRangeField, LucideDynamicIcon, AuditDetail],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./audit-base.css', './audit-history.css'],
   templateUrl: './audit-history.html',

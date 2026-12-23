@@ -33,7 +33,7 @@ public sealed record PanelRange(string Key, DateOnly From, DateOnly To)
         null or "" or "7d" => new PanelRange("7d", today.AddDays(-6), today),
         "30d" => new PanelRange(key, today.AddDays(-29), today),
         "12m" => new PanelRange(key, new DateOnly(today.Year, today.Month, 1).AddMonths(-11), today),
-        "personalizado" when from is { } f && to is { } t && f <= t && f.Year >= 2020 && t <= today => new PanelRange(key, f, t),
+        "personalizado" when from is { } f && to is { } t && f <= t && DateRules.Check(DateField.Report, f, today) is null && t <= today => new PanelRange(key, f, t),
         "personalizado" => Error.Validation("panel.rango", "Elige un rango entre el 01/01/2020 y hoy."),
         _ => Error.Validation("panel.rango", "Selecciona un rango válido: hoy, 7d, 30d o 12m."),
     };

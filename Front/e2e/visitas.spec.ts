@@ -1,5 +1,5 @@
 import { Locator, expect, test } from '@playwright/test';
-import { login, users } from './support';
+import { asTyped, inDays, login, users } from './support';
 
 async function pick(select: Locator, text: string): Promise<void> {
   const label = (await select.locator('option', { hasText: text }).first().textContent())?.trim() ?? text;
@@ -51,12 +51,12 @@ test.describe('Visitas', () => {
     await page.goto('/app/visitas/pendientes');
     await page.getByRole('row', { name: /V-315/ }).click();
     await page.getByRole('button', { name: 'Reprogramar' }).click();
-    await page.getByLabel('Nueva fecha').fill('2026-12-09');
+    await page.getByLabel('Nueva fecha').fill(inDays(12));
     await page.getByLabel('Nueva hora').fill('11:00');
     await page.getByLabel('Motivo').fill('Cliente de viaje');
     await page.getByRole('dialog').getByRole('button', { name: 'Reprogramar' }).click();
     await expect(page.getByText('Visita V-315 reprogramada.')).toBeVisible();
-    await expect(page.getByRole('row', { name: /V-315/ })).toContainText('09/12/2026 11:00');
+    await expect(page.getByRole('row', { name: /V-315/ })).toContainText(`${asTyped(inDays(12))} 11:00`);
     await expect(page.getByRole('row', { name: /V-315/ }).getByText('Reprogramada')).toBeVisible();
   });
 

@@ -16,6 +16,7 @@ import { StockApi } from '../../api/stock';
 import { parseSerials } from '../../shared/serials';
 import type { PurchaseOrder } from '../../interfaces/purchasing';
 import { PurchasingApi } from '../../api/purchasing';
+import { DateField } from '../../shared/date';
 
 interface DraftLine {
   productId: string;
@@ -39,7 +40,7 @@ function messageOf(e: unknown): string {
 
 @Component({
   selector: 'nx-purchase-orders-page',
-  imports: [MobileFilters, ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [DateField, MobileFilters, ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, StatusBadge, Modal, FormsModule, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Órdenes de compra" subtitle="Lo que se pide a proveedores y lo que falta recibir" [icon]="icons.file">
@@ -151,7 +152,7 @@ function messageOf(e: unknown): string {
                 }
               </select>
             </div>
-            <div class="field"><label for="no3">Entrega esperada</label><input id="no3" class="input" type="date" [(ngModel)]="draft.expectedOn" /></div>
+            <div class="field"><label for="no3">Entrega esperada</label><nx-date-field inputId="no3" rule="entrega" [(ngModel)]="draft.expectedOn" /></div>
             <div class="field"><label for="no4">Notas</label><input id="no4" class="input" [(ngModel)]="draft.notes" /></div>
           </div>
           <div class="table-wrap mt-4">

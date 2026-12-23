@@ -156,6 +156,7 @@ internal sealed class CreatePurchaseOrderHandler(IAppDbContext db, ITenantContex
     public async Task<Result<Guid>> Handle(CreatePurchaseOrderCommand c, CancellationToken ct)
     {
         if (tenant.CompanyId is not { } companyId) return Guard.NoCompany;
+        if (DateRules.Check(DateField.Promise, c.ExpectedOn, clock) is { } dateError) return dateError;
         if (!await db.Suppliers.AnyAsync(s => s.Id == c.SupplierId, ct)) return Error.NotFound("supplier.not_found", "No encontramos el proveedor.");
         if (!await db.Locations.AnyAsync(l => l.Id == c.LocationId && l.IsActive, ct)) return Error.NotFound("location.not_found", "No encontramos la ubicación.");
         var productIds = c.Lines.Select(l => l.ProductId).ToList();

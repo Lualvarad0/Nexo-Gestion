@@ -21,7 +21,7 @@ public sealed class VisitTests(NexoApiFactory factory)
         var created = await supervisor.PostAsJsonAsync("/api/v1/visits", new
         {
             customerId = customer.GetProperty("id").GetGuid(), reason = "Revisión de UPS del área de rayos X", assignedUserId = andrea,
-            date = "2026-12-04", time = "09:30",
+            date = TestDates.InDays(20), time = "09:30",
         }, Ct);
         created.EnsureSuccessStatusCode();
         var id = await created.Content.ReadFromJsonAsync<Guid>(Ct);
@@ -43,7 +43,7 @@ public sealed class VisitTests(NexoApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await tech.PostAsJsonAsync($"/api/v1/visits/{id}/complete",
             new { result = "Se cambiaron baterías del UPS.", nextAction = "Cotizar segundo UPS", note = "Piden visita trimestral" }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await tech.PostAsJsonAsync($"/api/v1/visits/{id}/follow-ups",
-            new { description = "Cotizar segundo UPS para rayos X", dueOn = "2026-12-10" }, Ct)).StatusCode);
+            new { description = "Cotizar segundo UPS para rayos X", dueOn = TestDates.InDays(26) }, Ct)).StatusCode);
 
         visit = await VisitAsync(supervisor, id);
         Assert.Equal("Done", visit.GetProperty("status").GetString());
@@ -64,7 +64,7 @@ public sealed class VisitTests(NexoApiFactory factory)
         var created = await owner.PostAsJsonAsync("/api/v1/visits", new
         {
             customerId = customer, assignedUserId = assignee, reason = "Instalar el equipo", visitType = "Instalación",
-            placeType = "Branch", branchId = branch, address = "Taller central", date = "2026-12-15", time = "10:00",
+            placeType = "Branch", branchId = branch, address = "Taller central", date = TestDates.InDays(31), time = "10:00",
         }, Ct);
         created.EnsureSuccessStatusCode();
         var visit = await VisitAsync(owner, await created.Content.ReadFromJsonAsync<Guid>(Ct));
@@ -84,10 +84,10 @@ public sealed class VisitTests(NexoApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await tech.PostAsync($"/api/v1/visits/{byron}/start", null, Ct)).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync($"/api/v1/visits/{byron}/reschedule",
-            new { date = "2026-12-05", time = "10:00", reason = "Cliente pidió otro día" }, Ct)).StatusCode);
+            new { date = TestDates.InDays(21), time = "10:00", reason = "Cliente pidió otro día" }, Ct)).StatusCode);
         var visit = await VisitAsync(owner, byron);
         Assert.Equal("Rescheduled", visit.GetProperty("status").GetString());
-        Assert.Equal("2026-12-05", visit.GetProperty("date").GetString());
+        Assert.Equal(TestDates.InDays(21), visit.GetProperty("date").GetString());
 
         var summary = await owner.GetFromJsonAsync<JsonElement>("/api/v1/visits/summary", Ct);
         Assert.Contains("Daule", summary.GetProperty("outsideCities").EnumerateArray().Select(c => c.GetString()));

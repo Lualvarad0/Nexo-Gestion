@@ -7,7 +7,7 @@
 - [x] P5 Rejilla y disposición por defecto
 - [x] P6 Adaptación de 1600 a 390 px
 - [ ] P7 Selector de rango del panel
-- [ ] P8 Selector de fecha en todo el sistema
+- [x] P8 Selector de fecha en todo el sistema
 - [ ] P9 Pruebas y capturas
 
 Maquetas: `docs/maquetas/maqueta-plataforma.html` y `docs/maquetas/maqueta-selector-fecha.html`. El modo soporte no va aquí.
@@ -51,3 +51,41 @@ SVG propio, sin librerías nuevas: minigráfico, línea de ingresos con cruz y t
 - Menos de 900 px: una columna; al personalizar solo se ordena y se oculta.
 - Los indicadores se reparten 5, 3+2 o 2+2+1 según el ancho de su tarjeta, siempre llenando la fila (con `auto-fit` quedaba una casilla vacía a 390 px).
 - Los gráficos miden su contenedor con `ResizeObserver`.
+
+## P8 · Selector de fecha
+
+Componentes en `Front/src/app/shared/date`: `nx-date-field` (una fecha), `nx-date-range` (periodo) y `DatePopover`. Los límites están en `date-rules.ts` y, con los mismos valores, en `Back/src/Nexo.Application/Common/DateRules.cs`. La API responde `date.limit`. «Hoy» es siempre el día de Ecuador y el valor viaja como aaaa-mm-dd, sin hora.
+
+Una fecha que ya estaba guardada no se rechaza aunque hoy quede fuera del límite: se puede editar un registro viejo sin tener que cambiarla.
+
+| Pantalla | Campo | Límite |
+|---|---|---|
+| Mi perfil | Nacimiento | hace 100 años → hoy, abre en años |
+| Ficha del cliente | Nacimiento | hace 100 años → hoy, abre en años |
+| Seguimientos de clientes | Fecha del seguimiento | hoy → +3 meses |
+| Recepción de equipos | Entrega estimada | hoy → +6 meses |
+| Recepción de equipos | Campos propios de tipo fecha | si la etiqueta dice «compra» o «factura», 2000 → hoy; los demás, 2000 → +5 años * |
+| Detalle de la orden | Fecha prometida (dos lugares) | hoy → +6 meses |
+| Orden en sitio | Otra fecha | hoy → +3 meses |
+| Calendario | Mover visita | hoy → +3 meses |
+| Calendario | Nuevo evento | hoy → +1 año * |
+| Visitas | Nueva visita y reprogramar | hoy → +3 meses |
+| Visitas de campo | Reprogramar | hoy → +3 meses |
+| Mis visitas | Seguimiento | hoy → +3 meses |
+| Inventario · Entradas | Factura de compra | 2000 → hoy |
+| Inventario · Movimientos | Periodo | 2020 → hoy |
+| Inventario · Herramientas del taller | Devolución | hoy → +6 meses * |
+| Inventario · Herramientas del taller | Próximo mantenimiento (dos lugares) | hoy → +5 años * |
+| Herramientas | Asignada desde | 2000 → hoy * |
+| Herramientas | Devolución | hoy → +6 meses * |
+| Tomas físicas | Fecha programada | hoy → +3 meses * |
+| Pedidos de clientes | Requerida y programada | hoy → +6 meses * |
+| Órdenes de compra | Entrega esperada | hoy → +6 meses * |
+| Nueva venta | Fecha de retiro | hoy → +6 meses * |
+| Retiros pendientes | Retirará el | hoy → +6 meses * |
+| Auditoría | Periodo | 2020 → hoy |
+| Panel de plataforma | Personalizado | 2020 → hoy |
+
+\* El pedido no daba un límite para ese campo; este lo elegí yo por parecido.
+
+**Límites escritos pero sin campo donde usarlos.** Los pagos y la caja no piden fecha (se registran con la de hoy) y no hay pantalla de gastos. La garantía se guarda en días y el presupuesto no pide fecha de validez. Las reglas `caja` y `plazo` quedan listas para cuando existan.

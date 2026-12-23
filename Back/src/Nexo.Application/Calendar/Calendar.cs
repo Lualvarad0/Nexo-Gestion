@@ -336,7 +336,7 @@ internal sealed class SaveEventValidator : AbstractValidator<SaveEventCommand>
 }
 
 /// <summary>Crea o modifica un evento propio y, si se pide, envía la invitación por correo a participantes e invitados.</summary>
-internal sealed class SaveEventHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory users, IEmailSender email)
+internal sealed class SaveEventHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory users, IEmailSender email, TimeProvider clock)
     : IHandler<SaveEventCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(SaveEventCommand c, CancellationToken ct)
@@ -358,12 +358,14 @@ internal sealed class SaveEventHandler(IAppDbContext db, ITenantContext tenant, 
             if (existing is null) return Error.NotFound("event.not_found", "No encontramos el evento.");
             if (existing.BlocksEveryone && !CalendarShared.SeesAll(user))
                 return Error.Forbidden("event.fixed_forbidden", "Solo gerencia y supervisión pueden modificar eventos fijos.");
+            if (DateRules.Check(DateField.Agenda, c.Date, clock, existing.Date) is { } dateError) return dateError;
             var updated = existing.Update(details);
             if (updated.IsFailure) return updated.Error!;
             target = existing;
         }
         else
         {
+            if (DateRules.Check(DateField.Agenda, c.Date, clock) is { } newDateError) return newDateError;
             var number = (await db.CalendarEvents.MaxAsync(e => (int?)e.Number, ct) ?? 0) + 1;
             var created = CalendarEvent.Create(companyId, number, details);
             if (created.IsFailure) return created.Error!;

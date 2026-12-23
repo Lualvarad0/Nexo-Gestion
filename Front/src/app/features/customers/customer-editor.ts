@@ -12,11 +12,12 @@ import { VisitMap } from '../visits/visit-map';
 import { CustomerPreview, initials } from './customer-preview';
 import { checkDocument, type IdentificationType } from './identification';
 import { CustomerVerification } from './customer-verification';
+import { DateField } from '../../shared/date';
 
 const labels = { Cedula:'Cédula', RucNatural:'RUC', Ruc:'RUC', Pasaporte:'Pasaporte', Exterior:'Del exterior', ConsumidorFinal:'Consumidor final' };
 @Component({
   selector:'nx-customer-editor',
-  imports:[RouterLink, CustomerPreview, ReactiveFormsModule, LucideDynamicIcon, CustomerVerification, VisitMap],
+  imports:[DateField, RouterLink, CustomerPreview, ReactiveFormsModule, LucideDynamicIcon, CustomerVerification, VisitMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl:'./customer-editor.html',
   styleUrl:'./customer-editor.css'
@@ -132,6 +133,7 @@ export class CustomerEditor {
     if(v.number.trim()&&!this.doc())return this.error.set('Revisa la identificación antes de guardar.');
     if(!this.final() && (this.f.email.invalid || (v.company && (this.contacts.invalid||this.f.billingEmail.invalid))))
       return this.error.set('Revisa el correo y los datos de contacto.');
+    if(!v.company&&this.form.controls.birthDate.invalid)return this.error.set('Revisa la fecha de nacimiento.');
     this.busy.set(true);
     this.error.set('');
     try{

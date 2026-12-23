@@ -13,6 +13,7 @@ import { Modal } from '../../../shared/modal';
 import { EmptyState, LoadError, Loading, Toaster } from '../../../shared/ui';
 import { DESTINATION_LABEL, initials, shortDay, todayIso, toolLook } from './inventory-format';
 import { errorText, InventoryState } from './inventory-state';
+import { DateField } from '../../../shared/date';
 
 type Status = '' | 'disponibles' | 'prestadas' | 'mantenimiento' | 'vencidas';
 type Dialog =
@@ -27,7 +28,7 @@ type Dialog =
 /** Pestaña «Herramientas»: préstamos, devoluciones, mantenimiento y baja (nunca se borran). */
 @Component({
   selector: 'nx-tools-tab',
-  imports: [ResponsiveTable, MobileFilters, ListSearch, FormsModule, LucideDynamicIcon, Modal, EmptyState, Loading, LoadError],
+  imports: [DateField, ResponsiveTable, MobileFilters, ListSearch, FormsModule, LucideDynamicIcon, Modal, EmptyState, Loading, LoadError],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workshop.css',
   host: { '(document:keydown.escape)': 'menu.set(null)', '(document:click)': 'menu.set(null)' },
