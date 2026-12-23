@@ -130,7 +130,12 @@ public sealed record EmailMessage(string To, string Subject, string Heading, IRe
     public string? Footnote { get; init; }
     public EmailBrand? Brand { get; init; }
     public bool PropagateFailure { get; init; }
+    public string? ReplyTo { get; init; }
+    public EmailLayout Layout { get; init; }
 }
+
+/// <summary>Diseño del correo. En Invitation, los párrafos aceptan **negritas**.</summary>
+public enum EmailLayout { Standard, Invitation }
 
 public sealed record EmailDetail(string Label, string Value);
 

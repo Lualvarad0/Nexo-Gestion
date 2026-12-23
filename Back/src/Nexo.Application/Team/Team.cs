@@ -382,33 +382,8 @@ internal sealed class InviteMembersHandler(IAppDbContext db, ITenantContext tena
 
         var branchNames = await db.Branches.Where(b => c.BranchIds.Contains(b.Id)).Select(b => b.Name).ToListAsync(ct);
         foreach (var (invitation, token) in sent)
-            await MemberInvitationEmail.SendAsync(email, links, company, invitation, token, user.Name, branchNames, ct);
+            await email.SendAsync(InvitationEmail.Member(company, invitation, token, links, user.Name, branchNames), ct);
         return new InviteResult([.. sent.Select(s => s.Invitation.Email)], skipped);
-    }
-}
-
-internal static class MemberInvitationEmail
-{
-    public static Task SendAsync(IEmailSender email, IAppLinks links, Company company, Invitation invitation, string token, string invitedBy,
-        IReadOnlyList<string> branches, CancellationToken ct)
-    {
-        var expires = invitation.ExpiresAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
-        var role = RoleNames.Spanish(invitation.Role);
-        return email.SendAsync(new EmailMessage(invitation.Email, $"{invitedBy} te invitó a {company.Name} en Nexo Gestión",
-            $"Únete al equipo de {company.Name}",
-            [$"{invitedBy} te invitó a trabajar en el espacio de {company.Name} como {role.ToLowerInvariant()}.",
-             "Crea tu contraseña para empezar. Si ya tienes una cuenta en Nexo Gestión, usa la misma."])
-        {
-            Preheader = $"Tu invitación vence el {expires}.",
-            Greeting = "Hola:",
-            ActionText = "Aceptar invitación",
-            ActionUrl = links.Invitation(token),
-            Details = [new EmailDetail("Empresa", company.Name), new EmailDetail("Rol", role), new EmailDetail("Sucursales", string.Join(", ", branches)),
-                new EmailDetail("Vence", $"{expires} (hora de Ecuador)")],
-            Note = invitation.Message,
-            Brand = new EmailBrand(company.Name, company.LogoInitials, company.LogoBackground),
-            Footnote = "El enlace es personal y de un solo uso. Si no esperabas esta invitación, ignora este correo.",
-        }, ct);
     }
 }
 
@@ -436,7 +411,7 @@ internal sealed class ResendMemberInvitationHandler(IAppDbContext db, ITenantCon
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
         var branches = await db.Branches.Where(b => old.BranchIds.Contains(b.Id)).Select(b => b.Name).ToListAsync(ct);
-        await MemberInvitationEmail.SendAsync(email, links, company, invitation, token, user.Name, branches, ct);
+        await email.SendAsync(InvitationEmail.Member(company, invitation, token, links, user.Name, branches), ct);
         return new Done();
     }
 }

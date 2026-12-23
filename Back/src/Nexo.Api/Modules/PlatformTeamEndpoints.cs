@@ -157,13 +157,9 @@ internal static class PlatformTeamEndpoints
             new AuditDetail { Object = address, Changes = [new("Rol", null, RoleNames.Spanish(input.Role))] }, AuditCategory.Administrative);
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
-        await email.SendAsync(new EmailMessage(address, $"Invitación a {workspace.Name} en Nexo Gestión", $"Únete a {workspace.Name}",
-            [$"Te invitamos a participar como {RoleNames.Spanish(input.Role)}.", "Abre el enlace para aceptar la invitación."])
-        {
-            Greeting = $"Hola, {name}:", ActionText = "Aceptar invitación", ActionUrl = links.Invitation(token),
-            Brand = new EmailBrand(workspace.Name, workspace.LogoInitials, workspace.LogoBackground),
-            PropagateFailure = true,
-        }, ct);
+        var branchNames = await db.Branches.Where(b => b.CompanyId == company && branches.Contains(b.Id)).Select(b => b.Name).ToListAsync(ct);
+        await email.SendAsync(InvitationEmail.Member(workspace, invitation, token, links, InvitationEmail.Developer, branchNames)
+            with { PropagateFailure = true }, ct);
         return Results.NoContent();
     }
 

@@ -621,22 +621,7 @@ internal sealed class SendOwnerInvitationHandler(
             var item = (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
             return item with { InvitationUrl = links.Invitation(token) };
         }
-        var expires = invitation.ExpiresAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
-        var role = Identity.RoleNames.Spanish(invitation.Role);
-        await email.SendAsync(new EmailMessage(invitation.Email, $"Configura tu espacio de {company.Name} en Nexo Gestión",
-            $"{company.Name} ya tiene su espacio en Nexo Gestión",
-            [$"Se creó el espacio de trabajo de {company.Name} y te invitamos como {role.ToLowerInvariant()} para que lo configures.",
-             "Crea tu contraseña y empieza a registrar el logo, las sucursales, las bodegas y a tu equipo."])
-        {
-            Preheader = $"Tu invitación vence el {expires}.",
-            Greeting = $"Hola, {invitation.FullName}:",
-            ActionText = "Configurar mi contraseña",
-            ActionUrl = links.Invitation(token),
-            Details = [new EmailDetail("Empresa", company.Name), new EmailDetail("Correo de acceso", invitation.Email),
-                new EmailDetail("Rol", role), new EmailDetail("Vence", $"{expires} (hora de Ecuador)")],
-            Note = invitation.Message,
-            Footnote = "El enlace es personal y de un solo uso. Si no esperabas esta invitación, ignora este correo.",
-        }, ct);
+        await email.SendAsync(Identity.InvitationEmail.Owner(company, invitation, token, links), ct);
 
         return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
     }

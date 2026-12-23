@@ -1,0 +1,132 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Nexo.Application.Common;
+using Nexo.Infrastructure.Services;
+
+namespace Nexo.Api.IntegrationTests;
+
+/// <summary>API con el correo capturado: el enlace de invitación solo viaja por ahí, así que es la única forma de obtenerlo.</summary>
+public sealed class ActivationHost(NexoApiFactory factory) : IDisposable
+{
+    public const string Password = "Clave-Nueva-2026";
+
+    public CapturedEmail Mail { get; } = new();
+    public NexoApiFactory Factory => factory;
+
+    private WebApplicationFactory<Program>? _host;
+    public WebApplicationFactory<Program> Host => _host ??= factory.WithWebHostBuilder(Configure);
+
+    public void Configure(IWebHostBuilder builder) =>
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Mail));
+
+    public HttpClient Client(string? bearer = null)
+    {
+        var client = Host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Client-Type", "mobile");
+        if (bearer is not null) client.DefaultRequestHeaders.Authorization = new("Bearer", bearer);
+        return client;
+    }
+
+    /// <summary>Esta API firma con su propia clave: se ingresa aquí y no en la compartida.</summary>
+    public async Task<HttpClient> LoginAsync(string email, string password = NexoApiFactory.SeedPassword)
+    {
+        using var client = Client();
+        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password }, TestContext.Current.CancellationToken);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return Client((await response.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, TestContext.Current.CancellationToken))!.AccessToken);
+    }
+
+    /// <summary>Crea una empresa e invita a su propietario. Devuelve el token que llegó por correo.</summary>
+    public async Task<(Guid Company, string Email, string Token)> InviteOwnerAsync(string? message = null)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var email = $"dueno-{suffix}@ejemplo.test";
+        using var platform = await LoginAsync("andres@nexogestion.app");
+        var created = await platform.PostAsJsonAsync("/api/v1/platform/companies", new
+        {
+            name = $"Taller {suffix}", legalName = $"Taller {suffix} S.A.", contactName = "Hernán Mendoza Ruiz", contactEmail = email, country = "Ecuador",
+            inventoryMode = "OwnLocations", slug = $"ws-taller-{suffix}", plan = "Professional", activity = "TechnicalService",
+        }, NexoApiFactory.Json, ct);
+        Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync(ct));
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
+        return (id, email, await SendOwnerAsync(id, email, message));
+    }
+
+    public async Task<string> SendOwnerAsync(Guid company, string email, string? message = null)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var platform = await LoginAsync("andres@nexogestion.app");
+        var sent = await platform.PostAsJsonAsync($"/api/v1/platform/companies/{company}/owner-invitation",
+            new { fullName = "Hernán Mendoza Ruiz", email, role = "CompanyOwner", message }, NexoApiFactory.Json, ct);
+        Assert.True(sent.IsSuccessStatusCode, await sent.Content.ReadAsStringAsync(ct));
+        return Mail.Token(email);
+    }
+
+    public void Dispose() => _host?.Dispose();
+}
+
+public sealed class CapturedEmail : IEmailSender
+{
+    private readonly ConcurrentQueue<EmailMessage> _messages = new();
+
+    public IReadOnlyList<EmailMessage> To(string address) => [.. _messages.Where(m => m.To == address)];
+
+    /// <summary>Token del último enlace enviado a esa dirección.</summary>
+    public string Token(string address) => Uri.UnescapeDataString(To(address)[^1].ActionUrl!.Split('/')[^1]);
+
+    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        _messages.Enqueue(message);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ActivationTests(ActivationHost host) : IClassFixture<ActivationHost>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_owner_invitation_shows_who_invites_and_everything_needed_to_activate()
+    {
+        var (_, email, _) = await host.InviteOwnerAsync("Cualquier duda <escríbenos>.\nGracias.");
+        var message = host.Mail.To(email)[^1];
+        var html = EmailTemplate.Html(message);
+        var text = EmailTemplate.Text(message);
+
+        Assert.Matches("^Te invitaron a Taller .+ en Nexo Gestión$", message.Subject);
+        Assert.StartsWith("Hola Hernán, tu espacio de Taller", message.Heading);
+        Assert.Contains("/activar/", message.ActionUrl);
+        foreach (var expected in new[] { "Cornerstone Develop", "Activar mi cuenta", email, "Profesional · ", "El enlace vence", "(hora de Ecuador)", message.ActionUrl!, "soporte@nexogestion.app" })
+        {
+            Assert.Contains(expected, html);
+            Assert.Contains(expected, text);
+        }
+        Assert.Contains("<b>Propietario</b>", html);
+        Assert.Contains("cuenta de Propietario", text);
+        Assert.Contains("Cualquier duda &lt;escríbenos&gt;.<br>Gracias.", html);
+        Assert.DoesNotContain("<style", html);
+        Assert.DoesNotContain("**", html + text);
+        Assert.Equal("soporte@nexogestion.app", EmailTemplate.ToMime(message, new EmailOptions()).ReplyTo.Mailboxes.Single().Address);
+    }
+
+    [Fact]
+    public async Task The_member_invitation_shows_role_and_branches_and_does_not_greet_with_the_mailbox()
+    {
+        var email = $"campo-{Guid.NewGuid():N}@ejemplo.test";
+        using var owner = await host.LoginAsync("hmendoza@tecnosur.ec");
+        var branches = await owner.GetFromJsonAsync<JsonElement>("/api/v1/team/options", Ct);
+        var sent = await owner.PostAsJsonAsync("/api/v1/team/invitations",
+            new { emails = new[] { email }, role = "Technician", branchIds = new[] { branches.GetProperty("branches")[0].GetProperty("id").GetGuid() } }, Ct);
+        Assert.True(sent.IsSuccessStatusCode, await sent.Content.ReadAsStringAsync(Ct));
+        var message = host.Mail.To(email)[^1];
+        Assert.Contains("te invitó a TecnoSur", message.Subject);
+        Assert.StartsWith("Hola, únete al equipo de TecnoSur", message.Heading);
+        Assert.Equal(["Empresa", "Tu usuario", "Rol", "Sucursal", "El enlace vence"], message.Details.Select(d => d.Label));
+    }
+}

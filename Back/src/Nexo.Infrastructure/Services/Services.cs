@@ -13,11 +13,15 @@ public sealed class AppOptions
 
     /// <summary>URL pública de la aplicación web, usada en los enlaces de los correos.</summary>
     public string PublicUrl { get; set; } = "http://localhost:4200";
+
+    /// <summary>Correo de soporte que se muestra a los clientes y recibe las respuestas a las invitaciones.</summary>
+    public string SupportEmail { get; set; } = "soporte@nexogestion.app";
 }
 
 internal sealed class AppLinks(IOptions<AppOptions> options) : IAppLinks
 {
-    public string Invitation(string token) => $"{options.Value.PublicUrl.TrimEnd('/')}/invitacion/{Uri.EscapeDataString(token)}";
+    public string Invitation(string token) => $"{options.Value.PublicUrl.TrimEnd('/')}/activar/{Uri.EscapeDataString(token)}";
+    public string SupportEmail => options.Value.SupportEmail;
 }
 
 internal sealed class UserDirectory(ISystemDbContext db) : IUserDirectory

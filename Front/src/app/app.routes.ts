@@ -35,9 +35,11 @@ export const routes: Routes = [
     canActivate: [anonymousGuard],
     loadComponent: () => import('./features/auth/login-page').then((m) => m.LoginPage),
   },
+  // Enlaces enviados antes de cambiar la dirección.
+  { path: 'invitacion/:token', redirectTo: 'activar/:token' },
   {
-    path: 'invitacion/:token',
-    title: 'Aceptar invitación · Nexo Gestión',
+    path: 'activar/:token',
+    title: 'Activa tu cuenta · Nexo Gestión',
     loadComponent: () => import('./features/auth/invitation-page').then((m) => m.InvitationPage),
   },
   {

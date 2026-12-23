@@ -43,9 +43,12 @@ public static class EmailTemplate
     // Conserva tildes y eñes legibles en el HTML; solo escapa lo necesario.
     private static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
 
+    internal static string Encode(string? value) => Encoder.Encode(value ?? "");
+
     public static string Html(EmailMessage m, string? logoContentId = null)
     {
-        static string E(string? value) => Encoder.Encode(value ?? "");
+        if (m.Layout == EmailLayout.Invitation) return InvitationTemplate.Html(m);
+        static string E(string? value) => Encode(value);
         var sb = new StringBuilder();
         sb.Append($$"""
             <!doctype html>
@@ -115,6 +118,7 @@ public static class EmailTemplate
 
     public static string Text(EmailMessage m)
     {
+        if (m.Layout == EmailLayout.Invitation) return InvitationTemplate.Text(m);
         var sb = new StringBuilder();
         if (m.Brand is { } b) sb.AppendLine(b.CompanyName).AppendLine();
         sb.AppendLine(m.Heading).AppendLine();
@@ -134,6 +138,7 @@ public static class EmailTemplate
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(options.FromName, options.FromAddress));
         message.To.Add(MailboxAddress.Parse(m.To));
+        if (m.ReplyTo is not null) message.ReplyTo.Add(MailboxAddress.Parse(m.ReplyTo));
         message.Subject = m.Subject;
         var builder = new BodyBuilder { TextBody = Text(m) };
         string? logoContentId = null;

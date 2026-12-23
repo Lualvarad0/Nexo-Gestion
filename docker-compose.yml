@@ -80,6 +80,7 @@ services:
       RateLimiting__LoginPerMinute: ${LOGIN_RATE_LIMIT:-10}
       Seed__Password: ${SEED_PASSWORD:-}
       App__PublicUrl: ${PUBLIC_URL:-http://localhost:8080}
+      App__SupportEmail: ${SUPPORT_EMAIL:-soporte@nexogestion.app}
       DataProtection__KeysPath: /keys
       # Correo: por defecto se envía a Mailpit (bandeja de prueba en http://localhost:8025).
       # En producción define EMAIL_HOST, EMAIL_PORT, EMAIL_SECURITY, EMAIL_USER, EMAIL_PASSWORD y EMAIL_FROM del proveedor.
