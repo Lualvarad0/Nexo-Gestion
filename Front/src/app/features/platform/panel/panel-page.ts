@@ -10,6 +10,7 @@ import { PlatformApi, type PlatformAttention } from '../../../api/platform';
 import { AuthStore } from '../../../core/auth/auth-store';
 import { Board, BoardBlockTemplate, BoardState } from '../../../shared/board';
 import { ConfirmDialogService } from '../../../shared/confirm-dialog';
+import { DatePopover, formatDate, isIso, limitsOf, todayInEcuador } from '../../../shared/date';
 import { PLAN_LABEL } from '../../../shared/labels';
 import { Toaster } from '../../../shared/toaster';
 import { homeGreeting } from '../../home/home-greeting';
@@ -41,6 +42,7 @@ export class PlatformDashboardPage {
   private readonly auth = inject(AuthStore);
   private readonly dialogs = inject(ConfirmDialogService);
   private readonly toaster = inject(Toaster);
+  private readonly dates = inject(DatePopover);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly query = toSignal(this.route.queryParamMap);
@@ -66,7 +68,9 @@ export class PlatformDashboardPage {
 
   protected readonly ranges = [{ key: 'hoy', label: 'Hoy' }, { key: '7d', label: '7 días' }, { key: '30d', label: '30 días' }, { key: '12m', label: '12 meses' }] as const;
   protected readonly range = computed<PanelRange>(() => {
-    const key = this.query()?.get('rango');
+    const query = this.query();
+    const [key, from, to] = [query?.get('rango'), query?.get('desde'), query?.get('hasta')];
+    if (key === 'personalizado' && isIso(from) && isIso(to)) return { key, from, to };
     return this.ranges.some((r) => r.key === key) ? { key } as PanelRange : { key: '7d' };
   }, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   protected readonly source = rxResource({ params: () => this.range(), stream: ({ params }) => this.api.load(params) });
@@ -79,7 +83,8 @@ export class PlatformDashboardPage {
   protected readonly today = computed(() => { const text = LONG_DATE.format(new Date(this.data()?.panel.now ?? Date.now())).replace(',', ''); return text[0].toUpperCase() + text.slice(1); });
   protected readonly rangeText = computed(() => {
     const r = this.range();
-    return r.key === 'personalizado' ? `${this.day(r.from)} – ${this.day(r.to)}` : RANGE_TEXT[r.key];
+    if (r.key !== 'personalizado') return RANGE_TEXT[r.key];
+    return r.from === r.to ? formatDate(r.from) : `${formatDate(r.from)} – ${formatDate(r.to)}`;
   });
 
   protected readonly kpis = computed(() => {
@@ -143,11 +148,19 @@ export class PlatformDashboardPage {
     inject(DestroyRef).onDestroy(() => clearInterval(refresh));
   }
 
+  /** El periodo queda en la dirección: se puede recargar, compartir o volver atrás. */
   protected setRange(range: PanelRange): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { rango: range.key } });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { rango: range.key, ...(range.key === 'personalizado' ? { desde: range.from, hasta: range.to } : {}) } });
   }
 
-  private day(iso: string): string { return iso.split('-').reverse().join('/'); }
+  protected pickRange(origin: HTMLElement): void {
+    const now = todayInEcuador();
+    const shown = this.data()?.panel.range;
+    this.dates.open({
+      origin, range: true, today: now, limits: limitsOf('reporte', now), value: shown ? { from: shown.from, to: shown.to } : null,
+      done: (value) => { if (value) this.setRange({ key: 'personalizado', ...value }); },
+    });
+  }
 
   private difference(k: PanelKpi) {
     const change = k.value - (k.previous ?? k.value);

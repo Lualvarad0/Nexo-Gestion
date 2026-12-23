@@ -59,6 +59,6 @@ svg[lucideIcon],.btn svg,.h svg,.ai svg{width:16px;height:16px;flex:none}
 .mini .g{background:var(--g1);color:var(--g4)}.mini .a{background:var(--a1);color:var(--a4)}.mini .r{background:var(--r1);color:var(--r4)}
 @media (max-width:899.98px){
   :host{gap:12px}
-  .ttl .r{margin-left:0;width:100%}.seg{flex:1 1 100%}.seg button{flex:1;padding:9px 4px}.ttl .btn{flex:1;min-height:40px}
+  .ttl .r{margin-left:0;width:100%}.seg{flex:1 1 100%}.seg{flex-wrap:wrap}.seg button{flex:1 0 auto;padding:9px 6px}.ttl .btn{flex:1;min-height:40px}
   .btn.s{min-height:36px}.sum .end{margin-left:0}
 }

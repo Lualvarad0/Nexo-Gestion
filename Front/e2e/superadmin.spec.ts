@@ -8,8 +8,8 @@ test.describe('Superadministrador', () => {
 
   test('ve el panel de plataforma sin datos operativos', async ({ page }) => {
     await expect(page).toHaveURL(/plataforma\/panel/);
-    await expect(page.getByRole('heading', { name: 'Panel de plataforma' })).toBeVisible();
-    await expect(page.getByText('Espacios activos')).toBeVisible();
+    await expect(page.getByRole('article', { name: 'Indicadores' })).toBeVisible();
+    await expect(page.getByText('Empresas activas').first()).toBeVisible();
     await page.goto('/app/inventario/catalogo');
     await expect(page).toHaveURL(/plataforma/);
   });

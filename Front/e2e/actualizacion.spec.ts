@@ -10,7 +10,7 @@ test('un archivo de una versión anterior responde 404 y no index.html', async (
 
 test('si una sección no se puede descargar (versión publicada nueva), la página se recarga sola', async ({ page }) => {
   await login(page, users.superadmin);
-  await expect(page.getByRole('heading', { name: 'Panel de plataforma' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Indicadores' })).toBeVisible();
   // Simula la pestaña vieja: la primera descarga de una sección falla como si el archivo ya no existiera.
   await page.route(/\/chunk-[^/]+\.js$/, (route) => route.fulfill({ status: 404, body: 'Not found' }), { times: 1 });
   await page.getByRole('link', { name: 'Auditoría', exact: true }).click();

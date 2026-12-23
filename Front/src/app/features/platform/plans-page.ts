@@ -38,7 +38,7 @@ const PLANS: { key: CompanyPlan; tone: string; audience: string; description: st
       <section class="pt-panel mb-4" aria-label="Alcance de los planes">
         <div class="card-bd">
           <h2 class="mt-0">Qué incluye cada plan</h2>
-          <p class="m-0">Básico, Profesional y Empresarial usan el mismo catálogo de módulos en esta versión. Los módulos habilitados y el cupo de usuarios se configuran por empresa. Los planes aún no tienen una tarifa ni un límite automático propio.</p>
+          <p class="m-0">Básico, Profesional y Empresarial usan el mismo catálogo de módulos en esta versión. Los módulos habilitados y el cupo de usuarios se configuran por empresa. Los planes no aplican un límite automático propio; la tarifa mensual se usa solo para estimar el ingreso en el panel.</p>
         </div>
       </section>
       <label class="field mb-4"><span>Buscar empresa por nombre o identificador</span>

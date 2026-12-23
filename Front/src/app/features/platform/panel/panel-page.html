@@ -5,6 +5,7 @@
   <div class="r">
     <div class="seg" role="group" aria-label="Periodo del panel">
       @for (r of ranges; track r.key) { <button type="button" [class.on]="range().key === r.key" [attr.aria-pressed]="range().key === r.key" (click)="setRange({ key: r.key })">{{ r.label }}</button> }
+      <button #custom type="button" aria-haspopup="dialog" [class.on]="range().key === 'personalizado'" [attr.aria-pressed]="range().key === 'personalizado'" (click)="pickRange(custom)">{{ range().key === 'personalizado' ? rangeText() : 'Personalizado' }}</button>
     </div>
     <button class="btn" type="button" aria-label="Personalizar panel" [class.on]="board.editing()" [attr.aria-pressed]="board.editing()" (click)="board.editing.set(!board.editing())"><svg [lucideIcon]="icons.customize" aria-hidden="true"></svg><span class="lb">Personalizar panel</span></button>
   </div>

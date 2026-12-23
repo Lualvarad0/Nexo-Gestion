@@ -6,7 +6,7 @@
 - [x] P4 Guardar la disposición por usuario
 - [x] P5 Rejilla y disposición por defecto
 - [x] P6 Adaptación de 1600 a 390 px
-- [ ] P7 Selector de rango del panel
+- [x] P7 Selector de rango del panel
 - [x] P8 Selector de fecha en todo el sistema
 - [ ] P9 Pruebas y capturas
 
@@ -51,6 +51,10 @@ SVG propio, sin librerías nuevas: minigráfico, línea de ingresos con cruz y t
 - Menos de 900 px: una columna; al personalizar solo se ordena y se oculta.
 - Los indicadores se reparten 5, 3+2 o 2+2+1 según el ancho de su tarjeta, siempre llenando la fila (con `auto-fit` quedaba una casilla vacía a 390 px).
 - Los gráficos miden su contenedor con `ResizeObserver`.
+
+## P7 · Selector de rango
+
+Hoy, 7 días, 30 días, 12 meses y «Personalizado», que abre el selector de rango de P8 (2020 → hoy). El periodo queda en la dirección (, o ): se puede recargar, compartir o volver atrás.
 
 ## P8 · Selector de fecha
 
