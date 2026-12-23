@@ -1,7 +1,7 @@
 # Panel de plataforma ajustable y selector de fecha · QA 8081
 
 - [x] P1 Endpoint del panel con datos reales
-- [ ] P2 Bloques y gráficos
+- [x] P2 Bloques y gráficos
 - [x] P3 Personalizar
 - [x] P4 Guardar la disposición por usuario
 - [ ] P5 Rejilla y disposición por defecto
@@ -36,3 +36,7 @@ Maquetas: `docs/maquetas/maqueta-plataforma.html` y `docs/maquetas/maqueta-selec
 
 - `shared/board` (`nx-board`) reúne arrastrar (CDK DragDrop), anchos S/M/L/XL según el bloque, ocultar, bandeja para volver a añadir, «Restaurar» y «Listo». También se puede ordenar con el teclado, con las flechas de cada bloque.
 - El tablero de Auditoría usa ahora este mismo componente en lugar de su copia; su comportamiento y lo que cada usuario tenía guardado no cambian.
+
+## P2 · Bloques y gráficos
+
+SVG propio, sin librerías nuevas: minigráfico, línea de ingresos con cruz y tooltip, barras con tooltip, mapa de calor con tooltip y embudo con % frente al paso anterior. Todos se leen también con teclado o lector de pantalla. Series: azul `#257de0`, naranja `#f47230`, aqua `#00b894`; el texto siempre va en los colores de texto.
