@@ -13,7 +13,7 @@ import { AuditApi, dateOf, iconOf, lookOf, resultTone, timeOf } from './audit-da
   styleUrls: ['./audit-base.css', './audit-detail.css'],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
-    <div class="scrim" (click)="closed.emit()"></div>
+    <button class="scrim" type="button" tabindex="-1" aria-label="Cerrar detalle" (click)="closed.emit()"></button>
     <aside class="drw" role="dialog" aria-modal="true" aria-labelledby="aud-title" cdkTrapFocus cdkTrapFocusAutoCapture>
       @if (data.hasValue() && data.value(); as d) {
         <header>

@@ -37,7 +37,7 @@
 } @else {
   <div [class.compact]="compact()" [attr.aria-busy]="first.isLoading()">
     @for (day of days(); track day.key) {
-      <div class="day"><b><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg>{{ day.title }}</b><span>{{ day.items.length }} {{ day.items.length === 1 ? 'acción' : 'acciones' }}</span></div>
+      <div class="day"><b><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg>{{ day.title }}</b><span>{{ day.items.length }}{{ $last && next() ? '+' : '' }} {{ day.items.length === 1 ? 'acción' : 'acciones' }}</span></div>
       <ul class="ev">
         @for (e of day.items; track e.id) {
           <li [class.sens]="e.sensitive">
