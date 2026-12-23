@@ -30,7 +30,7 @@ export class BoardBlockTemplate {
     }
     <section class="grid" [class.editing]="board().editing()" [attr.aria-busy]="busy()" cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="!board().editing()" (cdkDropListDropped)="drop($event)">
       @for (id of board().order(); track id) {
-        <article class="w" [class.bare]="board().blocks[id].bare" [class.wide]="board().width(id) >= 8" [attr.aria-label]="board().blocks[id].title" [id]="'bloque-' + id" [style.--c]="board().width(id)" cdkDrag cdkDragPreviewContainer="parent" [cdkDragDisabled]="!board().editing()">
+        <article class="w" [class.bare]="board().blocks[id].bare" [class.wide]="board().width(id) >= 8" [class.fill]="id === alone()" [attr.aria-label]="board().blocks[id].title" [id]="'bloque-' + id" [style.--c]="board().width(id)" cdkDrag cdkDragPreviewContainer="parent" [cdkDragDisabled]="!board().editing()">
           @if (board().editing()) {
             <div class="tbx" role="toolbar" [attr.aria-label]="'Ajustar ' + board().blocks[id].title">
               <button type="button" class="grip" cdkDragHandle aria-hidden="true" tabindex="-1"><svg [lucideIcon]="icons.grip"></svg></button>
@@ -55,6 +55,8 @@ export class Board {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly templates = computed(() => new Map(this.blocks().map((b) => [b.id(), b.template])));
+  /** En dos columnas los bloques angostos van en pareja; si son impares, el último ocupa la fila entera. */
+  protected readonly alone = computed(() => { const narrow = this.board().order().filter((id) => this.board().width(id) < 8); return narrow.length % 2 ? narrow[narrow.length - 1] : null; });
   protected readonly sizes: Record<number, string> = { 4: 'S', 6: 'M', 8: 'L', 12: 'XL' };
   protected readonly icons = {
     move: LucideMove.icon, grip: LucideGripVertical.icon, hide: LucideEyeOff.icon, add: LucidePlus.icon, restore: LucideRotateCcw.icon,

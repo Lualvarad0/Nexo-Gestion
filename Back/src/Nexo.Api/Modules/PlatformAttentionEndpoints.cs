@@ -73,7 +73,7 @@ internal static class PlatformAttentionEndpoints
                 (error.CompanyId == null || !testIds.Contains(error.CompanyId.Value)))
             .GroupBy(error => error.Endpoint).Select(group => new { Endpoint = group.Key, Count = group.Count(), Last = group.Max(error => error.OccurredAt) })
             .OrderByDescending(group => group.Count).Take(10).ToListAsync(ct);
-        items.AddRange(errors.Select(error => new PlatformAttentionItem("server-error", $"{error.Count} errores 500 · {error.Endpoint}",
+        items.AddRange(errors.Select(error => new PlatformAttentionItem("server-error", $"{error.Count} {(error.Count == 1 ? "error" : "errores")} 500 · {error.Endpoint}",
             $"Último: {error.Last:dd/MM HH:mm}", "high", "Ver errores", Count: error.Count)));
 
         return items;

@@ -18,16 +18,16 @@
 @if (board.ready() && data(); as d) {
   <nx-board [board]="board" [busy]="source.isLoading()">
     <ng-template nxBoardBlock="kpi">
-      <div class="kp">
+      <div class="kpw"><div class="kp">
         @for (k of kpis(); track k.label) {
           <a class="k" [routerLink]="k.link" [queryParams]="k.params">
             <span class="h"><svg [lucideIcon]="k.icon" aria-hidden="true"></svg>{{ k.label }}</span>
-            <span class="row"><span class="big">{{ k.value }}</span>@if (k.delta; as x) { <span class="dl {{ x.tone }}"><span aria-hidden="true">{{ x.mark }}</span> {{ x.text }}</span> }</span>
+            <span class="row"><span class="big">{{ k.value }}</span>@if (k.delta; as x) { <span class="delta {{ x.tone }}"><span aria-hidden="true">{{ x.mark }}</span> {{ x.text }}</span> }</span>
             <span class="s">{{ k.hint }}</span>
             <nx-sparkline [values]="k.series" [title]="d.panel.kpis.seriesUnit" />
           </a>
         }
-      </div>
+      </div></div>
     </ng-template>
 
     <ng-template nxBoardBlock="att">
@@ -63,7 +63,7 @@
       <div class="wh"><h2>Ingresos recurrentes por mes</h2><a class="link" routerLink="/plataforma/facturacion">Facturación →</a></div>
       <div class="wb">
         @if (income(); as i) {
-          <div class="sum"><span class="big">{{ money(i.now.amount) }}</span>@if (i.change) { <span class="dl" [class.up]="i.change > 0" [class.dn]="i.change < 0">{{ i.change > 0 ? '▲' : '▼' }} {{ money(i.change < 0 ? -i.change : i.change) }} este mes</span> }
+          <div class="sum"><span class="big">{{ money(i.now.amount) }}</span>@if (i.change) { <span class="delta" [class.up]="i.change > 0" [class.dn]="i.change < 0">{{ i.change > 0 ? '▲' : '▼' }} {{ money(i.change < 0 ? -i.change : i.change) }} este mes</span> }
             <span class="sub end">Estimado: tarifa actual × empresas activas</span></div>
           <nx-income-chart [months]="i.months" />
         } @else { <p class="none">Falta configurar la tarifa mensual de los planes.</p> }

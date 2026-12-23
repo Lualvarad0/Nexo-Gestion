@@ -5,7 +5,7 @@
 - [x] P3 Personalizar
 - [x] P4 Guardar la disposición por usuario
 - [x] P5 Rejilla y disposición por defecto
-- [ ] P6 Adaptación de 1600 a 390 px
+- [x] P6 Adaptación de 1600 a 390 px
 - [ ] P7 Selector de rango del panel
 - [ ] P8 Selector de fecha en todo el sistema
 - [ ] P9 Pruebas y capturas
@@ -44,3 +44,10 @@ SVG propio, sin librerías nuevas: minigráfico, línea de ingresos con cruz y t
 ## P5 · Rejilla
 
 12 columnas y altura igual por fila. Por defecto: Indicadores (12) · Requiere tu atención (8) + Estado del sistema (4) · Ingresos (8) + Por plan (4) · Más activas (6) + Cuándo se usa (6) · Activación (4) + Soporte (4) + Actividad reciente (4). La página nueva es `features/platform/panel/panel-page.*` y reemplaza a la anterior. Se actualiza sola cada minuto mientras la pestaña está a la vista y no se está personalizando.
+
+## P6 · Adaptación
+
+- Más de 1280 px: 12 columnas con los anchos elegidos. De 900 a 1280 px: dos columnas; S y M ocupan una, L y XL la fila entera, con `row dense`. Si queda un bloque solo al final, ocupa la fila para no dejar hueco.
+- Menos de 900 px: una columna; al personalizar solo se ordena y se oculta.
+- Los indicadores se reparten 5, 3+2 o 2+2+1 según el ancho de su tarjeta, siempre llenando la fila (con `auto-fit` quedaba una casilla vacía a 390 px).
+- Los gráficos miden su contenedor con `ResizeObserver`.
