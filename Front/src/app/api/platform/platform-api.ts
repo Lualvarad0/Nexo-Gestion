@@ -8,7 +8,6 @@ import type {
   CreateCompany,
   EmailCheck,
   PlatformDashboard,
-  PlatformSummary,
   SendOwnerInvitation,
   SlugAvailability,
   UpdateCompany,
@@ -20,18 +19,6 @@ export class PlatformApi {
 
   dashboard() {
     return this.api.get<PlatformDashboard>('/platform/dashboard');
-  }
-
-  summary(periodo: '1d' | '7d' | '30d') {
-    return this.api.get<PlatformSummary>('/platform/summary', { periodo });
-  }
-
-  systemStatus() {
-    return this.api.get<PlatformSystemService[]>('/platform/status');
-  }
-
-  attention() {
-    return this.api.get<PlatformAttention[]>('/platform/attention');
   }
 
   companies(search?: string, status?: CompanyStatus | '', createdFrom?: string, includeTestSpaces = false) {
@@ -93,12 +80,6 @@ export class PlatformApi {
   revokeInvitation(id: string) {
     return this.api.delete<void>(`/platform/companies/${id}/owner-invitation`);
   }
-}
-
-export interface PlatformSystemService {
-  name: string;
-  status: 'ok' | 'degradado' | 'caído';
-  metric: string;
 }
 
 export interface PlatformAttention {

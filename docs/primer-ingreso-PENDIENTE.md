@@ -8,7 +8,7 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - [x] I4 Paso 2 · Tu empresa
 - [x] I5 Paso 3 · Avisos
 - [x] I6 Primeros pasos, recordatorios y auditoría
-- [ ] I7 Pruebas y capturas
+- [x] I7 Pruebas y capturas
 
 ## Lo que ya existía y se reutiliza
 
@@ -72,3 +72,25 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - Al desplegar, las invitaciones pendientes con más de 3 días recibirán su recordatorio en la primera hora.
 - **Error corregido:** las invitaciones vencidas desaparecían de «Requiere atención» cuando la tarea de las 6:00 las marcaba como vencidas. Ahora se quedan hasta reenviarlas o archivar la empresa.
 - Auditoría: envío y activación ya se registraban. Se suman apertura, solicitud de enlace nuevo y recordatorio.
+
+## I7 · Pruebas
+
+- API (`ActivationTests`, `OnboardingTests`, `AlertPreferencesTests`, `FirstStepsTests`): enlace vencido, usado, falso y reemplazado, reglas de contraseña, RUC, preferencias guardadas, colaborador sin paso 2, tareas que se marcan solas, recordatorios y auditoría.
+- Navegador (`e2e/primer-ingreso.spec.ts`): recorrido completo del propietario, colaborador, enlace reemplazado, falso y vencido. Cada pantalla se comprueba a 1440 px y 390 × 844 sin desplazamiento horizontal. Con `E2E_SHOTS=carpeta` guarda las capturas.
+- `invitacion.spec.ts` y `equipo.spec.ts` usan el formulario nuevo.
+- Siguen fallando 4 pruebas de inventario que ya fallaban antes (`InventarioTests` × 3 e `InventoryTests.Service_parts_are_taken_from_stock`).
+- `ng build` y `ng serve` se cuelgan en este Windows: la web se compila en Docker.
+
+## Unión con el panel
+
+La rama `panel-ajustable` está incorporada aquí para que Auditoría y Panel sigan disponibles en 8081. Solo hubo un choque, en `profile-page.ts`, y se conservó lo de los dos.
+
+## Migraciones nuevas
+
+`ActivationLinks`, `UserTermsAccepted`, `AlertPreferences` y `CompanyOnboarding`. Todas añaden; ninguna borra ni cambia datos.
+
+## Archivos compartidos con otros trabajos
+
+- Servidor: `PlatformAttentionEndpoints.cs`, `PlatformSummary.cs`, `AuthHandlers.cs`, `AuthEndpoints.cs`, `Program.cs`, `HealthHistory.cs`, `AuditPhrases.cs`, `DependencyInjection.cs`, `CompanyConfiguration.cs`, `PendingPush.cs`, `PendingDigest.cs` y `NexoDbContextModelSnapshot.cs`.
+- Web: `app.routes.ts`, `guards.ts`, `icons.ts`, `company-header`, `company-sidebar`, `profile-page`, `support-page` y `owner-home-page`.
+- Despliegue: `nginx.conf` y `docker-compose.yml`.

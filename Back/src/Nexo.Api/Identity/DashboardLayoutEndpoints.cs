@@ -21,6 +21,11 @@ internal static class DashboardLayoutEndpoints
             ["kpi"] = [12], ["integ"] = [4, 6], ["days"] = [6, 8, 12], ["cats"] = [4, 6],
             ["who"] = [4, 6], ["sec"] = [4, 6], ["sup"] = [8, 12], ["log"] = [12],
         },
+        ["plataforma"] = new()
+        {
+            ["kpi"] = [12], ["att"] = [4, 6, 8, 12], ["sys"] = [4, 6], ["mrr"] = [6, 8, 12], ["plan"] = [4, 6],
+            ["act"] = [4, 6, 8], ["heat"] = [6, 8, 12], ["fun"] = [4, 6, 8, 12], ["sop"] = [4, 6], ["aud"] = [4, 6],
+        },
     };
 
     public static void MapDashboardLayouts(this RouteGroupBuilder group)

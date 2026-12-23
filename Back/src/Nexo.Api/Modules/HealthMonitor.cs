@@ -23,9 +23,15 @@ public record Probe(string Id, string Name, bool External, string State, long Ms
 internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env, NexoDbContext db,
     IHttpClientFactory clients, Evolution evolution, IServiceProvider provider)
 {
+    /// <summary>Servicios que se vigilan, con el nombre que ve el superadministrador.</summary>
+    public static readonly IReadOnlyDictionary<string,string> Names=new Dictionary<string,string>{
+        ["api"]="API de Nexo",["db"]="PostgreSQL",["smtp"]="Correo (SMTP)",["evolution"]="WhatsApp · Evolution",["jobs"]="Hangfire",
+        ["signal"]="Tiempo real · SignalR",["push"]="Web Push",["files"]="Almacenamiento",["maps"]="Mapas · OpenFreeMap",
+    };
+
     public async Task<Probe[]> Read(CancellationToken token)
     {
-        async Task<Probe> Run(string id,string name,bool external,Func<Action<string,string,string>,CancellationToken,Task> test)
+        async Task<Probe> Run(string id,bool external,Func<Action<string,string,string>,CancellationToken,Task> test)
         {
             var watch=Stopwatch.StartNew();
             var checks=new List<PartialCheck>();
@@ -34,19 +40,19 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
             try { await test((label,value,state)=>checks.Add(new(label,state,value)),timeout.Token); }
             catch(Exception) when(!token.IsCancellationRequested)
             { checks.Add(new("Verificación","Caído",timeout.IsCancellationRequested?"Tiempo agotado":id=="evolution"?"Sin conexión":"No se pudo completar")); }
-            return new(id,name,external,checks.Any(x=>x.State=="Caído")?"Caído":checks.Any(x=>x.State=="Aviso")?"Aviso":"Operativo",
+            return new(id,Names[id],external,checks.Any(x=>x.State=="Caído")?"Caído":checks.Any(x=>x.State=="Aviso")?"Aviso":"Operativo",
                 (long)Math.Ceiling(watch.Elapsed.TotalMilliseconds),checks);
         }
         const string ok="Operativo";
         return await Task.WhenAll(
-            Run("api","API de Nexo",false,async (add,ct)=>{
+            Run("api",false,async (add,ct)=>{
                 using var res=await clients.CreateClient().GetAsync("http://localhost:8080/health/live",ct);
                 add("Respuesta HTTP",((int)res.StatusCode).ToString(),res.IsSuccessStatusCode?ok:"Caído");
                 add("Entorno",env.EnvironmentName,ok);
                 add("Contenedor de API",Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER")=="true"?"En ejecución":"Fuera de Docker",ok);
                 add("Memoria",Process.GetCurrentProcess().WorkingSet64/1048576+" MB",ok);
             }),
-            Run("db","PostgreSQL",false,async (add,ct)=>{
+            Run("db",false,async (add,ct)=>{
                 await db.Database.ExecuteSqlRawAsync("SELECT 1",ct);
                 add("Consulta de prueba","SELECT 1",ok);
                 await using var connection=new Npgsql.NpgsqlConnection(config.GetConnectionString("Nexo"));
@@ -73,7 +79,7 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 var total=db.Database.GetMigrations().Count();
                 add("Migraciones",$"{applied} de {total}",HealthRules.Database(db.Database.GetMigrations().Except(migrations).Any(),0));
             }),
-            Run("smtp","Correo (SMTP)",true,async (add,ct)=>{
+            Run("smtp",true,async (add,ct)=>{
                 var mail=config.GetSection(EmailOptions.Section).Get<EmailOptions>();
                 if(mail?.Mode!=EmailMode.Smtp||string.IsNullOrWhiteSpace(mail.Host)){add("Correo","SMTP sin configurar","Aviso");return;}
                 if(HealthRules.TestMail(env.IsProduction(),mail.Host))add("Configuración","Servidor de pruebas en Producción","Aviso");
@@ -85,13 +91,13 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 add("Servidor","Acepta comandos",ok);
                 await smtp.DisconnectAsync(true,ct);
             }),
-            Run("evolution","WhatsApp · Evolution",true,async (add,ct)=>{
+            Run("evolution",true,async (add,ct)=>{
                 if(string.IsNullOrWhiteSpace(evolution.Key)){add("Integración","Sin configurar · respaldo wa.me",HealthRules.Evolution(false));return;}
                 var data=await evolution.Request(HttpMethod.Get,"instance/fetchInstances",null,ct);
                 if(data is not System.Text.Json.Nodes.JsonArray list)throw new InvalidOperationException();
                 add("Instancias conectadas",list.Count(x=>x?["connectionStatus"]?.ToString()=="open")+" de "+list.Count,ok);
             }),
-            Run("jobs","Hangfire",false,(add,ct)=>{
+            Run("jobs",false,(add,ct)=>{
                 var storage=provider.GetService<JobStorage>();
                 if(storage==null){add("Procesamiento","Deshabilitado","Aviso");return Task.CompletedTask;}
                 var stats=storage.GetMonitoringApi().GetStatistics();
@@ -100,13 +106,13 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 add("Fallidas",stats.Failed.ToString(),stats.Failed>0?"Aviso":ok);
                 return Task.CompletedTask;
             }),
-            Run("signal","Tiempo real · SignalR",false,async (add,ct)=>{
+            Run("signal",false,async (add,ct)=>{
                 using var r=await clients.CreateClient().PostAsync("http://localhost:8080/hubs/soporte/negotiate?negotiateVersion=1",null,ct);
                 var auth=(int)r.StatusCode==401;
                 add("Negociación",auth?"Protegida por sesión":"HTTP "+(int)r.StatusCode,auth||r.IsSuccessStatusCode?ok:"Caído");
                 add("Hub de soporte",provider.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<SupportHub>>().Clients!=null?"Registrado":"No disponible",ok);
             }),
-            Run("push","Web Push",true,(add,ct)=>{
+            Run("push",true,(add,ct)=>{
                 var key=config["Push:Key"];
                 if(string.IsNullOrWhiteSpace(key))add("VAPID","Sin configurar","Aviso");
                 else {
@@ -116,7 +122,7 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 }
                 return Task.CompletedTask;
             }),
-            Run("files","Almacenamiento",false,async (add,ct)=>{
+            Run("files",false,async (add,ct)=>{
                 var path=Path.Combine(Path.GetTempPath(),Path.GetRandomFileName());
                 using var file=new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,4096,FileOptions.DeleteOnClose);
                 await file.WriteAsync(new byte[]{42},ct);file.Position=0;
@@ -125,7 +131,7 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 var free=new DriveInfo(Path.GetPathRoot(path)!).AvailableFreeSpace/1073741824d;
                 add("Disco libre",$"{free:N1} GB",HealthRules.Disk(free));
             }),
-            Run("maps","Mapas · OpenFreeMap",true,async (add,ct)=>{
+            Run("maps",true,async (add,ct)=>{
                 using var r=await clients.CreateClient().GetAsync("https://tiles.openfreemap.org/styles/liberty",ct);
                 r.EnsureSuccessStatusCode();
                 var style=await r.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(ct);

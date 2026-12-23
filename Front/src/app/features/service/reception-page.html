@@ -132,10 +132,13 @@
                               <option value="">Selecciona</option>
                               @for (option of field.opciones; track option) { <option [value]="option">{{ option }}</option> }
                             </select>
+                          } @else if (field.tipo === 'Fecha') {
+                            <nx-date-field [inputId]="'intake-custom-' + field.clave" [formControlName]="field.clave" [rule]="dateRule(field.etiqueta)" [required]="field.obligatorio"
+                              [describedby]="references" [invalid]="!!errorFor(key)" (edited)="dismissError(key)" />
                           } @else {
                             <div class="intake-secret-wrap">
                               <input class="input" [id]="'intake-custom-' + field.clave" [formControlName]="field.clave"
-                                [type]="field.tipo === 'Fecha' ? 'date' : field.tipo === 'Secreto' && !reveal().includes(field.clave) ? 'password' : 'text'"
+                                [type]="field.tipo === 'Secreto' && !reveal().includes(field.clave) ? 'password' : 'text'"
                                 [attr.inputmode]="field.tipo === 'Numero' || field.formato === 'Imei' ? 'numeric' : null"
                                 [attr.autocomplete]="field.tipo === 'Secreto' ? 'new-password' : 'off'"
                                 [placeholder]="field.placeholder ?? ''" [attr.maxlength]="field.formato === 'Imei' ? 15 : 500"
@@ -274,7 +277,7 @@
                     @for (tech of configuration.tecnicos; track tech.id) { <option [value]="tech.id">{{ tech.name }}</option> }
                   </select><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'tecnicoId' }" />
                 </label>
-                <label class="service-form-field">Entrega estimada<input class="input" formControlName="fechaEntregaEstimada" type="date" [min]="configuration.hoy" [attr.aria-invalid]="!!errorFor('fechaEntregaEstimada')" [attr.aria-describedby]="'intake-error-fechaEntregaEstimada'" (input)="dismissError('fechaEntregaEstimada')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'fechaEntregaEstimada' }" /></label>
+                <label class="service-form-field">Entrega estimada<nx-date-field formControlName="fechaEntregaEstimada" rule="entrega" label="Entrega estimada" required [invalid]="!!errorFor('fechaEntregaEstimada')" describedby="intake-error-fechaEntregaEstimada" (edited)="dismissError('fechaEntregaEstimada')" /><ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'fechaEntregaEstimada' }" /></label>
                 <fieldset><legend>Prioridad</legend>
                   <div class="intake-segments">
                     <label data-tone="violet"><input class="sr-only" type="radio" formControlName="prioridad" value="Normal" /><span>Normal</span></label>

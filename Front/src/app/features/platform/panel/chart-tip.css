@@ -1,0 +1,4 @@
+.tip{position:absolute;pointer-events:none;background:#141a2b;color:#fff;border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.35;width:max-content;max-width:min(240px,100%);z-index:3;transform:translate(-50%,calc(-100% - 10px))}
+.tip b{font-weight:600}.tip span{opacity:.78}
+.tip.l{transform:translate(-14px,calc(-100% - 10px))}.tip.r{transform:translate(calc(-100% + 14px),calc(-100% - 10px))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

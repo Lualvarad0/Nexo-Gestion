@@ -13,8 +13,7 @@
         @for (c of options.hasValue() ? options.value().companies : []; track c.id) { <option [value]="c.id" [selected]="c.id === company()">{{ c.name }}</option> }
       </select></label>
   }
-  <label class="dd date">Desde <input type="date" [value]="from()" [max]="to()" (change)="from.set($any($event.target).value)" /></label>
-  <label class="dd date">Hasta <input type="date" [value]="to()" [min]="from()" (change)="to.set($any($event.target).value)" /></label>
+  <nx-date-range class="date" label="Fechas del historial" [(from)]="from" [(to)]="to" />
   <div class="view" role="group" aria-label="Vista">
     <button type="button" aria-label="Vista detallada" [class.on]="!compact()" [attr.aria-pressed]="!compact()" (click)="compact.set(false)"><svg [lucideIcon]="icons.detailed" aria-hidden="true"></svg></button>
     <button type="button" aria-label="Vista compacta" [class.on]="compact()" [attr.aria-pressed]="compact()" (click)="compact.set(true)"><svg [lucideIcon]="icons.compact" aria-hidden="true"></svg></button>

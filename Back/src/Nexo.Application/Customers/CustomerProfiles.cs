@@ -161,6 +161,7 @@ public sealed class CustomerProfiles(IAppDbContext db, ITenantContext tenant, IC
         if(c==null) return CustomerShared.NotFound;
         if(final && id!=null && c.IdentificationType!=IdentificationType.ConsumidorFinal)
             return Error.Validation("customer.final","Usa consumidor final en la venta para conservar los datos de esta ficha.");
+        if(!p.Company && DateRules.Check(DateField.Birth,p.BirthDate,clock,c.BirthDate) is { } dateError) return dateError;
         c.AssignCompany(company);
         c.ClearProfileContacts();
         c.UpdateContact(name,number,p.Main.City,p.Main.Address,p.Mobile,p.Email,c.ContactName);

@@ -51,6 +51,7 @@ internal sealed class UpdateProfileHandler(ISystemDbContext db, UserManager<AppU
     {
         var user = current.UserId is { } id ? await users.FindByIdAsync(id.ToString()) : null;
         if (user is null) return ProfileShared.NoSession;
+        if (DateRules.Check(DateField.Birth, c.BirthDate, clock, user.BirthDate) is { } dateError) return dateError;
         user.FullName = c.FullName.Trim();
         user.City = Clean(c.City);
         user.EmailNotifications = c.EmailNotifications;

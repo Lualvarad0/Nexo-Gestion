@@ -6,7 +6,7 @@ public sealed class UserDashboardLayout
     private UserDashboardLayout() { }
 
     public Guid UserId { get; private set; }
-    /// <summary>Tablero al que pertenece. Por ejemplo, «auditoria».</summary>
+    /// <summary>Tablero al que pertenece. «auditoria» o «plataforma».</summary>
     public string Panel { get; private set; } = "";
     public string Layout { get; private set; } = "{}";
     public DateTimeOffset UpdatedAt { get; private set; }

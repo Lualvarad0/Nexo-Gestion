@@ -65,7 +65,7 @@
             @for (t of options.value()?.technicians; track t.id) { <option [value]="t.id">{{ t.name }}</option> }
           </select></label>
         }
-        @case ('Cambiar fecha prometida') { <label class="field">Fecha prometida<input class="input" type="date" [(ngModel)]="editValue" /></label> }
+        @case ('Cambiar fecha prometida') { <label class="field">Fecha prometida<nx-date-field rule="entrega" label="Fecha prometida" [(ngModel)]="editValue" required /></label> }
         @case ('Cambiar prioridad') { <label class="field">Prioridad<select class="input" [(ngModel)]="editValue"><option>Normal</option><option>Urgente</option></select></label> }
         @default { <label class="field">Motivo de cancelación<textarea class="input" maxlength="500" [(ngModel)]="editValue"></textarea></label> }
       }
@@ -136,7 +136,7 @@
                 <label>Técnico<select class="input" [ngModel]="tech()" (ngModelChange)="tech.set($event)">
                   @for (t of options.value()?.technicians; track t.id) { <option [value]="t.id">{{ t.name }}</option> }
                 </select></label>
-                <label>Fecha prometida<input type="date" class="input" [ngModel]="promise()" (ngModelChange)="promise.set($event)" /></label>
+                <label>Fecha prometida<nx-date-field rule="entrega" label="Fecha prometida" [ngModel]="promise()" (ngModelChange)="promise.set($event)" required /></label>
               </div>
               <div><button class="btn btn-primary" [attr.title]="(busy() || !canEdit() || !promise() || !tech()) ? (busy() ? 'Guardando…' : !canEdit() ? 'Sin permiso de edición' : 'Selecciona técnico y fecha prometida') : null" [disabled]="busy() || !canEdit() || !promise() || !tech()" (click)="start(o)"><svg [lucideIcon]="icons.play" aria-hidden="true"></svg>Empezar diagnóstico</button></div>
             }

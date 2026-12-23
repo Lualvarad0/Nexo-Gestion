@@ -203,7 +203,7 @@
       <header data-tone="amber"><h2>{{ reschedule.cancel ? 'Cancelar visita' : 'Reprogramar visita' }}</h2><span>{{ visit.cliente }}</span></header>
       <div class="field-dialog-body">
         @if (!reschedule.cancel) {
-          <label>Nueva fecha<input class="input" type="date" name="fecha" [(ngModel)]="reschedule.date" [min]="today" required /></label>
+          <label>Nueva fecha<nx-date-field rule="visita" label="Nueva fecha" name="fecha" [(ngModel)]="reschedule.date" required /></label>
           <label>Nueva hora<input class="input" type="time" name="hora" [(ngModel)]="reschedule.time" required /></label>
           @if (options.hasValue() && options.value().avisos.reprogramar) {
             <label class="field-check"><input type="checkbox" name="avisar" [(ngModel)]="reschedule.notify" />Avisar al cliente</label>

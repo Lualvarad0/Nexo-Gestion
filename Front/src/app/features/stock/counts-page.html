@@ -152,7 +152,7 @@
         <span><b>Ocultar cantidad registrada al contador</b><span class="small muted block">Conteo a ciegas: evita sesgos.</span></span>
       </label>
       @if (canSchedule()) {
-        <label class="field full"><span>Fecha programada · opcional</span><input class="input" type="date" [min]="today" [(ngModel)]="form.scheduledFor" />
+        <label class="field full"><span>Fecha programada · opcional</span><nx-date-field rule="visita" label="Fecha programada" [(ngModel)]="form.scheduledFor" />
           <small class="muted">Enviaremos un aviso al responsable. El día programado solo podrá trabajar en el conteo asignado.</small>
         </label>
       }

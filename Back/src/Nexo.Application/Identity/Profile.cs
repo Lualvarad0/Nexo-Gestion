@@ -30,7 +30,6 @@ internal sealed class UpdateProfileValidator : AbstractValidator<UpdateProfileCo
     {
         RuleFor(x => x.FullName).NotEmpty().WithMessage("Escribe tu nombre completo.").MaximumLength(120);
         RuleFor(x => x.City).MaximumLength(80);
-        RuleFor(x => x.BirthDate).Must(d => d is null || (d.Value.Year >= 1900 && d.Value <= DateOnly.FromDateTime(DateTime.Today))).WithMessage("Revisa la fecha de nacimiento.");
     }
 }
 

@@ -13,9 +13,9 @@ internal sealed record PlatformAttentionItem(string Type, string Title, string D
 internal static class PlatformAttentionEndpoints
 {
     public static void MapPlatformAttention(this RouteGroupBuilder platform) =>
-        platform.MapGet("/attention", Read);
+        platform.MapGet("/attention", async (ISystemDbContext db, TimeProvider clock, CancellationToken ct) => Results.Ok(await ReadAsync(db, clock, ct)));
 
-    private static async Task<IResult> Read(ISystemDbContext db, TimeProvider clock, CancellationToken ct)
+    public static async Task<IReadOnlyList<PlatformAttentionItem>> ReadAsync(ISystemDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var cutoff = now.AddHours(-24);
@@ -88,9 +88,9 @@ internal static class PlatformAttentionEndpoints
                 (error.CompanyId == null || !testIds.Contains(error.CompanyId.Value)))
             .GroupBy(error => error.Endpoint).Select(group => new { Endpoint = group.Key, Count = group.Count(), Last = group.Max(error => error.OccurredAt) })
             .OrderByDescending(group => group.Count).Take(10).ToListAsync(ct);
-        items.AddRange(errors.Select(error => new PlatformAttentionItem("server-error", $"{error.Count} errores 500 · {error.Endpoint}",
+        items.AddRange(errors.Select(error => new PlatformAttentionItem("server-error", $"{error.Count} {(error.Count == 1 ? "error" : "errores")} 500 · {error.Endpoint}",
             $"Último: {error.Last:dd/MM HH:mm}", "high", "Ver errores", Count: error.Count)));
 
-        return Results.Ok(items);
+        return items;
     }
 }

@@ -83,3 +83,10 @@ export async function ensureStock(request: import('@playwright/test').APIRequest
   });
   if (!entry.ok()) throw new Error(`No se pudo sumar stock de prueba: ${entry.status()} ${await entry.text()}`);
 }
+
+/** Día de Ecuador dentro de `days` días, en aaaa-mm-dd: las fechas fijas dejan de valer cuando pasan. */
+export function inDays(days: number): string {
+  return new Date(Date.now() - 5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+export const asTyped = (iso: string): string => iso.split('-').reverse().join('/');

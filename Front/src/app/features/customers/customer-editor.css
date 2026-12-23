@@ -84,3 +84,4 @@ button{cursor:pointer}.oc input{position:absolute;opacity:0;width:1px}.oc:focus-
 .pp .email{grid-column:2/-2}.sec,.forms,.f,.g2,.in,.pp input,.pp select{min-width:0}.in input[formControlName=number]{padding-right:94px}
 .adr2+.g2{margin-top:15px}.adr2 div,.mapb div{overflow-wrap:anywhere}
 @media(max-width:760px){:host{margin-top:-6px;padding:0 0 40px;grid-template-columns:minmax(0,1fr)}.sec{padding:20px 22px}.in input,.in select,.f textarea,.pp input,.pp select{font-size:16px}.pp .email{grid-column:2/-1}.pp .x{grid-column:3;grid-row:1}.pp{grid-template-columns:auto minmax(0,1fr) auto}.opt{grid-template-columns:minmax(0,1fr)}}
+.birth{--date-height:44px;--date-bg:#fbfcfe}

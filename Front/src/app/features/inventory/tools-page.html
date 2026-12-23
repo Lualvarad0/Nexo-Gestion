@@ -383,23 +383,11 @@
       </div>
       <div class="field">
         <label for="tool-from">Fecha de asignación</label
-        ><input
-          id="tool-from"
-          name="from"
-          type="date"
-          class="input"
-          [(ngModel)]="dialog.form.assignedFrom"
-        />
+        ><nx-date-field inputId="tool-from" name="from" rule="compra" [(ngModel)]="dialog.form.assignedFrom" />
       </div>
       <div class="field">
         <label for="tool-due">Fecha de devolución</label
-        ><input
-          id="tool-due"
-          name="due"
-          type="date"
-          class="input"
-          [(ngModel)]="dialog.form.dueOn"
-        />
+        ><nx-date-field inputId="tool-due" name="due" rule="entrega" [(ngModel)]="dialog.form.dueOn" />
       </div>
     </form>
     <ng-container footer>

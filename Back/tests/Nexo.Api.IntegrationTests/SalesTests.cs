@@ -98,7 +98,7 @@ public sealed class SalesTests(NexoApiFactory factory)
         var switchId = options.Product("TPL-SG108").GetProperty("id").GetGuid();
         var order = await client.PostAsJsonAsync("/api/v1/customer-orders", new
         {
-            customerId = customer, requiredOn = "2026-12-20", reserve = true, initialPayment = 20m, paymentMethod = "Efectivo",
+            customerId = customer, requiredOn = TestDates.InDays(25), reserve = true, initialPayment = 20m, paymentMethod = "Efectivo",
             lines = new[] { new { productId = switchId, quantity = 2, unitPrice = 30m } },
         }, Ct);
         order.EnsureSuccessStatusCode();
@@ -128,7 +128,7 @@ public sealed class SalesTests(NexoApiFactory factory)
         {
             customerId = options.Customer("0992765432001"), locationId = options.Location("Bodega Central"), paymentMethod = "Transferencia",
             lines = new[] { new { productId = options.Product("TPL-C6").GetProperty("id").GetGuid(), quantity = 1 } },
-            pendingPickup = true, pickupOn = "2026-12-05",
+            pendingPickup = true, pickupOn = TestDates.InDays(10),
         }, Ct);
         created.EnsureSuccessStatusCode();
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
@@ -141,7 +141,7 @@ public sealed class SalesTests(NexoApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent,
             (await client.PostAsJsonAsync($"/api/v1/sales/{id}/reminders", new { notifyCustomer = false, notifyStaff = true }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent,
-            (await client.PostAsJsonAsync($"/api/v1/sales/{id}/response", new { channel = "Llamada", response = "Pasa su hijo", pickupOn = "2026-12-06" }, Ct)).StatusCode);
+            (await client.PostAsJsonAsync($"/api/v1/sales/{id}/response", new { channel = "Llamada", response = "Pasa su hijo", pickupOn = TestDates.InDays(11) }, Ct)).StatusCode);
 
         var missing = await client.PostAsJsonAsync($"/api/v1/sales/{id}/delivery", new { receivedBy = "", receivedById = "" }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);

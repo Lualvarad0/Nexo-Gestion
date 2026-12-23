@@ -13,6 +13,7 @@ import { ICONS } from '../../shared/icons';
 import { TOOL_STATUS } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge, Toaster } from '../../shared/ui';
+import { DateField } from '../../shared/date';
 
 interface ToolEditor {
   tool: Tool | null;
@@ -21,7 +22,7 @@ interface ToolEditor {
 
 @Component({
   selector: 'nx-tools-page',
-  imports: [ResponsiveTable, MobileFilters, ListSearch,
+  imports: [DateField, ResponsiveTable, MobileFilters, ListSearch,
     PageHeader,
     StatusBadge,
     EmptyState,

@@ -26,6 +26,7 @@ builder.Services.AddScoped<SupportEvents>();
 builder.Services.AddScoped<Nexo.Api.Identity.ProfileAlertEmail>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<HealthMonitor>();
+builder.Services.AddSingleton(builder.Configuration.GetSection(Nexo.Application.Platform.PlanPrices.Section).Get<Nexo.Application.Platform.PlanPrices>() ?? new());
 builder.Services.AddScoped<HealthHistory>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.DisabledPhoneSender>();
@@ -216,6 +217,7 @@ app.MapGroup("/api/perfil").WithTags("Mi perfil").RequireAuthorization().MapProf
 api.MapPlatform();
 app.MapCompanyDirectory();
 app.MapPlatformAudit();
+app.MapPlatformPanel();
 api.MapCatalog();
 api.MapService();
 Evolution.Map(api);

@@ -10,6 +10,20 @@ public sealed class DashboardLayoutTests(NexoApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Each_panel_keeps_its_own_layout()
+    {
+        const string platform = "/api/perfil/tableros/plataforma";
+        var (admin, _) = await factory.LoginAsync("andres@nexogestion.app");
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(platform, new { order = new[] { "mrr", "kpi" }, hidden = new[] { "sop" }, widths = new { mrr = 12, fun = 8 } }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(platform, new { order = new[] { "integ" } }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(platform, new { widths = new { sop = 12 } }, Ct)).StatusCode);
+        Assert.Equal("mrr", (await admin.GetFromJsonAsync<JsonElement>(platform, Ct)).GetProperty("order")[0].GetString());
+        Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>(Url, Ct)).GetProperty("order").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(platform, Ct)).StatusCode);
+        Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>(platform, Ct)).GetProperty("order").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Layout_is_saved_per_user_validated_and_can_be_restored()
     {
         var (admin, _) = await factory.LoginAsync("sofia.ortega@nexogestion.app");

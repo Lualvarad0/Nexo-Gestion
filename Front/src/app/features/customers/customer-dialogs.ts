@@ -9,11 +9,12 @@ import { ICONS } from '../../shared/icons';
 import { Modal } from '../../shared/modal';
 import { Toaster } from '../../shared/ui';
 import { CustomersApi } from '../../api/customers';
+import { DateField } from '../../shared/date';
 
 /** Nuevo seguimiento comercial con responsable y fecha. */
 @Component({
   selector: 'nx-follow-up-dialog',
-  imports: [Modal, FormsModule, LucideDynamicIcon],
+  imports: [DateField, Modal, FormsModule, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-modal title="Nuevo seguimiento" (closed)="closed.emit()">
@@ -41,7 +42,7 @@ import { CustomersApi } from '../../api/customers';
             }
           </select>
         </div>
-        <div class="field"><label for="fu-d">Fecha</label><input id="fu-d" class="input" type="date" [(ngModel)]="form.dueOn" /></div>
+        <div class="field"><label for="fu-d">Fecha</label><nx-date-field inputId="fu-d" rule="visita" required [(ngModel)]="form.dueOn" /></div>
       </div>
       <ng-container footer>
         <button class="btn btn-secondary" (click)="closed.emit()">Cancelar</button>

@@ -8,7 +8,6 @@ export type {
   CompanyDirectoryPage,
   AuditEntry,
   PlatformDashboard,
-  PlatformSummary,
   EmailCheck,
   CreateCompany,
   SlugAvailability,

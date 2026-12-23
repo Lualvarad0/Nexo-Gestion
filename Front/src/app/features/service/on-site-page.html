@@ -153,7 +153,7 @@
                 </button>
               }
             </div>
-            <label>Otra fecha<input class="site-input" type="date" formControlName="fecha" [min]="days()[0]" (change)="resetTime()" /></label>
+            <label>Otra fecha<nx-date-field class="site-date" rule="visita" label="Otra fecha" formControlName="fecha" required (edited)="resetTime()" /></label>
             @if (slots.isLoading()) { <p role="status">Consultando disponibilidad…</p> }
             @else if (slots.error()) { <p class="site-error" role="alert">No se pudo consultar la disponibilidad. <button type="button" (click)="slots.reload()">Reintentar</button></p> }
             @else if (slots.hasValue(); as available) {

@@ -55,6 +55,14 @@ public interface IIntakeImages
 
 public static class IntakeRules
 {
+    /// <summary>Una fecha de compra o de factura no puede ser futura; las demás fechas propias de la empresa van de 2000 a cinco años más.</summary>
+    public static Error? CheckDate(EquipmentField field, string? value, DateOnly today)
+    {
+        if (field.Kind != IntakeFieldKind.Fecha || !DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return null;
+        var purchase = field.Label.Contains("compra", StringComparison.OrdinalIgnoreCase) || field.Label.Contains("factura", StringComparison.OrdinalIgnoreCase);
+        return DateRules.Check(purchase ? DateField.Purchase : DateField.Free, date, today);
+    }
+
     public static bool ValidValue(EquipmentField field, string value)
     {
         if (value.Length > 500) return false;
@@ -267,7 +275,7 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
             ErrorFor("tecnicoId", "Selecciona un técnico activo de la empresa.");
         if (input.FallaReportada?.Trim().Length is not (>= 10 and <= 1000))
             ErrorFor("fallaReportada", "Describe la falla con entre 10 y 1.000 caracteres.");
-        if (input.FechaEntregaEstimada < Today(company)) ErrorFor("fechaEntregaEstimada", "Elige una fecha desde hoy.");
+        if (DateRules.Check(DateField.Promise, input.FechaEntregaEstimada, Today(company)) is { } dateError) ErrorFor("fechaEntregaEstimada", dateError.Message);
         if (input.Marca?.Length > 60) ErrorFor("marca", "La marca admite hasta 60 caracteres.");
         if (input.Modelo?.Length > 80) ErrorFor("modelo", "El modelo admite hasta 80 caracteres.");
         if (input.Serie?.Length > 60) ErrorFor("serie", "La serie admite hasta 60 caracteres.");
@@ -295,6 +303,7 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
                 if (field.Required) ErrorFor("campos." + field.Key, "Completa este campo.");
             }
             else if (!IntakeRules.ValidValue(field, value)) ErrorFor("campos." + field.Key, "Revisa el formato de este campo.");
+            else if (IntakeRules.CheckDate(field, value, Today(company)) is { } fieldDate) ErrorFor("campos." + field.Key, fieldDate.Message);
         }
         if (errors.Count > 0) return Error.Validation("intake.invalid", "Revisa los datos de la recepción.") with { Details = errors };
 
