@@ -1,6 +1,8 @@
 using Nexo.Domain.Service;
 using System.Data.Common;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Nexo.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -45,7 +47,7 @@ internal sealed class TenantConnectionInterceptor(ITenantContext tenant) : DbCon
 /// Antes de guardar: asigna la empresa a lo nuevo, completa la auditoría (creado/modificado por), convierte los borrados en
 /// borrados lógicos y registra en <c>audit_logs</c> cada cambio de datos de la empresa.
 /// </summary>
-internal sealed class AuditSaveChangesInterceptor(ITenantContext tenant, ICurrentUser user, TimeProvider clock) : SaveChangesInterceptor
+internal sealed class AuditSaveChangesInterceptor(ITenantContext tenant, ICurrentUser user, TimeProvider clock, IHttpContextAccessor http) : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -127,6 +129,11 @@ internal sealed class AuditSaveChangesInterceptor(ITenantContext tenant, ICurren
         }
 
         db.AuditLogs.AddRange(auditEntries);
+        var request = http.HttpContext;
+        foreach (var entry in db.ChangeTracker.Entries<AuditLog>().Where(e => e.State == EntityState.Added))
+            entry.Entity.SetOrigin(request?.Connection.RemoteIpAddress?.ToString(),
+                request is null ? null : DeviceName.Detailed(request.Request.Headers.UserAgent.ToString()),
+                automatic: request is null && entry.Entity.UserId is null);
     }
 
     private AuditLog DataChange(EntityEntry entry, TenantEntity entity, DateTimeOffset now, Guid? userId)

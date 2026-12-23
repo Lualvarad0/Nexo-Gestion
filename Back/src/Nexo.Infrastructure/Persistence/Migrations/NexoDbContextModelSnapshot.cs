@@ -477,6 +477,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("action");
 
+                    b.Property<bool>("Automatic")
+                        .HasColumnType("boolean")
+                        .HasColumnName("automatic");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -497,6 +501,11 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("description");
 
+                    b.Property<string>("Device")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("device");
+
                     b.Property<string>("EntityId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -507,15 +516,46 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("entity_type");
 
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ip_address");
+
+                    b.Property<string>("ObjectName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("object_name");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasDefaultValue("Correcto")
+                        .HasColumnName("result");
 
                     b.Property<string>("Scope")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("scope");
+
+                    b.Property<bool>("Sensitive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sensitive");
 
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
@@ -530,11 +570,18 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_audit_logs");
 
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_audit_logs_group_id")
+                        .HasFilter("group_id IS NOT NULL");
+
                     b.HasIndex("CompanyId", "OccurredAt")
                         .HasDatabaseName("ix_audit_logs_company_id_occurred_at");
 
                     b.HasIndex("Scope", "OccurredAt")
                         .HasDatabaseName("ix_audit_logs_scope_occurred_at");
+
+                    b.HasIndex("Action", "IpAddress", "OccurredAt")
+                        .HasDatabaseName("ix_audit_logs_action_ip_address_occurred_at");
 
                     b.ToTable("audit_logs", (string)null);
                 });

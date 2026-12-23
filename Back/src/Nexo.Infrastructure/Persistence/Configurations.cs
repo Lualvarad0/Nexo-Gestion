@@ -302,6 +302,14 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.Property(x => x.EntityType).HasMaxLength(80);
         b.Property(x => x.EntityId).HasMaxLength(64);
         b.Property(x => x.Changes).HasColumnType("jsonb");
+        b.Property(x => x.ObjectName).HasMaxLength(200);
+        b.Property(x => x.Reason).HasMaxLength(500);
+        b.Property(x => x.Result).HasMaxLength(60).HasDefaultValue(AuditLog.Ok);
+        b.Property(x => x.IpAddress).HasMaxLength(64);
+        b.Property(x => x.Device).HasMaxLength(160);
+        b.Property(x => x.Automatic).IsRequired();
+        b.HasIndex(x => x.GroupId).HasFilter("group_id IS NOT NULL");
+        b.HasIndex(x => new { x.Action, x.IpAddress, x.OccurredAt });
     }
 }
 
