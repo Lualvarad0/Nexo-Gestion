@@ -96,4 +96,7 @@
 ### Fallos que ya estaban y no se tocaron
 
 - Servidor: 4 pruebas de inventario (`InventarioTests` × 3 e `InventoryTests.Service_parts_are_taken_from_stock`) fallan igual en `main`. Otras fallan según el orden al compartir base de datos; solas pasan.
-- Navegador: 7 pruebas de `platform-team` y `superadmin` fallan en pantallas ajenas a la auditoría. Al menos dos buscan textos que ya no existían en `main`; las otras cinco no se corrieron sobre `main` para confirmarlo.
+- Navegador: se corrieron las 94 pruebas de `main` contra `main` y contra esta rama, cada una en un entorno desechable recién sembrado, y otra vez con los datos ya usados.
+  - 32 fallan en las dos versiones, en limpio y con datos usados: `platform-team` (5), `ventas` (4), `inventario-materiales`, `profile-settings-search`, `superadmin` y `tecnico` (3 cada una), `inventario-taller`, `visitas` y `responsive` (2 cada una), `actualizacion`, `confirm-dialog`, `field-visits`, `inventario` e `invitacion` (1 cada una). Con las pruebas de esta rama ya pasan dos: la de `actualizacion` y la de soporte de `superadmin`.
+  - Solo en esta rama falla la versión vieja de «invitaciones usa tarjetas e historial…», porque busca la pantalla de historial anterior. La versión actualizada pasa.
+  - `service-board` («tablero, lista e historial») es inestable en las dos versiones: recién sembradas pasó 4 de 8 en `main` y 3 de 8 en esta rama. `on-site-wizard` («elegir otra hora a 1920px») falló una vez en `main` y pasó al repetirla.
