@@ -24,6 +24,7 @@ builder.Services.AddScoped<Nexo.Application.Support.IAgentesSoporte, SupportAgen
 builder.Services.AddScoped<SupportEvents>();
 builder.Services.AddScoped<Nexo.Api.Identity.ProfileAlertEmail>();
 builder.Services.AddSignalR();
+builder.Services.AddScoped<HealthMonitor>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.DisabledPhoneSender>();
 builder.Services.AddScoped<Nexo.Application.Service.EquipmentIntakeService>();
@@ -189,6 +190,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHealthChecks("/health");
+app.MapGet("/health/live", () => Results.NoContent());
+app.MapGet("/api/plataforma/estado", (HealthMonitor monitor,CancellationToken ct)=>monitor.Read(ct))
+    .RequireAuthorization(Nexo.Infrastructure.Identity.NexoPolicies.PlatformAdmin);
 
 var api = app.MapGroup("/api/v1");
 api.MapAuth();
