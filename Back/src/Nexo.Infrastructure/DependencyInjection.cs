@@ -88,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<Nexo.Application.Service.IReceptionSignature, ReceptionSignature>();
         services.AddScoped<DevSeeder>();
         services.AddScoped<ExpireInvitationsJob>();
+        services.AddScoped<AuditIntegrity>();
+        services.AddScoped<Nexo.Application.Platform.IAuditIntegrity>(sp => sp.GetRequiredService<AuditIntegrity>());
 
         services.AddHandlersFrom(typeof(DependencyInjection).Assembly);
         services.AddApplication();

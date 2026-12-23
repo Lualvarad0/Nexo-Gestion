@@ -33,10 +33,7 @@ public sealed class PurgeExpiredTestCompaniesJob(
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         foreach (var company in candidates)
         {
-            // Conserva el rastro de auditoría del purgado sin una FK hacia la empresa que se eliminará.
-            await _db.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE audit_logs SET company_id = NULL WHERE company_id = {company.Id}", cancellationToken);
-
+            // La auditoría no se toca: es inalterable y no tiene una FK hacia la empresa que se eliminará.
             foreach (var table in deleteOrder)
             {
                 var qualified = sql.DelimitIdentifier(table.Name, table.Schema);

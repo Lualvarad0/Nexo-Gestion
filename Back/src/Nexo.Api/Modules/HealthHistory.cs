@@ -59,7 +59,8 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
         ["platform.health"]="Salud del sistema",["company.pending-push"]="Avisos a dispositivos",
         ["company.pending-digest"]="Resumen diario",["visits.reminders"]="Recordatorios de visitas",
         ["expire-invitations"]="Vencimiento de invitaciones",["close-resolved-tickets"]="Cierre de tickets",
-        ["platform-purge-expired-test-companies"]="Limpieza de empresas de prueba"
+        ["platform-purge-expired-test-companies"]="Limpieza de empresas de prueba",
+        ["platform-audit-integrity"]="Verificación de la auditoría"
     };
     private object? Jobs()
     {

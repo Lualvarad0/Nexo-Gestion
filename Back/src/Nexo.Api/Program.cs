@@ -282,6 +282,9 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PurgeExpiredTestCompaniesJob>(
         PurgeExpiredTestCompaniesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(5),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AuditIntegrity>(
+        AuditIntegrity.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(3),
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
 }
 
 app.Run();

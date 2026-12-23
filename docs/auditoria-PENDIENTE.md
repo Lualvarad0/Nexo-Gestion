@@ -2,7 +2,7 @@
 
 - [x] A1 Causa de los 0 registros y corrección
 - [x] A2 Modelo y migración
-- [ ] A3 Registro inalterable y verificación
+- [x] A3 Registro inalterable y verificación
 - [ ] A4 Eventos registrados
 - [ ] A5 API
 - [ ] A6 Tablero
@@ -23,3 +23,12 @@
 - `audit_logs` guarda además objeto, motivo, resultado, IP, dispositivo, sensible, automática y el grupo de intentos fallidos. La IP y el dispositivo se completan al guardar, así que ningún módulo puede olvidarlos.
 - `AuditSecrets` enmascara campos secretos, «contraseña: …», tokens y claves antes de guardar, venga de donde venga el registro.
 - La migración completa los registros anteriores: motivo (tomado de la descripción), empresa, sensible y automática.
+
+## A3 · Registro inalterable
+
+- La base rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `audit_logs`, `audit_seals` y `audit_checks`, incluso con el rol propietario. Solo se puede quitar lo que tiene más de dos años.
+- Cada registro se sella al confirmar la transacción con una huella sha256 que incluye la del anterior (`audit_seals`).
+- `audit_verify()` detecta registros modificados, borrados, insertados sin sello, faltantes al final y una cadena recalculada. Corre a las 03:00 (hora de Ecuador) y con «Verificar ahora»; cada resultado queda en `audit_checks`.
+- La limpieza de dos años corre solo si la cadena está intacta y guarda la última huella borrada para que la cadena siga siendo verificable.
+- El borrado de empresas de prueba ya no modifica sus registros de auditoría.
+- Límite: quien administre el servidor de PostgreSQL puede apagar los triggers. La verificación delata el cambio, pero no lo impide.

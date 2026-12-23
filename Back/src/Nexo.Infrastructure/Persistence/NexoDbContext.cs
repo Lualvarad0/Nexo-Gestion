@@ -104,6 +104,8 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<TicketAdjunto> TicketAdjuntos => Set<TicketAdjunto>();
     public DbSet<TicketEvento> TicketEventos => Set<TicketEvento>();
     public DbSet<ServerError> ServerErrors => Set<ServerError>();
+    public DbSet<AuditSeal> AuditSeals => Set<AuditSeal>();
+    public DbSet<AuditCheck> AuditChecks => Set<AuditCheck>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {

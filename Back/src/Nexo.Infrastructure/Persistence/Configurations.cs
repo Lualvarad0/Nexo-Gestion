@@ -313,6 +313,31 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
     }
 }
 
+internal sealed class AuditSealConfiguration : IEntityTypeConfiguration<AuditSeal>
+{
+    public void Configure(EntityTypeBuilder<AuditSeal> b)
+    {
+        b.ToTable("audit_seals");
+        b.HasKey(x => x.Seq);
+        b.Property(x => x.Seq).ValueGeneratedNever();
+        b.HasIndex(x => x.AuditId).IsUnique();
+        b.Property(x => x.PreviousHash).HasMaxLength(64);
+        b.Property(x => x.Hash).HasMaxLength(64);
+    }
+}
+
+internal sealed class AuditCheckConfiguration : IEntityTypeConfiguration<AuditCheck>
+{
+    public void Configure(EntityTypeBuilder<AuditCheck> b)
+    {
+        b.ToTable("audit_checks");
+        b.Property(x => x.UserName).HasMaxLength(120);
+        b.Property(x => x.AnchorHash).HasMaxLength(64);
+        b.Property(x => x.HeadHash).HasMaxLength(64);
+        b.Property(x => x.Problem).HasMaxLength(300);
+    }
+}
+
 internal sealed class UserSessionConfiguration : IEntityTypeConfiguration<UserSession>
 {
     public void Configure(EntityTypeBuilder<UserSession> b)
