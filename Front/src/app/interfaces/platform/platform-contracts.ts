@@ -143,6 +143,7 @@ export interface SlugAvailability {
 }
 
 export interface UpdateCompany {
+  planReason?: string | null;
   activity?: BusinessActivity | null;
   name: string;
   legalName: string;

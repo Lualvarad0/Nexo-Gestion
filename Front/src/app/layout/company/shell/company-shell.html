@@ -26,7 +26,17 @@
             <b>Estás como {{ support.asOwner ? 'propietario' : 'soporte' }} en {{ ws?.name }}</b> · quedan {{ minutesLeft() }} min
             @if (support.readOnly) { · Solo lectura }
           </span>
+          <button class="btn btn-sm btn-secondary" [attr.aria-expanded]="extending()" (click)="extending.set(!extending())">Ampliar</button>
           <button class="btn btn-sm btn-secondary" (click)="endSupport()">Salir</button>
+          @if (extending()) {
+            <form class="support-extend" (submit)="$event.preventDefault(); extendSupport(reason.value, +time.value)">
+              <label>Motivo <input #reason class="input" name="reason" required minlength="8" maxlength="500" autocomplete="off" placeholder="Qué falta por revisar" /></label>
+              <label>Tiempo
+                <select #time class="input" name="time"><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>
+              </label>
+              <button class="btn btn-sm btn-primary" [disabled]="busy()">Ampliar acceso</button>
+            </form>
+          }
         </div>
       }
       <nx-company-header [sectionLabel]="pageLabel()" [mobile]="mobile()"

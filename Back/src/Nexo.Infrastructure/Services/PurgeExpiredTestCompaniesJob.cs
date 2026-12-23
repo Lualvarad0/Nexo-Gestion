@@ -46,10 +46,10 @@ public sealed class PurgeExpiredTestCompaniesJob(
             if (removed != 1)
                 throw new InvalidOperationException($"No se pudo eliminar el espacio de prueba {company.Slug}.");
 
-            _db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.Administrative, null,
+            _db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.System, null,
                 clock.GetUtcNow(), null, "Sistema", "company.test_space.purged",
                 $"Eliminó automáticamente el espacio de prueba {company.Name} ({company.Slug}), creado el {company.CreatedAt:O}.",
-                "Company", company.Id.ToString()));
+                "Company", company.Id.ToString(), detail: new AuditDetail { Object = company.Name, Automatic = true }));
             logger.LogInformation("Se eliminó el espacio de prueba vencido {CompanySlug} ({CompanyId}).", company.Slug, company.Id);
         }
 

@@ -331,7 +331,8 @@ export class CompaniesPage {
       await this.copyInvitation(c);
     } else if (d.kind === 'edit') {
       await this.run(
-        () => firstValueFrom(this.api.update(c.id, { name: this.form.name, legalName: this.form.legalName, contactEmail: this.form.contactEmail, country: this.form.country, plan: this.form.plan, activity: this.form.activity })),
+        () => firstValueFrom(this.api.update(c.id, { name: this.form.name, legalName: this.form.legalName, contactEmail: this.form.contactEmail, country: this.form.country, plan: this.form.plan, activity: this.form.activity,
+          planReason: this.form.plan === c.plan ? null : this.form.reason.trim() || null })),
         'Datos de la empresa actualizados.',
       );
     } else if (d.kind === 'archive' || d.kind === 'restore') {

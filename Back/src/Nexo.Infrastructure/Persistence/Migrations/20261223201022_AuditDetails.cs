@@ -70,6 +70,14 @@ namespace Nexo.Infrastructure.Persistence.Migrations
             // Completa los registros que ya existían. Es la última vez que se modifican: la migración siguiente los sella.
             migrationBuilder.Sql("""
                 UPDATE audit_logs a SET
+                    category = CASE
+                        WHEN a.action IN ('company.plan_changed', 'company.updated', 'company.modules_changed', 'company.invitation_quota_changed',
+                            'member.platform_assignment_changed') THEN 'DataChange'
+                        WHEN a.action IN ('member.platform_invited', 'invitation.revoked') THEN 'Administrative'
+                        WHEN a.action IN ('health.trigger', 'company.test_space.purged') THEN 'System'
+                        WHEN a.action = 'company.archived' THEN 'Suspension'
+                        WHEN a.action = 'company.archive_restored' THEN 'Reactivation'
+                        ELSE a.category END,
                     sensitive = a.action IN ('admin.bootstrapped', 'company.archive_restored', 'company.archived', 'company.modules_changed',
                         'company.plan_changed', 'company.reactivated', 'company.suspended', 'login.failed', 'member.deactivated',
                         'member.operational_role_changed', 'member.permission_exceptions_changed', 'member.platform_access_changed',
@@ -77,7 +85,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         'support.ended', 'support.started'),
                     automatic = a.user_id IS NULL AND a.user_name = 'Sistema',
                     reason = left(substring(a.description from 'Motivo: (.+)$'), 500),
-                    object_name = CASE WHEN a.scope = 'Platform' THEN (SELECT left(c.name, 200) FROM companies c WHERE c.id = a.company_id) END;
+                    object_name = CASE WHEN a.scope = 'Platform' AND (a.action LIKE 'company.%' OR a.action LIKE 'support.%') THEN (SELECT left(c.name, 200) FROM companies c WHERE c.id = a.company_id) END;
                 """);
 
             migrationBuilder.CreateIndex(

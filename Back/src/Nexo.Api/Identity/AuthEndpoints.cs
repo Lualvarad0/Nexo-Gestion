@@ -62,6 +62,10 @@ public static class AuthEndpoints
             Respond(await handler.Handle(new EndSupportAccessCommand { Client = Client(http) }, ct), http))
             .RequireAuthorization();
 
+        auth.MapPost("/support/extend", async (ExtendSupportAccessCommand body, HttpContext http,
+                IHandler<ExtendSupportAccessCommand, AuthResult> handler, CancellationToken ct) => Respond(await handler.Handle(body, ct), http))
+            .RequireAuthorization();
+
         auth.MapGet("/2fa/setup", (IHandler<TwoFactorSetupQuery, TwoFactorSetup> handler, CancellationToken ct) =>
             handler.Run(new TwoFactorSetupQuery(), ct)).RequireAuthorization();
         auth.MapPost("/2fa/enable", (EnableTwoFactorCommand body, IHandler<EnableTwoFactorCommand, Done> handler, CancellationToken ct) =>

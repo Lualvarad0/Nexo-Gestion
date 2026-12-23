@@ -3,7 +3,7 @@
 - [x] A1 Causa de los 0 registros y corrección
 - [x] A2 Modelo y migración
 - [x] A3 Registro inalterable y verificación
-- [ ] A4 Eventos registrados
+- [x] A4 Eventos registrados
 - [ ] A5 API
 - [ ] A6 Tablero
 - [ ] A7 Personalizar
@@ -32,3 +32,11 @@
 - La limpieza de dos años corre solo si la cadena está intacta y guarda la última huella borrada para que la cadena siga siendo verificable.
 - El borrado de empresas de prueba ya no modifica sus registros de auditoría.
 - Límite: quien administre el servidor de PostgreSQL puede apagar los triggers. La verificación delata el cambio, pero no lo impide.
+
+## A4 · Qué se registra
+
+- Sesiones: inicio correcto, fallido (los seguidos de una misma IP, con menos de 15 minutos entre ellos, comparten grupo), cuenta bloqueada, IP frenada por el límite de intentos y dispositivo nuevo.
+- Soporte: entrar, ampliar y salir, con motivo y duración. Ampliar es nuevo: suma 30 min, 1 h o 2 h, con un máximo de 4 horas por acceso. Reutiliza el modo de solo lectura que ya existía. Cerrar sesión dentro de una empresa también cierra el acceso.
+- Empresas: crear, editar (solo si algo cambió), cambiar de plan con antes y después, suspender y reactivar con motivo obligatorio (la API ya no acepta reactivar sin motivo), archivar, módulos y cupos.
+- Personas: invitar, reenviar, cambio de rol, permisos, acceso y restablecer contraseña (nunca el valor).
+- Sistema: despliegues, copias de seguridad (correctas y fallidas), tareas pedidas a mano y verificaciones.
