@@ -1,6 +1,7 @@
 <header class="ttl"><span class="ico"><svg [lucideIcon]="icons.grid"></svg></span><div class="tw"><h1>Estado del sistema</h1>
 <p><span class="live">En vivo</span> · Cada 30 s · {{report()?.now | date:'HH:mm:ss'}}</p></div>
 <div class="r"><div class="seg">@for(n of [1,7,30,90];track n){<button [class.on]="period()===n" (click)="period.set(n)">{{n===1?'24 h':n+' d'}}</button>}</div>
+<button class="btn" (click)="copy()"><svg [lucideIcon]="icons.clipboard"></svg>{{copied()||'Copiar diagnóstico'}}</button>
 <button class="btn p" [disabled]="feed.busy()" (click)="feed.refresh.next()"><svg [lucideIcon]="icons.refresh"></svg>{{feed.busy()?'Comprobando…':'Comprobar ahora'}}</button></div></header>
 @if(feed.failed()){<p role="alert">No se pudo actualizar el estado. Reintentaremos automáticamente.</p>}
 @if(report();as r){
@@ -39,6 +40,10 @@
 }@else{<p>No se pudo consultar Hangfire.</p>}<div role="status">{{notice()}}</div></section>
 <section class="card"><div class="ch"><h2>Incidentes y cambios</h2></div>
 <ul class="tl">@for(e of r.events;track $index){<li><span class="ai"><svg [lucideIcon]="icons.history"></svg></span><div class="tx">{{e.title}}<span>{{e.status}} {{e.closed?'· Resuelto '+(e.closed|date:'dd/MM HH:mm'):e.status==='Despliegue'?'':'· Abierto'}}</span></div><span class="when">{{e.at|date:'dd/MM HH:mm'}}</span></li>}@empty{<li>Sin registros recientes</li>}</ul></section></div>
+<section class="card"><div class="ch"><h2>Versión e infraestructura</h2></div>
+<div class="inf">@for(i of infra();track i.label){<div><span>{{i.label}}</span><b>{{i.value}}</b></div>}</div>
+<div class="cts"><b>Servicios de contenedores · conexión desde la API</b>
+@for(s of r.services;track s.id){@if(['api','db','smtp','evolution'].includes(s.id)){<span class="ct" [class.off]="s.state!=='Operativo'"><i class="d"></i>{{s.name}} · {{s.state}}</span>}}</div></section>
 @if(detail();as s){
 <div class="scrim on" (click)="selected.set('')"></div>
 <aside class="drw on" role="dialog" aria-modal="true" aria-labelledby="service" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">

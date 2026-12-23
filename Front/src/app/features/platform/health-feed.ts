@@ -10,7 +10,7 @@ export interface Service {
 interface Report {
   jobs:null|{servers:number;enqueued:number;processing:number;failed:number;succeeded:number;
     tasks:{id:string;name:string;cron:string;lastExecution:string|null;nextExecution:string|null;ms:number|null;lastJobState:string|null}[]};
-  now:string; build:string; services:Service[];
+  deployed:string|null;now:string; build:string; services:Service[];
   periods:{n:number;up:number|null;p95:number|null;trend:number[]}[];
   counters:Record<string,number>;series:Record<string,number[]>;
   events:{title:string;status:string;at:string;closed:string|null}[];

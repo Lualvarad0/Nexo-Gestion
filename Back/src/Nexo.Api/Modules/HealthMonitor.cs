@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Hangfire;
 using Hangfire.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -43,12 +43,30 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 using var res=await clients.CreateClient().GetAsync("http://localhost:8080/health/live",ct);
                 add("Respuesta HTTP",((int)res.StatusCode).ToString(),res.IsSuccessStatusCode?ok:"Caído");
                 add("Entorno",env.EnvironmentName,ok);
+                add("Contenedor de API",Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER")=="true"?"En ejecución":"Fuera de Docker",ok);
                 add("Memoria",Process.GetCurrentProcess().WorkingSet64/1048576+" MB",ok);
             }),
             Run("db","PostgreSQL",false,async (add,ct)=>{
                 await db.Database.ExecuteSqlRawAsync("SELECT 1",ct);
                 add("Consulta de prueba","SELECT 1",ok);
-                var migrations=(await db.Database.GetAppliedMigrationsAsync(ct)).ToHashSet();
+                await using var connection=new Npgsql.NpgsqlConnection(config.GetConnectionString("Nexo"));
+                await connection.OpenAsync(ct);
+                await using var query=new Npgsql.NpgsqlCommand("""
+                    select pg_database_size(current_database()),
+                      (select count(*) from pg_stat_activity where backend_type='client backend'),
+                      current_setting('max_connections'),
+                      (select count(*) from service_order_attachments)+(select count(*) from visit_attachments)
+                      +(select count(*) from support_attachments);
+                    select * from "__EFMigrationsHistory";
+                    """,connection);
+                await using var reader=await query.ExecuteReaderAsync(ct);
+                await reader.ReadAsync(ct);
+                add("Tamaño de la base",$"{reader.GetInt64(0)/1048576d:N1} MB",ok);
+                add("Conexiones",$"{reader.GetInt64(1)} de {reader.GetString(2)}",ok);
+                add("Archivos subidos",reader.GetInt64(3).ToString(),ok);
+                await reader.NextResultAsync(ct);
+                var migrations=new HashSet<string>();
+                while(await reader.ReadAsync(ct))migrations.Add(reader.GetString(0));
                 var applied=migrations.Count;
                 var invalid=await db.Database.SqlQueryRaw<int>("select count(*)::int as \"Value\" from pg_index where not indisvalid").SingleAsync(ct);
                 add("Índices inválidos",invalid.ToString(),HealthRules.Database(false,invalid));

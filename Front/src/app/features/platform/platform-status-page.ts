@@ -17,6 +17,25 @@ import { HealthFeed,Service } from './health-feed';
 })
 export class PlatformStatusPage {
   private dialogs=inject(ConfirmDialogService);
+  readonly copied=signal('');
+  readonly infra=computed(()=>{
+    const r=this.report();
+    if(!r)return [];
+    const labels=['Migraciones','Tamaño de la base','Conexiones','Disco libre','Archivos subidos','Memoria','Contenedor de API','Entorno'];
+    return [{label:'Versión',value:r.build.split('@')[0]},{label:'Commit',value:r.build.split('@')[1]},
+      {label:'Despliegue',value:r.deployed?new Date(r.deployed).toLocaleString('es-EC'):'Sin registro'},
+      ...labels.map(label=>({label,value:r.services.flatMap(s=>s.checks).find(c=>c.label===label)?.value??'Sin datos'}))];
+  });
+  async copy(){
+    const r=this.report();
+    if(!r)return;
+    try{
+      await navigator.clipboard.writeText(['Nexo · '+r.now,...this.infra().map(x=>x.label+': '+x.value),
+        ...r.services.map(s=>s.name+' · '+s.state+' · '+s.ms+' ms')].join('\n'));
+      this.copied.set('Copiado');
+    }catch{this.copied.set('No se pudo copiar')}
+    setTimeout(()=>this.copied.set(''),3000);
+  }
   readonly pending=signal(false);
   readonly notice=signal('');
   async run(id:string,name:string){

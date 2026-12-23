@@ -6,6 +6,6 @@
 - [x] S4 Incidentes y despliegues
 - [x] S5 Resumen, tarjetas y detalle
 - [x] S6 Tareas y auditoría
-- [ ] S7 Infraestructura y diagnóstico
+- [x] S7 Infraestructura y diagnóstico
 - [ ] S8 Tarjetas móviles
 - [ ] S9 Pruebas y capturas

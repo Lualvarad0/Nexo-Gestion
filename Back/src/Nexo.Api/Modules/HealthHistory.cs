@@ -130,6 +130,6 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
                 trend=window.GroupBy(x=>x.At).TakeLast(32).Select(g=>Availability.Percent(g.Select(x=>x.State)))};
         }).ToArray();
         var series=counters.Keys.Append("api").ToDictionary(k=>k,k=>rows.Where(x=>x.Service==k).TakeLast(32).Select(x=>x.Ms));
-        return new {now,jobs=Jobs(),periods,counters,series,services,events=events.OrderByDescending(e=>e.At).Take(50), build=Build};
+        return new {now,deployed=rows.LastOrDefault(x=>x.Service=="release")?.At,jobs=Jobs(),periods,counters,series,services,events=events.OrderByDescending(e=>e.At).Take(50), build=Build};
     }
 }
