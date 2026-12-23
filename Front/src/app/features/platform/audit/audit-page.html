@@ -1,0 +1,140 @@
+<header class="ttl">
+  <span class="ico"><svg [lucideIcon]="icons.shield" aria-hidden="true"></svg></span>
+  <div><h1>Auditoría</h1><p>Quién hizo qué, cuándo, desde dónde y por qué · <span class="safe"><svg [lucideIcon]="icons.lock" aria-hidden="true"></svg> registro inalterable</span></p></div>
+  <div class="r">
+    <div class="seg" role="group" aria-label="Periodo">
+      @for (r of ranges; track r.days) { <button type="button" [class.on]="range() === r.days" [attr.aria-pressed]="range() === r.days" (click)="range.set(r.days)">{{ r.label }}</button> }
+    </div>
+    <button class="btn" type="button" [disabled]="busy() === 'export'" (click)="export()"><svg [lucideIcon]="icons.export" aria-hidden="true"></svg>{{ busy() === 'export' ? 'Exportando…' : 'Exportar' }}</button>
+  </div>
+</header>
+
+@for (s of open(); track s.id) {
+  <section class="live" aria-label="Sesión de soporte abierta">
+    <span class="ai"><svg [lucideIcon]="icons.support" aria-hidden="true"></svg></span>
+    <div class="tx"><b>Sesión de soporte abierta en {{ s.companyName }}</b>
+      <p>{{ s.person }} entró a las {{ time(s.startedAt) }} · motivo: «{{ s.reason }}»{{ s.ticket ? ' · ticket ' + s.ticket : '' }} · modo {{ s.readOnly ? 'solo lectura' : 'con edición' }}</p></div>
+    <div class="r"><span class="tmr">{{ s.elapsed }}</span><span class="of">de {{ s.limit }} min</span>
+      <button class="btn s out" type="button" [disabled]="busy() === 'close'" (click)="close(s)"><svg [lucideIcon]="icons.logout" aria-hidden="true"></svg>Cerrar sesión</button></div>
+  </section>
+}
+
+@if (summary.error() && !data()) {
+  <section class="w fail" role="alert"><b>No pudimos cargar el tablero</b><button class="btn s" type="button" (click)="summary.reload()">Reintentar</button></section>
+} @else if (!data()) {
+  <section class="w fail" role="status">Cargando tablero…</section>
+}
+@if (data(); as d) {
+  <section class="grid" [attr.aria-busy]="summary.isLoading()">
+    @for (id of order(); track id) {
+      <article class="w" [class.bare]="id === 'kpi'" [attr.aria-label]="blocks[id].title" [attr.id]="id === 'log' ? 'historial' : null" [style.--c]="blocks[id].width">
+        @if (id !== 'kpi') {
+          <div class="wh"><h2>{{ id === 'days' && range() === 1 ? 'Actividad por hora' : blocks[id].title }}</h2>
+            @switch (id) {
+              @case ('who') { <a class="link" routerLink="/plataforma/usuarios">Usuarios →</a> }
+              @case ('sec') { <button class="link" type="button" (click)="show('seguridad')">Ver accesos →</button> }
+              @case ('sup') { <button class="link" type="button" (click)="show('soporte')">Todas las sesiones →</button> }
+            }
+          </div>
+        }
+        @switch (id) {
+          @case ('kpi') {
+            <div class="kp">
+              @for (k of kpis(); track k.label) {
+                <button class="k" type="button" (click)="show(k.category)">
+                  <span class="h"><span [class]="'tile ' + k.tone"><svg [lucideIcon]="k.icon" aria-hidden="true"></svg></span>{{ k.label }}</span>
+                  <span class="big">{{ k.value }}</span><span class="s">{{ k.hint }}</span>
+                  <svg class="spark" viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true"><path class="area" [attr.d]="k.spark.area" /><path class="line" [attr.d]="k.spark.line" /></svg>
+                </button>
+              }
+            </div>
+          }
+          @case ('integ') {
+            <div class="integ" [class.bad]="d.integrity.intact === false" [class.none]="d.integrity.intact === null">
+              <span class="shield"><svg [lucideIcon]="d.integrity.intact === false ? icons.broken : icons.shield" aria-hidden="true"></svg></span>
+              <b>{{ d.integrity.intact === null ? 'Sin verificar todavía' : d.integrity.intact ? 'Registro íntegro' : 'Registro alterado' }}</b>
+              <p>{{ d.integrity.intact === null ? 'La primera revisión automática será a las 03:00.' : d.integrity.problem ?? 'Nadie ha editado ni borrado registros. Cada uno guarda la huella del anterior.' }}</p>
+              @if (d.integrity.intact) { <div class="chain" aria-hidden="true">@for (n of [1, 2, 3, 4, 5]; track n) { <i><svg [lucideIcon]="icons.check"></svg></i> }</div> }
+              <dl><div><dt>Última verificación</dt><dd>{{ d.integrity.checkedAt ? when(d.integrity.checkedAt) : 'Nunca' }}</dd></div><div><dt>Registros</dt><dd>{{ d.integrity.total.toLocaleString('es-EC') }}</dd></div>
+                <div><dt>Se conservan</dt><dd>2 años</dd></div><div><dt>Más antiguo</dt><dd>{{ d.integrity.oldestAt ? date(d.integrity.oldestAt) : '—' }}</dd></div></dl>
+              <button class="btn s" type="button" [disabled]="busy() === 'verify'" (click)="verify()"><svg [lucideIcon]="icons.refresh" aria-hidden="true"></svg>{{ busy() === 'verify' ? 'Verificando…' : 'Verificar ahora' }}</button>
+            </div>
+          }
+          @case ('days') {
+            <div class="wb">
+              <div class="sum"><span class="big">{{ d.actions.value.toLocaleString('es-EC') }}</span><span class="mut">{{ d.actions.value === 1 ? 'acción' : 'acciones' }} {{ range() === 1 ? 'hoy' : 'en ' + rangeText() }}</span>
+                <span class="leg"><span><i class="n"></i>Normales</span><span><i class="s"></i>Sensibles</span></span></div>
+              @if (chart(); as c) {
+                <div class="chart" (mouseleave)="tip.set(null)">
+                  <div class="plot">
+                    @for (t of c.ticks; track t; let i = $index) { <span class="gl" [style.top.%]="i * 33.3333"><em>{{ t }}</em></span> }
+                    <div class="bars" role="list">
+                      @for (b of c.bars; track b.from; let i = $index) {
+                        <div class="col" role="listitem" [attr.aria-label]="b.label + ': ' + b.total + ' acciones, ' + b.sensitive + ' sensibles'" (mouseenter)="tip.set(i)" (click)="tip.set(i)">
+                          <div class="stack" [style.height.%]="b.height">@if (b.sensitive) { <i class="s" [style.flex-grow]="b.sensitive"></i> }@if (b.normal) { <i class="n" [style.flex-grow]="b.normal"></i> }</div>
+                          @if (b.shown) { <span class="ax" aria-hidden="true">{{ b.label }}</span> }
+                        </div>
+                      }
+                    </div>
+                    @if (tip() !== null && c.bars[tip()!]; as b) {
+                      <div class="tip" [style.left.%]="b.left" [style.bottom.%]="b.height" [class.l]="b.left < 15" [class.r]="b.left > 85"><b>{{ b.label }}</b> · {{ b.total }} {{ b.total === 1 ? 'acción' : 'acciones' }} · {{ b.sensitive }} {{ b.sensitive === 1 ? 'sensible' : 'sensibles' }}</div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          @case ('cats') {
+            <ul class="wb ctl">
+              @for (c of categories(); track c.key) {
+                <li><button type="button" [class.on]="category() === c.key" (click)="show(c.key)"><span [class]="'tile ' + c.tone"><svg [lucideIcon]="c.icon" aria-hidden="true"></svg></span>
+                  <span class="nm">{{ c.label }}<span class="tr"><i [style.width.%]="c.share"></i></span></span><span class="v">{{ c.count }}</span></button></li>
+              }
+            </ul>
+          }
+          @case ('who') {
+            <ul class="wb rows">
+              @for (p of d.authors; track p.userId ?? p.name) {
+                <li><span class="av" [class.sys]="!p.userId">@if (personIcon(p.name, p.userId); as i) { <svg [lucideIcon]="i" aria-hidden="true"></svg> } @else { {{ initials(p.name) }} }</span>
+                  <span class="tx"><b>{{ p.name }}</b><span>{{ p.role }} · último: {{ when(p.lastAt) }}</span></span><span class="v">{{ p.count }}</span></li>
+              } @empty { <li class="mut">Nadie registró acciones en este rango.</li> }
+            </ul>
+          }
+          @case ('sec') {
+            <div class="wb">
+              <div class="mini"><div class="r"><b>{{ d.security.failed }}</b><span>{{ d.security.failed === 1 ? 'fallido' : 'fallidos' }}</span></div>
+                <div class="a"><b>{{ d.security.blockedAddresses }}</b><span>{{ d.security.blockedAddresses === 1 ? 'IP bloqueada' : 'IP bloqueadas' }}</span></div>
+                <div class="g"><b>{{ d.security.accepted }}</b><span>accesos OK</span></div></div>
+              <ul class="rows">
+                @for (a of d.security.addresses; track a.ip) {
+                  <li><span class="tile" [class.r]="a.blocked" [class.a]="!a.blocked"><svg [lucideIcon]="a.blocked ? icons.blocked : icons.globe" aria-hidden="true"></svg></span>
+                    <span class="tx"><b class="ip">{{ a.ip }}</b><span>{{ a.attempts }} {{ a.attempts === 1 ? 'intento' : 'intentos' }}{{ a.target ? ' · ' + a.target : '' }}</span></span>
+                    <span class="pill" [class.r]="a.blocked" [class.a]="!a.blocked">{{ a.blocked ? 'Bloqueada' : when(a.lastAt) }}</span></li>
+                }
+                @for (v of d.security.devices; track v.id) {
+                  <li><span class="tile a"><svg [lucideIcon]="icons.device" aria-hidden="true"></svg></span><span class="tx"><b>Dispositivo nuevo</b><span>{{ v.device }} · {{ v.person }}</span></span><span class="pill a">Revisar</span></li>
+                }
+                @if (!d.security.addresses.length && !d.security.devices.length) { <li class="mut">Sin intentos fallidos ni dispositivos nuevos.</li> }
+              </ul>
+            </div>
+          }
+          @case ('sup') {
+            <div class="wb">
+              @if (sessions().length) {
+                <div class="gt">
+                  <div class="hours" aria-hidden="true">@for (h of hours; track h) { <span>{{ h }}:00</span> }</div>
+                  @for (s of sessions(); track s.id) {
+                    <div class="gr"><div class="who"><span class="lo" [style.background]="s.companyColor">{{ s.companyInitials ?? initials(s.companyName) }}</span><span class="tx"><b>{{ s.companyName }}</b><span>{{ s.reason }}{{ s.ticket ? ' · ' + s.ticket : '' }}</span></span></div>
+                      <div class="lane"><span class="stay" [class.open]="s.state === 'abierta'" [style.left.%]="s.left" [style.width.%]="s.width" [title]="s.companyName + ' · ' + s.span"></span></div>
+                      <div class="du"><b>{{ s.minutes }} min</b>{{ s.state === 'abierta' ? 'en curso' : s.state }}</div></div>
+                  }
+                </div>
+              } @else { <p class="mut">Hoy nadie ha entrado como soporte.</p> }
+            </div>
+          }
+          @case ('log') { <nx-audit-history [dias]="range()" [version]="version()" [(category)]="category" /> }
+        }
+      </article>
+    }
+  </section>
+}

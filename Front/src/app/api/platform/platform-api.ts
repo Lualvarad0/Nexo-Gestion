@@ -2,8 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { Api } from '../core';
 import type { CompanyInviter } from '../../interfaces/platform/platform-contracts';
 import type {
-  AuditCategory,
-  AuditEntry,
   CompanyItem,
   CompanyDirectoryPage,
   CompanyStatus,
@@ -94,10 +92,6 @@ export class PlatformApi {
 
   revokeInvitation(id: string) {
     return this.api.delete<void>(`/platform/companies/${id}/owner-invitation`);
-  }
-
-  audit(search?: string, category?: AuditCategory | '', companyId?: string) {
-    return this.api.get<AuditEntry[]>('/platform/audit', { search, category, companyId });
   }
 }
 

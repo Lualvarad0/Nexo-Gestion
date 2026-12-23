@@ -5,7 +5,7 @@
 - [x] A3 Registro inalterable y verificación
 - [x] A4 Eventos registrados
 - [x] A5 API
-- [ ] A6 Tablero
+- [x] A6 Tablero
 - [ ] A7 Personalizar
 - [ ] A8 Estados vacíos
 - [ ] A9 Móvil
@@ -54,3 +54,10 @@
 | `POST /soporte/{id}/cerrar` | Cierra un acceso de soporte abierto y su sesión. |
 
 - El tablero muestra acciones de la plataforma y de seguridad. Los cambios operativos de cada empresa (órdenes, ventas) siguen en `audit_logs`, pero no salen aquí.
+
+## A6 · Tablero
+
+- `features/platform/audit/`: `audit-page` (tablero), `audit-history` (historial con filtros, también dentro de la ficha de cada empresa) y `audit-detail` (panel lateral). Reemplazan a la página anterior.
+- Los indicadores y «Por tipo de acción» filtran el historial y bajan hasta él. El periodo (hoy, 7, 30 o 90 días) manda sobre todo el tablero.
+- El tablero se refresca cada minuto. El contador de soporte usa la hora del servidor.
+- «Cerrar sesión» del aviso pide confirmación y corta el acceso en el momento.

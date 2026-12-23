@@ -18,7 +18,7 @@ export type InventoryMode = 'OwnLocations' | 'ThirdPartyWarehouse' | 'Mixed';
 export type OwnerInvitationState = 'NotSent' | 'Pending' | 'Accepted' | 'Expired' | 'Revoked';
 
 export type AuditCategory =
-  'Administrative' | 'SupportAccess' | 'Suspension' | 'Reactivation' | 'DataChange' | 'Security';
+  'Administrative' | 'SupportAccess' | 'Suspension' | 'Reactivation' | 'DataChange' | 'Security' | 'System';
 
 export interface CompanyItem {
   id: string;

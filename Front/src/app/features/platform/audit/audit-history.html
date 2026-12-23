@@ -1,0 +1,64 @@
+<div class="fr">
+  <label class="inp"><svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+    <input type="search" aria-label="Buscar en el historial" placeholder="Empresa, persona, IP o identificador" maxlength="200" [value]="search()" (input)="search.set($any($event.target).value)" /></label>
+  <label class="dd"><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>
+    <select aria-label="Persona" (change)="person.set($any($event.target).value)">
+      <option value="" [selected]="!person()">Cualquier persona</option>
+      @for (p of options.hasValue() ? options.value().people : []; track p.id) { <option [value]="p.id" [selected]="p.id === person()">{{ p.name }}</option> }
+    </select></label>
+  @if (!empresa()) {
+    <label class="dd"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg>
+      <select aria-label="Empresa" (change)="company.set($any($event.target).value)">
+        <option value="" [selected]="!company()">Todas las empresas</option>
+        @for (c of options.hasValue() ? options.value().companies : []; track c.id) { <option [value]="c.id" [selected]="c.id === company()">{{ c.name }}</option> }
+      </select></label>
+  }
+  <div class="view" role="group" aria-label="Vista">
+    <button type="button" aria-label="Vista detallada" [class.on]="!compact()" [attr.aria-pressed]="!compact()" (click)="compact.set(false)"><svg [lucideIcon]="icons.detailed" aria-hidden="true"></svg></button>
+    <button type="button" aria-label="Vista compacta" [class.on]="compact()" [attr.aria-pressed]="compact()" (click)="compact.set(true)"><svg [lucideIcon]="icons.compact" aria-hidden="true"></svg></button>
+  </div>
+</div>
+<div class="fr">
+  <div class="cat-row" role="group" aria-label="Tipo de acción">
+    @for (c of chips; track c.key) {
+      <button type="button" class="chip" [class.on]="category() === c.key" [attr.aria-pressed]="category() === c.key" (click)="category.set(c.key)">
+        @if (c.icon) { <svg [lucideIcon]="c.icon" aria-hidden="true"></svg> }{{ c.label }}<em>{{ page()?.counts?.[c.key] ?? 0 }}</em></button>
+    }
+  </div>
+  <button type="button" class="tog" role="switch" [class.on]="hideAutomatic()" [attr.aria-checked]="hideAutomatic()" (click)="hideAutomatic.set(!hideAutomatic())"><span class="t"></span>Ocultar automáticas</button>
+</div>
+
+@if (first.error()) {
+  <div class="empty" role="alert"><b>No pudimos cargar el historial</b><button class="btn s" type="button" (click)="first.reload()">Reintentar</button></div>
+} @else if (!page()) {
+  <div class="empty" role="status">Cargando historial…</div>
+} @else {
+  <div [class.compact]="compact()" [attr.aria-busy]="first.isLoading()">
+    @for (day of days(); track day.key) {
+      <div class="day"><b><svg [lucideIcon]="icons.calendar" aria-hidden="true"></svg>{{ day.title }}</b><span>{{ day.items.length }} {{ day.items.length === 1 ? 'acción' : 'acciones' }}</span></div>
+      <ul class="ev">
+        @for (e of day.items; track e.id) {
+          <li [class.sens]="e.sensitive">
+            <span [class]="'tile ' + look(e.category).tone"><svg [lucideIcon]="icon(e)" aria-hidden="true"></svg></span>
+            <div class="tx">
+              <button type="button" class="open" (click)="opened.set(e.id)"><b>{{ e.person }}</b> {{ e.verb }} @if (e.object) {<span class="ob">{{ e.object }}</span>}</button>
+              @if (e.sensitive) { <span class="tag"><svg [lucideIcon]="icons.alert" aria-hidden="true"></svg>Sensible</span> }
+              <div class="meta">
+                @if (e.companyName) { <span class="co"><i [style.background]="e.companyColor"></i>{{ e.companyName }}</span> }
+                <span><svg [lucideIcon]="look(e.category).icon" aria-hidden="true"></svg>{{ look(e.category).label }}</span>
+                @if (e.ip) { <span><svg [lucideIcon]="icons.globe" aria-hidden="true"></svg>{{ e.ip }}</span> }
+                @if (e.automatic) { <span><svg [lucideIcon]="icons.bot" aria-hidden="true"></svg>automática</span> }
+              </div>
+              @if (e.reason) { <div class="why"><svg [lucideIcon]="icons.message" aria-hidden="true"></svg>{{ e.reason }}</div> }
+            </div>
+            <div class="rt"><time [attr.datetime]="e.at">{{ time(e.at) }}</time><span [class]="'pill ' + tone(e.result)">{{ e.result }}</span></div>
+          </li>
+        }
+      </ul>
+    } @empty {
+      <div class="empty">Sin resultados</div>
+    }
+    @if (next()) { <div class="more"><button class="btn s" type="button" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Cargando…' : 'Cargar 50 más' }}</button></div> }
+  </div>
+}
+@if (opened(); as id) { <nx-audit-detail [entry]="id" (closed)="opened.set(null)" (companyPicked)="pickCompany($event)" /> }
