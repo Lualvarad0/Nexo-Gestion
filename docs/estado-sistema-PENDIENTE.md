@@ -1,7 +1,7 @@
 # Estado del sistema · QA 8081
 
 - [x] S1 Nueve sondas y acceso de plataforma
-- [ ] S2 Reglas de aviso
+- [x] S2 Reglas de aviso
 - [ ] S3 Muestras cada cinco minutos, retención y disponibilidad
 - [ ] S4 Incidentes y despliegues
 - [ ] S5 Resumen, tarjetas y detalle

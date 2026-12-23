@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Hangfire;
 using Hangfire.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +10,14 @@ using Nexo.Application.Common;
 namespace Nexo.Api.Modules;
 
 public record PartialCheck(string Label, string State, string Value);
+public static class HealthRules
+{
+    public static bool TestMail(bool production,string host) => production &&
+        (host.Trim().TrimEnd('.').ToLowerInvariant() is "mailpit" or "localhost" or "::1" or "127.0.0.1");
+    public static string Disk(double gb) => gb < 3 ? "Caído" : gb < 10 ? "Aviso" : "Operativo";
+    public static string Database(bool pending,int invalid) => pending || invalid>0 ? "Aviso":"Operativo";
+    public static string Evolution(bool configured) => configured?"Operativo":"Aviso";
+}
 public record Probe(string Id, string Name, bool External, string State, long Ms, List<PartialCheck> Checks);
 
 internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env, NexoDbContext db,
@@ -40,13 +48,17 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
             Run("db","PostgreSQL",false,async (add,ct)=>{
                 await db.Database.ExecuteSqlRawAsync("SELECT 1",ct);
                 add("Consulta de prueba","SELECT 1",ok);
-                var applied=(await db.Database.GetAppliedMigrationsAsync(ct)).Count();
+                var migrations=(await db.Database.GetAppliedMigrationsAsync(ct)).ToHashSet();
+                var applied=migrations.Count;
+                var invalid=await db.Database.SqlQueryRaw<int>("select count(*)::int as \"Value\" from pg_index where not indisvalid").SingleAsync(ct);
+                add("Índices inválidos",invalid.ToString(),HealthRules.Database(false,invalid));
                 var total=db.Database.GetMigrations().Count();
-                add("Migraciones",$"{applied} de {total}",applied==total?ok:"Aviso");
+                add("Migraciones",$"{applied} de {total}",HealthRules.Database(db.Database.GetMigrations().Except(migrations).Any(),0));
             }),
             Run("smtp","Correo (SMTP)",true,async (add,ct)=>{
                 var mail=config.GetSection(EmailOptions.Section).Get<EmailOptions>();
                 if(mail?.Mode!=EmailMode.Smtp||string.IsNullOrWhiteSpace(mail.Host)){add("Correo","SMTP sin configurar","Aviso");return;}
+                if(HealthRules.TestMail(env.IsProduction(),mail.Host))add("Configuración","Servidor de pruebas en Producción","Aviso");
                 using var smtp=new MailKit.Net.Smtp.SmtpClient();
                 await smtp.ConnectAsync(mail.Host,mail.Port,MailKit.Security.SecureSocketOptions.Auto,ct);
                 add("Conexión SMTP","Puerto "+mail.Port,ok);
@@ -56,7 +68,7 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 await smtp.DisconnectAsync(true,ct);
             }),
             Run("evolution","WhatsApp · Evolution",true,async (add,ct)=>{
-                if(string.IsNullOrWhiteSpace(evolution.Key)){add("Integración","Sin configurar · respaldo wa.me","Aviso");return;}
+                if(string.IsNullOrWhiteSpace(evolution.Key)){add("Integración","Sin configurar · respaldo wa.me",HealthRules.Evolution(false));return;}
                 var data=await evolution.Request(HttpMethod.Get,"instance/fetchInstances",null,ct);
                 if(data is not System.Text.Json.Nodes.JsonArray list)throw new InvalidOperationException();
                 add("Instancias conectadas",list.Count(x=>x?["connectionStatus"]?.ToString()=="open")+" de "+list.Count,ok);
@@ -92,7 +104,7 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 await file.WriteAsync(new byte[]{42},ct);file.Position=0;
                 add("Escritura y lectura",file.ReadByte().ToString(),ok);
                 var free=new DriveInfo(Path.GetPathRoot(path)!).AvailableFreeSpace/1073741824d;
-                add("Disco libre",$"{free:N1} GB",ok);
+                add("Disco libre",$"{free:N1} GB",HealthRules.Disk(free));
             }),
             Run("maps","Mapas · OpenFreeMap",true,async (add,ct)=>{
                 using var r=await clients.CreateClient().GetAsync("https://tiles.openfreemap.org/styles/liberty",ct);
