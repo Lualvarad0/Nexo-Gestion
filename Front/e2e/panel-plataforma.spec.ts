@@ -112,6 +112,12 @@ test('de 1600 a 390 px nada se superpone ni se desborda, también al personaliza
         const say = (text: string) => found.push(`${w}${mode ? ' personalizar' : ''}: ${text}`);
         const over = document.documentElement.scrollWidth - innerWidth;
         if (over > 0) say(`desplazamiento horizontal de ${over} px`);
+        const side = document.querySelector('aside.side')?.getBoundingClientRect();
+        if (side?.width) for (const e of document.querySelectorAll('aside.side *')) if (e.getBoundingClientRect().right > side.right + 1) { say(`el menú se sale: ${e.className}`); break; }
+        for (const bar of document.querySelectorAll('.tbx')) {
+          const [t, h] = [bar.getBoundingClientRect(), bar.parentElement!.querySelector('h2')?.getBoundingClientRect()];
+          if (h && t.left < h.right && h.left < t.right && t.top < h.bottom && h.top < t.bottom) say(`los botones tapan el título de ${bar.parentElement!.id}`);
+        }
         const blocks = [...document.querySelectorAll<HTMLElement>('nx-board article')];
         const boxes = blocks.map((b) => b.getBoundingClientRect());
         blocks.forEach((b, i) => {

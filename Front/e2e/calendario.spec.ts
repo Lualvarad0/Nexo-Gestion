@@ -17,7 +17,7 @@ test.describe('Calendario', () => {
     // Un martes cualquiera de las próximas semanas, para no depender de las fechas de los datos de ejemplo.
     const day = [14, 15, 16, 17, 18, 19, 20].map(inDays).find((d) => new Date(d + 'T12:00:00Z').getUTCDay() === 2)!;
     const dialog = page.getByRole('dialog').filter({ hasText: 'Guardar evento' });
-    const busy = dialog.getByText(/Kevin Jaramillo tiene «/).first();
+    const busy = dialog.getByText(/Kevin Jaramillo.* tienen? «/).first();
     const created = page.getByText('Evento creado e invitaciones enviadas.');
     const fill = async (name: string, start: string, end: string) => {
       await page.getByRole('button', { name: 'Nuevo evento', exact: true }).first().click();
