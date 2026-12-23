@@ -32,7 +32,7 @@ internal static class FirstSteps
         if (await db.CompanyOnboardings.SingleOrDefaultAsync(ct) is not { CompletedAt: null } row) return Results.NoContent();
         var now = clock.GetUtcNow();
         var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == tenant.CompanyId, ct);
-        if (row.WhatsAppConnectedAt is null && await ConnectedAsync(evolution, company.Id, ct)) row.ConnectWhatsApp(now);
+        if (row.WhatsAppConnectedAt is null && await Nexo.Api.Identity.AlertPreferenceEndpoints.ConnectedAsync(evolution, company.Id, ct)) row.ConnectWhatsApp(now);
 
         var members = await db.Memberships.CountAsync(m => m.Status == MembershipStatus.Active, ct);
         var invited = await db.Invitations.CountAsync(i => i.Status == InvitationStatus.Pending && i.ExpiresAt > now, ct);
@@ -60,12 +60,4 @@ internal static class FirstSteps
         });
     }
 
-    /// <summary>El inicio no espera a WhatsApp más de dos segundos.</summary>
-    private static async Task<bool> ConnectedAsync(Evolution evolution, Guid company, CancellationToken ct)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(2));
-        try { return (await evolution.State(company, "state", timeout.Token)).Connected; }
-        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException) { return false; }
-    }
 }

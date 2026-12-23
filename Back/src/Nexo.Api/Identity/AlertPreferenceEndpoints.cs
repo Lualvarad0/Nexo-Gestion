@@ -114,10 +114,13 @@ internal static class AlertPreferenceEndpoints
         !current.IsSupportSession && current.Role is { } role && tenant.CompanyId is { } company && current.UserId is { } id &&
         await users.FindByIdAsync(id.ToString()) is { } user ? (user, role, company) : null;
 
-    private static async Task<bool> ConnectedAsync(Evolution evolution, Guid company, CancellationToken ct)
+    /// <summary>Si el servicio de WhatsApp no responde enseguida se da por no conectado: no debe frenar esta pantalla.</summary>
+    internal static async Task<bool> ConnectedAsync(Evolution evolution, Guid company, CancellationToken ct)
     {
-        try { return (await evolution.State(company, "state", ct)).Connected; }
-        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or TaskCanceledException) { return false; }
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        try { return (await evolution.State(company, "state", timeout.Token)).Connected; }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException) { return false; }
     }
 
     private static View Read(AppUser user, CompanyRole role, UserAlertPreferences? row, bool connected, bool device)
