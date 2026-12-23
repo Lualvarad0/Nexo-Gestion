@@ -350,6 +350,23 @@ internal sealed class UserDashboardLayoutConfiguration : IEntityTypeConfiguratio
     }
 }
 
+internal sealed class UserAlertPreferencesConfiguration : IEntityTypeConfiguration<UserAlertPreferences>
+{
+    public void Configure(EntityTypeBuilder<UserAlertPreferences> b)
+    {
+        b.ToTable("user_alert_preferences");
+        b.HasKey(x => x.UserId);
+        b.Property(x => x.UserId).ValueGeneratedNever();
+        b.Property(x => x.Topics).HasColumnType("jsonb");
+        b.Property(x => x.Sent).HasColumnType("jsonb");
+        b.Property(x => x.AlertEmail).HasMaxLength(254);
+        b.Property(x => x.PendingEmail).HasMaxLength(254);
+        b.Property(x => x.PendingEmailHash).HasMaxLength(64);
+        b.HasIndex(x => x.PendingEmailHash).IsUnique();
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithOne().HasForeignKey<UserAlertPreferences>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class UserSessionConfiguration : IEntityTypeConfiguration<UserSession>
 {
     public void Configure(EntityTypeBuilder<UserSession> b)

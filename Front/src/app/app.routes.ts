@@ -52,8 +52,18 @@ export const routes: Routes = [
         canActivate: [companyOwnerGuard],
         loadComponent: () => import('./features/activation/company-step').then((m) => m.CompanyStep),
       },
+      {
+        path: 'avisos',
+        title: 'Tus avisos · Nexo Gestión',
+        loadComponent: () => import('./features/activation/alerts-step').then((m) => m.AlertsStep),
+      },
       { path: '**', redirectTo: '/app' },
     ],
+  },
+  {
+    path: 'confirmar-correo/:token',
+    title: 'Confirma tu correo · Nexo Gestión',
+    loadComponent: () => import('./features/alerts/confirm-email-page').then((m) => m.ConfirmEmailPage),
   },
   {
     path: 'terminos',

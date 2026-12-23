@@ -124,6 +124,8 @@ builder.Services.AddScoped<VisitReminderJob>();
 builder.Services.AddScoped<PendingPush>();
 builder.Services.AddScoped<PendingDigest>();
 builder.Services.AddScoped<PendingDigestRecipient>();
+builder.Services.AddScoped<AlertMessages>();
+builder.Services.AddScoped<AlertMessageRecipient>();
 builder.Services.AddHostedService<OrderNoticeWorker>();
 builder.Services.AddHttpClient<Evolution>(c =>
 {
@@ -282,6 +284,8 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
         "company.pending-push", job => job.RunAsync(CancellationToken.None), "*/5 * * * *");
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingDigest>(
         "company.pending-digest", job => job.RunAsync(CancellationToken.None), "0 * * * *", new RecurringJobOptions());
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AlertMessages>(
+        AlertMessages.Id, job => job.RunAsync(CancellationToken.None), "10 * * * *", new RecurringJobOptions());
     if (app.Environment.IsDevelopment() && app.Configuration["Email:Host"] == "mailpit")
         app.Services.GetRequiredService<IBackgroundJobClient>().Enqueue<PendingDigest>(job => job.RunAsync(CancellationToken.None));
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<VisitReminderJob>(

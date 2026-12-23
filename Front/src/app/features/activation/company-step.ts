@@ -107,7 +107,7 @@ export class CompanyStep {
   }
 
   protected next(): Promise<boolean> {
-    return this.router.navigateByUrl('/app');
+    return this.router.navigateByUrl('/bienvenida/avisos');
   }
 
   protected async save(): Promise<void> {

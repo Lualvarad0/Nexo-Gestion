@@ -60,12 +60,53 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
                 await push.Find(id) is not { } user) return Results.Forbid();
             var name = company.ToString("N");
             if (input.Endpoint == null)
-                return (await push.Remove(user, name)).Succeeded ? Results.NoContent() : Results.Conflict();
+                return (await push.Remove(user, name)).Succeeded && await push.Remember(id, false) ? Results.NoContent() : Results.Conflict();
             using var key = push.SigningKey();
             if (key == null || input.Endpoint.Length > 2048 || !Uri.TryCreate(input.Endpoint, UriKind.Absolute, out var uri)
                 || !Allowed(uri)) return Results.BadRequest();
-            return (await push.Save(user, name, new Device(uri.AbsoluteUri, []))).Succeeded ? Results.NoContent() : Results.Conflict();
+            return (await push.Save(user, name, new Device(uri.AbsoluteUri, []))).Succeeded && await push.Remember(id, true) ? Results.NoContent() : Results.Conflict();
         });
+    }
+
+    internal static async Task<bool> HasDeviceAsync(UserManager<AppUser> users, AppUser user, Guid company) =>
+        await users.GetAuthenticationTokenAsync(user, Provider, company.ToString("N")) is not null;
+
+    /// <summary>El botón de la campana y Mi perfil muestran el mismo estado.</summary>
+    private async Task<bool> Remember(Guid user, bool enabled)
+    {
+        if (await AlertPreferenceEndpoints.Find(db, user, CancellationToken.None) is not { } alerts || alerts.Push == enabled) return true;
+        alerts.SetPush(enabled, clock.GetUtcNow());
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    /// <summary>Avisa en el dispositivo registrado, sin revisar pendientes (resumen del día).</summary>
+    public async Task<bool> NotifyAsync(Guid company, AppUser user, CancellationToken ct)
+    {
+        using var key = SigningKey();
+        var name = company.ToString("N");
+        if (key == null || await users.GetAuthenticationTokenAsync(user, Provider, name) is not { } value) return false;
+        try { return await Deliver(key, user, name, JsonSerializer.Deserialize<Device>(protector.Unprotect(value))!, ct); }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("No se pudo enviar Web Push ({Type})", ex.GetType().Name);
+            return false;
+        }
+    }
+
+    private async Task<bool> Deliver(ECDsa key, AppUser user, string name, Device device, CancellationToken ct)
+    {
+        var uri = new Uri(device.Endpoint);
+        if (!Allowed(uri)) return false;
+        using var request = CreateRequest(key, uri, clock.GetUtcNow());
+        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode is HttpStatusCode.Gone or HttpStatusCode.NotFound)
+        {
+            await Remove(user, name);
+            return false;
+        }
+        response.EnsureSuccessStatusCode();
+        return true;
     }
 
     private Task<AppUser?> Find(Guid id) => users.FindByIdAsync(id.ToString());
@@ -100,20 +141,12 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
                     TimeOnly.ParseExact(options.End, "HH:mm", CultureInfo.InvariantCulture))) continue;
                 var list = await PendingReminders.Read(db, company, user.Id, member.Role, now, DateOnly.FromDateTime(local),
                     k => options.Channels.TryGetValue(k, out var ch) && ch.InApp, ct);
-                var active = list.Items.Select(i => i.Key).ToArray();
-                if (active.Except(device.Seen).Any())
-                {
-                    var uri = new Uri(device.Endpoint);
-                    if (!Allowed(uri)) continue;
-                    using var request = CreateRequest(key, uri, now);
-                    using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-                    if (response.StatusCode is HttpStatusCode.Gone or HttpStatusCode.NotFound)
-                    {
-                        await Remove(user, token.Name);
-                        continue;
-                    }
-                    response.EnsureSuccessStatusCode();
-                }
+                var alerts = await AlertPreferenceEndpoints.Find(db, user.Id, ct);
+                if (alerts is { Push: false }) continue;
+                var topics = alerts?.ReadTopics();
+                var active = list.Items.Where(i => topics == null || AlertRules.Topic(i) is not { } topic || topics[topic].Push && AlertRules.Notable(i))
+                    .Select(i => i.Key).ToArray();
+                if (active.Except(device.Seen).Any() && !await Deliver(key, user, token.Name, device, ct)) continue;
                 if (!active.SequenceEqual(device.Seen)) await Save(user, token.Name, device with { Seen = active });
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)

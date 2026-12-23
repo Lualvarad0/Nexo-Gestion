@@ -49,7 +49,7 @@ public sealed class PendingDigest(ISystemDbContext db, IServiceScopeFactory scop
 }
 
 public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppUser> users, IEmailSender sender,
-    TimeProvider clock, IConfiguration config)
+    TimeProvider clock, IConfiguration config, PendingPush push, AlertMessageRecipient alertMessages)
 {
     private const string Action = PendingDigest.Action;
 
@@ -61,14 +61,20 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
         var user = await users.FindByIdAsync(userId.ToString());
         if (user == null || string.IsNullOrWhiteSpace(user.Email) || await users.IsLockedOutAsync(user)) return false;
         var options = ProfileNotificationEndpoints.Read(user);
-        if (!options.Channels.TryGetValue("summary", out var channel) || !channel.Email) return false;
+        // Quien guardó sus preferencias lo recibe a las 18:00 por los canales que eligió; el resto, como siempre, desde las 8:00.
+        var alerts = await AlertPreferenceEndpoints.Find(db, userId, ct);
+        var topic = alerts?.ReadTopics()[AlertTopics.Digest];
+        var byEmail = alerts is null ? options.Channels.TryGetValue("summary", out var channel) && channel.Email : alerts.Email && topic!.Email;
+        var byPush = alerts is { Push: true } && topic!.Push;
+        var byWhatsApp = alerts is { WhatsApp: true } && topic!.Email;
+        if (!byEmail && !byPush && !byWhatsApp) return false;
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == companyId && c.Status == CompanyStatus.Active)
             .Select(c => new { c.Name, c.TimeZone }).SingleOrDefaultAsync(ct);
         if (company == null) return false;
         var now = clock.GetUtcNow();
         var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(company.TimeZone));
         var time = TimeOnly.FromDateTime(local.DateTime);
-        if (time.Hour < 8 || options.Quiet && time.IsBetween(TimeOnly.ParseExact(options.Start, "HH:mm", CultureInfo.InvariantCulture),
+        if (time.Hour < (alerts is null ? 8 : 18) || options.Quiet && time.IsBetween(TimeOnly.ParseExact(options.Start, "HH:mm", CultureInfo.InvariantCulture),
             TimeOnly.ParseExact(options.End, "HH:mm", CultureInfo.InvariantCulture))) return false;
         var today = DateOnly.FromDateTime(local.DateTime);
         var key = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -81,7 +87,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
         var count = list.Total == 1 ? "1 pendiente" : $"{list.Total} pendientes";
         var late = list.Late == 1 ? "1 vencido" : $"{list.Late} vencidos";
         var title = list.Team ? "Pendientes de la empresa" : "Mis pendientes";
-        await sender.SendAsync(new EmailMessage(user.Email, $"Resumen diario · {company.Name} · {today:dd/MM/yyyy}" + (preview ? " · Vista previa QA" : ""),
+        if (byEmail) await sender.SendAsync(new EmailMessage(alerts?.AlertEmail ?? user.Email, $"Resumen diario · {company.Name} · {today:dd/MM/yyyy}" + (preview ? " · Vista previa QA" : ""),
             title, [$"{company.Name} · {today:dd/MM/yyyy}", $"{count} · {late}"])
         {
             PropagateFailure = true,
@@ -91,8 +97,10 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
             ActionUrl = config["App:PublicUrl"]!.TrimEnd('/') + "/app/inicio", ActionText = "Abrir Nexo"
         }, ct);
         if (preview) return true;
+        if (byPush) await push.NotifyAsync(companyId, user, ct); // Un fallo aquí no debe repetir el correo ya enviado.
+        if (byWhatsApp) await alertMessages.WhatsAppAsync(companyId, user, $"*{company.Name}*\n{title}: {count} · {late}\n{config["App:PublicUrl"]!.TrimEnd('/')}/app/inicio", ct);
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Company, AuditCategory.Administrative, companyId, now, userId,
-            user.FullName, Action, "Resumen diario enviado por correo", "PendingDigest", key));
+            user.FullName, Action, "Resumen diario enviado", "PendingDigest", key));
         await db.SaveChangesAsync(ct);
         return true;
     }

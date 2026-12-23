@@ -63,6 +63,8 @@ public static class AuthEndpoints
             Respond(await handler.Handle(body with { Client = Client(http) }, ct), http))
             .RequireRateLimiting(ActivationRateLimit);
 
+        auth.MapAlertEmailConfirmation();
+
         auth.MapPost("/support/end", async (HttpContext http, IHandler<EndSupportAccessCommand, AuthResult> handler, CancellationToken ct) =>
             Respond(await handler.Handle(new EndSupportAccessCommand { Client = Client(http) }, ct), http))
             .RequireAuthorization();

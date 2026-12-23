@@ -101,13 +101,13 @@
         </section>
       } @empty { <p class="small muted px-3 py-2">No tienes pendientes esta semana.</p> }
     } @else if (!support.unread()) { <p>No tienes notificaciones nuevas.</p> }
-    @if (pushAvailable) {
+    @if (push.available) {
       <div class="device">
-        <button cdkMenuItem [cdkMenuItemDisabled]="pushBusy()" (click)="togglePush()">
+        <button cdkMenuItem [cdkMenuItemDisabled]="push.busy()" (click)="push.toggle()">
           <svg [lucideIcon]="icons.smartphone" aria-hidden="true"></svg>
-          {{ pushBusy() ? 'Actualizando…' : subscribed() ? 'Avisos activos en este dispositivo · Desactivar' : 'Recibir avisos en este dispositivo' }}
+          {{ push.busy() ? 'Actualizando…' : push.subscribed() ? 'Avisos activos en este dispositivo · Desactivar' : 'Recibir avisos en este dispositivo' }}
         </button>
-        @if (pushMessage()) { <small role="status">{{ pushMessage() }}</small> }
+        @if (push.message()) { <small role="status">{{ push.message() }}</small> }
       </div>
     }
   </div>

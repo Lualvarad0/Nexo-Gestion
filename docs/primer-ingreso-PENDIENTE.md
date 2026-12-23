@@ -6,7 +6,7 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - [x] I2 Apertura del enlace y estados
 - [x] I3 Paso 1 · Tu cuenta
 - [x] I4 Paso 2 · Tu empresa
-- [ ] I5 Paso 3 · Avisos
+- [x] I5 Paso 3 · Avisos
 - [ ] I6 Primeros pasos, recordatorios y auditoría
 - [ ] I7 Pruebas y capturas
 
@@ -49,3 +49,15 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - «Completar después» sustituye al «Atrás» de la maqueta: la cuenta ya está creada y el enlace ya se usó, así que no hay paso al que volver.
 - El tamaño del recibo es nuevo como ajuste de la empresa: sale elegido en Recepción y se cambia en Configuración → Documentos. El comprobante PDF admite ahora también A4.
 - Tipo de negocio usa los tipos que ya existen en la plataforma.
+
+## I5 · Avisos
+
+- `/bienvenida/avisos` y Mi perfil → Notificaciones usan el mismo editor y la misma API (`/profile/avisos`). Migración `AlertPreferences`: tabla `user_alert_preferences`, una fila por persona.
+- Quien ya usaba Nexo y no guarda nada recibe lo mismo que hoy, incluido el resumen de las 8:00. Al guardar, el resumen pasa a las 18:00.
+- Los avisos por correo de órdenes atrasadas, decisiones y stock no existían. Una tarea de Hangfire los agrupa cada hora, de 8:00 a 20:00, en un solo correo y no los repite. El stock se avisa una vez al día.
+- El correo de avisos no se usa hasta abrir su enlace (48 horas, un solo uso). El correo de acceso y los avisos de seguridad no cambian.
+- «Plan y facturación» avisa cuando el cupo de usuarios llega al 80 %. Nexo todavía no tiene pagos ni vencimientos del plan, así que no hay nada más que avisar.
+- WhatsApp repite lo que se marque en Correo y solo a un celular verificado, desde el número que conectó la empresa.
+- Un técnico ve solo órdenes atrasadas y resumen: lo demás es de quien dirige la empresa.
+- Se quitó «Resumen del día» de la tabla anterior de Mi perfil porque ahora está en la nueva.
+- El código de Web Push salió de la campana a `core/push-device.ts` para compartirlo.

@@ -1528,6 +1528,67 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("support_access_grants", (string)null);
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Identity.UserAlertPreferences", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("AlertEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("alert_email");
+
+                    b.Property<bool>("Email")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email");
+
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("pending_email");
+
+                    b.Property<DateTimeOffset?>("PendingEmailAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pending_email_at");
+
+                    b.Property<string>("PendingEmailHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("pending_email_hash");
+
+                    b.Property<bool>("Push")
+                        .HasColumnType("boolean")
+                        .HasColumnName("push");
+
+                    b.Property<string>("Sent")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sent");
+
+                    b.Property<string>("Topics")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("topics");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<bool>("WhatsApp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("whats_app");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_user_alert_preferences");
+
+                    b.HasIndex("PendingEmailHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_alert_preferences_pending_email_hash");
+
+                    b.ToTable("user_alert_preferences", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Identity.UserDashboardLayout", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -6348,6 +6409,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_support_access_grants_asp_net_users_platform_user_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Identity.UserAlertPreferences", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Nexo.Domain.Identity.UserAlertPreferences", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_alert_preferences_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Identity.UserDashboardLayout", b =>
