@@ -33,9 +33,9 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
             timeout.CancelAfter(TimeSpan.FromSeconds(6));
             try { await test((label,value,state)=>checks.Add(new(label,state,value)),timeout.Token); }
             catch(Exception) when(!token.IsCancellationRequested)
-            { checks.Add(new("Verificación","Caído",timeout.IsCancellationRequested?"Tiempo agotado":"No se pudo completar")); }
+            { checks.Add(new("Verificación","Caído",timeout.IsCancellationRequested?"Tiempo agotado":id=="evolution"?"Sin conexión":"No se pudo completar")); }
             return new(id,name,external,checks.Any(x=>x.State=="Caído")?"Caído":checks.Any(x=>x.State=="Aviso")?"Aviso":"Operativo",
-                watch.ElapsedMilliseconds,checks);
+                (long)Math.Ceiling(watch.Elapsed.TotalMilliseconds),checks);
         }
         const string ok="Operativo";
         return await Task.WhenAll(
@@ -120,7 +120,8 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 var path=Path.Combine(Path.GetTempPath(),Path.GetRandomFileName());
                 using var file=new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,4096,FileOptions.DeleteOnClose);
                 await file.WriteAsync(new byte[]{42},ct);file.Position=0;
-                add("Escritura y lectura",file.ReadByte().ToString(),ok);
+                var readable=file.ReadByte()==42;
+                add("Escritura y lectura",readable?"Correcta":"Falló",readable?ok:"Caído");
                 var free=new DriveInfo(Path.GetPathRoot(path)!).AvailableFreeSpace/1073741824d;
                 add("Disco libre",$"{free:N1} GB",HealthRules.Disk(free));
             }),

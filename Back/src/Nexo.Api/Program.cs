@@ -260,7 +260,9 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
     using(var scope=app.Services.CreateScope())
     {
-        if((await scope.ServiceProvider.GetRequiredService<NexoDbContext>().Database.GetAppliedMigrationsAsync()).Any(x=>x.EndsWith("_SystemHealthSnapshots",StringComparison.Ordinal)))
+        var healthDatabase=scope.ServiceProvider.GetRequiredService<NexoDbContext>().Database;
+        if(healthDatabase.IsNpgsql() && await healthDatabase.SqlQueryRaw<bool>(
+            """select to_regclass('public.system_health_snapshots') is not null as "Value" """).SingleAsync())
             await scope.ServiceProvider.GetRequiredService<HealthHistory>().Deployment(CancellationToken.None);
     }
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<HealthHistory>(

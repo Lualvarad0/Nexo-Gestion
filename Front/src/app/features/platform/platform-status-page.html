@@ -7,7 +7,7 @@
 @if(report();as r){
 <section class="vd" [class.good]="!issues().length" [class.bad]="count('Caído')">
 <span class="big"><svg [lucideIcon]="issues().length?icons.error:icons.check"></svg></span>
-<div><h2>{{count('Caído')?'Hay servicios caídos':issues().length?'El sistema funciona con avisos':'Todos los servicios funcionan'}}</h2>
+<div><h2>{{count('Caído')===1?'Un servicio está caído':count('Caído')?'Hay servicios caídos':issues().length?'El sistema funciona con avisos':'Todos los servicios funcionan'}}</h2>
 <p>{{issues().length?'Revisa las comprobaciones que necesitan atención.':'Las comprobaciones se completaron correctamente.'}}</p>
 <div class="acts">@for(s of issues();track s.id){<button class="btn am s" (click)="selected.set(s.id)">Revisar {{s.name}}</button>}</div></div>
 <div class="cnts">@for(t of ['Operativo','Aviso','Caído'];track t;let i=$index){<div [class]="'cn '+['g','a','r'][i]"><b>{{count(t)}}</b><span>{{['Operativos','Con aviso','Caídos'][i]}}</span></div>}</div>
@@ -24,7 +24,7 @@
 <div class="t"><span class="si"><svg [lucideIcon]="symbols[s.id]"></svg></span><div><b>{{s.name}}</b><div class="sub">{{s.external?'Externo':'Interno'}}</div></div>
 <span class="pill" [class.g]="s.state==='Operativo'" [class.a]="s.state==='Aviso'" [class.r]="s.state==='Caído'">{{s.state}}</span></div>
 <div class="kv"><div><span>Respuesta</span><b>{{s.ms}} ms</b></div>@for(c of s.checks.slice(-2);track c.label){<div><span>{{c.label}}</span><b>{{c.value}}</b></div>}</div>
-@if(s.state!=='Operativo'){<div class="msg a">{{note(s)}}</div>}
+@if(s.state!=='Operativo'){<div class="msg a">{{s.id==='evolution' && s.state==='Caído'?'WhatsApp no responde · Usa el respaldo wa.me':note(s)}}</div>}
 <div class="up30">@for(day of s.days;track $index){<i [class.a]="day==='Aviso'" [class.r]="day==='Caído'" [class.n]="!day" [title]="day??'Sin datos'"></i>}</div>
 <div class="upl"><span>Últimos 30 días</span><b>{{s.availability===null?'Sin muestras':s.availability+' %'}}</b></div></button>
 } @empty {<p>Sin servicios en este filtro.</p>}</section>
@@ -52,7 +52,7 @@
 @if(s.id==='jobs' && r.jobs;as j){<h4 id="hangfire">Panel de Hangfire</h4>
 <p>{{j.servers}} servidores · {{j.enqueued}} en cola · {{j.processing}} en curso</p><p>{{j.succeeded}} completadas · {{j.failed}} fallidas</p>}
 <h4>Tiempo de respuesta</h4><div class="lat">@if(s.latency.length>1){<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline [attr.points]="points(s.latency)" stroke="#7c3aed" vector-effect="non-scaling-stroke" stroke-width="2" fill="none"/></svg>}@else{Esperando más muestras}
-<div class="ax">Últimas {{s.latency.length}} mediciones · ms</div></div>
+<div class="ax">{{s.latency.length===1?'Última medición':'Últimas '+s.latency.length+' mediciones'}} · ms</div></div>
 <h4>Disponibilidad · 30 días</h4>{{s.availability===null?'Sin muestras':s.availability+' %'}}
 <p class="hint">Última comprobación {{r.now|date:'dd/MM/yyyy HH:mm:ss'}} · {{s.external?'Servicio externo':'Servicio interno'}}</p></div>
 <div class="df"><button class="btn p" [disabled]="feed.busy()" (click)="feed.refresh.next()">Comprobar ahora</button></div></aside>}

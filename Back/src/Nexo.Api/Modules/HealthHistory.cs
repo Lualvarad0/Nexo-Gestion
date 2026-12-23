@@ -81,9 +81,10 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
     {
         if(!Titles.TryGetValue(id,out var title))return Results.NotFound();
         if(provider.GetService<IRecurringJobManager>() is not {} manager)return Results.StatusCode(503);
-        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform,AuditCategory.Administrative,null,clock.GetUtcNow(),
+        var platform=provider.GetRequiredService<ISystemDbContext>();
+        platform.AuditLogs.Add(AuditLog.Create(AuditScope.Platform,AuditCategory.Administrative,null,clock.GetUtcNow(),
             actor.UserId,actor.Name,"health.trigger","Solicitó ejecutar "+title,"RecurringJob",id));
-        await db.SaveChangesAsync(ct);
+        await platform.SaveChangesAsync(ct);
         manager.Trigger(id);
         return Results.Accepted();
     }
