@@ -107,6 +107,14 @@ export interface ActivationInvitation {
   message: string | null;
 }
 
+/** Datos de quien activa su cuenta por primera vez. */
+export interface NewAccount {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  acceptTerms: boolean;
+}
+
 export interface ActivationView {
   state: ActivationState;
   supportEmail: string;

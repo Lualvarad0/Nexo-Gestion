@@ -69,6 +69,26 @@ public sealed class ActivationHost(NexoApiFactory factory) : IDisposable
         return Mail.Token(email);
     }
 
+    /// <summary>Invita y activa a un propietario. Devuelve su sesión ya iniciada.</summary>
+    public async Task<(Guid Company, string Email, HttpClient Session, AuthResponse Auth)> ActivateOwnerAsync()
+    {
+        var (company, email, token) = await InviteOwnerAsync();
+        var auth = await AcceptAsync(token);
+        return (company, email, Client(auth.AccessToken), auth);
+    }
+
+    public async Task<AuthResponse> AcceptAsync(string token)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = Client();
+        var response = await client.PostAsJsonAsync("/api/v1/auth/invitations/accept", new
+        {
+            token, password = Password, account = new { firstName = "Hernán", lastName = "Mendoza Ruiz", phone = "0998123456", acceptTerms = true },
+        }, ct);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(ct));
+        return (await response.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, ct))!;
+    }
+
     public void Dispose() => _host?.Dispose();
 }
 
@@ -220,5 +240,49 @@ public sealed class ActivationTests(ActivationHost host) : IClassFixture<Activat
         List<int> codes = [];
         for (var i = 0; i < 4; i++) codes.Add((int)(await client.PostAsJsonAsync("/api/v1/auth/invitations/open", new { token = "x" + i }, Ct)).StatusCode);
         Assert.Equal([200, 200, 200, 429], codes);
+    }
+
+    [Fact]
+    public async Task Activating_creates_the_account_with_a_session_and_the_link_stops_working()
+    {
+        var (company, email, token) = await host.InviteOwnerAsync();
+        using var client = host.Client();
+        async Task<HttpResponseMessage> Accept(object? account, string password = ActivationHost.Password) =>
+            await client.PostAsJsonAsync("/api/v1/auth/invitations/accept", new { token, password, account }, Ct);
+        var data = new { firstName = "Hernán", lastName = "Mendoza Ruiz", phone = "09 9812 3456", acceptTerms = true };
+
+        var weak = await Accept(data, "SinSimbolo2026");
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, weak.StatusCode);
+        Assert.Contains("símbolo", await weak.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await Accept(null)).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await Accept(data with { acceptTerms = false })).StatusCode);
+
+        var accepted = await Accept(data);
+        Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync(Ct));
+        var auth = (await accepted.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, Ct))!;
+        Assert.Equal((email, "Hernán Mendoza Ruiz", company), (auth.Session.User.Email, auth.Session.User.FullName, auth.Session.Workspace!.Id));
+        Assert.Equal("CompanyOwner", auth.Session.Workspace.Role);
+        using var session = host.Client(auth.AccessToken);
+        var profile = await session.GetFromJsonAsync<JsonElement>("/api/v1/profile", Ct);
+        Assert.Equal("+593998123456", profile.GetProperty("phone").GetString());
+
+        Assert.Equal("Used", (await OpenAsync(token)).State);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await Accept(data)).StatusCode);
+        using var again = await host.LoginAsync(email, ActivationHost.Password);
+    }
+
+    [Fact]
+    public async Task Someone_with_an_account_joins_with_the_current_password()
+    {
+        var (_, email, _, _) = await host.ActivateOwnerAsync();
+        var (company, _, _) = await host.InviteOwnerAsync();
+        var token = await host.SendOwnerAsync(company, email);
+        Assert.True((await OpenAsync(token)).Body.GetProperty("invitation").GetProperty("accountExists").GetBoolean());
+        using var client = host.Client();
+        var wrong = await client.PostAsJsonAsync("/api/v1/auth/invitations/accept", new { token, password = "Otra-Clave-2026" }, Ct);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, wrong.StatusCode);
+        Assert.Equal("Valid", (await OpenAsync(token)).State);
+        var joined = await client.PostAsJsonAsync("/api/v1/auth/invitations/accept", new { token, password = ActivationHost.Password }, Ct);
+        Assert.Equal(2, (await joined.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, Ct))!.Session.Workspaces.Count);
     }
 }

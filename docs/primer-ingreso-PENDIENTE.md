@@ -4,7 +4,7 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 
 - [x] I1 Correo de invitación
 - [x] I2 Apertura del enlace y estados
-- [ ] I3 Paso 1 · Tu cuenta
+- [x] I3 Paso 1 · Tu cuenta
 - [ ] I4 Paso 2 · Tu empresa
 - [ ] I5 Paso 3 · Avisos
 - [ ] I6 Primeros pasos, recordatorios y auditoría
@@ -30,3 +30,14 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - Abrir, pedir y aceptar comparten un límite de 10 intentos por minuto y por IP (`RateLimiting__ActivationPerMinute`).
 - El token ya no viaja en la dirección de la API ni queda en el registro de nginx.
 - `InvitationHandlers.cs` recibe la lógica de invitaciones que estaba en `AuthHandlers.cs`. Migración `ActivationLinks`: dos fechas en `invitations`.
+
+## I3 · Tu cuenta
+
+- La contraseña de una cuenta nueva exige ahora también un símbolo, igual que al cambiarla en Mi perfil. La regla está en un solo sitio (`PasswordRules`).
+- Quien ya tiene cuenta en Nexo ve solo su correo y su contraseña actual, aunque sea anterior a la regla del símbolo.
+- El celular se guarda como `+593…` sin verificar. Verificarlo sigue siendo el paso de Mi perfil.
+- La sesión se crea con el mismo código que el inicio de sesión: no cambian las cookies ni la duración.
+- Una empresa suspendida o archivada rechaza la activación antes de crear la cuenta. Antes la creaba y luego fallaba.
+- Migración `UserTermsAccepted`: fecha en que la persona aceptó los términos.
+- **Por decidir:** no existían términos ni política de privacidad. `/terminos` y `/privacidad` tienen un texto base breve que debe revisar un abogado antes de publicarse.
+- La maqueta dice que el celular sirve para recuperar la cuenta y que el correo se cambia en Mi perfil. Ninguna de las dos cosas existe, así que esos textos no se muestran.

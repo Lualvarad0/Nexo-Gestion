@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { ActivationView, AuthResponse } from '../../interfaces/auth';
+import type { ActivationView, AuthResponse, NewAccount } from '../../interfaces/auth';
 import { Api } from '../core';
 
 @Injectable({ providedIn: 'root' })
@@ -19,8 +19,8 @@ export class AuthApi {
     return this.call('/api/v1/auth/login', { email, password, totpCode: totpCode || null });
   }
 
-  acceptInvitation(token: string, fullName: string, password: string) {
-    return this.call('/api/v1/auth/invitations/accept', { token, fullName, password });
+  acceptInvitation(token: string, password: string, account: NewAccount | null) {
+    return this.call('/api/v1/auth/invitations/accept', { token, password, account });
   }
 
   switchCompany(companyId: string, token: string | null) {

@@ -1,0 +1,75 @@
+.strength {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: -8px;
+}
+.meter {
+  height: 6px;
+  border-radius: 4px;
+  background: #e6e9f1;
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: #e11d48;
+  transition: width 0.2s, background 0.2s;
+}
+[data-level='2'] .meter i,
+[data-level='3'] .meter i {
+  background: #d97706;
+}
+[data-level='4'] .meter i {
+  background: #059669;
+}
+.rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+.rules li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.rules svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.rules .ok {
+  color: var(--color-ok);
+}
+#repeat-help {
+  min-height: 18px;
+}
+.terms {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  cursor: pointer;
+}
+.terms input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 1px 0 0;
+  accent-color: var(--color-brand);
+}
+@media (max-width: 640px) {
+  .rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meter i {
+    transition: none;
+  }
+}

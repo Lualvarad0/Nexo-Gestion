@@ -40,11 +40,7 @@ internal sealed class ChangePasswordValidator : AbstractValidator<ChangePassword
     {
         RuleFor(x => x.CurrentPassword).NotEmpty().WithMessage("Escribe tu contraseña actual.");
         RuleFor(x => x.NewPassword).NotEmpty().WithMessage("Escribe la nueva contraseña.")
-            .MinimumLength(10).WithMessage("La contraseña debe tener al menos 10 caracteres.")
-            .Matches("[A-Z]").WithMessage("Incluye al menos una mayúscula.")
-            .Matches("[a-z]").WithMessage("Incluye al menos una minúscula.")
-            .Matches("[0-9]").WithMessage("Incluye al menos un número.")
-            .Matches(@"[\p{P}\p{S}]").WithMessage("Incluye al menos un símbolo.")
+            .NewPassword()
             .NotEqual(x => x.CurrentPassword).WithMessage("La nueva contraseña debe ser distinta de la actual.");
     }
 }

@@ -1,5 +1,7 @@
 import {
   LucideArrowLeft,
+  LucideArrowRight,
+  LucideCircle,
   LucideArrowUpDown,
   LucideBan,
   LucideBell,
@@ -64,6 +66,8 @@ import {
 /** Íconos usados en la interfaz con <svg [lucideIcon]="icons.nombre">. */
 export const ICONS = {
   back: LucideArrowLeft.icon,
+  next: LucideArrowRight.icon,
+  circle: LucideCircle.icon,
   sort: LucideArrowUpDown.icon,
   ban: LucideBan.icon,
   bell: LucideBell.icon,

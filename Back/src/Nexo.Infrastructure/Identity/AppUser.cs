@@ -26,6 +26,9 @@ public sealed class AppUser : IdentityUser<Guid>
     public string? PhoneVerification { get; set; }
     public DateTimeOffset? WhatsAppVerifiedAt { get; set; }
 
+    /// <summary>Cuándo aceptó los términos de uso y la política de privacidad. Vacío en las cuentas anteriores a la activación guiada.</summary>
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+
     /// <summary>Fin de bloqueo que marca una cuenta deshabilitada de forma indefinida, distinta del bloqueo por intentos fallidos.</summary>
     public static readonly DateTimeOffset DisabledUntil = new(9999, 1, 1, 0, 0, 0, TimeSpan.Zero);
 

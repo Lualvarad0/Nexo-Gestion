@@ -28,10 +28,13 @@ public sealed record SwitchCompanyCommand(Guid CompanyId)
 
 public sealed record GetSessionQuery;
 
-public sealed record AcceptInvitationCommand(string Token, string FullName, string Password)
+/// <summary>Activa la cuenta. <paramref name="Account"/> solo hace falta si la persona aún no tiene cuenta; si ya tiene, basta su contraseña actual.</summary>
+public sealed record AcceptInvitationCommand(string Token, string Password, NewAccount? Account = null)
 {
     public ClientInfo Client { get; init; } = ClientInfo.Unknown;
 }
+
+public sealed record NewAccount(string FirstName, string LastName, string Phone, bool AcceptTerms);
 
 public sealed record StartSupportAccessCommand(string Reason, int DurationMinutes, string? Ticket, bool AsOwner = false, bool ReadOnly = true)
 {
@@ -106,13 +109,28 @@ internal sealed class AcceptInvitationValidator : AbstractValidator<AcceptInvita
     public AcceptInvitationValidator()
     {
         RuleFor(x => x.Token).NotEmpty().WithMessage("El enlace de invitación no es válido.");
-        RuleFor(x => x.FullName).NotEmpty().WithMessage("Escribe tu nombre completo.").MaximumLength(120);
-        RuleFor(x => x.Password).NotEmpty().WithMessage("Crea una contraseña.")
-            .MinimumLength(10).WithMessage("La contraseña debe tener al menos 10 caracteres.")
-            .Matches("[A-Z]").WithMessage("Incluye al menos una mayúscula.")
-            .Matches("[a-z]").WithMessage("Incluye al menos una minúscula.")
-            .Matches("[0-9]").WithMessage("Incluye al menos un número.");
+        RuleFor(x => x.Password).NotEmpty().WithMessage("Escribe tu contraseña.").MaximumLength(200);
+        When(x => x.Account is not null, () =>
+        {
+            RuleFor(x => x.Password).NewPassword();
+            RuleFor(x => x.Account!.FirstName).NotEmpty().WithMessage("Escribe tu nombre.").MaximumLength(60).OverridePropertyName("firstName");
+            RuleFor(x => x.Account!.LastName).NotEmpty().WithMessage("Escribe tu apellido.").MaximumLength(59).OverridePropertyName("lastName");
+            RuleFor(x => x.Account!.Phone).Must(phone => Domain.Customers.Customer.NormalizeMobile(phone) is not null)
+                .WithMessage("Escribe un celular válido, por ejemplo 09 9999 9999.").OverridePropertyName("phone");
+            RuleFor(x => x.Account!.AcceptTerms).Equal(true).WithMessage("Acepta los términos para continuar.").OverridePropertyName("terms");
+        });
     }
+}
+
+internal static class PasswordRules
+{
+    /// <summary>Reglas de una contraseña nueva; la pantalla de activación muestra las mismas.</summary>
+    public static IRuleBuilderOptions<T, string> NewPassword<T>(this IRuleBuilder<T, string> rule) => rule
+        .MinimumLength(10).WithMessage("La contraseña debe tener al menos 10 caracteres.")
+        .Matches("[A-Z]").WithMessage("Incluye al menos una mayúscula.")
+        .Matches("[a-z]").WithMessage("Incluye al menos una minúscula.")
+        .Matches("[0-9]").WithMessage("Incluye al menos un número.")
+        .Matches(@"[\p{P}\p{S}]").WithMessage("Incluye al menos un símbolo.");
 }
 
 internal sealed class StartSupportAccessValidator : AbstractValidator<StartSupportAccessCommand>

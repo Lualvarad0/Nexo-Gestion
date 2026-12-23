@@ -121,7 +121,25 @@ public sealed class ValidatorTests
     public void Invitation_password_policy()
     {
         var validator = new AcceptInvitationValidator();
-        Assert.False(validator.Validate(new AcceptInvitationCommand("t", "Ana", "corta")).IsValid);
-        Assert.True(validator.Validate(new AcceptInvitationCommand("t", "Ana", "Segura-2026x")).IsValid);
+        var account = new NewAccount("Ana", "Vera", "09 9812 3456", true);
+        AcceptInvitationCommand With(string password, NewAccount? data) => new("t", password, data);
+        Assert.True(validator.Validate(With("Segura-2026x", account)).IsValid);
+        Assert.False(validator.Validate(With("Segura-2026x", account with { Phone = "04 260 1234" })).IsValid);
+        Assert.False(validator.Validate(With("Segura-2026x", account with { AcceptTerms = false })).IsValid);
+        Assert.False(validator.Validate(With("Segura-2026x", account with { LastName = " " })).IsValid);
+        // Quien ya tiene cuenta usa su contraseña actual, aunque sea anterior a la regla del símbolo.
+        Assert.True(validator.Validate(With("Antigua2025", null)).IsValid);
+    }
+
+    [Theory]
+    [InlineData("Corta-26", "10 caracteres")]
+    [InlineData("todo-minuscula-1", "mayúscula")]
+    [InlineData("TODO-MAYUSCULA-1", "minúscula")]
+    [InlineData("Sin-Numeros-Aqui", "número")]
+    [InlineData("SinSimbolo2026", "símbolo")]
+    public void Each_password_rule_explains_what_is_missing(string password, string expected)
+    {
+        var result = new AcceptInvitationValidator().Validate(new AcceptInvitationCommand("t", password, new NewAccount("Ana", "Vera", "0998123456", true)));
+        Assert.Contains(expected, Assert.Single(result.Errors).ErrorMessage);
     }
 }

@@ -5,6 +5,7 @@ import type {
   AuthResponse,
   AuthStatus,
   Module,
+  NewAccount,
   PermissionAction,
   Session,
 } from '../../interfaces/auth';
@@ -65,8 +66,8 @@ export class AuthStore {
     return this.updateSession(this.api.login(email, password, totpCode));
   }
 
-  async acceptInvitation(token: string, fullName: string, password: string): Promise<Session> {
-    return this.updateSession(this.api.acceptInvitation(token, fullName, password));
+  async acceptInvitation(token: string, password: string, account: NewAccount | null): Promise<Session> {
+    return this.updateSession(this.api.acceptInvitation(token, password, account));
   }
 
   async switchCompany(companyId: string): Promise<Session> {

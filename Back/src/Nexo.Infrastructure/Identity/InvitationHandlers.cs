@@ -6,6 +6,7 @@ using Nexo.Application.Common;
 using Nexo.Application.Identity;
 using Nexo.Application.Team;
 using Nexo.Domain.Common;
+using Nexo.Domain.Customers;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Platform;
 
@@ -51,8 +52,9 @@ internal static class InvitationNames
     {
         // Invitar solo con el correo deja como nombre la parte anterior a la arroba: mejor que la persona lo escriba.
         if (string.Equals(invitation.FullName, invitation.Email.Split('@')[0], StringComparison.OrdinalIgnoreCase)) return ("", "");
-        var parts = invitation.FullName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return (parts.ElementAtOrDefault(0) ?? "", parts.ElementAtOrDefault(1) ?? "");
+        var parts = invitation.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var names = parts.Length >= 4 ? parts.Length - 2 : 1;
+        return (string.Join(' ', parts.Take(names)), string.Join(' ', parts.Skip(names)));
     }
 
     public static async Task<string> InviterAsync(Invitation invitation, IUserDirectory directory, CancellationToken ct)
@@ -155,11 +157,17 @@ internal sealed class AcceptInvitationHandler(
         var invitation = await InvitationLookup.FindAsync(db, tokens, c.Token, ct);
         if (invitation is null) return InvitationLookup.Invalid;
         if (InvitationLookup.StateError(invitation, now) is { } stateError) return stateError;
+        var company = await db.Companies.FirstAsync(x => x.Id == invitation.CompanyId, ct);
+        if (company.Status is not (CompanyStatus.Active or CompanyStatus.Pending))
+            return Error.Forbidden("company.suspended", $"El espacio de {company.Name} no está activo.");
 
         var user = await users.FindByEmailAsync(invitation.Email);
         if (user is null)
         {
-            user = AppUser.Create(invitation.Email, c.FullName, now);
+            if (c.Account is not { } account) return Error.Validation("invitation.account", "Completa tus datos para crear la cuenta.");
+            user = AppUser.Create(invitation.Email, $"{account.FirstName.Trim()} {account.LastName.Trim()}", now);
+            user.PhoneNumber = Customer.NormalizeMobile(account.Phone);
+            user.TermsAcceptedAt = now;
             var created = await users.CreateAsync(user, c.Password);
             if (!created.Succeeded)
                 return new Error("auth.password_invalid", "La contraseña no cumple los requisitos.")
@@ -189,7 +197,6 @@ internal sealed class AcceptInvitationHandler(
             membership.Reactivate();
         }
 
-        var company = await db.Companies.FirstAsync(x => x.Id == invitation.CompanyId, ct);
         if (invitation.Kind == InvitationKind.Owner && company.Status == CompanyStatus.Pending) company.Activate();
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Company, AuditCategory.Security, company.Id, now, user.Id, user.FullName,
             "invitation.accepted", $"{user.FullName} aceptó la invitación como {RoleNames.Spanish(invitation.Role)}.", "Invitation",

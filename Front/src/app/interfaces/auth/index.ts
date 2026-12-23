@@ -11,5 +11,6 @@ export type {
   ActivationInvitation,
   ActivationState,
   ActivationView,
+  NewAccount,
   AuthStatus,
 } from './session-contracts';

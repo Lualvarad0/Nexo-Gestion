@@ -43,6 +43,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/activation/activation-page').then((m) => m.ActivationPage),
   },
   {
+    path: 'terminos',
+    title: 'Términos de uso · Nexo Gestión',
+    data: { document: 'terms' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
+  },
+  {
+    path: 'privacidad',
+    title: 'Política de privacidad · Nexo Gestión',
+    data: { document: 'privacy' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
+  },
+  {
     path: 'espacios',
     title: 'Elige tu espacio · Nexo Gestión',
     canActivate: [authGuard],
