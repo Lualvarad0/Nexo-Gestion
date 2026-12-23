@@ -99,7 +99,7 @@ export class DateField implements ControlValueAccessor, Validator {
     const box = this.box().nativeElement;
     const atEnd = (box.selectionStart ?? 0) >= box.value.length;
     // Al borrar una barra se borra también el número anterior; si no, la barra volvería a aparecer.
-    const erasing = box.value.length < this.text().length;
+    const erasing = box.value.length < this.text().length && this.text().startsWith(box.value);
     const digits = box.value.slice(0, box.selectionStart ?? 0).replace(/\D/g, '').length;
     const text = erasing && atEnd ? box.value.replace(/\/$/, '') : mask(box.value);
     this.left.set(false);
