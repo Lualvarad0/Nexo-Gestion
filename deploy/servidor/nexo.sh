@@ -21,6 +21,7 @@ Uso: bash nexo.sh <orden>
   respaldar          Hace un respaldo de la base ahora.
   empaquetar         Junta el último respaldo, las claves y .env en un archivo para guardarlo fuera del servidor.
   restaurar <arch>   Reemplaza los datos por los de un respaldo (.dump) o un paquete de empaquetar (.tar.gz).
+  cambiar-dominio <d> Cambia la dirección pública. La anterior queda redirigiendo a la nueva.
   mudar-bd           Pasa la base a otro PostgreSQL y conecta Nexo a ella.
 EOF
 }
@@ -193,6 +194,46 @@ fijar() {
   mv "$tmp" "$ENV_FILE"
 }
 
+cambiar_dominio() {
+  local nuevo="${1:-}" anterior anteriores ip ip_dominio
+  [[ "$nuevo" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || error "Uso: nexo.sh cambiar-dominio nexo.midominio.com   (en minúsculas y sin https://)"
+  anterior=$(leer PUBLIC_HOST)
+  [ "$nuevo" != "$anterior" ] || error "Nexo ya usa $nuevo."
+
+  echo "==> Comprobando que $nuevo apunte a este servidor"
+  ip=$(curl -fsS -m 10 https://checkip.amazonaws.com) || error "No se pudo averiguar la IP pública del servidor. No cambió nada."
+  resolvectl flush-caches 2>/dev/null || true
+  ip_dominio=$(getent ahostsv4 "$nuevo" | awk '{print $1}' | sort -u | paste -sd ' ') || true
+  [ -n "$ip_dominio" ] || error "$nuevo todavía no existe en el DNS. Crea el registro A hacia $ip, espera unos minutos y repite. No cambió nada."
+  [ "$ip_dominio" = "$ip" ] || error "$nuevo apunta a $ip_dominio y debe apuntar a $ip. En Cloudflare, la nube debe estar gris (Solo DNS). No cambió nada."
+
+  crear_trabajo
+  cp "$ENV_FILE" "$TRABAJO/env.anterior"
+  # Lista separada por comas, sin el dominio nuevo por si se vuelve a uno que ya se usó.
+  anteriores=$(printf '%s\n' "$anterior" "$(leer PUBLIC_HOST_ANTERIOR)" | tr -d ' ' | tr ',' '\n' | grep -vxF "$nuevo" | sed '/^$/d' | sort -u | paste -sd ',' | sed 's/,/, /g')
+  echo "==> Cambiando de $anterior a $nuevo"
+  fijar PUBLIC_HOST "$nuevo"
+  fijar PUBLIC_HOST_ANTERIOR "$anteriores"
+  if ! arrancar_app || ! esperar_https "$nuevo"; then
+    app logs --tail 20 caddy
+    cp "$TRABAJO/env.anterior" "$ENV_FILE"
+    arrancar_app || true
+    error "No se pudo activar $nuevo. Nexo sigue en https://$anterior"
+  fi
+  echo "Listo. Nexo está en https://$nuevo"
+  echo "$anterior redirige a la dirección nueva. Hay que volver a iniciar sesión."
+}
+
+# Comprueba el certificado desde el propio servidor, sin depender del DNS.
+esperar_https() {
+  echo "Esperando el certificado HTTPS de $1..."
+  for _ in $(seq 1 40); do
+    if [ "$(curl -s -m 5 --resolve "$1:443:127.0.0.1" "https://$1/health" || true)" = Healthy ]; then return 0; fi
+    sleep 3
+  done
+  return 1
+}
+
 mudar_bd() {
   local host puerto base usuario clave ssl ssl_api ca origen destino copia
   echo "Datos del PostgreSQL nuevo. Usa la conexión directa del proveedor, no la que pasa por un pooler."
@@ -259,6 +300,7 @@ case "${1:-}" in
   respaldar) respaldar ;;
   empaquetar) empaquetar ;;
   restaurar) restaurar "${2:-}" ;;
+  cambiar-dominio) cambiar_dominio "${2:-}" ;;
   mudar-bd) mudar_bd ;;
   *) ayuda ;;
 esac

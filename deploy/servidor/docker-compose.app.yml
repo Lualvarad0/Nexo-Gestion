@@ -49,6 +49,8 @@ services:
     depends_on: [web]
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST}
+      # Sin direcciones anteriores se usa un nombre que no existe; con http:// Caddy no le pide certificado.
+      PUBLIC_HOST_ANTERIOR: ${PUBLIC_HOST_ANTERIOR:-http://sin-direccion-anterior.invalid}
     ports:
       - "80:80"
       - "443:443"

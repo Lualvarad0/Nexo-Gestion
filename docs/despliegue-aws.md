@@ -91,6 +91,16 @@ Todas las órdenes van en el servidor, con `bash ~/nexo/app/deploy/servidor/nexo
 
 Para publicar una versión nueva, haz commit y repite `subir.ps1`. La base y `.env` se conservan. La versión anterior del código queda en `~/nexo/app.anterior`; volver a ella solo es seguro si la nueva no trajo migraciones.
 
+### Cambiar la dirección
+
+Crea en el DNS un registro A del dominio nuevo hacia la IP del servidor (en Cloudflare, con la nube gris: **Solo DNS**) y ejecuta en la PC:
+
+```powershell
+.\deploy\servidor\cambiar-dominio.ps1 -Servidor <IP> -Llave <clave .pem> -Dominio nexo.midominio.com
+```
+
+Comprueba el DNS, pide el certificado y cambia los enlaces de los correos. Si algo falla, Nexo sigue en la dirección anterior. Al terminar, la anterior redirige a la nueva mientras su dominio siga apuntando al servidor.
+
 ### Correo
 
 Sin configurar SMTP, los correos quedan en una bandeja de prueba y **no llegan a nadie**. Para verla: `ssh -L 8025:127.0.0.1:8025 -i <clave> ubuntu@<IP>` y abre http://localhost:8025. Para enviar de verdad, completa `EMAIL_*` en `~/nexo/.env` y ejecuta `iniciar`. AWS bloquea la salida por el puerto 25; usa el 587 con `EMAIL_SECURITY=StartTls`.

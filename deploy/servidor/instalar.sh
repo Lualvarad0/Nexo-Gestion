@@ -43,6 +43,8 @@ chmod 700 "$RAIZ/backups" "$RAIZ/salida"
 
 if [ -f "$ENV_FILE" ]; then
   echo "==> Se conserva la configuración de $ENV_FILE"
+  grep -qxF "PUBLIC_HOST='$HOST_PUBLICO'" "$ENV_FILE" ||
+    echo "    La dirección de Nexo no cambia a $HOST_PUBLICO. Para cambiarla usa cambiar-dominio.ps1."
 else
   echo "==> Creando $ENV_FILE con claves nuevas"
   clave=$(openssl rand -hex 32)

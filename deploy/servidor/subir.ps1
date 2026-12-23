@@ -5,7 +5,7 @@
 param(
     [Parameter(Mandatory)][string]$Servidor,
     [Parameter(Mandatory)][string]$Llave,
-    # Solo se usa la primera vez, para crear la configuración del servidor.
+    # Solo se usa la primera vez, para crear la configuración del servidor. Después, cambiar-dominio.ps1.
     [Parameter(Mandatory)][ValidatePattern('^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$')][string]$Dominio,
     [string]$Usuario = 'ubuntu'
 )
