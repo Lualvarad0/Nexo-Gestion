@@ -9,7 +9,7 @@
 - [x] A7 Personalizar
 - [x] A8 Estados vacíos
 - [x] A9 Móvil
-- [ ] A10 Pruebas y capturas
+- [x] A10 Pruebas y capturas
 
 ## A1 · Causa
 
@@ -82,3 +82,18 @@
 - Las categorías se deslizan en su propia fila.
 - La línea de tiempo de soporte pasa a una tarjeta por sesión, con hora de inicio y fin.
 - Al personalizar no se ofrecen anchos, porque en el teléfono todo ocupa el ancho completo.
+
+## A10 · Pruebas y lista de lo hecho
+
+- No se puede editar, borrar ni vaciar el registro, ni siquiera con el usuario dueño de la base: 6 casos.
+- La verificación detecta 4 tipos de alteración: motivo cambiado, registro borrado, borrado con su huella y recorte del final.
+- Secretos: 15 casos de enmascarado, y el inicio de sesión no guarda la contraseña.
+- API: páginas de 50, filtros, conteos, detalle, CSV, resumen, permisos y cierre de soporte. Disposición: guardar, validar, restaurar y que cada usuario tenga la suya.
+- Navegador (`e2e/auditoria.spec.ts`): filtros desde los indicadores, detalle, estados vacíos, arrastrar y restaurar, y teléfono sin desplazamiento horizontal. La prueba de soporte ahora cubre también «Ampliar».
+- Migraciones: aplicadas, revertidas y vueltas a aplicar sobre una copia de la base de 8081. Los 154 registros se conservaron y la cadena quedó íntegra.
+- Capturas en `docs/capturas/auditoria/`.
+
+### Fallos que ya estaban y no se tocaron
+
+- Servidor: 4 pruebas de inventario (`InventarioTests` × 3 e `InventoryTests.Service_parts_are_taken_from_stock`) fallan igual en `main`. Otras fallan según el orden al compartir base de datos; solas pasan.
+- Navegador: 7 pruebas de `platform-team` y `superadmin` fallan en pantallas ajenas a la auditoría. Al menos dos buscan textos que ya no existían en `main`; las otras cinco no se corrieron sobre `main` para confirmarlo.

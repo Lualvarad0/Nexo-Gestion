@@ -13,6 +13,6 @@ test('si una sección no se puede descargar (versión publicada nueva), la pági
   await expect(page.getByRole('heading', { name: 'Panel de plataforma' })).toBeVisible();
   // Simula la pestaña vieja: la primera descarga de una sección falla como si el archivo ya no existiera.
   await page.route(/\/chunk-[^/]+\.js$/, (route) => route.fulfill({ status: 404, body: 'Not found' }), { times: 1 });
-  await page.getByRole('link', { name: 'Historial y auditoría' }).click();
-  await expect(page.getByRole('heading', { name: 'Historial y auditoría' })).toBeVisible({ timeout: 15000 });
+  await page.getByRole('link', { name: 'Auditoría', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Auditoría', exact: true })).toBeVisible({ timeout: 15000 });
 });

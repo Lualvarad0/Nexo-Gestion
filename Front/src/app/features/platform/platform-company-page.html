@@ -69,7 +69,7 @@
             <p class="muted">Incluye la ficha, las cifras de uso y la salud de la cuenta. La exportación de registros y los respaldos completos aún no están disponibles desde plataforma.</p>
           </section>
         }
-        @case ('historial') { <h2>Historial de {{ workspace.name }}</h2><section class="card"><nx-audit-history [empresa]="company()" /></section> }
+        @case ('historial') { <h2>Historial de {{ workspace.name }}</h2><section class="card" aria-label="Historial"><nx-audit-history [empresa]="company()" /></section> }
         @case ('resumen') {
           <nx-company-control-summary [name]="workspace.name" [active]="workspace.status === 'Active'"
             [daily]="summary.dailyOrders" [health]="summary.health" (activate)="runControl($event)" />
