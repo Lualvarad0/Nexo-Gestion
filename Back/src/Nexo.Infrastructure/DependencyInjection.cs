@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.AddScoped<SessionValidator>();
         services.AddSingleton<ISecureTokens, SecureTokens>();
         services.AddScoped<IAppLinks, AppLinks>();
+        services.AddSingleton<Nexo.Application.Identity.IActivationLinkRequests, ActivationLinkRequests>();
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
         services.AddScoped<IEmailSender, EmailSender>();
         services.Configure<EmailVerificationOptions>(configuration.GetSection(EmailVerificationOptions.Section));

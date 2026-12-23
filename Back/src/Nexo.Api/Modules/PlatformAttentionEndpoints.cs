@@ -46,6 +46,20 @@ internal static class PlatformAttentionEndpoints
                 "medium", $"Reenviar las {expired.Count}", Count: expired.Count));
         }
 
+        // Quien pidió un enlace nuevo sigue aquí hasta que se le reenvíe la invitación (o 7 días si ya tenía cuenta).
+        var recently = now.AddDays(-7);
+        var requests = await (from invitation in db.Invitations.AsNoTracking()
+                              join company in db.Companies.AsNoTracking() on invitation.CompanyId equals company.Id
+                              where !company.IsTest && invitation.LinkRequestedAt != null &&
+                                    (invitation.Status != InvitationStatus.Accepted || invitation.LinkRequestedAt > recently) &&
+                                    !db.Invitations.Any(other => other.CompanyId == invitation.CompanyId && other.Email == invitation.Email &&
+                                                                 other.SentAt > invitation.LinkRequestedAt)
+                              orderby invitation.LinkRequestedAt descending
+                              select new { invitation.CompanyId, Company = company.Name, invitation.FullName, invitation.Email, invitation.LinkRequestedAt })
+            .Take(20).ToListAsync(ct);
+        items.AddRange(requests.Select(request => new PlatformAttentionItem("activation-link", $"{request.FullName} pide un enlace de activación",
+            $"{request.Company} · {request.Email} · {request.LinkRequestedAt!.Value.ToOffset(TimeSpan.FromHours(-5)):dd/MM HH:mm}", "medium", "Ver empresa", request.CompanyId)));
+
         var companies = await db.Companies.AsNoTracking().Where(company => !company.IsTest).ToListAsync(ct);
         var companyIds = companies.Select(company => company.Id).ToList();
         var activeMembers = await db.Memberships.AsNoTracking().Where(member => companyIds.Contains(member.CompanyId) && member.Status == MembershipStatus.Active)

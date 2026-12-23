@@ -29,6 +29,8 @@ internal static class AuditPhrases
         ["invitation.resent"] = "reenvió la invitación a",
         ["invitation.link_created"] = "generó un enlace de invitación para",
         ["invitation.revoked"] = "revocó la invitación de",
+        ["invitation.opened"] = "abrió el enlace de invitación de",
+        ["invitation.link_requested"] = "pidió un enlace nuevo para activar su cuenta de",
         ["invitation.accepted"] = "aceptó la invitación de",
         ["member.invited"] = "invitó a",
         ["member.platform_invited"] = "invitó a",

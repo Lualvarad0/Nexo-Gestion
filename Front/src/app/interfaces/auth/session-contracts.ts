@@ -89,16 +89,29 @@ export interface AuthResponse {
   session: Session;
 }
 
-export interface InvitationPreview {
+/** Estado del enlace de activación. Solo «Valid» trae los datos de la invitación. */
+export type ActivationState = 'Valid' | 'Expired' | 'Used' | 'Replaced' | 'Invalid';
+
+export interface ActivationInvitation {
   companyName: string;
-  email: string;
-  fullName: string;
-  roleName: string;
-  accountExists: boolean;
   logoInitials: string;
   logoBackground: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  roleName: string;
+  isOwner: boolean;
+  accountExists: boolean;
+  invitedBy: string;
   expiresAt: string;
   message: string | null;
 }
+
+export interface ActivationView {
+  state: ActivationState;
+  supportEmail: string;
+  invitation: ActivationInvitation | null;
+}
+
 export type AuthStatus = 'unknown' | 'anonymous' | 'authenticated';
 

@@ -13,6 +13,7 @@ public static class AuthEndpoints
 {
     public const string RefreshCookie = "nexo_refresh";
     public const string LoginRateLimit = "login";
+    public const string ActivationRateLimit = "activation";
 
     public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string? RefreshToken, SessionDto Session);
 
@@ -50,13 +51,17 @@ public static class AuthEndpoints
             Respond(await handler.Handle(body with { Client = Client(http) }, ct), http))
             .RequireAuthorization();
 
-        auth.MapGet("/invitations/{token}", (string token, IHandler<InvitationPreviewQuery, InvitationPreview> handler, CancellationToken ct) =>
-            handler.Run(new InvitationPreviewQuery(token), ct)).RequireRateLimiting(LoginRateLimit);
+        // El token viaja en el cuerpo para que no quede en los registros del servidor.
+        auth.MapPost("/invitations/open", (OpenActivationQuery body, IHandler<OpenActivationQuery, ActivationView> handler, CancellationToken ct) =>
+            handler.Run(body, ct)).RequireRateLimiting(ActivationRateLimit);
+
+        auth.MapPost("/invitations/request-link", (RequestActivationLinkCommand body, IHandler<RequestActivationLinkCommand, Done> handler,
+            CancellationToken ct) => handler.Run(body, ct)).RequireRateLimiting(ActivationRateLimit);
 
         auth.MapPost("/invitations/accept", async (AcceptInvitationCommand body, HttpContext http,
                 IHandler<AcceptInvitationCommand, AuthResult> handler, CancellationToken ct) =>
             Respond(await handler.Handle(body with { Client = Client(http) }, ct), http))
-            .RequireRateLimiting(LoginRateLimit);
+            .RequireRateLimiting(ActivationRateLimit);
 
         auth.MapPost("/support/end", async (HttpContext http, IHandler<EndSupportAccessCommand, AuthResult> handler, CancellationToken ct) =>
             Respond(await handler.Handle(new EndSupportAccessCommand { Client = Client(http) }, ct), http))

@@ -11,6 +11,7 @@ public interface ISecureTokens
 public interface IAppLinks
 {
     string Invitation(string token);
+    string Page(string path);
 
     /// <summary>Dirección que atiende las dudas de los clientes; también recibe las respuestas a los correos.</summary>
     string SupportEmail { get; }

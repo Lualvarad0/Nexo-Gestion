@@ -50,6 +50,7 @@ public sealed class NexoApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("RateLimiting:LoginPerMinute", "1000");
+        builder.UseSetting("RateLimiting:ActivationPerMinute", "1000");
         builder.UseSetting("EmailVerification:TrustedDomains", "ejemplo.test");
     }
 

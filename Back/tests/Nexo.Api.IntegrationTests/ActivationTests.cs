@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Nexo.Application.Common;
 using Nexo.Infrastructure.Services;
@@ -128,5 +129,96 @@ public sealed class ActivationTests(ActivationHost host) : IClassFixture<Activat
         Assert.Contains("te invitó a TecnoSur", message.Subject);
         Assert.StartsWith("Hola, únete al equipo de TecnoSur", message.Heading);
         Assert.Equal(["Empresa", "Tu usuario", "Rol", "Sucursal", "El enlace vence"], message.Details.Select(d => d.Label));
+    }
+
+    private async Task<(string State, JsonElement Body)> OpenAsync(string token)
+    {
+        using var client = host.Client();
+        var response = await client.PostAsJsonAsync("/api/v1/auth/invitations/open", new { token }, Ct);
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        return (body.GetProperty("state").GetString()!, body);
+    }
+
+    private async Task<int> SqlAsync(FormattableString sql)
+    {
+        using var scope = host.Host.Services.CreateScope();
+        return await ((Nexo.Infrastructure.Persistence.NexoDbContext)scope.ServiceProvider.GetRequiredService<ISystemDbContext>()).Database.ExecuteSqlInterpolatedAsync(sql, Ct);
+    }
+
+    private async Task<bool> AttentionAsync(string type, string text)
+    {
+        using var platform = await host.LoginAsync("andres@nexogestion.app");
+        var items = await platform.GetFromJsonAsync<JsonElement>("/api/v1/platform/attention", Ct);
+        return items.EnumerateArray().Any(i => i.GetProperty("type").GetString() == type && i.GetProperty("detail").GetString()!.Contains(text, StringComparison.Ordinal));
+    }
+
+    private static async Task<bool> EventuallyAsync(Func<Task<bool>> check)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            if (await check()) return true;
+            await Task.Delay(100, Ct);
+        }
+        return false;
+    }
+
+    [Fact]
+    public async Task Only_a_valid_link_shows_the_invitation()
+    {
+        var (company, email, token) = await host.InviteOwnerAsync();
+        var (state, body) = await OpenAsync(token);
+        Assert.Equal("Valid", state);
+        var invitation = body.GetProperty("invitation");
+        Assert.Equal(("Hernán", "Mendoza Ruiz", email, true), (invitation.GetProperty("firstName").GetString(), invitation.GetProperty("lastName").GetString(),
+            invitation.GetProperty("email").GetString(), invitation.GetProperty("isOwner").GetBoolean()));
+
+        var newer = await host.SendOwnerAsync(company, email);
+        await SqlAsync($"update invitations set expires_at = now() - interval '1 hour' where company_id = {company} and status = 'Pending'");
+        foreach (var (link, expected) in new[] { (token, "Replaced"), (newer, "Expired"), ("inventado", "Invalid") })
+        {
+            (state, body) = await OpenAsync(link);
+            Assert.Equal(expected, state);
+            Assert.Equal(JsonValueKind.Null, body.GetProperty("invitation").ValueKind);
+            Assert.DoesNotContain(email, body.GetRawText());
+        }
+    }
+
+    [Fact]
+    public async Task Asking_for_a_new_link_answers_the_same_for_everyone_and_reaches_the_superadmin()
+    {
+        var (company, email, token) = await host.InviteOwnerAsync();
+        await SqlAsync($"update companies set is_test = false where id = {company}");
+        await SqlAsync($"update invitations set expires_at = now() - interval '1 hour' where company_id = {company}");
+        using var client = host.Client();
+        async Task<string> Ask(object body)
+        {
+            var response = await client.PostAsJsonAsync("/api/v1/auth/invitations/request-link", body, Ct);
+            return $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync(Ct)}";
+        }
+
+        var unknown = await Ask(new { token = "inventado", email = "nadie@ejemplo.test" });
+        Assert.Equal(unknown, await Ask(new { token = "inventado", email }));
+        Assert.True(await EventuallyAsync(() => AttentionAsync("activation-link", email)));
+        Assert.Equal(unknown, await Ask(new { token }));
+        Assert.StartsWith("400", await Ask(new { token = "inventado", email = "sin-arroba" }));
+
+        Assert.True(await EventuallyAsync(() => Task.FromResult(host.Mail.To("andres@nexogestion.app").Any(m => m.Paragraphs[0].Contains(email, StringComparison.Ordinal)))));
+        await Task.Delay(500, Ct);
+        Assert.Single(host.Mail.To("andres@nexogestion.app"), m => m.Paragraphs[0].Contains(email, StringComparison.Ordinal));
+        Assert.Empty(host.Mail.To("nadie@ejemplo.test"));
+
+        await host.SendOwnerAsync(company, email);
+        Assert.False(await AttentionAsync("activation-link", email));
+    }
+
+    [Fact]
+    public async Task Link_attempts_are_limited_by_ip()
+    {
+        using var limited = host.Host.WithWebHostBuilder(b => b.UseSetting("RateLimiting:ActivationPerMinute", "3"));
+        using var client = limited.CreateClient();
+        List<int> codes = [];
+        for (var i = 0; i < 4; i++) codes.Add((int)(await client.PostAsJsonAsync("/api/v1/auth/invitations/open", new { token = "x" + i }, Ct)).StatusCode);
+        Assert.Equal([200, 200, 200, 429], codes);
     }
 }

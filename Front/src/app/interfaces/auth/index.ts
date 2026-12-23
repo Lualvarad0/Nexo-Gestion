@@ -8,6 +8,8 @@ export type {
   SupportInfo,
   Session,
   AuthResponse,
-  InvitationPreview,
+  ActivationInvitation,
+  ActivationState,
+  ActivationView,
   AuthStatus,
 } from './session-contracts';

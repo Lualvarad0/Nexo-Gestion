@@ -36,6 +36,8 @@ public sealed class Invitation : TenantEntity
     public Guid? AcceptedUserId { get; private set; }
     public DateTimeOffset? RevokedAt { get; private set; }
     public string? Message { get; private set; }
+    public DateTimeOffset? OpenedAt { get; private set; }
+    public DateTimeOffset? LinkRequestedAt { get; private set; }
 
     public static Invitation Create(Guid companyId, InvitationKind kind, string email, string fullName, CompanyRole role,
         IEnumerable<Guid> branchIds, string tokenHash, DateTimeOffset now, Guid? invitedBy, string? message = null)
@@ -88,6 +90,22 @@ public sealed class Invitation : TenantEntity
         Status = InvitationStatus.Revoked;
         RevokedAt = now;
         return Result.Success();
+    }
+
+    /// <summary>Primera vez que se abre el enlace. Devuelve true solo esa vez.</summary>
+    public bool MarkOpened(DateTimeOffset now)
+    {
+        if (OpenedAt is not null) return false;
+        OpenedAt = now;
+        return true;
+    }
+
+    /// <summary>La persona pidió un enlace nuevo. Devuelve false si ya lo pidió en las últimas 24 horas, para no repetir avisos.</summary>
+    public bool RequestLink(DateTimeOffset now)
+    {
+        if (LinkRequestedAt is { } last && now - last < TimeSpan.FromHours(24)) return false;
+        LinkRequestedAt = now;
+        return true;
     }
 
     /// <summary>Marca como vencida una invitación pendiente fuera de plazo. Devuelve true si cambió.</summary>

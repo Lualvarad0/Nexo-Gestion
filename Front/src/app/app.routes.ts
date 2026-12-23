@@ -40,7 +40,7 @@ export const routes: Routes = [
   {
     path: 'activar/:token',
     title: 'Activa tu cuenta · Nexo Gestión',
-    loadComponent: () => import('./features/auth/invitation-page').then((m) => m.InvitationPage),
+    loadComponent: () => import('./features/activation/activation-page').then((m) => m.ActivationPage),
   },
   {
     path: 'espacios',

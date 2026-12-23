@@ -20,7 +20,8 @@ public sealed class AppOptions
 
 internal sealed class AppLinks(IOptions<AppOptions> options) : IAppLinks
 {
-    public string Invitation(string token) => $"{options.Value.PublicUrl.TrimEnd('/')}/activar/{Uri.EscapeDataString(token)}";
+    public string Invitation(string token) => Page($"/activar/{Uri.EscapeDataString(token)}");
+    public string Page(string path) => options.Value.PublicUrl.TrimEnd('/') + path;
     public string SupportEmail => options.Value.SupportEmail;
 }
 

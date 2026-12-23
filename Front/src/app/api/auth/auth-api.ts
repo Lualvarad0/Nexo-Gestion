@@ -1,14 +1,18 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { AuthResponse, InvitationPreview } from '../../interfaces/auth';
+import type { ActivationView, AuthResponse } from '../../interfaces/auth';
 import { Api } from '../core';
 
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
   private readonly api = inject(Api);
 
-  previewInvitation(token: string) {
-    return this.api.get<InvitationPreview>(`/auth/invitations/${encodeURIComponent(token)}`);
+  openActivation(token: string) {
+    return this.api.post<ActivationView>('/auth/invitations/open', { token });
+  }
+
+  requestActivationLink(token: string, email: string | null) {
+    return this.api.post<void>('/auth/invitations/request-link', { token, email });
   }
 
   login(email: string, password: string, totpCode?: string) {

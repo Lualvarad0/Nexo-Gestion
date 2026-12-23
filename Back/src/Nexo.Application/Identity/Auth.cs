@@ -28,11 +28,6 @@ public sealed record SwitchCompanyCommand(Guid CompanyId)
 
 public sealed record GetSessionQuery;
 
-public sealed record InvitationPreviewQuery(string Token);
-
-public sealed record InvitationPreview(string CompanyName, string Email, string FullName, string RoleName, bool AccountExists,
-    string LogoInitials, string LogoBackground, DateTimeOffset ExpiresAt, string? Message);
-
 public sealed record AcceptInvitationCommand(string Token, string FullName, string Password)
 {
     public ClientInfo Client { get; init; } = ClientInfo.Unknown;

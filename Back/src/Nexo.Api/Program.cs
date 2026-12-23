@@ -79,6 +79,14 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10),
             Window = TimeSpan.FromMinutes(1),
         }));
+    // Activación de cuentas: abrir el enlace, pedir otro y aceptar comparten el mismo cupo por IP.
+    o.AddPolicy(AuthEndpoints.ActivationRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimiting:ActivationPerMinute", 10),
+            Window = TimeSpan.FromMinutes(1),
+        }));
     // Enlaces públicos (presupuesto, seguimiento y comprobante compartido): el token viaja en el enlace, así que se limita por IP.
     o.AddPolicy(EquipmentIntakeEndpoints.PublicLinkRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
