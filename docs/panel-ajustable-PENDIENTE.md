@@ -3,7 +3,7 @@
 - [x] P1 Endpoint del panel con datos reales
 - [ ] P2 Bloques y gráficos
 - [ ] P3 Personalizar
-- [ ] P4 Guardar la disposición por usuario
+- [x] P4 Guardar la disposición por usuario
 - [ ] P5 Rejilla y disposición por defecto
 - [ ] P6 Adaptación de 1600 a 390 px
 - [ ] P7 Selector de rango del panel
@@ -25,3 +25,9 @@ Maquetas: `docs/maquetas/maqueta-plataforma.html` y `docs/maquetas/maqueta-selec
 - **Cuándo se usa**: acciones de personas por día y hora de Ecuador. Los rangos de menos de 30 días miran los últimos 30.
 - **Activación**: todas las empresas sin archivar. Cada paso exige los anteriores.
 - **Estado del sistema**: resume la última muestra guardada por «Estado del sistema» (cada cinco minutos), sin volver a consultar los servicios.
+
+## P4 · Guardar por usuario
+
+- Se reutiliza la tabla `user_dashboard_layouts` (`UserDashboardLayout`: usuario, panel, JSON), que Auditoría ya había creado con la migración `20261223203031_UserDashboardLayouts`. **Esta rama no agrega migraciones.**
+- `GET/PUT/DELETE /api/perfil/tableros/plataforma` guarda orden, ocultos y anchos, y rechaza bloques o anchos que no existen. «auditoria» usa los mismos endpoints con su propia fila.
+- Sin nada guardado, o si la lectura falla, el panel usa la disposición por defecto. Si falla al guardar, avisa y no pierde lo que se ve.
