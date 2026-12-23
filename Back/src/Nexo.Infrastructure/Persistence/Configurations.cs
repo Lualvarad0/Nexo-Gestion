@@ -338,6 +338,18 @@ internal sealed class AuditCheckConfiguration : IEntityTypeConfiguration<AuditCh
     }
 }
 
+internal sealed class UserDashboardLayoutConfiguration : IEntityTypeConfiguration<UserDashboardLayout>
+{
+    public void Configure(EntityTypeBuilder<UserDashboardLayout> b)
+    {
+        b.ToTable("user_dashboard_layouts");
+        b.HasKey(x => new { x.UserId, x.Panel });
+        b.Property(x => x.Panel).HasMaxLength(40);
+        b.Property(x => x.Layout).HasColumnType("jsonb");
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class UserSessionConfiguration : IEntityTypeConfiguration<UserSession>
 {
     public void Configure(EntityTypeBuilder<UserSession> b)

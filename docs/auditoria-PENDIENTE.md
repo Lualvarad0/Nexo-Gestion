@@ -6,7 +6,7 @@
 - [x] A4 Eventos registrados
 - [x] A5 API
 - [x] A6 Tablero
-- [ ] A7 Personalizar
+- [x] A7 Personalizar
 - [ ] A8 Estados vacíos
 - [ ] A9 Móvil
 - [ ] A10 Pruebas y capturas
@@ -61,3 +61,10 @@
 - Los indicadores y «Por tipo de acción» filtran el historial y bajan hasta él. El periodo (hoy, 7, 30 o 90 días) manda sobre todo el tablero.
 - El tablero se refresca cada minuto. El contador de soporte usa la hora del servidor.
 - «Cerrar sesión» del aviso pide confirmación y corta el acceso en el momento.
+
+## A7 · Personalizar
+
+- Tabla nueva `user_dashboard_layouts` (usuario + panel, disposición en `jsonb`), con su migración `UserDashboardLayouts`. No existía antes.
+- `GET`, `PUT` y `DELETE /api/perfil/tableros/auditoria`: cada persona solo ve y cambia la suya. La API rechaza bloques o anchos que no existen.
+- Se arrastra con el asa de cada bloque. También hay botones «mover antes» y «mover después» para quien usa teclado.
+- Cada cambio se guarda al momento; «Restaurar» vuelve al diseño original y «Listo» cierra el modo.

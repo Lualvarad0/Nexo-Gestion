@@ -55,6 +55,9 @@ export class AuditApi {
   export(filters: AuditFilters) {
     return this.http.get(`${this.root}/exportar`, { params: this.params(filters), responseType: 'blob', observe: 'response' });
   }
+  layout() { return this.http.get<DashboardLayout>('/api/perfil/tableros/auditoria'); }
+  saveLayout(layout: DashboardLayout) { return this.http.put<void>('/api/perfil/tableros/auditoria', layout); }
+  resetLayout() { return this.http.delete<void>('/api/perfil/tableros/auditoria'); }
   verify() { return this.http.post<AuditIntegrityData>(`${this.root}/verificar`, null); }
   closeSupport(id: string) { return this.http.post<void>(`${this.root}/soporte/${id}/cerrar`, null); }
 

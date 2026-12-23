@@ -1520,6 +1520,32 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("support_access_grants", (string)null);
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Identity.UserDashboardLayout", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Panel")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("panel");
+
+                    b.Property<string>("Layout")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("layout");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId", "Panel")
+                        .HasName("pk_user_dashboard_layouts");
+
+                    b.ToTable("user_dashboard_layouts", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Identity.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6310,6 +6336,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_support_access_grants_asp_net_users_platform_user_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Identity.UserDashboardLayout", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_dashboard_layouts_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Identity.UserSession", b =>

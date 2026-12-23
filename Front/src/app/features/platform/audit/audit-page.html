@@ -6,6 +6,7 @@
       @for (r of ranges; track r.days) { <button type="button" [class.on]="range() === r.days" [attr.aria-pressed]="range() === r.days" (click)="range.set(r.days)">{{ r.label }}</button> }
     </div>
     <button class="btn" type="button" [disabled]="busy() === 'export'" (click)="export()"><svg [lucideIcon]="icons.export" aria-hidden="true"></svg>{{ busy() === 'export' ? 'Exportando…' : 'Exportar' }}</button>
+    <button class="btn" type="button" [class.on]="editing()" [attr.aria-pressed]="editing()" (click)="editing.set(!editing())"><svg [lucideIcon]="icons.customize" aria-hidden="true"></svg>Personalizar</button>
   </div>
 </header>
 
@@ -24,10 +25,29 @@
 } @else if (!data()) {
   <section class="w fail" role="status">Cargando tablero…</section>
 }
-@if (data(); as d) {
-  <section class="grid" [attr.aria-busy]="summary.isLoading()">
+@if (editing()) {
+  <section class="edbar" aria-label="Personalizar el tablero"><svg [lucideIcon]="icons.move" aria-hidden="true"></svg>
+    <div>Arrastra los bloques para ordenarlos, cambia su ancho u ocúltalos<span>Se guarda solo para tu usuario</span></div>
+    <button class="btn s" type="button" [disabled]="busy() === 'restore'" (click)="restore()"><svg [lucideIcon]="icons.restore" aria-hidden="true"></svg>Restaurar</button>
+    <button class="btn s p" type="button" (click)="finish()"><svg [lucideIcon]="icons.check" aria-hidden="true"></svg>Listo</button></section>
+  <section class="tray" aria-label="Bloques ocultos"><span>{{ hidden().length ? 'Bloques ocultos:' : 'No hay bloques ocultos' }}</span>
+    @for (id of hidden(); track id) { <button type="button" (click)="add(id)"><svg [lucideIcon]="icons.add" aria-hidden="true"></svg>{{ blocks[id].title }}</button> }</section>
+}
+@if (ready() && data(); as d) {
+  <section class="grid" [class.editing]="editing()" [attr.aria-busy]="summary.isLoading()" cdkDropList cdkDropListOrientation="mixed" [cdkDropListDisabled]="!editing()" (cdkDropListDropped)="drop($event)">
     @for (id of order(); track id) {
-      <article class="w" [class.bare]="id === 'kpi'" [attr.aria-label]="blocks[id].title" [attr.id]="id === 'log' ? 'historial' : null" [style.--c]="blocks[id].width">
+      <article class="w" [class.bare]="id === 'kpi'" [attr.aria-label]="blocks[id].title" [attr.id]="id === 'log' ? 'historial' : null" [style.--c]="width(id)" cdkDrag cdkDragPreviewContainer="parent" [cdkDragDisabled]="!editing()">
+        @if (editing()) {
+          <div class="tbx" role="toolbar" [attr.aria-label]="'Ajustar ' + blocks[id].title">
+            <button type="button" class="grip" cdkDragHandle aria-hidden="true" tabindex="-1"><svg [lucideIcon]="icons.grip"></svg></button>
+            <button type="button" aria-label="Mover antes" [disabled]="$first" (click)="moveTo($index, $index - 1)"><svg [lucideIcon]="icons.before" aria-hidden="true"></svg></button>
+            <button type="button" aria-label="Mover después" [disabled]="$last" (click)="moveTo($index, $index + 1)"><svg [lucideIcon]="icons.after" aria-hidden="true"></svg></button>
+            @if (blocks[id].widths.length > 1) {
+              @for (w of blocks[id].widths; track w) { <button type="button" class="sz" [class.on]="width(id) === w" [attr.aria-pressed]="width(id) === w" [attr.aria-label]="'Ancho ' + sizes[w]" (click)="resize(id, w)">{{ sizes[w] }}</button> }
+            }
+            <button type="button" [attr.aria-label]="'Ocultar ' + blocks[id].title" (click)="hide(id)"><svg [lucideIcon]="icons.hide" aria-hidden="true"></svg></button>
+          </div>
+        }
         @if (id !== 'kpi') {
           <div class="wh"><h2>{{ id === 'days' && range() === 1 ? 'Actividad por hora' : blocks[id].title }}</h2>
             @switch (id) {
