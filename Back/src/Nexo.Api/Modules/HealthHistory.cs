@@ -16,7 +16,7 @@ public static class Availability
 
 public record HealthEvent(DateTimeOffset At,string Title,string Status, DateTimeOffset? Closed=null);
 
-internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeProvider clock)
+internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeProvider clock,IServiceProvider provider)
 {
     private DbSet<SystemHealthSnapshot> Rows => db.Set<SystemHealthSnapshot>();
     internal static string Build => typeof(HealthHistory).Assembly.GetName().Version+"@"+(Environment.GetEnvironmentVariable("NEXO_COMMIT")??"sin identificar");
@@ -34,9 +34,22 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
     {
         var probes=await monitor.Read(ct);
         var now=clock.GetUtcNow();
+        foreach(var metric in await Metrics(now,ct))
+            Rows.Add(new(metric.Key,"Operativo",metric.Value,now,Build));
         Rows.AddRange(probes.Select(p=>new SystemHealthSnapshot(p.Id,p.State,p.Ms,now,Build)));
         await db.SaveChangesAsync(ct);
         await Rows.Where(s=>s.At<now.AddDays(-90)).ExecuteDeleteAsync(ct);
+    }
+
+    private async Task<Dictionary<string,long>> Metrics(DateTimeOffset now,CancellationToken ct)
+    {
+        var values=new Dictionary<string,long>{{"online",SupportHub.ActiveConnections}};
+        try {
+            values["errors"]=await db.ServerErrors.CountAsync(e=>e.OccurredAt>=now.AddDays(-1),ct);
+            if(provider.GetService<JobStorage>() is {} storage)
+                values["completed"]=storage.GetMonitoringApi().GetStatistics().Succeeded;
+        } catch(Exception) when(!ct.IsCancellationRequested) { /* Omit unavailable counters. */ }
+        return values;
     }
 
     public async Task<object> Report(CancellationToken ct)
@@ -71,6 +84,16 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
             }
             if(active!=null)events.Add(active);
         }
-        return new {now,services,events=events.OrderByDescending(e=>e.At).Take(50), build=Build};
+        var counters=await Metrics(now,ct);
+        var samples=rows.Where(x=>probes.Any(p=>p.Id==x.Service)).ToArray();
+        var periods=new[]{1,7,30,90}.Select(n=>{
+            var window=samples.Where(x=>x.At>=now.AddDays(-n)).ToArray();
+            var ms=window.Where(x=>x.Service=="api").Select(x=>x.Ms).Order().ToArray();
+            return new {n,up=Availability.Percent(window.Select(x=>x.State)),
+                p95=ms.Length==0?(long?)null:ms[(int)Math.Ceiling(ms.Length*.95)-1],
+                trend=window.GroupBy(x=>x.At).TakeLast(32).Select(g=>Availability.Percent(g.Select(x=>x.State)))};
+        }).ToArray();
+        var series=counters.Keys.Append("api").ToDictionary(k=>k,k=>rows.Where(x=>x.Service==k).TakeLast(32).Select(x=>x.Ms));
+        return new {now,periods,counters,series,services,events=events.OrderByDescending(e=>e.At).Take(50), build=Build};
     }
 }
