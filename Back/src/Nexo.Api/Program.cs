@@ -205,6 +205,7 @@ api.MapProfile();
 app.MapGroup("/api/perfil").WithTags("Mi perfil").RequireAuthorization().MapProfileExtras();
 api.MapPlatform();
 app.MapCompanyDirectory();
+app.MapPlatformAudit();
 api.MapCatalog();
 api.MapService();
 Evolution.Map(api);

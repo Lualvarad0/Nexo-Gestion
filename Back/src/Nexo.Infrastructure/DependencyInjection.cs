@@ -89,6 +89,7 @@ public static class DependencyInjection
         services.AddScoped<DevSeeder>();
         services.AddScoped<ExpireInvitationsJob>();
         services.AddScoped<AuditIntegrity>();
+        services.AddScoped<Nexo.Application.Platform.IAuditBoard, AuditBoard>();
         services.AddScoped<Nexo.Application.Platform.IAuditIntegrity>(sp => sp.GetRequiredService<AuditIntegrity>());
 
         services.AddHandlersFrom(typeof(DependencyInjection).Assembly);

@@ -4,7 +4,7 @@
 - [x] A2 Modelo y migración
 - [x] A3 Registro inalterable y verificación
 - [x] A4 Eventos registrados
-- [ ] A5 API
+- [x] A5 API
 - [ ] A6 Tablero
 - [ ] A7 Personalizar
 - [ ] A8 Estados vacíos
@@ -40,3 +40,17 @@
 - Empresas: crear, editar (solo si algo cambió), cambiar de plan con antes y después, suspender y reactivar con motivo obligatorio (la API ya no acepta reactivar sin motivo), archivar, módulos y cupos.
 - Personas: invitar, reenviar, cambio de rol, permisos, acceso y restablecer contraseña (nunca el valor).
 - Sistema: despliegues, copias de seguridad (correctas y fallidas), tareas pedidas a mano y verificaciones.
+
+## A5 · API (`/api/plataforma/auditoria`, solo superadministrador)
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /` | Lista de 50 con `texto`, `desde`, `hasta`, `persona`, `empresa`, `categoria`, `sensibles`, `ocultarAutomaticas` y `cursor`. La primera página trae los conteos por categoría. |
+| `GET /{id}` | Detalle con antes y después, y huella comprobada en el momento. |
+| `GET /resumen?dias=1\|7\|30\|90` | Indicadores con serie de 7 días, actividad (por horas si es «Hoy»), categorías, personas, seguridad y sesiones de soporte. |
+| `GET /opciones` | Personas y empresas para los filtros. |
+| `GET /exportar` | CSV con los mismos filtros (hasta 50.000 filas). La exportación queda registrada. |
+| `POST /verificar` | Verifica la cadena en el momento. |
+| `POST /soporte/{id}/cerrar` | Cierra un acceso de soporte abierto y su sesión. |
+
+- El tablero muestra acciones de la plataforma y de seguridad. Los cambios operativos de cada empresa (órdenes, ventas) siguen en `audit_logs`, pero no salen aquí.
