@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Primera instalación de Nexo en un servidor Ubuntu de Oracle Cloud. Se puede repetir sin perder datos ni claves.
+# Primera instalación de Nexo en un servidor Ubuntu (AWS EC2, Oracle Cloud...). Se puede repetir sin perder datos ni claves.
 # Uso: bash instalar.sh mi-nexo.duckdns.org
 set -euo pipefail
 
@@ -27,6 +27,17 @@ if ! command -v docker >/dev/null; then
   sudo systemctl enable --now docker
 fi
 
+memoria=$(awk '/^MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
+if [ "$memoria" -lt 3800 ] && [ -z "$(swapon --noheadings --show)" ]; then
+  # Construir la web y la API necesita más de 2 GB; sin memoria de intercambio el servidor se queda colgado.
+  echo "==> Creando 4 GB de memoria de intercambio"
+  sudo fallocate -l 4G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile >/dev/null
+  sudo swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
+
 mkdir -p "$RAIZ/backups" "$RAIZ/salida"
 chmod 700 "$RAIZ/backups" "$RAIZ/salida"
 
@@ -35,6 +46,8 @@ if [ -f "$ENV_FILE" ]; then
 else
   echo "==> Creando $ENV_FILE con claves nuevas"
   clave=$(openssl rand -hex 32)
+  # Una octava parte de la memoria para PostgreSQL: el resto lo comparten la API, WhatsApp y el sistema.
+  buffers=$((memoria / 8)); [ "$buffers" -le 2048 ] || buffers=2048
   umask 077
   cat > "$ENV_FILE" <<EOF
 # Configuración de Nexo en este servidor. Contiene secretos: no la compartas.
@@ -53,6 +66,8 @@ NEXO_APP_DB_PASSWORD='$(openssl rand -hex 32)'
 
 # Clave de la base instalada en este servidor.
 POSTGRES_PASSWORD='$clave'
+PG_SHARED_BUFFERS='${buffers}MB'
+PG_CACHE_SIZE='$((buffers * 3))MB'
 
 JWT_SIGNING_KEY='$(openssl rand -hex 48)'
 EVOLUTION_API_KEY='$(openssl rand -hex 32)'
@@ -63,7 +78,7 @@ BACKUP_HOUR='2'
 BACKUP_TZ='America/Guayaquil'
 
 # Correo real. Sin EMAIL_HOST los correos quedan en la bandeja de prueba y no llegan a nadie.
-# Oracle bloquea el puerto 25 de salida: usa 587 con EMAIL_SECURITY=StartTls.
+# AWS y Oracle bloquean el puerto 25 de salida: usa 587 con EMAIL_SECURITY=StartTls.
 EMAIL_HOST=
 EMAIL_PORT=
 EMAIL_SECURITY=
@@ -73,6 +88,6 @@ EMAIL_FROM=
 EOF
 fi
 
-bash "$APP/deploy/oracle/nexo.sh" iniciar
+bash "$APP/deploy/servidor/nexo.sh" iniciar
 echo
-echo "Listo. Crea tu cuenta con: bash $APP/deploy/oracle/nexo.sh crear-admin"
+echo "Listo. Crea tu cuenta con: bash $APP/deploy/servidor/nexo.sh crear-admin"

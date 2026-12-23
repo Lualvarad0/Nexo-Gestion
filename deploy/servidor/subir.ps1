@@ -1,6 +1,6 @@
-# Sube a Oracle la versión de Nexo que está en el último commit local y la pone en marcha.
+# Sube al servidor la versión de Nexo que está en el último commit local y la pone en marcha.
 # No usa GitHub ni sube .env. Uso (PowerShell 7, desde cualquier carpeta):
-#   .\deploy\oracle\subir.ps1 -Servidor 129.146.0.10 -Llave C:\Users\yo\.ssh\oracle.key -Dominio mi-nexo.duckdns.org
+#   .\deploy\servidor\subir.ps1 -Servidor 203.0.113.10 -Llave C:\Users\yo\.ssh\nexo-aws.pem -Dominio mi-nexo.duckdns.org
 #Requires -Version 7
 param(
     [Parameter(Mandatory)][string]$Servidor,
@@ -22,7 +22,7 @@ try {
     # La versión anterior queda en ~/nexo/app.anterior por si hay que volver a ella.
     $remoto = 'set -e; mkdir -p ~/nexo; cd ~/nexo; rm -rf app.nuevo; mkdir app.nuevo; tar -xzf ~/nexo-nuevo.tar.gz -C app.nuevo; rm ~/nexo-nuevo.tar.gz; ' +
         'rm -rf app.anterior; if [ -d app ]; then mv app app.anterior; fi; mv app.nuevo app; ' +
-        "bash app/deploy/oracle/instalar.sh $Dominio"
+        "bash app/deploy/servidor/instalar.sh $Dominio"
     ssh -t -i $Llave "${Usuario}@${Servidor}" $remoto
     if ($LASTEXITCODE -ne 0) { throw 'La instalación en el servidor falló. Revisa los mensajes de arriba.' }
 } finally {

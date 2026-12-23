@@ -1,6 +1,6 @@
-# Front, API, WhatsApp y respaldos en Oracle Cloud. Se suma a docker-compose.yml y docker-compose.public.yml.
+# Front, API, WhatsApp y respaldos en un servidor propio (AWS, Oracle...). Se suma a docker-compose.yml y docker-compose.public.yml.
 # La base no está aquí: vive en docker-compose.db.yml o en otro proveedor, según NEXO_DB_* en .env.
-# Se maneja con deploy/oracle/nexo.sh (guía: docs/despliegue-oracle.md).
+# Se maneja con deploy/servidor/nexo.sh (guía: docs/despliegue-aws.md).
 x-logs: &logs
   driver: json-file
   options: { max-size: "10m", max-file: "3" }
@@ -54,7 +54,7 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./deploy/oracle/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/servidor/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
 

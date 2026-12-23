@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Operación de Nexo en Oracle Cloud. Uso: bash nexo.sh <orden>
+# Operación de Nexo en su servidor. Uso: bash nexo.sh <orden>
 set -euo pipefail
 
 APP=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -19,7 +19,7 @@ Uso: bash nexo.sh <orden>
   registros [svc]    Sigue los registros (api, web, caddy, evolution, backup).
   crear-admin        Crea el primer superadministrador.
   respaldar          Hace un respaldo de la base ahora.
-  empaquetar         Junta el último respaldo, las claves y .env en un archivo para guardarlo fuera de Oracle.
+  empaquetar         Junta el último respaldo, las claves y .env en un archivo para guardarlo fuera del servidor.
   restaurar <arch>   Reemplaza los datos por los de un respaldo (.dump) o un paquete de empaquetar (.tar.gz).
   mudar-bd           Pasa la base a otro PostgreSQL y conecta Nexo a ella.
 EOF
@@ -28,10 +28,10 @@ EOF
 error() { echo "ERROR: $*" >&2; exit 1; }
 
 docker_() { if docker info >/dev/null 2>&1; then docker "$@"; else sudo docker "$@"; fi; }
-bd() { docker_ compose --env-file "$ENV_FILE" -f "$APP/deploy/oracle/docker-compose.db.yml" "$@"; }
+bd() { docker_ compose --env-file "$ENV_FILE" -f "$APP/deploy/servidor/docker-compose.db.yml" "$@"; }
 app() {
   docker_ compose --env-file "$ENV_FILE" --project-directory "$APP" \
-    -f "$APP/docker-compose.yml" -f "$APP/docker-compose.public.yml" -f "$APP/deploy/oracle/docker-compose.app.yml" "$@"
+    -f "$APP/docker-compose.yml" -f "$APP/docker-compose.public.yml" -f "$APP/deploy/servidor/docker-compose.app.yml" "$@"
 }
 
 leer() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | sed "s/^'\(.*\)'\$/\1/"; }
@@ -78,14 +78,20 @@ esperar_api() {
 
 arrancar_app() {
   # nginx guarda la dirección de la API al arrancar; si la API se recreó, hay que reiniciarlo.
-  app up -d "$@" && app restart web && esperar_api
+  app up -d && app restart web && esperar_api
 }
 
 iniciar() {
   levantar_base
-  arrancar_app --build || { app logs --tail 40 api; error "La API no respondió. Arriba están sus últimos registros."; }
+  # De a uno: construir la web y la API a la vez agota la memoria de un servidor pequeño.
+  app build api
+  app build web
+  arrancar_app || { app logs --tail 40 api; error "La API no respondió. Arriba están sus últimos registros."; }
   # Montan archivos del código: tras subir una versión nueva hay que recrearlos para que lean los actuales.
   app up -d --no-deps --force-recreate caddy backup
+  # Cada versión deja imágenes viejas que llenarían un disco pequeño.
+  docker_ image prune -f >/dev/null
+  docker_ builder prune -f --filter until=240h >/dev/null
   echo "Dirección pública: https://$(leer PUBLIC_HOST)"
 }
 
