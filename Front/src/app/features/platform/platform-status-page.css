@@ -151,3 +151,41 @@ svg[lucideIcon],svg:not([viewBox]){width:18px;height:18px}
 .big svg{width:32px;height:32px}.sv .kv b,.v{overflow-wrap:anywhere}.sv .up30{margin-top:auto}
 .m svg{color:var(--acc)}.m:first-child svg{color:#059669}
 .scrim{z-index:1000}.drw{z-index:1001}.drw .hint{margin-top:16px}.tl{max-height:420px;overflow:auto}
+@media (max-width:900px){
+ .vd{grid-template-columns:auto minmax(0,1fr);padding:14px}.vd .cnts{grid-column:1/-1}.vd .cn{flex:1;min-width:0}
+ .vd .big{width:44px;height:44px;font-size:22px}.vd h2{font-size:16px}
+ .mx{grid-template-columns:repeat(2,minmax(0,1fr))}.mx .m:last-child{grid-column:1/-1}
+ .svg-g{grid-template-columns:1fr}
+ .sec{flex-wrap:wrap}.sec .rt{margin-left:0;width:100%;overflow:auto}
+ .jhd{display:none}
+ .jobs li{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+ .jobs .jc{grid-column:1/2;font-size:12px}
+ .jobs li .btn{grid-row:1;grid-column:2}
+ .inf{grid-template-columns:1fr 1fr}
+ .ttl .r{width:100%}.ttl .r .seg{flex:1;overflow:auto}
+ .ttl .r .btn .lb{display:none}
+}
+
+.jobs .jx .lbm{display:none}
+@media (max-width:900px){.jobs .jx .lbm{display:inline;color:var(--mut)}.jobs .jx{grid-column:1/2}}
+.tl .tx .pill{display:inline-block;vertical-align:1px}
+@media (max-width:900px){.card .ch .cnt{display:none}.card .ch{flex-wrap:wrap}}
+:host{grid-template-columns:minmax(0,1fr)}
+.ttl .tw{display:block}.ttl .r,.acts,.fl{flex-wrap:wrap}
+.jc,.jx{font-size:12px}.inf b,.jn,.tx,.v{overflow-wrap:anywhere}
+.jobs li .btn{width:110px;justify-content:center}
+@media(max-width:900px){
+ .ttl .r{margin:0;width:100%;display:grid;grid-template-columns:1fr 1fr}
+ .seg{grid-column:1/-1}.seg button{flex:1}
+ .btn,.fl button,.seg button,.drw .x,.ch a{min-height:44px;justify-content:center}
+ .drw .x{min-width:44px}.ttl .r .btn{font-size:12px;padding:6px;white-space:normal}
+ .ttl h1{font-size:19px}.ttl{gap:10px}.ttl .tw p{font-size:11px}
+ .jobs{display:grid;gap:10px;padding:10px}.jobs li,.jobs li+li{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:1fr auto}
+ .jobs .jn{grid-column:1/-1}.jobs li .btn{grid-column:2;grid-row:2/4}
+ .jobs .jc,.jobs .jx{grid-column:1}.jobs .jc:before{content:'Última: '}
+ .card .ch{flex-wrap:wrap}.ch a{display:flex;align-items:center}
+ .sec .rt{margin:0;flex-wrap:wrap}.sec .rt button{padding:4px 8px}
+ .vd .cn{padding:8px 4px}.vd .acts{flex-direction:column}
+ .drw .chk li{flex-wrap:wrap}.drw .chk .v{white-space:normal}
+ .inf>div{padding:10px}.m .h{white-space:normal}.drw{height:100dvh}
+}
