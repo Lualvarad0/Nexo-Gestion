@@ -4,6 +4,7 @@ using System.Text;
 using ImageMagick;
 using Microsoft.AspNetCore.DataProtection;
 using Nexo.Application.Service;
+using Nexo.Domain.Platform;
 using QRCoder;
 
 namespace Nexo.Infrastructure.Services;
@@ -31,13 +32,13 @@ public sealed class IntakePdf : IIntakeReceiptRenderer
     private static readonly CultureInfo Money = CultureInfo.GetCultureInfo("en-US");
     private sealed record Jpeg(byte[] Bytes, int Width, int Height);
 
-    public byte[] Render(IntakeReceiptData r, string trackingUrl, bool ticket)
+    public byte[] Render(IntakeReceiptData r, string trackingUrl, string format)
     {
-        var width = ticket ? 227 : 420;
+        var ticket = format == ReceiptFormats.Ticket;
+        var (width, pageHeight) = format switch { ReceiptFormats.Ticket => (227, 0), ReceiptFormats.A4 => (595, 842), _ => (420, 595) };
         const int margin = 22;
         const int font = 10;
         const int line = 15;
-        const int a5Height = 595;
         var lines = new List<(string Text, bool Bold)>();
         void Add(string text, bool bold = false)
         {
@@ -85,11 +86,11 @@ public sealed class IntakePdf : IIntakeReceiptRenderer
         {
             var showLogo = cursor == 0 && logo is not null;
             var topSize = margin + (showLogo ? logoHeight : 0);
-            var capacity = (a5Height - topSize - margin) / line;
+            var capacity = (pageHeight - topSize - margin) / line;
             var remaining = lines.Count - cursor;
-            var last = ticket || remaining * line + bottomSize <= a5Height - topSize - margin;
+            var last = ticket || remaining * line + bottomSize <= pageHeight - topSize - margin;
             var count = last ? remaining : Math.Min(remaining, capacity);
-            var height = ticket ? topSize + count * line + bottomSize + margin : a5Height;
+            var height = ticket ? topSize + count * line + bottomSize + margin : pageHeight;
             var layout = new StringBuilder();
             var y = height - topSize;
             if (showLogo) Image(layout, "Logo", logo!, margin, y + 4, 125, logoHeight - 4);

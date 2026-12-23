@@ -132,6 +132,13 @@ export const workspaceGuard: CanActivateFn = async () => {
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
 };
 
+/** Paso «Tu empresa» de la activación: un colaborador lo salta. */
+export const companyOwnerGuard: CanActivateFn = async () => {
+  const auth = inject(AuthStore), router = inject(Router);
+  if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  return !auth.support() && auth.workspace()?.role === 'CompanyOwner' ? true : router.parseUrl('/app');
+};
+
 export function canManageTechnicalSettings(auth: AuthStore): boolean {
   const role = auth.workspace()?.role;
   return !auth.support() && (role === 'CompanyAdmin' || role === 'CompanyOwner');

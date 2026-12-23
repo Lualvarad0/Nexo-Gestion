@@ -9,7 +9,7 @@
     <p>{{ done.equipment }} · {{ done.customer }} · {{ done.technician }} · {{ done.photos }} {{ done.photos === 1 ? 'foto' : 'fotos' }}</p>
     <div class="success-actions">
       <select class="input" aria-label="Formato de comprobante" [value]="receiptFormat()" (change)="receiptFormat.set($any($event.target).value)">
-        <option value="a5">A5</option><option value="ticket80">Ticket 80 mm</option>
+        @for (format of receiptFormats; track format.value) { <option [value]="format.value" [selected]="format.value === receiptFormat()">{{ format.label }}</option> }
       </select>
       <button type="button" class="btn btn-secondary" (click)="openReceipt(done.order.id)">Imprimir comprobante</button>
       @if (shareLink()) {
@@ -331,7 +331,7 @@
             </ul>
             <label class="intake-check"><input type="checkbox" [checked]="print()" (change)="print.set($any($event.target).checked)" />Imprimir comprobante con código QR</label>
             @if (print()) {
-              <label class="service-form-field">Formato<select class="input" [value]="receiptFormat()" (change)="receiptFormat.set($any($event.target).value)"><option value="a5">A5</option><option value="ticket80">Ticket de 80 mm</option></select></label>
+              <label class="service-form-field">Formato<select class="input" [value]="receiptFormat()" (change)="receiptFormat.set($any($event.target).value)">@for (format of receiptFormats; track format.value) { <option [value]="format.value" [selected]="format.value === receiptFormat()">{{ format.label }}</option> }</select></label>
             }
             <label class="intake-check"><input type="checkbox" [checked]="!!customer()?.telefono && whatsApp()" [disabled]="!customer()?.telefono" (change)="whatsApp.set($any($event.target).checked)" />Enviar comprobante por WhatsApp</label>
             @if (!customer()?.telefono) { <small>Selecciona un cliente con teléfono para usar WhatsApp.</small> }

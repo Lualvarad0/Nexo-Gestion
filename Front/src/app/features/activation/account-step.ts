@@ -60,7 +60,7 @@ export class AccountStep {
       await this.auth.acceptInvitation(this.token(), this.password(), this.invitation().accountExists ? null : {
         firstName: this.firstName().trim(), lastName: this.lastName().trim(), phone: this.phone().trim(), acceptTerms: this.terms(),
       });
-      await this.router.navigateByUrl('/app', { replaceUrl: true });
+      await this.router.navigateByUrl(this.invitation().isOwner ? '/bienvenida/empresa' : '/app', { replaceUrl: true });
     } catch (e) {
       const error = e as ApiError;
       if (error.code && CLOSED.includes(error.code)) this.closed.emit();

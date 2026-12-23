@@ -5,7 +5,7 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - [x] I1 Correo de invitación
 - [x] I2 Apertura del enlace y estados
 - [x] I3 Paso 1 · Tu cuenta
-- [ ] I4 Paso 2 · Tu empresa
+- [x] I4 Paso 2 · Tu empresa
 - [ ] I5 Paso 3 · Avisos
 - [ ] I6 Primeros pasos, recordatorios y auditoría
 - [ ] I7 Pruebas y capturas
@@ -41,3 +41,11 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - Migración `UserTermsAccepted`: fecha en que la persona aceptó los términos.
 - **Por decidir:** no existían términos ni política de privacidad. `/terminos` y `/privacidad` tienen un texto base breve que debe revisar un abogado antes de publicarse.
 - La maqueta dice que el celular sirve para recuperar la cuenta y que el correo se cambia en Mi perfil. Ninguna de las dos cosas existe, así que esos textos no se muestran.
+
+## I4 · Tu empresa
+
+- `/bienvenida/empresa` solo la abre el propietario. El servidor también la niega a cualquier otro rol y al modo soporte.
+- Usa la misma escritura, el mismo RUC y el mismo recorte de logo que Configuración → Empresa. Aquí el archivo puede pesar 2 MB (nginx admite 4 MB solo en esa ruta porque viaja en base64); se guarda reducido a 400 px.
+- «Completar después» sustituye al «Atrás» de la maqueta: la cuenta ya está creada y el enlace ya se usó, así que no hay paso al que volver.
+- El tamaño del recibo es nuevo como ajuste de la empresa: sale elegido en Recepción y se cambia en Configuración → Documentos. El comprobante PDF admite ahora también A4.
+- Tipo de negocio usa los tipos que ya existen en la plataforma.

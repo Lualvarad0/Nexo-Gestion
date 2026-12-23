@@ -1,0 +1,90 @@
+<nx-activation-shell step="empresa" [owner]="true" [company]="context.value()?.companyName ?? ''" [invitedBy]="context.value()?.invitedBy ?? ''" [support]="context.value()?.supportEmail ?? ''">
+  @if (company.hasValue()) {
+    @let data = company.value();
+    <form class="frm" [formGroup]="form" (ngSubmit)="save()">
+      <div class="heading">
+        <span class="kicker">Paso 2 de 3</span>
+        <h1>Revisa los datos de tu empresa</h1>
+        <p class="lead">Salen en tus recibos y órdenes. Los llenamos con lo que nos dieron; corrige lo que haga falta.</p>
+      </div>
+
+      <div class="logo">
+        @if (logo(); as image) { <img [src]="image" alt="Logo de la empresa" /> }
+        @else { <span class="initials" [style.background]="data.logoBackground" aria-hidden="true">{{ data.logoInitials }}</span> }
+        <div class="logo-text">
+          <b>Logo</b>
+          <span>PNG o JPG cuadrado, hasta 2 MB. Si no subes uno, usamos tus iniciales.</span>
+          @if (logoError()) { <span class="bad" role="alert">{{ logoError() }}</span> }
+        </div>
+        <input #file type="file" hidden accept="image/png,image/jpeg" aria-label="Archivo del logo" (change)="choose(file)" />
+        <div class="logo-actions">
+          <button class="btn btn-sm btn-secondary" type="button" (click)="file.click()"><svg [lucideIcon]="icons.upload" aria-hidden="true"></svg>{{ logo() ? 'Cambiar' : 'Subir' }}</button>
+          @if (logo()) { <button class="btn btn-sm btn-ghost" type="button" (click)="newLogo.set(null)">Quitar</button> }
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="name">Nombre comercial</label>
+          <span class="with-icon"><svg [lucideIcon]="icons.store" aria-hidden="true"></svg><input id="name" class="input" formControlName="name" maxlength="120" autocomplete="organization" required /></span>
+        </div>
+        <div class="field">
+          <label for="tax-id">RUC</label>
+          <span class="with-icon"><svg [lucideIcon]="icons.id" aria-hidden="true"></svg>
+            <input #taxId id="tax-id" class="input" formControlName="taxId" inputmode="numeric" maxlength="13" aria-describedby="tax-id-help" [attr.aria-invalid]="!ruc().ok || null" (input)="onlyDigits(taxId)" /></span>
+          <small id="tax-id-help" aria-live="polite" [class.good]="ruc().tone === 'good'" [class.bad]="ruc().tone === 'bad'">{{ ruc().text }}</small>
+        </div>
+      </div>
+      <div class="field">
+        <label for="legal-name">Razón social</label>
+        <span class="with-icon"><svg [lucideIcon]="icons.file" aria-hidden="true"></svg><input id="legal-name" class="input" formControlName="legalName" maxlength="160" required /></span>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="city">Ciudad</label>
+          <span class="with-icon"><svg [lucideIcon]="icons.pin" aria-hidden="true"></svg><input id="city" class="input" formControlName="city" maxlength="80" autocomplete="address-level2" /></span>
+        </div>
+        <div class="field">
+          <label for="company-phone">Teléfono de la empresa</label>
+          <span class="with-icon"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg><input id="company-phone" class="input" type="tel" formControlName="phone" maxlength="30" autocomplete="tel" /></span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="address">Dirección</label>
+        <span class="with-icon"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg><input id="address" class="input" formControlName="address" maxlength="250" placeholder="Av. 9 de Octubre 1203 y Escobedo" autocomplete="street-address" aria-describedby="address-help" /></span>
+        <small id="address-help">Aparece en tus documentos.</small>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="activity">Tipo de negocio</label>
+          <span class="with-icon"><svg [lucideIcon]="icons.wrench" aria-hidden="true"></svg>
+            <select id="activity" class="input" formControlName="activity" required>
+              <option value="" disabled>Elige uno</option>
+              @for (option of activities; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+            </select></span>
+        </div>
+        <div class="field">
+          <label for="receipt">Tamaño de recibo</label>
+          <span class="with-icon"><svg [lucideIcon]="icons.receipt" aria-hidden="true"></svg>
+            <select id="receipt" class="input" formControlName="receiptFormat">
+              @for (option of formats; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+            </select></span>
+        </div>
+      </div>
+
+      @if (error()) { <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ error() }}</div></div> }
+      <div class="actions">
+        <button class="btn btn-ghost" type="button" [disabled]="busy()" (click)="next()">Completar después</button>
+        <button class="btn btn-primary push" type="submit" [disabled]="busy() || !ready()">
+          @if (busy()) { <svg [lucideIcon]="icons.loader" class="animate-spin" aria-hidden="true"></svg>Guardando… }
+          @else { Continuar <svg [lucideIcon]="icons.next" aria-hidden="true"></svg> }
+        </button>
+      </div>
+    </form>
+  } @else if (company.error()) {
+    <div class="frm" role="alert">
+      <h1>No pudimos cargar los datos</h1>
+      <div class="actions"><button class="btn btn-primary" type="button" (click)="company.reload()">Reintentar</button><button class="btn btn-ghost" type="button" (click)="next()">Completar después</button></div>
+    </div>
+  } @else { <div class="frm"><nx-loading text="Cargando los datos de tu empresa…" /></div> }
+</nx-activation-shell>

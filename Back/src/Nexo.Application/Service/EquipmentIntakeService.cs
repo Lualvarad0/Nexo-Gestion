@@ -19,7 +19,7 @@ public sealed record IntakeFieldDto(string Clave, string Etiqueta, IntakeFieldKi
 public sealed record IntakeTypeDto(Guid Id, string Codigo, string Nombre, string Icono, string[] MarcasSugeridas,
     string[] Accesorios, string[] Danos, string[] ProblemasFrecuentes, string? PlaceholderModelo, IReadOnlyList<IntakeFieldDto> Campos);
 public sealed record IntakeCatalog(IReadOnlyList<IntakeTypeDto> Tipos, int DiasEntregaPorDefecto, string Hoy,
-    IReadOnlyList<PersonRef> Tecnicos, IReadOnlyList<string> FormasPago, decimal AbonoSugerido = 0);
+    IReadOnlyList<PersonRef> Tecnicos, IReadOnlyList<string> FormasPago, decimal AbonoSugerido = 0, string FormatoComprobante = "a5");
 public sealed record IntakeCustomer(Guid Id, string Nombre, string Identificacion, string? Telefono, int EnTaller);
 public sealed record QuickOrder(string Codigo, string Trabajo, DateTimeOffset Fecha);
 public sealed record QuickHistory(int Ingresos, QuickOrder? UltimaOrden, DateOnly? GarantiaVigenteHasta);
@@ -127,7 +127,7 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         return new IntakeCatalog(orderedTypes.Select(t => TypeRow(t, fields[t.Id])).ToArray(),
             prefs.DefaultDeliveryDays, Today(company).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             names.Values.OrderBy(n => n.FullName).Select(n => new PersonRef(n.Id, n.FullName)).ToArray(),
-            prefs.EffectivePaymentMethods().ToArray(), prefs.Workshop?.MinimumDeposit ?? 0);
+            prefs.EffectivePaymentMethods().ToArray(), prefs.Workshop?.MinimumDeposit ?? 0, prefs.EffectiveReceiptFormat());
     }
 
     public async Task<Result<IntakeTypeDto>> AddType(IntakeCatalogUpdate input, CancellationToken ct)

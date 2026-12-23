@@ -12,6 +12,7 @@ import { ICONS } from '../../shared/icons';
 import { BrandVersion } from '../../layout/shared/brand';
 import { Toaster } from '../../shared/toaster';
 import { checkDocument, inferDocument } from '../customers/identification';
+import { DocumentSettings } from './document-settings';
 
 interface Office { id:string|null; name:string; address:string; phone:string; manager:string; main:boolean }
 interface Identity {
@@ -44,7 +45,7 @@ class CompanyCache {
 }
 
 @Component({
-  selector:'nx-company-config', imports:[CdkDropList,CdkDrag,CdkDragHandle,ReactiveFormsModule, RouterLink, LucideDynamicIcon],
+  selector:'nx-company-config', imports:[CdkDropList,CdkDrag,CdkDragHandle,ReactiveFormsModule, RouterLink, LucideDynamicIcon, DocumentSettings],
   templateUrl:'./company-config.html', styleUrl:'./company-config.css',
   changeDetection:ChangeDetectionStrategy.OnPush,
   host:{ '(window:beforeunload)':'leaving($event)' },

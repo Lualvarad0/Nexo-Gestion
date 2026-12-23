@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, settingsMatch, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
+import { actionGuard, anonymousGuard, authGuard, companyOwnerGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, settingsMatch, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
 import { confirmUnsavedChanges } from './shared/unsaved-changes.guard';
 
 const configSections: Routes = ['empresa','servicio-tecnico','documentos','mensajes','recordatorios','ventas','plan'].map(section => ({
@@ -41,6 +41,19 @@ export const routes: Routes = [
     path: 'activar/:token',
     title: 'Activa tu cuenta · Nexo Gestión',
     loadComponent: () => import('./features/activation/activation-page').then((m) => m.ActivationPage),
+  },
+  {
+    path: 'bienvenida',
+    canActivate: [authGuard, workspaceGuard],
+    children: [
+      {
+        path: 'empresa',
+        title: 'Tu empresa · Nexo Gestión',
+        canActivate: [companyOwnerGuard],
+        loadComponent: () => import('./features/activation/company-step').then((m) => m.CompanyStep),
+      },
+      { path: '**', redirectTo: '/app' },
+    ],
   },
   {
     path: 'terminos',

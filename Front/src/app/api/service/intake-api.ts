@@ -6,7 +6,13 @@ export type IntakeFieldKind = 'Texto' | 'Seleccion' | 'Secreto' | 'Numero' | 'Fe
 export type IntakeFieldFormat = 'Mac' | 'Ipv4' | 'Imei';
 export type IntakePower = 'Si' | 'No' | 'NoProbado';
 export type IntakePriority = 'Normal' | 'Urgente';
-export type ReceiptFormat = 'a5' | 'ticket80';
+export type ReceiptFormat = 'a5' | 'a4' | 'ticket80';
+
+export const RECEIPT_FORMATS: { value: ReceiptFormat; label: string }[] = [
+  { value: 'a5', label: 'A5 (media hoja)' },
+  { value: 'a4', label: 'A4' },
+  { value: 'ticket80', label: 'Ticket 80 mm' },
+];
 
 export interface IntakeField {
   clave: string;
@@ -35,6 +41,7 @@ export interface IntakeType {
 export interface IntakeCatalog {
   tipos: IntakeType[];
   diasEntregaPorDefecto: number;
+  formatoComprobante?: ReceiptFormat;
   abonoSugerido?: number;
   hoy: string;
   tecnicos: { id: string; name: string }[];

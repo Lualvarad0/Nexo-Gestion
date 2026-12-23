@@ -228,6 +228,7 @@ api.MapVisits();
 api.MapCalendar();
 api.MapTeam();
 api.MapSettings();
+api.MapOnboarding();
 app.MapGlobalSearch();
 app.MapTicketSupport();
 app.MapCustomerDirectory();

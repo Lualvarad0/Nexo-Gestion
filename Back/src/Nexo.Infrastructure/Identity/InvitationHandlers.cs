@@ -46,7 +46,7 @@ internal sealed class OpenActivationHandler(ISystemDbContext db, ISecureTokens t
     }
 }
 
-internal static class InvitationNames
+public static class InvitationNames
 {
     public static (string First, string Last) Split(Invitation invitation)
     {

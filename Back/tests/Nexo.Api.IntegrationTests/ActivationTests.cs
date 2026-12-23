@@ -77,6 +77,19 @@ public sealed class ActivationHost(NexoApiFactory factory) : IDisposable
         return (company, email, Client(auth.AccessToken), auth);
     }
 
+    /// <summary>Un propietario invita a un técnico, que activa su cuenta.</summary>
+    public async Task<HttpClient> ActivateMemberAsync(HttpClient owner)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var email = $"tecnico-{Guid.NewGuid().ToString("N")[..8]}@ejemplo.test";
+        var options = await owner.GetFromJsonAsync<JsonElement>("/api/v1/team/options", ct);
+        var branch = options.GetProperty("branches")[0].GetProperty("id").GetGuid();
+        var sent = await owner.PostAsJsonAsync("/api/v1/team/invitations",
+            new { emails = new[] { email }, role = "Technician", branchIds = new[] { branch } }, NexoApiFactory.Json, ct);
+        Assert.True(sent.IsSuccessStatusCode, await sent.Content.ReadAsStringAsync(ct));
+        return Client((await AcceptAsync(Mail.Token(email))).AccessToken);
+    }
+
     public async Task<AuthResponse> AcceptAsync(string token)
     {
         var ct = TestContext.Current.CancellationToken;
