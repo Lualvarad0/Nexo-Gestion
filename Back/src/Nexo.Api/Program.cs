@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FluentValidation;
@@ -25,6 +25,7 @@ builder.Services.AddScoped<SupportEvents>();
 builder.Services.AddScoped<Nexo.Api.Identity.ProfileAlertEmail>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<HealthMonitor>();
+builder.Services.AddScoped<HealthHistory>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.DisabledPhoneSender>();
 builder.Services.AddScoped<Nexo.Application.Service.EquipmentIntakeService>();
@@ -191,7 +192,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health");
 app.MapGet("/health/live", () => Results.NoContent());
-app.MapGet("/api/plataforma/estado", (HealthMonitor monitor,CancellationToken ct)=>monitor.Read(ct))
+app.MapGet("/api/plataforma/estado", (HealthHistory monitor,CancellationToken ct)=>monitor.Report(ct))
     .RequireAuthorization(Nexo.Infrastructure.Identity.NexoPolicies.PlatformAdmin);
 
 var api = app.MapGroup("/api/v1");
@@ -254,6 +255,8 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Application.Support.CloseResolvedTicketsJob>(
         Nexo.Application.Support.CloseResolvedTicketsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<HealthHistory>(
+        "platform.health", job=>job.Sample(CancellationToken.None),"*/5 * * * *", new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingPush>(
         "company.pending-push", job => job.RunAsync(CancellationToken.None), "*/5 * * * *");
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingDigest>(
