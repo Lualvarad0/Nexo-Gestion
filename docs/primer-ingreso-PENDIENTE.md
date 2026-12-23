@@ -7,7 +7,7 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - [x] I3 Paso 1 · Tu cuenta
 - [x] I4 Paso 2 · Tu empresa
 - [x] I5 Paso 3 · Avisos
-- [ ] I6 Primeros pasos, recordatorios y auditoría
+- [x] I6 Primeros pasos, recordatorios y auditoría
 - [ ] I7 Pruebas y capturas
 
 ## Lo que ya existía y se reutiliza
@@ -61,3 +61,14 @@ Maqueta: `docs/maquetas/maqueta-primer-ingreso.html`. Rama `primer-ingreso`, cre
 - Un técnico ve solo órdenes atrasadas y resumen: lo demás es de quien dirige la empresa.
 - Se quitó «Resumen del día» de la tabla anterior de Mi perfil porque ahora está en la nueva.
 - El código de Web Push salió de la campana a `core/push-device.ts` para compartirlo.
+
+## I6 · Primeros pasos, recordatorios y auditoría
+
+- La lista solo aparece en las empresas que se activen desde ahora (tabla `company_onboarding` con aislamiento por empresa, migración `CompanyOnboarding`). Las que ya usan Nexo no la ven.
+- Las tareas se calculan con los datos: equipo invitado, primera orden y WhatsApp conectado. Empresa y documentos se dan por hechos al guardar su pantalla. No se pueden marcar a mano.
+- Si la empresa no usa servicio técnico, la última tarea es la primera venta.
+- «Ocultar por ahora» la deja en Ayuda y soporte → Primeros pasos, desde donde se puede volver a mostrar. El saludo «¡Listo…!» se ve el primer día.
+- Los recordatorios salen a los 3 días y un día antes de vencer, de 8:00 a 20:00, para propietarios y colaboradores. Como solo se guarda el hash del enlace, cada recordatorio lleva uno propio de la misma invitación: vencen, se usan y se anulan juntos.
+- Al desplegar, las invitaciones pendientes con más de 3 días recibirán su recordatorio en la primera hora.
+- **Error corregido:** las invitaciones vencidas desaparecían de «Requiere atención» cuando la tarea de las 6:00 las marcaba como vencidas. Ahora se quedan hasta reenviarlas o archivar la empresa.
+- Auditoría: envío y activación ya se registraban. Se suman apertura, solicitud de enlace nuevo y recordatorio.

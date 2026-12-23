@@ -12,6 +12,7 @@ import { IfRole } from '../../../core/auth/if-role';
 import { canManageTechnicalSettings } from '../../../core/auth/guards';
 import type { NavModule } from '../../../core/navigation';
 import { ICONS } from '../../../shared/icons';
+import { FirstStepsStore } from '../../../features/home/first-steps';
 import { Toaster } from '../../../shared/ui';
 import { CompleteRows } from '../../../shared/ui/complete-rows';
 import { PendingStore } from '../pending-store';
@@ -67,6 +68,7 @@ export class CompanySidebar {
   private readonly work = inject(ProfileWorkPreferences);
   protected readonly showRecents = computed(() => this.work.read(this.auth.user()?.id)?.recents ?? true);
   protected readonly support = inject(SupportLive);
+  protected readonly firstSteps = inject(FirstStepsStore);
   protected readonly sun = LucideSun.icon;
   readonly modules = input.required<NavModule[]>();
   readonly collapsed = input(false);

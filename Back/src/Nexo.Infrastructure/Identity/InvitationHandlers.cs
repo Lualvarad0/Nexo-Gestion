@@ -9,6 +9,7 @@ using Nexo.Domain.Common;
 using Nexo.Domain.Customers;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Platform;
+using Nexo.Infrastructure.Persistence;
 
 namespace Nexo.Infrastructure.Identity;
 
@@ -71,7 +72,7 @@ internal static class InvitationLookup
     public static Task<Invitation?> FindAsync(ISystemDbContext db, ISecureTokens tokens, string token, CancellationToken ct)
     {
         var hash = tokens.Hash(token.Trim());
-        return db.Invitations.FirstOrDefaultAsync(i => i.TokenHash == hash, ct);
+        return db.Invitations.FirstOrDefaultAsync(i => i.TokenHash == hash || i.ReminderHashes.Contains(hash), ct);
     }
 
     public static Error? StateError(Invitation invitation, DateTimeOffset now) => invitation.EffectiveStatus(now) switch
@@ -149,13 +150,14 @@ internal sealed class AcceptInvitationHandler(
 {
     public async Task<Result<AuthResult>> Handle(AcceptInvitationCommand c, CancellationToken ct)
     {
-        var hash = tokens.Hash(c.Token.Trim());
-        var companyId = await db.Invitations.Where(i => i.TokenHash == hash).Select(i => (Guid?)i.CompanyId).FirstOrDefaultAsync(ct);
+        var companyId = (await InvitationLookup.FindAsync(db, tokens, c.Token, ct))?.CompanyId;
         if (companyId is null) return InvitationLookup.Invalid;
         await using var quotaTx = await quotaLock.AcquireAsync(db, companyId.Value, ct);
         var now = clock.GetUtcNow();
         var invitation = await InvitationLookup.FindAsync(db, tokens, c.Token, ct);
         if (invitation is null) return InvitationLookup.Invalid;
+        // Se leyó antes de tener el bloqueo: otra petición pudo aceptarla o revocarla mientras tanto.
+        await ((NexoDbContext)db).Entry(invitation).ReloadAsync(ct);
         if (InvitationLookup.StateError(invitation, now) is { } stateError) return stateError;
         var company = await db.Companies.FirstAsync(x => x.Id == invitation.CompanyId, ct);
         if (company.Status is not (CompanyStatus.Active or CompanyStatus.Pending))
@@ -197,7 +199,11 @@ internal sealed class AcceptInvitationHandler(
             membership.Reactivate();
         }
 
-        if (invitation.Kind == InvitationKind.Owner && company.Status == CompanyStatus.Pending) company.Activate();
+        if (invitation.Kind == InvitationKind.Owner && company.Status == CompanyStatus.Pending)
+        {
+            company.Activate();
+            ((NexoDbContext)db).CompanyOnboardings.Add(CompanyOnboarding.Start(company.Id, now));
+        }
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Company, AuditCategory.Security, company.Id, now, user.Id, user.FullName,
             "invitation.accepted", $"{user.FullName} aceptó la invitación como {RoleNames.Spanish(invitation.Role)}.", "Invitation",
             invitation.Id.ToString(), detail: new AuditDetail { Object = company.Name, Changes = [new("Rol", null, RoleNames.Spanish(invitation.Role))] }));

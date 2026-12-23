@@ -13,6 +13,8 @@
     }
   </header>
 
+  @if (!admin && !id()) { <nx-first-steps [help]="true" /> }
+
   @if (summary.hasValue(); as loaded) {
     @if (loaded) {
       @let counts = summary.value()!;

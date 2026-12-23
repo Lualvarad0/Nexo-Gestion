@@ -9,6 +9,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { ICONS } from '../../shared/icons';
 import { homeGreeting } from './home-greeting';
 import { HomeMetric } from './home-metric';
+import { FirstSteps, FirstStepsStore } from './first-steps';
 import { OwnerCashPanel } from './owner-cash';
 import { OwnerTeam } from './owner-team';
 import { OwnerDecisions } from './owner-decisions';
@@ -48,7 +49,7 @@ interface OwnerSummary {
 
 @Component({
   selector: 'nx-inicio-propietario',
-  imports: [CurrencyPipe, DecimalPipe, HomeMetric, OwnerDecisions, OwnerHomeSections, OwnerTeam, OwnerCashPanel, RouterLink],
+  imports: [CurrencyPipe, DecimalPipe, FirstSteps, HomeMetric, OwnerDecisions, OwnerHomeSections, OwnerTeam, OwnerCashPanel, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './owner-home-page.html',
   styleUrl: './owner-home-page.css',
@@ -68,6 +69,8 @@ export class InicioPropietarioComponent {
   protected readonly periods = PERIODS;
   protected readonly period = computed(() => PERIODS.find(p => p.key === this.query().get('periodo')) ?? PERIODS[2]);
   protected readonly branch = computed(() => this.query().get('sucursalId') ?? '');
+  protected readonly firstSteps = inject(FirstStepsStore);
+  protected readonly firstName = computed(() => this.auth.user()?.fullName.split(' ')[0] ?? '');
   protected readonly greeting = computed(() =>
     homeGreeting(new Date(this.now()), this.company()?.timeZone ?? 'America/Guayaquil', this.auth.user()?.fullName));
 

@@ -1,0 +1,145 @@
+.steps {
+  overflow: hidden;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--color-line);
+}
+.title {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+h2 {
+  margin: 0;
+  font-size: 17px;
+}
+p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-ink-2);
+}
+.ring {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+.ring svg {
+  width: 64px;
+  height: 64px;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke: #e3e8f5;
+  stroke-width: 4;
+}
+.ring .fill {
+  stroke: var(--color-brand);
+  transition: stroke-dasharray 0.3s;
+}
+.ring b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+ul {
+  margin: 0;
+  padding: 6px 10px 10px;
+  list-style: none;
+}
+li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 10px;
+}
+li + li {
+  border-top: 1px solid var(--color-line);
+}
+.check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #cfd5e3;
+  border-radius: 50%;
+}
+.check svg {
+  width: 16px;
+  height: 16px;
+}
+.done .check {
+  border-color: var(--color-ok);
+  background: var(--color-ok);
+  color: #fff;
+}
+.ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--color-brand-50);
+  color: var(--color-brand);
+}
+.ic svg {
+  width: 19px;
+  height: 19px;
+}
+.done .ic,
+.ic[data-step='whatsapp'] {
+  background: var(--color-ok-50);
+  color: var(--color-ok);
+}
+li:not(.done) .ic[data-step='order'] {
+  background: var(--color-warn-50);
+  color: var(--color-warn);
+}
+.text {
+  flex: 1;
+  min-width: 0;
+}
+.text b {
+  display: block;
+  font-weight: 500;
+}
+.text span {
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+.done .text b {
+  color: var(--color-ink-2);
+  text-decoration: line-through;
+}
+.time {
+  font-size: 12px;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  ul {
+    padding-inline: 6px;
+  }
+  li {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+  .text {
+    flex-basis: calc(100% - 100px);
+  }
+  li:not(.done) .time {
+    margin-left: 84px;
+  }
+  li .btn {
+    margin-left: auto;
+  }
+}

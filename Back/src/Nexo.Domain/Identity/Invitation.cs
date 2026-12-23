@@ -12,6 +12,8 @@ public enum InvitationKind
     Member,
 }
 
+public enum InvitationReminder { NotActivated, ExpiresSoon }
+
 /// <summary>
 /// Invitación con token de un solo uso. Solo se guarda el hash SHA-256 del token: el enlace original no se puede
 /// reconstruir desde la base de datos.
@@ -38,6 +40,11 @@ public sealed class Invitation : TenantEntity
     public string? Message { get; private set; }
     public DateTimeOffset? OpenedAt { get; private set; }
     public DateTimeOffset? LinkRequestedAt { get; private set; }
+
+    /// <summary>Enlaces de los recordatorios: abren esta misma invitación.</summary>
+    public List<string> ReminderHashes { get; private set; } = [];
+    public DateTimeOffset? RemindedAt { get; private set; }
+    public DateTimeOffset? ExpiryRemindedAt { get; private set; }
 
     public static Invitation Create(Guid companyId, InvitationKind kind, string email, string fullName, CompanyRole role,
         IEnumerable<Guid> branchIds, string tokenHash, DateTimeOffset now, Guid? invitedBy, string? message = null)
@@ -106,6 +113,23 @@ public sealed class Invitation : TenantEntity
         if (LinkRequestedAt is { } last && now - last < TimeSpan.FromHours(24)) return false;
         LinkRequestedAt = now;
         return true;
+    }
+
+    /// <summary>Recordatorio que toca enviar ahora, si toca alguno.</summary>
+    public InvitationReminder? DueReminder(DateTimeOffset now)
+    {
+        if (EffectiveStatus(now) != InvitationStatus.Pending) return null;
+        if (ExpiresAt - now <= TimeSpan.FromDays(1)) return ExpiryRemindedAt is null ? InvitationReminder.ExpiresSoon : null;
+        return RemindedAt is null && now - SentAt >= TimeSpan.FromDays(3) ? InvitationReminder.NotActivated : null;
+    }
+
+    // Se guardan pocos: si el correo falla y se reintenta, los más viejos nunca llegaron a nadie.
+    public void AddReminderLink(string hash) => ReminderHashes = [.. ReminderHashes.TakeLast(4), hash];
+
+    public void MarkReminded(InvitationReminder reminder, DateTimeOffset now)
+    {
+        if (reminder == InvitationReminder.ExpiresSoon) ExpiryRemindedAt = now;
+        else RemindedAt = now;
     }
 
     /// <summary>Marca como vencida una invitación pendiente fuera de plazo. Devuelve true si cambió.</summary>

@@ -1388,6 +1388,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<DateTimeOffset?>("ExpiryRemindedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expiry_reminded_at");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -1420,6 +1424,15 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("OpenedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opened_at");
+
+                    b.Property<DateTimeOffset?>("RemindedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminded_at");
+
+                    b.PrimitiveCollection<List<string>>("ReminderHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("reminder_hashes");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2874,6 +2887,78 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_companies_slug");
 
                     b.ToTable("companies", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.CompanyOnboarding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset?>("CompanyReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("company_reviewed_at");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateTimeOffset?>("DocumentsReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("documents_reviewed_at");
+
+                    b.Property<DateTimeOffset?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hidden_at");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateTimeOffset?>("WhatsAppConnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("whats_app_connected_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_onboarding");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_onboarding_company_id");
+
+                    b.ToTable("company_onboarding", (string)null);
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.Location", b =>
@@ -6700,6 +6785,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
                     b.Navigation("ServiceTicket")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.CompanyOnboarding", b =>
+                {
+                    b.HasOne("Nexo.Domain.Platform.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_onboarding_companies_company_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.Location", b =>

@@ -36,6 +36,18 @@ public static class InvitationEmail
             details);
     }
 
+    /// <summary>El mismo correo con un encabezado que dice por qué se vuelve a escribir.</summary>
+    public static EmailMessage Reminder(EmailMessage message, Company company, Invitation invitation, InvitationReminder reminder)
+    {
+        var last = reminder == InvitationReminder.ExpiresSoon;
+        return message with
+        {
+            Subject = last ? $"Tu enlace para entrar a {company.Name} vence pronto" : $"Tu cuenta de {company.Name} te está esperando",
+            Heading = last ? $"{Hello(invitation)}, tu enlace vence el {When(invitation.ExpiresAt)}" : $"{Hello(invitation)}, todavía puedes activar tu cuenta",
+            Paragraphs = [last ? "Después de esa hora tendrás que pedir uno nuevo." : "Te invitamos hace unos días y tu cuenta sigue sin activar.", .. message.Paragraphs],
+        };
+    }
+
     /// <summary>Fecha y hora de Ecuador: «30 de diciembre, 16:20».</summary>
     public static string When(DateTimeOffset at) => at.ToOffset(TimeSpan.FromHours(-5)).ToString("d 'de' MMMM, HH:mm", Spanish);
 

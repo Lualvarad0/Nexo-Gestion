@@ -38,13 +38,14 @@ internal static class OnboardingEndpoints
         group.MapGet("/company", async (NexoDbContext db, ICurrentUser user, ITenantContext tenant, CancellationToken ct) =>
             IsOwner(user) ? Results.Ok(View(await db.Companies.AsNoTracking().SingleAsync(c => c.Id == tenant.CompanyId, ct))) : OnlyOwner());
         group.MapPut("/company", SaveCompany);
+        FirstSteps.Map(group);
     }
 
     internal static bool IsOwner(ICurrentUser user) => user.Role == CompanyRole.CompanyOwner && !user.IsSupportSession;
 
     internal static IResult OnlyOwner() => Error.Forbidden("onboarding.owner", "Solo el propietario puede revisar los datos de la empresa.").ToProblem();
 
-    private static async Task<IResult> SaveCompany(CompanyForm form, NexoDbContext db, ICurrentUser user, ITenantContext tenant, CancellationToken ct)
+    private static async Task<IResult> SaveCompany(CompanyForm form, NexoDbContext db, ICurrentUser user, ITenantContext tenant, TimeProvider clock, CancellationToken ct)
     {
         if (!IsOwner(user)) return OnlyOwner();
         if (Check(form) is { } error) return error.ToProblem();
@@ -63,6 +64,7 @@ internal static class OnboardingEndpoints
             if (image is null || company.SetLogo(image, "image/jpeg").IsFailure)
                 return Invalid("logo", "Elige una imagen PNG o JPG de hasta 2 MB.").ToProblem();
         }
+        (await db.CompanyOnboardings.SingleOrDefaultAsync(ct))?.ReviewCompany(clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return Results.Ok(View(company));

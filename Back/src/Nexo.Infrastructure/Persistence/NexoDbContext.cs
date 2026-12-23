@@ -105,6 +105,7 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<TicketEvento> TicketEventos => Set<TicketEvento>();
     public DbSet<ServerError> ServerErrors => Set<ServerError>();
     public DbSet<UserDashboardLayout> DashboardLayouts => Set<UserDashboardLayout>();
+    public DbSet<CompanyOnboarding> CompanyOnboardings => Set<CompanyOnboarding>();
     public DbSet<UserAlertPreferences> AlertPreferences => Set<UserAlertPreferences>();
     public DbSet<AuditSeal> AuditSeals => Set<AuditSeal>();
     public DbSet<AuditCheck> AuditChecks => Set<AuditCheck>();

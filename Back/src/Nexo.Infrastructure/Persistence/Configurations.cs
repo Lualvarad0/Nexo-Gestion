@@ -350,6 +350,16 @@ internal sealed class UserDashboardLayoutConfiguration : IEntityTypeConfiguratio
     }
 }
 
+internal sealed class CompanyOnboardingConfiguration : IEntityTypeConfiguration<CompanyOnboarding>
+{
+    public void Configure(EntityTypeBuilder<CompanyOnboarding> b)
+    {
+        b.ToTable("company_onboarding");
+        b.HasIndex(x => x.CompanyId).IsUnique();
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class UserAlertPreferencesConfiguration : IEntityTypeConfiguration<UserAlertPreferences>
 {
     public void Configure(EntityTypeBuilder<UserAlertPreferences> b)

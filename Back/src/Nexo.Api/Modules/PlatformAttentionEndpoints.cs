@@ -36,14 +36,15 @@ internal static class PlatformAttentionEndpoints
         var expired = await (from invitation in db.Invitations.AsNoTracking()
                              join company in db.Companies.AsNoTracking() on invitation.CompanyId equals company.Id
                              where !company.IsTest && invitation.Kind == InvitationKind.Owner &&
-                                   invitation.Status == InvitationStatus.Pending && invitation.ExpiresAt <= now
+                                   company.Status != CompanyStatus.Archived &&
+                                   (invitation.Status == InvitationStatus.Expired || invitation.Status == InvitationStatus.Pending && invitation.ExpiresAt <= now)
                              select new { invitation.CompanyId, Company = company.Name, Owner = invitation.FullName, invitation.Email })
             .ToListAsync(ct);
         if (expired.Count > 0)
         {
             var names = string.Join(", ", expired.Select(invitation => $"{invitation.Company} ({invitation.Owner})").Distinct().Take(12));
-            items.Add(new("invitations", $"{expired.Count} invitaciones de propietario vencidas", names,
-                "medium", $"Reenviar las {expired.Count}", Count: expired.Count));
+            items.Add(new("invitations", expired.Count == 1 ? "1 invitación de propietario vencida" : $"{expired.Count} invitaciones de propietario vencidas", names,
+                "medium", expired.Count == 1 ? "Reenviar" : $"Reenviar las {expired.Count}", Count: expired.Count));
         }
 
         // Quien pidió un enlace nuevo sigue aquí hasta que se le reenvíe la invitación (o 7 días si ya tenía cuenta).

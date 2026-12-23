@@ -1,7 +1,12 @@
 <header class="owner-heading">
   <div>
+    @if (firstSteps.welcome() && !details) {
+      <h1>¡Listo, {{ firstName() }}! Ya estás en {{ company()?.name }}</h1>
+      <p class="muted">Te dejamos una lista para dejar todo a punto. Se va sola cuando termines.</p>
+    } @else {
     <h1>{{ greeting() }}</h1>
     <p class="muted">Así va {{ company()?.name }} {{ period().description }}@if (updated(); as label) { · {{ label }} }</p>
+    }
   </div>
 
   <div class="owner-filters">
@@ -19,6 +24,8 @@
     </select>
   </div>
 </header>
+
+@if (!details) { <nx-first-steps /> }
 
 @if (summary.hasValue()) {
   @let data = summary.value();

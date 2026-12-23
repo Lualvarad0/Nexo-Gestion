@@ -34,13 +34,14 @@ internal static class CompanyConfiguration
         var documents = settings.MapGroup("/documents").RequireAuthorization(NexoPolicies.CompanyAdministrator);
         documents.MapGet("", async (NexoDbContext db, ITenantContext tenant, CancellationToken ct) =>
             new DocumentSettings((await db.Companies.AsNoTracking().SingleAsync(x => x.Id == tenant.CompanyId, ct)).ReadTechnicalPreferences().EffectiveReceiptFormat()));
-        documents.MapPut("", async (DocumentSettings body, NexoDbContext db, ITenantContext tenant, CancellationToken ct) =>
+        documents.MapPut("", async (DocumentSettings body, NexoDbContext db, ITenantContext tenant, TimeProvider clock, CancellationToken ct) =>
         {
             if (!ReceiptFormats.All.Contains(body.ReceiptFormat)) return Invalid("Elige A5, A4 o ticket de 80 mm.");
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM companies WHERE id = {tenant.CompanyId} FOR UPDATE", ct);
             var company = await db.Companies.SingleAsync(x => x.Id == tenant.CompanyId, ct);
             company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with { ReceiptFormat = body.ReceiptFormat });
+            (await db.CompanyOnboardings.SingleOrDefaultAsync(ct))?.ReviewDocuments(clock.GetUtcNow());
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Results.Ok(body);

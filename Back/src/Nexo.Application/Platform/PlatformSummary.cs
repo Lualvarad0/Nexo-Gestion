@@ -41,8 +41,8 @@ internal sealed class GetPlatformSummaryHandler(ISystemDbContext db, TimeProvide
         var pending = await companies.CountAsync(company => company.Status == CompanyStatus.Pending, ct);
         var newCompanies = await companies.CountAsync(company => company.CreatedAt >= monthStart, ct);
         var expired = await db.Invitations.CountAsync(invitation => ids.Contains(invitation.CompanyId)
-            && invitation.Kind == InvitationKind.Owner && invitation.Status == InvitationStatus.Pending
-            && invitation.ExpiresAt <= now, ct);
+            && invitation.Kind == InvitationKind.Owner && (invitation.Status == InvitationStatus.Expired
+            || invitation.Status == InvitationStatus.Pending && invitation.ExpiresAt <= now), ct);
 
         return new PlatformSummary(active, newCompanies, usedCompanies, pending, expired, openTicketCount,
             staleTickets, activeUsers, registeredUsers, orders);

@@ -8,6 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom, of, switchMap, timer } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth-store';
+import { FirstSteps } from '../home/first-steps';
 import { ICONS } from '../../shared/icons';
 import { Modal } from '../../shared/modal';
 import { EmptyState } from '../../shared/ui';
@@ -33,7 +34,7 @@ const localDay = (date: string) => new Date(date).toDateString();
 
 @Component({
   selector: 'nx-support-page',
-  imports: [RouterLink, FormsModule, DatePipe, LucideDynamicIcon, Modal, SupportReport, SupportUpload, EmptyState],
+  imports: [FirstSteps, RouterLink, FormsModule, DatePipe, LucideDynamicIcon, Modal, SupportReport, SupportUpload, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './support-page.html',
   styleUrl: './support-page.css',
