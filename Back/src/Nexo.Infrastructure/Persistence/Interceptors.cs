@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Nexo.Application.Common;
 using Nexo.Domain.Common;
+using Nexo.Domain.Platform;
 
 namespace Nexo.Infrastructure.Persistence;
 
@@ -120,6 +121,9 @@ internal sealed class AuditSaveChangesInterceptor(ITenantContext tenant, ICurren
 
             if (!db.BypassTenant && entry.Entity is TenantEntity changed)
                 auditEntries.Add(DataChange(entry, changed, now, userId));
+            // La ficha de la empresa no es una entidad de inquilino: lo que cambia su propietario se registra aquí.
+            if (!db.BypassTenant && entry.Entity is Company company && CompanySettingsAudit.Changes(entry) is { Count: > 0 } changes)
+                auditEntries.Add(CompanySettingsAudit.Entry(company, changes, now, userId, user.Name));
         }
 
         db.AuditLogs.AddRange(auditEntries);

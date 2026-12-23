@@ -129,6 +129,9 @@ public static class DatabaseInitializer
         admin.IsPlatformAdmin = true;
         var created = await users.CreateAsync(admin, password);
         if (!created.Succeeded) throw new InvalidOperationException("No se pudo crear la cuenta inicial de plataforma. Revisa la configuración del secreto.");
+        db.AuditLogs.Add(Nexo.Domain.Common.AuditLog.Create(Nexo.Domain.Common.AuditScope.Platform, Nexo.Domain.Common.AuditCategory.Security, null,
+            admin.CreatedAt, null, "Script de instalación", "admin.bootstrapped", $"Creó el superadministrador {admin.FullName}.", "User", admin.Id.ToString()));
+        await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         logger.LogInformation("Superadministrador inicial creado. Desactiva el alta inicial y retira el secreto del despliegue.");
     }

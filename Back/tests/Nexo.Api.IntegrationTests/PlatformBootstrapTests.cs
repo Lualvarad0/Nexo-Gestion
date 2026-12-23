@@ -49,6 +49,12 @@ public sealed class PlatformBootstrapTests(NexoApiFactory factory)
             response.EnsureSuccessStatusCode();
             var login = await response.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, ct);
             Assert.True(login!.Session.User.IsPlatformAdmin);
+            await using (var audit = new NpgsqlConnection(connectionString))
+            {
+                await audit.OpenAsync(ct);
+                await using var count = new NpgsqlCommand("select count(*) from audit_logs where action = 'admin.bootstrapped' and user_name = 'Script de instalación'", audit);
+                Assert.Equal(1L, await count.ExecuteScalarAsync(ct));
+            }
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
             (await client.GetAsync("/api/v1/platform/dashboard", ct)).EnsureSuccessStatusCode();
         }

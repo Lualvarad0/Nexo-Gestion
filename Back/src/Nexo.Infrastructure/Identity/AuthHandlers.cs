@@ -23,7 +23,7 @@ internal static class AuthErrors
     public static Error NoSession => Error.Unauthorized("auth.no_session", "Ingresa para continuar.");
 }
 
-internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext db, SessionIssuer sessions)
+internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext db, SessionIssuer sessions, TimeProvider clock)
     : IHandler<LoginCommand, AuthResult>
 {
     private static readonly Lazy<string> DummyHash = new(() =>
@@ -36,15 +36,15 @@ internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext 
         {
             // Mantener el coste de verificación sin identificar cuentas inactivas o ausentes.
             users.PasswordHasher.VerifyHashedPassword(null!, DummyHash.Value, c.Password);
-            return AuthErrors.InvalidCredentials;
+            return await RejectAsync(c, null, AuthErrors.InvalidCredentials, ct);
         }
         var correct = await users.CheckPasswordAsync(user, c.Password);
         if (await users.IsLockedOutAsync(user))
-            return correct ? AuthErrors.LockedOut(user.LockoutEnd!.Value) : AuthErrors.InvalidCredentials;
+            return await RejectAsync(c, user, correct ? AuthErrors.LockedOut(user.LockoutEnd!.Value) : AuthErrors.InvalidCredentials, ct);
         if (!correct)
         {
             await users.AccessFailedAsync(user);
-            return AuthErrors.InvalidCredentials;
+            return await RejectAsync(c, user, AuthErrors.InvalidCredentials, ct);
         }
 
         if (user.TwoFactorEnabled)
@@ -54,12 +54,16 @@ internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext 
             if (!await users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, c.TotpCode.Trim()))
             {
                 await users.AccessFailedAsync(user);
-                return Error.Unauthorized("auth.totp_invalid", "El código de verificación no es correcto.");
+                return await RejectAsync(c, user, Error.Unauthorized("auth.totp_invalid", "El código de verificación no es correcto."), ct);
             }
         }
         await users.ResetAccessFailedCountAsync(user);
 
-        if (user.IsPlatformAdmin) return await sessions.StartAsync(user, null, null, c.Client, ct);
+        if (user.IsPlatformAdmin)
+        {
+            Accepted(user, null);
+            return await sessions.StartAsync(user, null, null, c.Client, ct);
+        }
 
         var memberships = await db.Memberships.Where(m => m.UserId == user.Id && m.Status == MembershipStatus.Active)
             .Join(db.Companies, m => m.CompanyId, co => co.Id, (m, co) => new { m.CompanyId, co.Name, co.Status })
@@ -68,16 +72,41 @@ internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext 
         if (active.Count == 0)
         {
             var suspended = memberships.FirstOrDefault(m => m.Status == CompanyStatus.Suspended);
-            return suspended is not null
+            return await RejectAsync(c, user, suspended is not null
                 ? Error.Forbidden("company.suspended",
                     $"El espacio de {suspended.Name} está suspendido. Contacta al administrador de la plataforma.")
-                : Error.Forbidden("membership.none", "Tu cuenta no tiene acceso a ningún espacio de trabajo activo.");
+                : Error.Forbidden("membership.none", "Tu cuenta no tiene acceso a ningún espacio de trabajo activo."), ct);
         }
 
         var companyId = active.FirstOrDefault(m => m.CompanyId == c.CompanyId)?.CompanyId
                         ?? active.FirstOrDefault(m => m.CompanyId == user.LastCompanyId)?.CompanyId
                         ?? active[0].CompanyId;
+        Accepted(user, companyId);
         return await sessions.StartAsync(user, companyId, null, c.Client, ct);
+    }
+
+    /// <summary>Queda en el contexto y se guarda junto con la sesión nueva.</summary>
+    private void Accepted(AppUser user, Guid? companyId) =>
+        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.Security, companyId, clock.GetUtcNow(), user.Id, user.FullName,
+            "login.succeeded", $"{user.FullName} inició sesión.", "User", user.Id.ToString()));
+
+    private async Task<Error> RejectAsync(LoginCommand c, AppUser? user, Error error, CancellationToken ct)
+    {
+        var email = LoginAudit.Email(c.Email);
+        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.Security, null, clock.GetUtcNow(), user?.Id, user?.FullName ?? "Desconocido",
+            "login.failed", $"Intento fallido de inicio de sesión para {email}.", "User", user?.Id.ToString()));
+        await db.SaveChangesAsync(ct);
+        return error;
+    }
+}
+
+internal static class LoginAudit
+{
+    /// <summary>Solo se guarda si tiene forma de correo: por error se puede escribir la contraseña en ese campo.</summary>
+    public static string Email(string typed)
+    {
+        var value = typed.Trim().ToLowerInvariant();
+        return value.Length <= 120 && System.Text.RegularExpressions.Regex.IsMatch(value, @"^[^@\s]+@[a-z0-9-]+(\.[a-z0-9-]+)+$") ? value : "un correo no válido";
     }
 }
 
