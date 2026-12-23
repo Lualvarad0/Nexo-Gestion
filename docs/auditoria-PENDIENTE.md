@@ -8,7 +8,7 @@
 - [x] A6 Tablero
 - [x] A7 Personalizar
 - [x] A8 Estados vacíos
-- [ ] A9 Móvil
+- [x] A9 Móvil
 - [ ] A10 Pruebas y capturas
 
 ## A1 · Causa
@@ -75,3 +75,10 @@
 - «Todavía no hay ningún registro», como aviso, solo cuando el registro está realmente vacío.
 - La ventanita «Sin registros» salía del atributo `title` de `nx-empty`, que el navegador muestra al pasar el mouse. Se quitó en el componente, así que desaparece en toda la aplicación.
 - El historial también filtra por fechas (desde y hasta), para llegar más atrás de 90 días.
+
+## A9 · Teléfono (390×844)
+
+- Un bloque por fila, indicadores de dos en dos y sin desplazamiento horizontal (medido en el tablero, al personalizar y en el detalle).
+- Las categorías se deslizan en su propia fila.
+- La línea de tiempo de soporte pasa a una tarjeta por sesión, con hora de inicio y fin.
+- Al personalizar no se ofrecen anchos, porque en el teléfono todo ocupa el ancho completo.

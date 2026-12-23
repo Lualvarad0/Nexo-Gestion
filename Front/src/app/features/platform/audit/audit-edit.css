@@ -18,3 +18,9 @@
 .w.cdk-drag-placeholder{opacity:.35;max-height:320px;overflow:hidden}
 .cdk-drop-list-dragging .w:not(.cdk-drag-placeholder){transition:transform .2s}
 @media (prefers-reduced-motion:reduce){.cdk-drop-list-dragging .w:not(.cdk-drag-placeholder){transition:none}}
+@media (max-width:900px){
+  /* En el teléfono todos los bloques ocupan el ancho completo: elegir ancho no cambiaría nada. */
+  .tbx .sz{display:none}.tbx button{min-width:36px;height:36px}
+  .edbar{flex-wrap:wrap}.edbar>div{flex:1 1 calc(100% - 40px)}.edbar .btn{flex:1;min-height:40px}
+  .tray button{min-height:36px}
+}
