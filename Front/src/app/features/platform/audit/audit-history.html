@@ -13,6 +13,8 @@
         @for (c of options.hasValue() ? options.value().companies : []; track c.id) { <option [value]="c.id" [selected]="c.id === company()">{{ c.name }}</option> }
       </select></label>
   }
+  <label class="dd date">Desde <input type="date" [value]="from()" [max]="to()" (change)="from.set($any($event.target).value)" /></label>
+  <label class="dd date">Hasta <input type="date" [value]="to()" [min]="from()" (change)="to.set($any($event.target).value)" /></label>
   <div class="view" role="group" aria-label="Vista">
     <button type="button" aria-label="Vista detallada" [class.on]="!compact()" [attr.aria-pressed]="!compact()" (click)="compact.set(false)"><svg [lucideIcon]="icons.detailed" aria-hidden="true"></svg></button>
     <button type="button" aria-label="Vista compacta" [class.on]="compact()" [attr.aria-pressed]="compact()" (click)="compact.set(true)"><svg [lucideIcon]="icons.compact" aria-hidden="true"></svg></button>
@@ -56,7 +58,13 @@
         }
       </ul>
     } @empty {
-      <div class="empty">Sin resultados</div>
+      @if (!page()!.anyRecord || (empresa() && !filtered())) {
+        <div class="empty notice" role="alert"><span class="ei a"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg></span><b>Todavía no hay ningún registro</b>
+          {{ empresa() ? 'Aquí verás las altas, los accesos de soporte y los cambios de esta empresa.' : 'No es lo normal: al menos tu inicio de sesión debería aparecer aquí. Revisa el estado del sistema.' }}</div>
+      } @else {
+        <div class="empty"><span class="ei"><svg [lucideIcon]="icons.noMatch" aria-hidden="true"></svg></span><b>Nada coincide con los filtros</b>
+          Prueba con otro rango o <button class="link" type="button" (click)="clear()">quita los filtros</button>.</div>
+      }
     }
     @if (next()) { <div class="more"><button class="btn s" type="button" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Cargando…' : 'Cargar 50 más' }}</button></div> }
   </div>

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, model, signal } from '@angular/core';
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  LucideBot, LucideBuildingComplex, LucideCalendarDays, LucideDynamicIcon, LucideGlobe, LucideMessageSquareText, LucideOctagonExclamationPoint,
+  LucideBot, LucideFunnelX, LucideTriangleExclamationPoint, LucideBuildingComplex, LucideCalendarDays, LucideDynamicIcon, LucideGlobe, LucideMessageSquareText, LucideOctagonExclamationPoint,
   LucideRows2, LucideRows3, LucideSearch, LucideUserRound,
 } from '@lucide/angular';
 import { debounceTime, firstValueFrom } from 'rxjs';
@@ -32,12 +32,15 @@ export class AuditHistory {
   readonly person = signal('');
   readonly company = linkedSignal(() => this.empresa() ?? '');
   readonly hideAutomatic = signal(false);
+  readonly from = signal('');
+  readonly to = signal('');
   protected readonly compact = signal(false);
   protected readonly opened = signal<string | null>(null);
 
   protected readonly icons = {
     search: LucideSearch.icon, user: LucideUserRound.icon, building: LucideBuildingComplex.icon, detailed: LucideRows2.icon, compact: LucideRows3.icon,
     calendar: LucideCalendarDays.icon, globe: LucideGlobe.icon, bot: LucideBot.icon, message: LucideMessageSquareText.icon, alert: LucideOctagonExclamationPoint.icon,
+    noMatch: LucideFunnelX.icon, warning: LucideTriangleExclamationPoint.icon,
   };
   protected readonly chips = [
     { key: 'todas', label: 'Todo', icon: null }, ...AUDIT_CATEGORIES.map((c) => ({ key: c.key, label: c.label, icon: c.icon })),
@@ -54,11 +57,14 @@ export class AuditHistory {
   readonly filters = computed<AuditFilters>(() => {
     const [days, category] = [this.dias(), this.category()];
     return {
-      texto: this.text().trim() || undefined, desde: days ? daysAgo(days - 1) : undefined, persona: this.person() || undefined, empresa: this.company() || undefined,
+      texto: this.text().trim() || undefined, desde: this.from() || (days && !this.to() ? daysAgo(days - 1) : undefined), hasta: this.to() || undefined, persona: this.person() || undefined, empresa: this.company() || undefined,
       categoria: category === 'todas' || category === 'sensibles' ? undefined : category, sensibles: category === 'sensibles', ocultarAutomaticas: this.hideAutomatic(),
     };
   });
 
+  /** Hay algún filtro puesto en el propio historial, sin contar el periodo del tablero. */
+  protected readonly filtered = computed(() => !!(this.text().trim() || this.person() || this.from() || this.to() || this.hideAutomatic()) ||
+    this.category() !== 'todas' || this.company() !== (this.empresa() ?? ''));
   protected readonly options = rxResource({ stream: () => this.api.options() });
   protected readonly first = rxResource({ params: () => ({ filters: this.filters(), version: this.version() }), stream: ({ params }) => this.api.list(params.filters) });
   /** Lo último que se cargó: evita que la lista parpadee mientras llega la siguiente. */
@@ -100,6 +106,8 @@ export class AuditHistory {
   clear(): void {
     this.search.set('');
     this.person.set('');
+    this.from.set('');
+    this.to.set('');
     this.company.set(this.empresa() ?? '');
     this.category.set('todas');
     this.hideAutomatic.set(false);

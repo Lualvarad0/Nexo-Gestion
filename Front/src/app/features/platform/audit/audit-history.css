@@ -45,3 +45,8 @@
 .more{padding:12px 16px;text-align:center;border-top:1px solid var(--line)}
 .empty{padding:40px 16px;text-align:center;color:var(--mut);border-top:1px solid var(--line)}
 .empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
+.empty .link{font-size:inherit}
+.ei{width:52px;height:52px;border-radius:14px;background:var(--n1);color:var(--mut);display:grid;place-items:center;font-size:26px;margin:0 auto 10px}
+.ei.a{background:var(--a1);color:var(--a3)}
+.notice{background:#fffdf8;color:var(--a4)}
+.date input{border:0;outline:0;background:none;color:var(--ink);height:100%;width:112px;padding:0}

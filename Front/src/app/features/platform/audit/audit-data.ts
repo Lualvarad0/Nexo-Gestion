@@ -37,7 +37,7 @@ export interface AuditSummary {
   sessions: SupportSession[]; openSessions: SupportSession[]; integrity: AuditIntegrityData;
 }
 export interface AuditFilters {
-  texto?: string; desde?: string; persona?: string; empresa?: string; categoria?: string; sensibles?: boolean; ocultarAutomaticas?: boolean;
+  texto?: string; desde?: string; hasta?: string; persona?: string; empresa?: string; categoria?: string; sensibles?: boolean; ocultarAutomaticas?: boolean;
 }
 export interface DashboardLayout { order: string[]; hidden: string[]; widths: Record<string, number> }
 

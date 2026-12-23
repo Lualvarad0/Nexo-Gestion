@@ -7,7 +7,7 @@
 - [x] A5 API
 - [x] A6 Tablero
 - [x] A7 Personalizar
-- [ ] A8 Estados vacíos
+- [x] A8 Estados vacíos
 - [ ] A9 Móvil
 - [ ] A10 Pruebas y capturas
 
@@ -68,3 +68,10 @@
 - `GET`, `PUT` y `DELETE /api/perfil/tableros/auditoria`: cada persona solo ve y cambia la suya. La API rechaza bloques o anchos que no existen.
 - Se arrastra con el asa de cada bloque. También hay botones «mover antes» y «mover después» para quien usa teclado.
 - Cada cambio se guarda al momento; «Restaurar» vuelve al diseño original y «Listo» cierra el modo.
+
+## A8 · Estados vacíos
+
+- «Nada coincide con los filtros», con «quita los filtros», cuando hay registros pero ninguno cumple.
+- «Todavía no hay ningún registro», como aviso, solo cuando el registro está realmente vacío.
+- La ventanita «Sin registros» salía del atributo `title` de `nx-empty`, que el navegador muestra al pasar el mouse. Se quitó en el componente, así que desaparece en toda la aplicación.
+- El historial también filtra por fechas (desde y hasta), para llegar más atrás de 90 días.
