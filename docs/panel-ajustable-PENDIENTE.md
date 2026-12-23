@@ -1,0 +1,27 @@
+# Panel de plataforma ajustable y selector de fecha · QA 8081
+
+- [x] P1 Endpoint del panel con datos reales
+- [ ] P2 Bloques y gráficos
+- [ ] P3 Personalizar
+- [ ] P4 Guardar la disposición por usuario
+- [ ] P5 Rejilla y disposición por defecto
+- [ ] P6 Adaptación de 1600 a 390 px
+- [ ] P7 Selector de rango del panel
+- [ ] P8 Selector de fecha en todo el sistema
+- [ ] P9 Pruebas y capturas
+
+Maquetas: `docs/maquetas/maqueta-plataforma.html` y `docs/maquetas/maqueta-selector-fecha.html`. El modo soporte no va aquí.
+
+## P1 · Endpoint
+
+`GET /api/plataforma/panel?rango=hoy|7d|30d|12m`, solo superadministrador. También acepta `rango=personalizado&desde=aaaa-mm-dd&hasta=aaaa-mm-dd`, entre 2020 y hoy.
+
+- Ningún número cuenta los espacios de prueba.
+- **Ingreso**: tarifa del plan × empresas activas. Nexo todavía no registra cobros, así que es un estimado. Las tarifas están en `Platform:PlanPrices` (Básico 19, Profesional 39, Empresarial 89, tomadas de la maqueta). Si falta alguna, el panel no muestra ingresos.
+- **Meses anteriores**: el estado y el plan de cada empresa se reconstruyen con la auditoría (alta, activación, suspensiones, cambios de plan), siempre con la tarifa actual.
+- **Minigráficos**: diez periodos iguales al elegido; el último es el que se ve. En rangos de más de tres meses son los diez últimos meses.
+- **Comparación**: contra el mismo tiempo transcurrido del periodo anterior («hoy a las 10» contra «ayer hasta las 10»).
+- **Usuario activo**: inició o renovó sesión, entró a una empresa o cambió algún dato dentro del periodo. El acceso de soporte no cuenta.
+- **Cuándo se usa**: acciones de personas por día y hora de Ecuador. Los rangos de menos de 30 días miran los últimos 30.
+- **Activación**: todas las empresas sin archivar. Cada paso exige los anteriores.
+- **Estado del sistema**: resume la última muestra guardada por «Estado del sistema» (cada cinco minutos), sin volver a consultar los servicios.
