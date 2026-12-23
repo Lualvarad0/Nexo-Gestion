@@ -8,7 +8,7 @@
 - [x] P6 Adaptación de 1600 a 390 px
 - [x] P7 Selector de rango del panel
 - [x] P8 Selector de fecha en todo el sistema
-- [ ] P9 Pruebas y capturas
+- [x] P9 Pruebas y capturas
 
 Maquetas: `docs/maquetas/maqueta-plataforma.html` y `docs/maquetas/maqueta-selector-fecha.html`. El modo soporte no va aquí.
 
@@ -93,3 +93,10 @@ Una fecha que ya estaba guardada no se rechaza aunque hoy quede fuera del límit
 \* El pedido no daba un límite para ese campo; este lo elegí yo por parecido.
 
 **Límites escritos pero sin campo donde usarlos.** Los pagos y la caja no piden fecha (se registran con la de hoy) y no hay pantalla de gastos. La garantía se guarda en días y el presupuesto no pide fecha de validez. Las reglas `caja` y `plazo` quedan listas para cuando existan.
+
+## P9 · Pruebas
+
+- **API**: `DateRulesTests` (límites por tipo, fecha ya guardada, medianoche en Ecuador), `DateLimitTests` (la API rechaza lo mismo que el selector), `PlatformPanelTests` (datos del panel) y `DashboardLayoutTests` (guardar y restaurar). Las pruebas con fechas fijas de diciembre pasaron a fechas relativas.
+- **Web, unitarias**: `shared/date/date.spec.ts` (fecha inexistente, futura en «pasada», pasada en «futura», zona horaria, feriados, barras automáticas).
+- **Navegador**: `e2e/panel-plataforma.spec.ts` (disposición, ordenar, arrastrar, anchos, ocultar, añadir, restaurar, periodos y medición de 1600 a 390 px) y `e2e/selector-fecha.spec.ts`.
+- **Fallas que ya existían**: tres de `InventarioTests` y una de `InventoryTests` fallan igual en `auditoria-tablero`.

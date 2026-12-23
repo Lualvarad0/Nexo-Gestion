@@ -97,7 +97,7 @@ test('(3) una visita en sitio descuenta del kit del técnico', async ({ request 
   const tech = await session(request, users.technician);
   const owner = await session(request, users.owner);
   const customers = (await (await request.get('/api/servicio/recepcion/clientes', tech)).json()) as { id: string }[];
-  const day = new Date(Date.now() + (80 + Math.floor(Math.random() * 200)) * 86400000).toISOString().slice(0, 10);
+  const day = new Date(Date.now() + (20 + Math.floor(Math.random() * 60)) * 86400000).toISOString().slice(0, 10);
   const scheduled = await request.post('/api/visitas', { headers: owner.headers, data: {
     clienteId: customers[0].id, direccion: 'Av. Kit 123', tipo: 'Instalacion', fecha: day, hora: '09:10', duracionMinutos: 30,
     tecnicoId: tech.id, contacto: 'Prueba', telefono: '0990000000', descripcion: 'Instalación de punto de red E2E', saldo: 0,

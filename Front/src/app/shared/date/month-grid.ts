@@ -7,7 +7,7 @@ import { holidayName } from './holidays';
 @Component({
   selector: 'nx-month-grid',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(keydown)': 'key($event)' },
+  host: { '(keydown)': 'key($event)', '(focusin)': 'next = null' },
   styleUrl: './month-grid.css',
   template: `
     <div class="wk" aria-hidden="true">@for (name of weekdays; track name) { <span>{{ name.slice(0, 2) }}</span> }</div>
@@ -35,6 +35,8 @@ export class MonthGrid {
   readonly picked = output<Iso>();
   readonly moved = output<Iso>();
   protected readonly weekdays = WEEKDAYS;
+  /** Día al que ya se movió con el teclado mientras el foco todavía no llega: sin esto, flecha y Enter seguidos eligen el día anterior. */
+  protected next: Iso | null = null;
 
   protected readonly days = computed(() => {
     const [month, { min, max }, from, to, now, only] = [this.month(), this.limits(), this.from(), this.to(), this.today(), this.onlyMonth()];
@@ -59,8 +61,14 @@ export class MonthGrid {
   }
 
   protected key(event: KeyboardEvent): void {
-    const date = (event.target as HTMLElement).dataset['date'];
+    const date = this.next ?? (event.target as HTMLElement).dataset['date'];
     if (!date || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Enter' && this.next) {
+      event.preventDefault();
+      this.next = null;
+      this.picked.emit(date);
+      return;
+    }
     const steps: Record<string, () => Iso> = {
       ArrowLeft: () => addDays(date, -1), ArrowRight: () => addDays(date, 1), ArrowUp: () => addDays(date, -7), ArrowDown: () => addDays(date, 7),
       Home: () => addDays(date, -weekday(date)), End: () => addDays(date, 6 - weekday(date)),
@@ -69,6 +77,7 @@ export class MonthGrid {
     const to = steps[event.key]?.();
     if (!to) return;
     event.preventDefault();
-    this.moved.emit(clamp(to, this.limits().min, this.limits().max));
+    this.next = clamp(to, this.limits().min, this.limits().max);
+    this.moved.emit(this.next);
   }
 }

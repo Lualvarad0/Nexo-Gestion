@@ -20,7 +20,7 @@ test.describe('Calendario', () => {
     const busy = dialog.getByText(/Kevin Jaramillo tiene «/).first();
     const created = page.getByText('Evento creado e invitaciones enviadas.');
     const fill = async (name: string, start: string, end: string) => {
-      await page.getByRole('button', { name: 'Nuevo evento' }).click();
+      await page.getByRole('button', { name: 'Nuevo evento', exact: true }).first().click();
       await dialog.getByLabel(/^Título/).fill(name);
       await dialog.getByLabel('Fecha').fill(day);
       await dialog.getByLabel('Inicio').fill(start);

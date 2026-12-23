@@ -37,7 +37,7 @@ test.describe('Selector de fecha', () => {
     await field.press('Alt+ArrowDown');
     const dialog = page.getByRole('dialog', { name: 'Elegir una fecha' });
     await expect(dialog.locator(`[data-date="${inDays(3)}"]`)).toBeFocused();
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight'); // seguidas a propósito, sin esperar el foco
     await page.keyboard.press('Enter');
     await expect(field).toHaveValue(asTyped(inDays(4)));
     await field.press('Alt+ArrowDown');
