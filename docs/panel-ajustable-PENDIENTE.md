@@ -2,7 +2,7 @@
 
 - [x] P1 Endpoint del panel con datos reales
 - [ ] P2 Bloques y gráficos
-- [ ] P3 Personalizar
+- [x] P3 Personalizar
 - [x] P4 Guardar la disposición por usuario
 - [ ] P5 Rejilla y disposición por defecto
 - [ ] P6 Adaptación de 1600 a 390 px
@@ -31,3 +31,8 @@ Maquetas: `docs/maquetas/maqueta-plataforma.html` y `docs/maquetas/maqueta-selec
 - Se reutiliza la tabla `user_dashboard_layouts` (`UserDashboardLayout`: usuario, panel, JSON), que Auditoría ya había creado con la migración `20261223203031_UserDashboardLayouts`. **Esta rama no agrega migraciones.**
 - `GET/PUT/DELETE /api/perfil/tableros/plataforma` guarda orden, ocultos y anchos, y rechaza bloques o anchos que no existen. «auditoria» usa los mismos endpoints con su propia fila.
 - Sin nada guardado, o si la lectura falla, el panel usa la disposición por defecto. Si falla al guardar, avisa y no pierde lo que se ve.
+
+## P3 · Personalizar
+
+- `shared/board` (`nx-board`) reúne arrastrar (CDK DragDrop), anchos S/M/L/XL según el bloque, ocultar, bandeja para volver a añadir, «Restaurar» y «Listo». También se puede ordenar con el teclado, con las flechas de cada bloque.
+- El tablero de Auditoría usa ahora este mismo componente en lugar de su copia; su comportamiento y lo que cada usuario tenía guardado no cambian.

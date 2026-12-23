@@ -1,14 +1,23 @@
-.btn.on{background:var(--v1);color:var(--v4);border-color:#e3d9ff}
+:host{--line:#e6e9f0;--ink:#141a2b;--mut:#5d6680;--v1:#f4f0ff;--v4:#4c1d95;display:flex;flex-direction:column;gap:16px;min-width:0;color:var(--ink)}
+button{font:inherit;cursor:pointer}button:disabled{cursor:default;opacity:.6}
+:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+svg{width:16px;height:16px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:stretch}
+.w{grid-column:span var(--c,6);min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;position:relative;scroll-margin-top:72px}
+.w.bare{background:none;border:0}
+.content{flex:1;min-width:0;display:flex;flex-direction:column}
+/* personalizar */
 .edbar{display:flex;align-items:center;gap:10px;background:#141a2b;color:#fff;border-radius:12px;padding:10px 14px;position:sticky;top:66px;z-index:20;font-size:13px}
-.edbar>svg{width:20px;height:20px}.edbar>div{flex:1}.edbar span{opacity:.75;font-size:12px;display:block}
-.edbar .btn{background:#ffffff14;border-color:#ffffff33;color:#fff}.edbar .btn.p{background:#fff;color:var(--ink);border-color:#fff}
+.edbar>svg{width:20px;height:20px}.edbar>div{flex:1;min-width:0}.edbar small{opacity:.75;font-size:12px;display:block}
+.edbar button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;border-radius:9px;padding:5px 10px;font-weight:500;font-size:12px;white-space:nowrap}
+.edbar button.p{background:#fff;color:var(--ink);border-color:#fff}
+.edbar :focus-visible{outline-color:#fff}
 .tray{border:1px dashed #c9cfe0;border-radius:12px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;font-size:12px;color:var(--mut)}
 .tray button{border:1px solid var(--line);background:#fafbfd;color:var(--ink);border-radius:20px;padding:4px 10px;display:inline-flex;gap:5px;align-items:center}
 .editing .w{outline:2px dashed #c9cfe0;outline-offset:2px}
 .editing .w.bare{outline-offset:6px}
 /* Mientras se personaliza, el contenido no responde: solo la barra de cada bloque. */
-.editing .w>:not(.tbx){pointer-events:none;opacity:.85}
-.editing .wh .link{visibility:hidden}
+.editing .content{pointer-events:none;opacity:.85}
 .tbx{display:flex;position:absolute;top:8px;right:8px;z-index:5;gap:2px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:3px;box-shadow:0 4px 14px #1a1f3a1a}
 .tbx button{border:0;background:none;border-radius:6px;min-width:26px;height:26px;padding:0 6px;font-size:12px;color:var(--mut);display:grid;place-items:center}
 .tbx svg{width:15px;height:15px}
@@ -18,9 +27,3 @@
 .w.cdk-drag-placeholder{opacity:.35;max-height:320px;overflow:hidden}
 .cdk-drop-list-dragging .w:not(.cdk-drag-placeholder){transition:transform .2s}
 @media (prefers-reduced-motion:reduce){.cdk-drop-list-dragging .w:not(.cdk-drag-placeholder){transition:none}}
-@media (max-width:900px){
-  /* En el teléfono todos los bloques ocupan el ancho completo: elegir ancho no cambiaría nada. */
-  .tbx .sz{display:none}.tbx button{min-width:36px;height:36px}
-  .edbar{flex-wrap:wrap}.edbar>div{flex:1 1 calc(100% - 40px)}.edbar .btn{flex:1;min-height:40px}
-  .tray button{min-height:36px}
-}
