@@ -1,4 +1,4 @@
-﻿import { Injectable,inject,signal } from '@angular/core';
+import { Injectable,inject,signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Subject,merge,timer,shareReplay,exhaustMap,EMPTY,catchError,finalize } from 'rxjs';
 
@@ -8,6 +8,8 @@ export interface Service {
   days:(string|null)[]; availability:number|null; latency:number[];
 }
 interface Report {
+  jobs:null|{servers:number;enqueued:number;processing:number;failed:number;succeeded:number;
+    tasks:{id:string;name:string;cron:string;lastExecution:string|null;nextExecution:string|null;ms:number|null;lastJobState:string|null}[]};
   now:string; build:string; services:Service[];
   periods:{n:number;up:number|null;p95:number|null;trend:number[]}[];
   counters:Record<string,number>;series:Record<string,number[]>;

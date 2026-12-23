@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FluentValidation;
@@ -193,6 +193,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health");
 app.MapGet("/health/live", () => Results.NoContent());
+app.MapPost("/api/plataforma/estado/tareas/{id}", (string id,HealthHistory history,Nexo.Application.Common.ICurrentUser actor,CancellationToken ct)=>history.Trigger(id,actor,ct))
+    .RequireAuthorization(Nexo.Infrastructure.Identity.NexoPolicies.PlatformAdmin);
 app.MapGet("/api/plataforma/estado", (HealthHistory monitor,CancellationToken ct)=>monitor.Report(ct))
     .RequireAuthorization(Nexo.Infrastructure.Identity.NexoPolicies.PlatformAdmin);
 

@@ -4,6 +4,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { ICONS } from '../../shared/icons';
+import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { HealthFeed,Service } from './health-feed';
 
 @Component({
@@ -15,6 +16,17 @@ import { HealthFeed,Service } from './health-feed';
   changeDetection:ChangeDetectionStrategy.OnPush
 })
 export class PlatformStatusPage {
+  private dialogs=inject(ConfirmDialogService);
+  readonly pending=signal(false);
+  readonly notice=signal('');
+  async run(id:string,name:string){
+    if(await this.dialogs.confirm({title:'Ejecutar ahora',message:'¿Quieres ejecutar «'+name+'» ahora?',confirmText:'Ejecutar',tone:'warning'})!=='confirm')return;
+    this.pending.set(true);
+    this.feed.http.post('/api/plataforma/estado/tareas/'+encodeURIComponent(id),{}).subscribe({
+      next:()=>{this.pending.set(false);this.notice.set('Tarea en cola · '+name);this.feed.refresh.next()},
+      error:()=>{this.pending.set(false);this.notice.set('No se pudo iniciar la tarea')}
+    });
+  }
   readonly feed=inject(HealthFeed);
   readonly report=toSignal(this.feed.stream);
   readonly icons=ICONS;

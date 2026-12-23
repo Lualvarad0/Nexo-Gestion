@@ -5,7 +5,7 @@
 - [x] S3 Muestras cada cinco minutos, retención y disponibilidad
 - [x] S4 Incidentes y despliegues
 - [x] S5 Resumen, tarjetas y detalle
-- [ ] S6 Tareas y auditoría
+- [x] S6 Tareas y auditoría
 - [ ] S7 Infraestructura y diagnóstico
 - [ ] S8 Tarjetas móviles
 - [ ] S9 Pruebas y capturas

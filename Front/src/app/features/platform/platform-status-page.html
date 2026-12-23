@@ -28,6 +28,15 @@
 <div class="upl"><span>Últimos 30 días</span><b>{{s.availability===null?'Sin muestras':s.availability+' %'}}</b></div></button>
 } @empty {<p>Sin servicios en este filtro.</p>}</section>
 <div class="duo">
+<section class="card"><div class="ch"><h2>Tareas programadas</h2><a class="rt" href="#hangfire" (click)="$event.preventDefault();selected.set('jobs')">Panel de Hangfire ↗</a></div>
+@if(r.jobs;as jobs){
+<div class="jhd"><span>Tarea</span><span>Última</span><span>Próxima</span><span></span></div>
+<ul class="jobs">@for(j of jobs.tasks;track j.id){
+<li><div class="jn"><b>{{j.name}}</b><span>{{j.cron}}</span></div>
+<div class="jc">{{(j.lastExecution|date:'dd/MM HH:mm')??'—'}}<br>{{j.ms!==null?j.ms+' ms':j.lastJobState==='Failed'?'Falló':'—'}}</div>
+<div class="jx"><span class="lbm">Próxima: </span>{{(j.nextExecution|date:'dd/MM HH:mm')??'—'}}</div>
+<button class="btn s" [disabled]="pending()" (click)="run(j.id,j.name)">Ejecutar ahora</button></li>}</ul>
+}@else{<p>No se pudo consultar Hangfire.</p>}<div role="status">{{notice()}}</div></section>
 <section class="card"><div class="ch"><h2>Incidentes y cambios</h2></div>
 <ul class="tl">@for(e of r.events;track $index){<li><span class="ai"><svg [lucideIcon]="icons.history"></svg></span><div class="tx">{{e.title}}<span>{{e.status}} {{e.closed?'· Resuelto '+(e.closed|date:'dd/MM HH:mm'):e.status==='Despliegue'?'':'· Abierto'}}</span></div><span class="when">{{e.at|date:'dd/MM HH:mm'}}</span></li>}@empty{<li>Sin registros recientes</li>}</ul></section></div>
 @if(detail();as s){
@@ -35,6 +44,8 @@
 <aside class="drw on" role="dialog" aria-modal="true" aria-labelledby="service" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 <div class="dh"><span class="si"><svg [lucideIcon]="symbols[s.id]"></svg></span><div><h3 id="service">{{s.name}}</h3>{{s.state}} · {{s.ms}} ms</div><button class="x" aria-label="Cerrar" (click)="selected.set('')">×</button></div>
 <div class="db"><h4>Comprobaciones</h4><ul class="chk">@for(c of s.checks;track c.label){<li><svg [lucideIcon]="c.state==='Operativo'?icons.check:icons.error" [style.color]="c.state==='Operativo'?'green':'darkorange'" [attr.aria-label]="c.state"></svg>{{c.label}}<span class="v">{{c.value}}</span></li>}</ul>
+@if(s.id==='jobs' && r.jobs;as j){<h4 id="hangfire">Panel de Hangfire</h4>
+<p>{{j.servers}} servidores · {{j.enqueued}} en cola · {{j.processing}} en curso</p><p>{{j.succeeded}} completadas · {{j.failed}} fallidas</p>}
 <h4>Tiempo de respuesta</h4><div class="lat">@if(s.latency.length>1){<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline [attr.points]="points(s.latency)" stroke="#7c3aed" vector-effect="non-scaling-stroke" stroke-width="2" fill="none"/></svg>}@else{Esperando más muestras}
 <div class="ax">Últimas {{s.latency.length}} mediciones · ms</div></div>
 <h4>Disponibilidad · 30 días</h4>{{s.availability===null?'Sin muestras':s.availability+' %'}}
