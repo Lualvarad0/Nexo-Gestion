@@ -7,7 +7,7 @@ export const PLATFORM_ROUTES: Routes = [
   {
     path: 'panel',
     title: 'Panel de plataforma · Nexo Gestión',
-    loadComponent: () => import('./dashboard-page').then((m) => m.PlatformDashboardPage),
+    loadComponent: () => import('./panel/panel-page').then((m) => m.PlatformDashboardPage),
   },
   {
     path: 'empresas',

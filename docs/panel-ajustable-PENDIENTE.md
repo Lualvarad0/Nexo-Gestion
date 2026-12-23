@@ -4,7 +4,7 @@
 - [x] P2 Bloques y gráficos
 - [x] P3 Personalizar
 - [x] P4 Guardar la disposición por usuario
-- [ ] P5 Rejilla y disposición por defecto
+- [x] P5 Rejilla y disposición por defecto
 - [ ] P6 Adaptación de 1600 a 390 px
 - [ ] P7 Selector de rango del panel
 - [ ] P8 Selector de fecha en todo el sistema
@@ -40,3 +40,7 @@ Maquetas: `docs/maquetas/maqueta-plataforma.html` y `docs/maquetas/maqueta-selec
 ## P2 · Bloques y gráficos
 
 SVG propio, sin librerías nuevas: minigráfico, línea de ingresos con cruz y tooltip, barras con tooltip, mapa de calor con tooltip y embudo con % frente al paso anterior. Todos se leen también con teclado o lector de pantalla. Series: azul `#257de0`, naranja `#f47230`, aqua `#00b894`; el texto siempre va en los colores de texto.
+
+## P5 · Rejilla
+
+12 columnas y altura igual por fila. Por defecto: Indicadores (12) · Requiere tu atención (8) + Estado del sistema (4) · Ingresos (8) + Por plan (4) · Más activas (6) + Cuándo se usa (6) · Activación (4) + Soporte (4) + Actividad reciente (4). La página nueva es `features/platform/panel/panel-page.*` y reemplaza a la anterior. Se actualiza sola cada minuto mientras la pestaña está a la vista y no se está personalizando.
