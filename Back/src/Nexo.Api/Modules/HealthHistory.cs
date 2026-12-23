@@ -14,10 +14,20 @@ public static class Availability
     public static string Worst(IEnumerable<string> states) => states.Contains("Caído")?"Caído":states.Contains("Aviso")?"Aviso":"Operativo";
 }
 
+public record HealthEvent(DateTimeOffset At,string Title,string Status, DateTimeOffset? Closed=null);
+
 internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeProvider clock)
 {
     private DbSet<SystemHealthSnapshot> Rows => db.Set<SystemHealthSnapshot>();
     internal static string Build => typeof(HealthHistory).Assembly.GetName().Version+"@"+(Environment.GetEnvironmentVariable("NEXO_COMMIT")??"sin identificar");
+
+    public async Task Deployment(CancellationToken ct)
+    {
+        var previous=await Rows.Where(x=>x.Service=="release").OrderByDescending(x=>x.At).FirstOrDefaultAsync(ct);
+        if(previous?.Build==Build)return;
+        Rows.Add(new("release","Operativo",0,clock.GetUtcNow(),Build));
+        await db.SaveChangesAsync(ct);
+    }
 
     [DisableConcurrentExecution(60)]
     public async Task Sample(CancellationToken ct)
@@ -46,6 +56,21 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
                 availability=Availability.Percent(history.Where(x=>x.At>=now.AddDays(-30)).Select(x=>x.State)),
                 latency=history.TakeLast(48).Select(x=>x.Ms)};
         });
-        return new {now,services};
+        var events=rows.Where(x=>x.Service=="release").Select(x=>new HealthEvent(x.At,x.Build,"Despliegue")).ToList();
+        foreach(var probe in probes)
+        {
+            HealthEvent? active=null;
+            foreach(var sample in rows.Where(x=>x.Service==probe.Id))
+            {
+                if(sample.State=="Operativo"){
+                    if(active!=null)events.Add(active with {Closed=sample.At});
+                    active=null;
+                }
+                else if(active==null)active=new(sample.At,probe.Name,sample.State);
+                else if(sample.State=="Caído")active=active with {Status="Caído"};
+            }
+            if(active!=null)events.Add(active);
+        }
+        return new {now,services,events=events.OrderByDescending(e=>e.At).Take(50), build=Build};
     }
 }

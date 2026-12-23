@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+﻿# syntax=docker/dockerfile:1
 FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
@@ -13,6 +13,8 @@ RUN apt-get update \
  && mkdir /keys && chown "$APP_UID" /keys
 WORKDIR /app
 COPY --from=build /app .
+ARG NEXO_COMMIT
+ENV NEXO_COMMIT=$NEXO_COMMIT
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Nexo.Api.dll"]

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FluentValidation;
 using Hangfire;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.HttpOverrides;
 using Nexo.Api.Common;
 using Nexo.Api.Identity;
@@ -255,6 +256,11 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Application.Support.CloseResolvedTicketsJob>(
         Nexo.Application.Support.CloseResolvedTicketsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    using(var scope=app.Services.CreateScope())
+    {
+        if((await scope.ServiceProvider.GetRequiredService<NexoDbContext>().Database.GetAppliedMigrationsAsync()).Any(x=>x.EndsWith("_SystemHealthSnapshots",StringComparison.Ordinal)))
+            await scope.ServiceProvider.GetRequiredService<HealthHistory>().Deployment(CancellationToken.None);
+    }
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<HealthHistory>(
         "platform.health", job=>job.Sample(CancellationToken.None),"*/5 * * * *", new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingPush>(
