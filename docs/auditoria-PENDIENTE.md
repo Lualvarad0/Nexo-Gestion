@@ -96,4 +96,4 @@
 ### Fallos que ya estaban y no se tocaron
 
 - Servidor: 4 pruebas de inventario (`InventarioTests` × 3 e `InventoryTests.Service_parts_are_taken_from_stock`) fallan igual en `main`. Otras fallan según el orden al compartir base de datos; solas pasan.
-- Navegador: 7 pruebas de `platform-team` y `superadmin` buscan textos o botones de pantallas que cambiaron antes.
+- Navegador: 7 pruebas de `platform-team` y `superadmin` fallan en pantallas ajenas a la auditoría. Al menos dos buscan textos que ya no existían en `main`; las otras cinco no se corrieron sobre `main` para confirmarlo.
