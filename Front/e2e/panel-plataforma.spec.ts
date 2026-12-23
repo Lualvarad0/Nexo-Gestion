@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { asTyped, inDays, login, users } from './support';
 
+// Sin service worker, para que las peticiones pasen por la prueba y no lleguen a guardar nada.
+test.use({ serviceWorkers: 'block' });
+
 const LAYOUT = '**/api/perfil/tableros/plataforma';
 const ORDER = ['kpi', 'att', 'sys', 'mrr', 'plan', 'act', 'heat', 'fun', 'sop', 'aud'];
 const block = (page: Page, id: string) => page.locator(`#bloque-${id}`);
@@ -63,7 +66,8 @@ test('personalizar: ordenar, cambiar el ancho, ocultar, añadir, recargar y rest
 test('arrastrar un bloque cambia el orden', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Personalizar panel' }).click();
-  await block(page, 'att').scrollIntoViewIfNeeded();
+  // La barra de edición queda fija arriba: se deja el bloque a media pantalla para no tapar el punto de destino.
+  await block(page, 'sys').evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const grip = (await block(page, 'sys').locator('.grip').boundingBox())!;
   const target = (await block(page, 'att').boundingBox())!;
   await page.mouse.move(grip.x + 8, grip.y + 8);

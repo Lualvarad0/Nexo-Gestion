@@ -29,10 +29,9 @@ test.describe('Selector de fecha', () => {
 
   test('visita: teclado, días pasados tachados y Esc cierra sin cambiar', async ({ page }) => {
     await login(page, users.owner);
-    await page.goto('/app/visitas/pendientes');
-    await page.getByRole('row', { name: /V-315/ }).click();
-    await page.getByRole('button', { name: 'Reprogramar' }).click();
-    const field = page.getByLabel('Nueva fecha');
+    await page.goto('/app/visitas/agenda');
+    await page.getByRole('button', { name: 'Asignar visita' }).first().click();
+    const field = page.getByRole('dialog').getByLabel('Fecha', { exact: true });
     await field.fill(inDays(3));
     await expect(field).toHaveValue(asTyped(inDays(3)));
     await field.press('Alt+ArrowDown');

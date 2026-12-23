@@ -13,7 +13,7 @@ import { MonthGrid } from './month-grid';
   host: { '[class.range]': 'range()', '[class.sheet]': 'sheet()' },
   styleUrl: './date-panel.css',
   template: `
-    <div class="pop" role="dialog" aria-modal="true" [attr.aria-label]="range() ? 'Elegir un rango de fechas' : 'Elegir una fecha'" cdkTrapFocus>
+    <div class="pop" role="dialog" tabindex="-1" aria-modal="true" [attr.aria-label]="range() ? 'Elegir un rango de fechas' : 'Elegir una fecha'" cdkTrapFocus>
       @if (sheet()) { <span class="grab" aria-hidden="true"></span> }
       @if (mode() === 'years') {
         <div class="ph"><button type="button" class="tt" (click)="show('days')"><svg [lucideIcon]="icons.left" aria-hidden="true"></svg>Elige el año</button></div>

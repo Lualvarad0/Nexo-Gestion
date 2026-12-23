@@ -63,7 +63,8 @@ export class DatePopover {
     panel.instance.cleared.subscribe(() => { close(); options.done(null); });
     panel.instance.closed.subscribe(() => close());
     ref.backdropClick().subscribe(() => close());
-    ref.keydownEvents().subscribe((event) => {
+    // En el propio panel, no en el documento: el overlay queda dentro de la ventana que lo abrió y Esc la cerraría también.
+    ref.overlayElement.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();

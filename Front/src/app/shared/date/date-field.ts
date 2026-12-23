@@ -124,6 +124,11 @@ export class DateField implements ControlValueAccessor, Validator {
   }
 
   protected key(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.opened()) {
+      event.stopPropagation();
+      this.close();
+      return;
+    }
     if (event.key !== 'ArrowDown' || !event.altKey) return;
     event.preventDefault();
     this.open(this.box().nativeElement);

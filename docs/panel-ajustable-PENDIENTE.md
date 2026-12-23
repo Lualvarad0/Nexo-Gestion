@@ -54,7 +54,7 @@ SVG propio, sin librerías nuevas: minigráfico, línea de ingresos con cruz y t
 
 ## P7 · Selector de rango
 
-Hoy, 7 días, 30 días, 12 meses y «Personalizado», que abre el selector de rango de P8 (2020 → hoy). El periodo queda en la dirección (, o ): se puede recargar, compartir o volver atrás.
+Hoy, 7 días, 30 días, 12 meses y «Personalizado», que abre el selector de rango de P8 (2020 → hoy). El periodo queda en la dirección (`?rango=30d`, o `?rango=personalizado&desde=…&hasta=…`): se puede recargar, compartir o volver atrás.
 
 ## P8 · Selector de fecha
 

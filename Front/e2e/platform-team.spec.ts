@@ -96,11 +96,11 @@ test('la consola mantiene los controles dentro de la misma empresa', async ({ pa
   await expect(page.getByLabel('Actividad comercial')).toHaveValue('MobileRepair');
 });
 
-test('el panel permite buscar una empresa y abrir la configuración de módulos', async ({ page }) => {
+test('desde el directorio se busca una empresa y se abre la configuración de módulos', async ({ page }) => {
   await login(page, users.superadmin);
-  await page.goto('/plataforma/panel');
-  await page.getByRole('searchbox', { name: 'Buscar empresa' }).fill('TecnoSur');
-  await page.getByRole('link', { name: /Administrar TecnoSur/ }).click();
+  await page.goto('/plataforma/empresas');
+  await page.getByRole('searchbox', { name: 'Buscar empresas' }).fill('TecnoSur');
+  await page.getByRole('link', { name: /TecnoSur/ }).first().click();
   await page.getByRole('button', { name: 'Configurar módulos' }).click();
   const dialog = page.getByRole('dialog', { name: 'Configurar módulos' });
   await expect(dialog.getByRole('checkbox', { name: /Inicio/ })).toBeDisabled();
