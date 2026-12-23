@@ -43,7 +43,8 @@ function activationPath(html: string): string {
 }
 
 async function noHorizontalScroll(page: Page): Promise<void> {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // Al cambiar el ancho, el menú tarda un instante en recolocarse.
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { timeout: 3000 }).toBeLessThanOrEqual(0);
 }
 
 /** Comprueba los dos anchos y, si se define E2E_SHOTS, guarda las capturas. */
