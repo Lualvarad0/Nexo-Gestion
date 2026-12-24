@@ -92,7 +92,7 @@ public static class FieldVisitEndpoints
         {
             http.Response.Headers.CacheControl = "private, no-store";
             var result = await service.File(id, archivo, ct);
-            return result.IsSuccess ? Results.File(result.Value.Content!, result.Value.Mime!) : result.Error!.ToProblem();
+            return result.IsSuccess ? Results.File(result.Value.Content, result.Value.Mime!) : result.Error!.ToProblem();
         });
         group.MapPost("/{id:guid}/finalizar", Finish).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(84 * 1024 * 1024));
     }

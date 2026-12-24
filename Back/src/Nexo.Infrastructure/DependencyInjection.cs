@@ -107,6 +107,9 @@ public static class DependencyInjection
         services.AddScoped<ExpireInvitationsJob>();
         services.AddScoped<InvitationRemindersJob>();
         services.AddScoped<PlanRulesJob>();
+        services.Configure<FileStoreOptions>(configuration.GetSection(FileStoreOptions.Section));
+        services.AddSingleton<IFileStore, S3FileStore>();
+        services.AddScoped<MoveFilesJob>();
         services.AddScoped<AuditIntegrity>();
         services.AddScoped<Nexo.Application.Platform.IAuditBoard, AuditBoard>();
         services.AddScoped<Nexo.Application.Platform.IAuditIntegrity>(sp => sp.GetRequiredService<AuditIntegrity>());

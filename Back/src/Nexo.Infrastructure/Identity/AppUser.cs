@@ -20,7 +20,9 @@ public sealed class AppUser : IdentityUser<Guid>
     public string? City { get; set; }
     public bool EmailNotifications { get; set; } = true;
     public DateOnly? BirthDate { get; set; }
+    /// <summary>Foto recién subida, como <c>data:</c>. Al pasar a S3 queda en <see cref="ProfilePhotoKey"/>.</summary>
     public string? ProfilePhoto { get; set; }
+    public string? ProfilePhotoKey { get; set; }
     public string? ProfileSignature { get; set; }
     public string? ProfileNotifications { get; set; }
     public string? PhoneVerification { get; set; }

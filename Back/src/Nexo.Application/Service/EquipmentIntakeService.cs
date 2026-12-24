@@ -30,6 +30,7 @@ public sealed record IntakeUpload(Guid SolicitudId, Guid ClienteId, Guid TipoEqu
     decimal Abono, string? FormaPago, bool Cancelado, string? Observaciones, Dictionary<string, string?>? Campos,
     string[]? EtiquetasFotos);
 public sealed record IntakeCreated(Guid Id, string Codigo, string ComprobanteUrl, string SeguimientoUrl);
+public sealed record IntakeFile(byte[] Content, string Mime);
 public sealed record IntakeImagePayload(byte[] Bytes, string Mime, int Width, int Height);
 public sealed record IntakeFileInfo(Guid Id, string Etiqueta, int Orden, bool Firma, int TamanoBytes, string Url);
 public sealed record IntakeDetail(PowerAtIntake EnciendeAlRecibir, IntakePriority Prioridad, string[] Accesorios,
@@ -99,7 +100,7 @@ public static class IntakeRules
 }
 
 public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext system, ITenantContext tenant,
-    ICurrentUser user, IUserDirectory people, TimeProvider clock, IIntakeTransaction transactions, IIntakeCryptography crypto, IReceptionSignature receiverSignature)
+    ICurrentUser user, IUserDirectory people, TimeProvider clock, IIntakeTransaction transactions, IIntakeCryptography crypto, IReceptionSignature receiverSignature, IFileStore store)
 {
     private static readonly Error Missing = Error.NotFound("service.intake_missing", "No encontramos esa recepción.");
     private static readonly CompanyRole[] TechnicianRoles = [CompanyRole.Technician, CompanyRole.Supervisor];
@@ -377,12 +378,12 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         return values;
     }
 
-    public async Task<Result<ServiceIntakeImage>> File(Guid orderId, Guid id, CancellationToken ct)
+    public async Task<Result<IntakeFile>> File(Guid orderId, Guid id, CancellationToken ct)
     {
         if (tenant.CompanyId is null) return Guard.NoCompany;
         var document = await db.ServiceIntakeImages.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.OrderId == orderId, ct);
-        if (document is null) return Missing;
-        return document;
+        if (document is null || await store.LoadAsync(document.Content, document.StorageKey, ct) is not { } content) return Missing;
+        return new IntakeFile(content, document.Mime);
     }
 
     public async Task<Result<PublicIntakeStatus>> Track(string token, CancellationToken ct)

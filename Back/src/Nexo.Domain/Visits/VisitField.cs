@@ -126,9 +126,12 @@ public sealed class VisitEvent : Entity, ITenantEntity
 public sealed partial class VisitAttachment
 {
     public string? Mime { get; private set; }
+    /// <summary>Nulo si solo se registró el nombre o si el archivo ya está en S3, en <see cref="StorageKey"/>.</summary>
     public byte[]? Content { get; private set; }
+    public string? StorageKey { get; private set; }
+    public int Bytes { get; private set; }
     public bool IsSignature { get; private set; }
 
     public static VisitAttachment FieldFile(Guid company, string name, string mime, byte[] bytes, bool signature, DateTimeOffset at, Guid actor)
-        => new(company, name, at, actor) { Mime = mime, Content = bytes, IsSignature = signature };
+        => new(company, name, at, actor) { Mime = mime, Content = bytes, Bytes = bytes.Length, IsSignature = signature };
 }

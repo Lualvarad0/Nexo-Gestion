@@ -147,7 +147,9 @@ public sealed class TicketAdjunto : Entity, ITenantEntity
     public string NombreArchivo { get; private set; } = "";
     public string TipoMime { get; private set; } = "";
     public int TamanoBytes { get; private set; }
-    public byte[] Contenido { get; private set; } = [];
+    /// <summary>Nulo cuando el archivo ya está en S3, en <see cref="StorageKey"/>.</summary>
+    public byte[]? Contenido { get; private set; }
+    public string? StorageKey { get; private set; }
 
     public static TicketAdjunto Crear(TicketMensaje mensaje, string nombre, string tipo, byte[] contenido) =>
         new() { CompanyId = mensaje.CompanyId, MensajeId = mensaje.Id, NombreArchivo = nombre, TipoMime = tipo,

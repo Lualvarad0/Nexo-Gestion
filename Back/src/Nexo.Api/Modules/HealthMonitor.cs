@@ -130,6 +130,13 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 add("Escritura y lectura",readable?"Correcta":"Falló",readable?ok:"Caído");
                 var free=new DriveInfo(Path.GetPathRoot(path)!).AvailableFreeSpace/1073741824d;
                 add("Disco libre",$"{free:N1} GB",HealthRules.Disk(free));
+                var store=provider.GetRequiredService<IFileStore>();
+                if(!store.Enabled){add("Fotos","En la base de datos",ok);return;}
+                try{await store.CheckAsync(ct);add("Fotos en Amazon S3","Responde",ok);}
+                catch(FileStoreException){add("Fotos en Amazon S3","No responde o no da permiso","Caído");}
+                // Contexto propio: las demás verificaciones usan el suyo a la vez.
+                await using var scope=provider.CreateAsyncScope();
+                add("Fotos por pasar a S3",(await MoveFilesJob.PendingAsync((NexoDbContext)scope.ServiceProvider.GetRequiredService<ISystemDbContext>(),ct)).ToString(),ok);
             }),
             Run("maps",true,async (add,ct)=>{
                 using var r=await clients.CreateClient().GetAsync("https://tiles.openfreemap.org/styles/liberty",ct);

@@ -68,6 +68,7 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
         ["expire-invitations"]="Vencimiento de invitaciones",["close-resolved-tickets"]="Cierre de tickets",
         ["platform-purge-expired-test-companies"]="Limpieza de empresas de prueba",
         ["platform-audit-integrity"]="Verificación de la auditoría",["platform.alerts"]="Avisos a superadministradores",
+        [Nexo.Infrastructure.Services.MoveFilesJob.Id]="Traslado de fotos a S3",
         [Nexo.Infrastructure.Identity.SupportSessions.Id]="Vencimiento de accesos de soporte"
     };
     private object? Jobs()

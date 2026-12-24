@@ -46,14 +46,14 @@ internal static class VisitDeparture
         }).AllowAnonymous().RequireRateLimiting(EquipmentIntakeEndpoints.PublicLinkRateLimit);
 
         app.MapGet("/api/visitas/seguimiento/informe", async (HttpRequest request, IConfiguration config, IDataProtectionProvider protection,
-            ISystemDbContext db, IUserDirectory directory, CancellationToken ct) =>
+            ISystemDbContext db, IUserDirectory directory, IFileStore store, CancellationToken ct) =>
         {
             request.HttpContext.Response.Headers.CacheControl = "private, no-store";
             if (ReadToken(request, protection) is not { } id) return Results.NotFound();
             var visit = await db.Visits.AsNoTracking().SingleOrDefaultAsync(v => v.Id == id && v.Status == VisitStatus.Done &&
                 db.Companies.Any(c => c.Id == v.CompanyId && c.Status == CompanyStatus.Active), ct);
             if (visit == null) return Results.NotFound();
-            var report = await FieldVisits.BuildDocument(db, directory, visit, ct);
+            var report = await FieldVisits.BuildDocument(db, directory, store, visit, ct);
             return report.IsSuccess ? Results.File(FieldVisitPdf.Build(report.Value, config["App:PublicUrl"]!.TrimEnd('/') + "/seguimiento/visita#" + request.Headers["X-Quote-Token"]), "application/pdf", visit.Code + ".pdf")
                 : Results.NotFound();
         }).AllowAnonymous().RequireRateLimiting(EquipmentIntakeEndpoints.PublicLinkRateLimit);

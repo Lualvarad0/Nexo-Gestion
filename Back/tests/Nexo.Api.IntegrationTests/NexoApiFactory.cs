@@ -5,6 +5,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Nexo.Application.Common;
 using Testcontainers.PostgreSql;
 
 
@@ -27,6 +30,8 @@ public sealed class NexoApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         .WithUsername("postgres")
         .WithPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)))
         .Build();
+
+    private readonly MemoryFileStore _files = new();
 
     public string OwnerConnectionString => _postgres.GetConnectionString();
 
@@ -55,6 +60,14 @@ public sealed class NexoApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("RateLimiting:LoginPerMinute", "1000");
         builder.UseSetting("RateLimiting:ActivationPerMinute", "1000");
         builder.UseSetting("EmailVerification:TrustedDomains", "ejemplo.test");
+        // Con NEXO_TEST_S3 (http://localhost:9090, por ejemplo) se prueba contra un servidor compatible con S3 de verdad.
+        // El SDK exige AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY: ante un simulador vale cualquier texto.
+        if (Environment.GetEnvironmentVariable("NEXO_TEST_S3") is { Length: > 0 } s3)
+        {
+            builder.UseSetting("Files:Bucket", "nexo-pruebas");
+            builder.UseSetting("Files:ServiceUrl", s3);
+        }
+        else builder.ConfigureTestServices(services => services.AddSingleton<IFileStore>(_files));
     }
 
     public HttpClient MobileClient()

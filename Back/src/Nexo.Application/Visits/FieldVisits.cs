@@ -33,13 +33,14 @@ public sealed record FieldVisitResponse(FieldVisitDto Visita, string? Whatsapp, 
 public sealed record VisitNotifications(bool Reprogramar, bool Finalizar, bool Recordar);
 public sealed record FieldVisitSettings(VisitNotifications Avisos, Dictionary<string, VisitChecklist> Tipos, IReadOnlyList<string> FormasPago, DateOnly Hoy, IReadOnlyList<RequirementDto> Entrega);
 public sealed record ReportMaterial(decimal Quantity, string Description, decimal? Price);
-public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitAttachment> Files, IReadOnlyList<ReportMaterial> Materials,
+public sealed record VisitFile(byte[] Content, string? Mime, bool IsSignature);
+public sealed record FieldVisitDocument(string Company, string Label, FieldVisitDto Visit, VisitFieldReport Report, IReadOnlyList<VisitFile> Files, IReadOnlyList<ReportMaterial> Materials,
     string? TaxId, string? Address, string? Phone, byte[]? Logo, string Initials, DateOnly? Warranty);
 public sealed record FieldVisitImage(IntakeImagePayload Payload, bool Signature);
 
 public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory directory,
     TimeProvider clock, IIntakeTransaction transactions, Nexo.Application.Inventory.StockLedger ledger,
-    IHandler<DeliverServiceOrderCommand, Done> delivery)
+    IHandler<DeliverServiceOrderCommand, Done> delivery, IFileStore store)
 {
     private static readonly Error Changed = Error.Conflict("visit.changed", "Esta visita cambió; recarga para ver su estado.");
     private static readonly Error Forbidden = Error.Forbidden("visit.not_assigned", "Solo puedes consultar y actualizar tus visitas.");
@@ -436,16 +437,18 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
     {
         var found = await Find(id, ct);
         if (found.IsFailure) return found.Error!;
-        return await BuildDocument(db, directory, found.Value, ct);
+        return await BuildDocument(db, directory, store, found.Value, ct);
     }
 
-    public static async Task<Result<FieldVisitDocument>> BuildDocument(IAppDbContext db, IUserDirectory directory, Visit visit, CancellationToken ct)
+    public static async Task<Result<FieldVisitDocument>> BuildDocument(IAppDbContext db, IUserDirectory directory, IFileStore store, Visit visit, CancellationToken ct)
     {
         var id = visit.Id;
         if (Report(visit) is not { } report)
             return Error.NotFound("visit.report", "La visita todavía no tiene un informe.");
-        var files = await db.Visits.AsNoTracking().Where(v => v.Id == id).SelectMany(v => v.Attachments)
-            .Where(f => f.Content != null).OrderBy(f => f.At).ThenBy(f => f.Id).ToListAsync(ct);
+        var stored = await db.Visits.AsNoTracking().Where(v => v.Id == id).SelectMany(v => v.Attachments)
+            .Where(f => f.Content != null || f.StorageKey != null).OrderBy(f => f.At).ThenBy(f => f.Id).ToListAsync(ct);
+        var files = new List<VisitFile>(stored.Count);
+        foreach (var file in stored) files.Add(new((await store.LoadAsync(file.Content, file.StorageKey, ct))!, file.Mime, file.IsSignature));
         var company = await db.Companies.SingleAsync(c => c.Id == visit.CompanyId, ct);
         var row = (await RowsFor(db, directory, [visit], ct))[0];
         var label = row.Tipo switch { "Instalacion" => "Instalación", "RetiroEntrega" => "Retiro / entrega", "RevisionCotizacion" => "Revisión para cotizar", _ => "Mantenimiento" };
@@ -461,13 +464,15 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             company.TaxId, company.Address ?? company.City, company.Phone, company.LogoImage, company.LogoInitials, warranty);
     }
 
-    public async Task<Result<VisitAttachment>> File(Guid id, Guid attachment, CancellationToken ct)
+    public async Task<Result<VisitFile>> File(Guid id, Guid attachment, CancellationToken ct)
     {
         var visit = await Find(id, ct);
         if (visit.IsFailure) return visit.Error!;
         var file = await db.Visits.AsNoTracking().Where(v => v.Id == id).SelectMany(v => v.Attachments)
-            .FirstOrDefaultAsync(f => f.Id == attachment && f.Content != null, ct);
-        return file is null ? Error.NotFound("visit.file", "No encontramos ese archivo.") : file;
+            .FirstOrDefaultAsync(f => f.Id == attachment, ct);
+        if (file is null || await store.LoadAsync(file.Content, file.StorageKey, ct) is not { } content)
+            return Error.NotFound("visit.file", "No encontramos ese archivo.");
+        return new VisitFile(content, file.Mime, file.IsSignature);
     }
 
     private static string? WhatsApp(string? phone, string message)

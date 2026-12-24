@@ -40,6 +40,7 @@ internal sealed class TicketAttachmentConfiguration : IEntityTypeConfiguration<T
         b.HasOne<TicketMensaje>().WithMany().HasForeignKey(x => x.MensajeId).OnDelete(DeleteBehavior.Cascade);
         b.Property(x => x.NombreArchivo).HasMaxLength(180);
         b.Property(x => x.TipoMime).HasMaxLength(48);
+        b.Property(x => x.StorageKey).HasMaxLength(200);
     }
 }
 

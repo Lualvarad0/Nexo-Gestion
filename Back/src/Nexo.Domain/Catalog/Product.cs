@@ -28,7 +28,9 @@ public sealed class Product : TenantEntity
     public decimal? CardPrice { get; private set; }
     public bool TracksSerial { get; private set; }
     public decimal MinStock { get; private set; }
+    /// <summary>Foto recién subida, como <c>data:</c>. Al pasar a S3 queda en <see cref="PhotoKey"/>.</summary>
     public string? Photo { get; private set; }
+    public string? PhotoKey { get; private set; }
     public ItemKind Kind { get; private set; } = ItemKind.SaleProduct;
     public UnitOfMeasure Unit { get; private set; } = UnitOfMeasure.Unit;
     public bool AllowsDecimals { get; private set; }
@@ -47,7 +49,7 @@ public sealed class Product : TenantEntity
         _ => false,
     };
 
-    public void SetPhoto(string? photo) => Photo = photo;
+    public void SetPhoto(string? photo) => (Photo, PhotoKey) = (photo, null);
 
     public ProductSource Source { get; private set; }
 

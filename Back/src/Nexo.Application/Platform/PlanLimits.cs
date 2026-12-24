@@ -34,8 +34,8 @@ public static class PlanLimits
 
     /// <summary>Lo que ocupan las fotos y firmas de órdenes y visitas.</summary>
     public static async Task<long> StorageBytesAsync(IAppDbContext db, Guid company, CancellationToken ct) =>
-        await db.ServiceIntakeImages.Where(i => i.CompanyId == company).SumAsync(i => (long)i.Content.Length, ct) +
-        await db.Visits.Where(v => v.CompanyId == company).SelectMany(v => v.Attachments).Where(a => a.Content != null).SumAsync(a => (long)a.Content!.Length, ct);
+        await db.ServiceIntakeImages.Where(i => i.CompanyId == company).SumAsync(i => (long)i.Bytes, ct) +
+        await db.Visits.Where(v => v.CompanyId == company).SelectMany(v => v.Attachments).SumAsync(a => (long)a.Bytes, ct);
 
     public static Task<int> OrdersThisMonthAsync(IAppDbContext db, Guid company, DateTimeOffset now, CancellationToken ct)
     {
