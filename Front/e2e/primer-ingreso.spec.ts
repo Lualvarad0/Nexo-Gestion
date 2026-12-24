@@ -194,5 +194,12 @@ test('un colaborador salta el paso de la empresa', async ({ page, browser, reque
   await noHorizontalScroll(guest);
   await guest.goto('/bienvenida/empresa');
   await expect(guest).not.toHaveURL(/bienvenida\/empresa/);
+
+  // Su inicio trae una lista corta según su rol, distinta de la del propietario.
+  await guest.goto('/app/inicio');
+  await expect(guest.getByRole('heading', { name: 'Primeros pasos' })).toBeVisible();
+  await expect(guest.getByText('Atiende tu primera orden')).toBeVisible();
+  await expect(guest.getByText('WhatsApp conectado')).toHaveCount(0);
+  await shoot(guest, '8-inicio-colaborador');
   await context.close();
 });
