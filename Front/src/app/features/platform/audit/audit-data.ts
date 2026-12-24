@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import {
   LucideBan, LucideBuildingComplex, LucideDatabaseBackup, LucideDownload, LucideKeyRound, LucideLock, LucideLockKeyhole, LucideLogIn, LucideLogOut,
   LucideMailPlus, LucidePackage, LucidePause, LucidePlay, LucideRocket, LucideServerCog, LucideShieldCheck, LucideShieldUser, LucideSmartphone,
-  LucideSquarePen, LucideTimer, LucideTrash, LucideUserRoundCog, type LucideIconData,
+  LucideSquarePen, LucideTimer, LucideTimerOff, LucideTrash, LucideUserRoundCog, type LucideIconData,
 } from '@lucide/angular';
 
 export interface AuditItem {
@@ -19,7 +19,7 @@ export interface AuditDetailData {
 export interface AuditOptions { people: { id: string; name: string }[]; companies: { id: string; name: string }[] }
 export interface SupportSession {
   id: string; companyId: string; companyName: string; companyInitials: string | null; companyColor: string | null; person: string; reason: string;
-  ticket: string | null; readOnly: boolean; startedAt: string; expiresAt: string; endedAt: string | null; state: 'abierta' | 'cerrada' | 'vencida'; minutes: number;
+  ticket: string | null; readOnly: boolean; startedAt: string; expiresAt: string; endedAt: string | null; state: 'abierta' | 'cerrada' | 'vencida'; minutes: number; extendedMinutes: number;
 }
 export interface AuditIntegrityData {
   intact: boolean | null; problem: string | null; checkedAt: string | null; total: number; oldestAt: string | null; series: number[];
@@ -82,7 +82,7 @@ const ACTION_ICONS: Record<string, LucideIconData> = {
   'admin.bootstrapped': LucideUserRoundCog.icon, 'member.role_changed': LucideUserRoundCog.icon, 'member.operational_role_changed': LucideUserRoundCog.icon,
   'company.created': LucideBuildingComplex.icon, 'company.plan_changed': LucidePackage.icon, 'company.suspended': LucidePause.icon,
   'company.reactivated': LucidePlay.icon, 'company.activated': LucidePlay.icon, 'company.test_space.purged': LucideTrash.icon, 'invitation.revoked': LucideBan.icon,
-  'support.extended': LucideTimer.icon, 'support.ended': LucideLogOut.icon, 'system.deployed': LucideRocket.icon,
+  'support.extended': LucideTimer.icon, 'support.ended': LucideLogOut.icon, 'support.expired': LucideTimerOff.icon, 'system.deployed': LucideRocket.icon,
   'backup.created': LucideDatabaseBackup.icon, 'backup.failed': LucideDatabaseBackup.icon, 'audit.verified': LucideShieldCheck.icon, 'audit.exported': LucideDownload.icon,
 };
 export const iconOf = (item: AuditItem): LucideIconData => ACTION_ICONS[item.action] ?? lookOf(item.category).icon;

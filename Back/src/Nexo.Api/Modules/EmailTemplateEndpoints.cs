@@ -234,6 +234,7 @@ internal static class EmailTemplateEndpoints
         {
             EmailTemplates.Member => [new("Rol", andrea ? "Ventas" : "Técnico"), new("Sucursal", "Matriz")],
             EmailTemplates.Support => [new("Motivo", reason), new("Duración", "30 min"), new("Acceso", "Soporte, solo lectura"), new("Ticket", "—")],
+            EmailTemplates.SupportEnded => [new("Motivo", reason), new("Duración", "27 min"), new("Cierre", "Lo cerró soporte"), new("Ticket", "—")],
             EmailTemplates.Suspended => [new("Motivo", reason)],
             EmailTemplates.Digest => [new("Fecha", $"{now.ToOffset(TimeSpan.FromHours(-5)):dd/MM/yyyy}"), new("Pendientes de la empresa", "2 pendientes · 1 vencido"),
                 new("OS-001024", "Laptop sin encender · venció ayer"), new("OS-001031", "Cambio de pantalla · vence hoy")],

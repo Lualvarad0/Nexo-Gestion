@@ -52,3 +52,15 @@ En `main` y en `auditoria-tablero`: el código que revoca la sesión y reemplaza
 ### Otro fallo encontrado
 
 Desde un ticket, la bandeja pide un acceso de 15 minutos y la API solo acepta 30, 60 o 120, así que ese acceso siempre se rechaza. Se corrige en S2 con la duración fija de 60 minutos.
+
+## Estado del trabajo (2026-12-23)
+
+S2–S7 están programadas. S8 está a medias. Nada de esto se ha desplegado en 8081.
+
+- Aprobado: 63 pruebas de dominio, 60 de la API en 8 clases (con las de soporte, auditoría, permisos y plantillas) y 65 del front.
+- `e2e/soporte.spec.ts`: pasaron 7 de 8 en la última corrida. La de «guardar recibe 403» contaba la renovación de la sesión como escritura; está corregida y falta repetirla.
+- Fallaron 5 pruebas anteriores en el entorno desechable: 3 de `correos`, 1 de `primer-ingreso` y la de soporte de `superadmin`. En esa corrida la API respondió varios 500 en `/plataforma/estado`, `/plataforma/panel` y otras rutas. Falta encontrar la causa y saber si viene de este cambio.
+- Falta: revisar la franja a 390 px después del último ajuste, unir `primer-ingreso` (6041d4e), copiar la base de 8081, desplegar, repetir las pruebas y tomar las capturas finales.
+- Migración nueva: `SeparateSupportSessions`. Añade dos columnas y un índice único, cierra los accesos que quedaron abiertos y agrega la plantilla de correo `support-ended`.
+- La duración, la ampliación y el máximo se leen de la sección `Support` de la configuración (60, 15 y 240 minutos).
+- Las dos cookies pertenecen al mismo sitio: están separadas y el código de la página no puede leerlas, pero el navegador envía ambas a `/api/v1/auth`.

@@ -379,34 +379,7 @@
       </nx-modal>
     }
     @case ('support') {
-      <nx-modal title="Acceso de soporte auditado" [subtitle]="d.company.name + ' · ' + d.company.slug" (closed)="dialog.set(null)">
-        <div class="alert alert-info">
-          <svg [lucideIcon]="icons.lock" aria-hidden="true"></svg>
-          <div>El acceso a la información de la empresa es excepcional y de solo lectura. Quedará registrado en el historial de la plataforma y se notificará al propietario ({{ d.company.ownerName }}).</div>
-        </div>
-        <div class="form-grid">
-          <div class="field full">
-            <label for="sp1">Motivo <span class="req">*</span></label>
-            <textarea id="sp1" class="input" placeholder="Ej.: ticket #4900 – no se descuenta stock al facturar" [(ngModel)]="form.reason" [attr.aria-invalid]="!!formError()"></textarea>
-            @if (formError(); as e) {
-              <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e }}</span>
-            }
-          </div>
-          <div class="field">
-            <label for="sp2">Duración</label>
-            <select id="sp2" class="input" [(ngModel)]="form.duration">
-              <option [ngValue]="30">30 minutos</option>
-              <option [ngValue]="60">1 hora</option>
-              <option [ngValue]="120">2 horas</option>
-            </select>
-          </div>
-          <div class="field"><label for="sp3">Ticket de soporte</label><input id="sp3" class="input" placeholder="#0000" [(ngModel)]="form.ticket" /></div>
-        </div>
-        <ng-container footer>
-          <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>
-          <button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Iniciar acceso auditado</button>
-        </ng-container>
-      </nx-modal>
+      <nx-support-access [company]="d.company.id" [name]="d.company.name + ' · ' + d.company.slug" (closed)="dialog.set(null)" />
     }
   }
   @if (d.kind === 'archive' || d.kind === 'restore') {

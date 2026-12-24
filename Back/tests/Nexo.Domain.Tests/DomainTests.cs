@@ -102,13 +102,21 @@ public sealed class InvitationTests
     }
 
     [Fact]
-    public void Support_grant_needs_reason_and_allowed_duration()
+    public void Support_grant_needs_reason_and_extends_up_to_the_maximum()
     {
         Assert.True(SupportAccessGrant.Start(Guid.NewGuid(), Guid.NewGuid(), "", null, TimeSpan.FromMinutes(30), Now).IsFailure);
-        Assert.True(SupportAccessGrant.Start(Guid.NewGuid(), Guid.NewGuid(), "Ticket", null, TimeSpan.FromMinutes(45), Now).IsFailure);
+        Assert.True(SupportAccessGrant.Start(Guid.NewGuid(), Guid.NewGuid(), "Ticket", null, TimeSpan.Zero, Now).IsFailure);
         var grant = SupportAccessGrant.Start(Guid.NewGuid(), Guid.NewGuid(), "Ticket #1", "#1", TimeSpan.FromHours(1), Now).Value;
         Assert.True(grant.IsActive(Now.AddMinutes(59)));
         Assert.False(grant.IsActive(Now.AddMinutes(61)));
+        Assert.False(grant.AllowWrites);
+
+        var (step, maximum) = (TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(80));
+        Assert.True(grant.Extend(step, maximum, Now.AddMinutes(50)).IsSuccess);
+        Assert.Equal(Now.AddMinutes(75), grant.ExpiresAt);
+        Assert.Equal(15, grant.ExtendedMinutes);
+        Assert.Equal("support.maximum", grant.Extend(step, maximum, Now.AddMinutes(70)).Error!.Code);
+        Assert.Equal("support.ended", grant.Extend(step, maximum, Now.AddMinutes(76)).Error!.Code);
     }
 }
 

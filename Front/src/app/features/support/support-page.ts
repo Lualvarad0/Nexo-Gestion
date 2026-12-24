@@ -14,6 +14,7 @@ import { Modal } from '../../shared/modal';
 import { EmptyState } from '../../shared/ui';
 import { STATUS_LABELS, STATUS_TONES, SupportApi, TICKET_STATUSES, type TicketAttachment,
   type TicketEntry, type TicketPatch, type TicketPriority, type TicketStatus } from './support-api';
+import { SupportAccess } from '../platform/support-access';
 import { SupportLive } from './support-live';
 import { SupportFiles } from './support-files';
 import { SupportUpload } from './support-upload';
@@ -34,7 +35,7 @@ const localDay = (date: string) => new Date(date).toDateString();
 
 @Component({
   selector: 'nx-support-page',
-  imports: [FirstSteps, RouterLink, FormsModule, DatePipe, LucideDynamicIcon, Modal, SupportReport, SupportUpload, EmptyState],
+  imports: [SupportAccess, FirstSteps, RouterLink, FormsModule, DatePipe, LucideDynamicIcon, Modal, SupportReport, SupportUpload, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './support-page.html',
   styleUrl: './support-page.css',
@@ -124,7 +125,6 @@ export class SupportPage {
   protected readonly loadingOlder = signal(false);
   protected readonly error = signal('');
   protected readonly reportedAccess = signal<{ route: string; company: string; ticket: string } | null>(null);
-  protected readonly accessReason = signal('');
   protected readonly technicalOpen = linkedSignal({ source: this.id, computation: () => false });
   protected readonly ratingOpen = linkedSignal({ source: this.id, computation: () => false });
   protected readonly reopenOpen = linkedSignal({ source: this.id, computation: () => false });
@@ -241,17 +241,7 @@ export class SupportPage {
 
   protected requestAccess(route: string, company: string, ticket: string): void {
     this.technicalOpen.set(false);
-    this.accessReason.set('Seguimiento del ticket ' + ticket);
     this.reportedAccess.set({ route, company, ticket });
-  }
-
-  protected async openReportedRoute(): Promise<void> {
-    const target = this.reportedAccess();
-    const reason = this.accessReason().trim();
-    if (!target || !reason) return;
-    if (await this.act(() => this.auth.startSupport(target.company, reason, 15, target.ticket))) {
-      await this.router.navigateByUrl(target.route);
-    }
   }
 
   protected async olderMessages(): Promise<void> {

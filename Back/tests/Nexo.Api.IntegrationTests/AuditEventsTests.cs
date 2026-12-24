@@ -5,6 +5,7 @@ using Npgsql;
 
 namespace Nexo.Api.IntegrationTests;
 
+[Collection(SupportSessionTests.OneAtATime)]
 public sealed class AuditEventsTests(NexoApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -107,36 +108,34 @@ public sealed class AuditEventsTests(NexoApiFactory factory)
     }
 
     [Fact]
-    public async Task Support_can_be_extended_with_a_reason_and_signing_out_closes_it()
+    public async Task Support_can_be_extended_and_signing_out_closes_it()
     {
         var (client, _) = await factory.LoginAsync("sofia.ortega@nexogestion.app");
         var companies = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/companies?search=megaredes", Ct);
         if (companies.GetArrayLength() == 0) companies = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/companies?search=tecnosur", Ct);
         var company = companies[0].GetProperty("id").GetGuid();
-        var started = await client.PostAsJsonAsync($"/api/v1/platform/companies/{company}/support-access", new { reason = "Revisión para prueba de ampliación", durationMinutes = 30 }, Ct);
+        var started = await client.PostAsJsonAsync($"/api/v1/platform/companies/{company}/support-access", new { reason = "Revisión para prueba de ampliación" }, Ct);
         started.EnsureSuccessStatusCode();
         var support = (await started.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, Ct))!;
         client.DefaultRequestHeaders.Authorization = new("Bearer", support.AccessToken);
         var grant = support.Session.Support!.Value.GetProperty("grantId").GetGuid();
         var expires = support.Session.Support!.Value.GetProperty("expiresAt").GetDateTimeOffset();
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/auth/support/extend", new { reason = "", durationMinutes = 60 }, Ct)).StatusCode);
-        var extended = await client.PostAsJsonAsync("/api/v1/auth/support/extend", new { reason = "Falta revisar la caja", durationMinutes = 60 }, Ct);
+        var extended = await client.PostAsync("/api/v1/auth/support/extend", null, Ct);
         extended.EnsureSuccessStatusCode();
         var renewed = (await extended.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, Ct))!;
-        Assert.Equal(expires.AddHours(1), renewed.Session.Support!.Value.GetProperty("expiresAt").GetDateTimeOffset());
+        Assert.Equal(expires.AddMinutes(15), renewed.Session.Support!.Value.GetProperty("expiresAt").GetDateTimeOffset());
         client.DefaultRequestHeaders.Authorization = new("Bearer", renewed.AccessToken);
-        // 30 min + 1 h + 2 h caben en el máximo de cuatro horas; una hora más, no.
-        async Task<HttpStatusCode> Extend(int minutes) =>
-            (await client.PostAsJsonAsync("/api/v1/auth/support/extend", new { reason = "Sigue la revisión", durationMinutes = minutes }, Ct)).StatusCode;
-        Assert.Equal(HttpStatusCode.OK, await Extend(120));
-        Assert.Equal(HttpStatusCode.Conflict, await Extend(60));
+        // Once ampliaciones más llegan justo al máximo de cuatro horas; otra, no.
+        for (var i = 0; i < 11; i++) Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/v1/auth/support/extend", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync("/api/v1/auth/support/extend", null, Ct)).StatusCode);
         await client.PostAsync("/api/v1/auth/logout", null, Ct);
 
         var rows = await Rows("entity_id = @id", ("id", grant.ToString()));
         Assert.Equal("support.started", rows[0].Action);
         Assert.Equal("support.ended", rows[^1].Action);
-        Assert.Equal("Falta revisar la caja", rows[1].Reason);
+        Assert.All(rows, r => Assert.Equal("Revisión para prueba de ampliación", r.Reason));
+        Assert.Contains("\"after\": \"1 h 15 min\"", rows[1].Changes);
         Assert.All(rows, r => Assert.True(r.Sensitive));
     }
 }

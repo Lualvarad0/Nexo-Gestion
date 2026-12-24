@@ -78,9 +78,9 @@
             <div class="reminder">
               <a cdkMenuItem class="pending-row" [routerLink]="item.route"
                 [queryParams]="item.visitId ? { visita: item.visitId, fecha: item.date, equipo: list.team } : item.filter ? { estado: item.filter } : null">
-                <span class="pending-symbol"><svg [lucideIcon]="item.kind === 'stock' ? icons.package : item.kind === 'plan' ? icons.users :
+                <span class="pending-symbol"><svg [lucideIcon]="item.kind === 'support' ? icons.help : item.kind === 'stock' ? icons.package : item.kind === 'plan' ? icons.users :
                   item.kind === 'visit' ? icons.pin : item.kind === 'tool' ? icons.wrench : item.filter === 'PendingApproval' ? icons.mail : icons.clock" aria-hidden="true"></svg></span>
-                <span class="min-w-0"><b>{{ item.filter || item.kind === 'plan' ? '' : item.code + ' · ' }}{{ item.title }}</b>
+                <span class="min-w-0"><b>{{ item.filter || item.kind === 'plan' || item.kind === 'support' ? '' : item.code + ' · ' }}{{ item.title }}</b>
                   <small>{{ item.reason }}</small></span>
               </a>
               <div class="reminder-actions">

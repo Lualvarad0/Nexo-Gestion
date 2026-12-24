@@ -65,7 +65,8 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
         ["company.pending-digest"]="Resumen diario",["company.alerts"]="Avisos por correo",["invitation-reminders"]="Recordatorios de activación",["visits.reminders"]="Recordatorios de visitas",
         ["expire-invitations"]="Vencimiento de invitaciones",["close-resolved-tickets"]="Cierre de tickets",
         ["platform-purge-expired-test-companies"]="Limpieza de empresas de prueba",
-        ["platform-audit-integrity"]="Verificación de la auditoría"
+        ["platform-audit-integrity"]="Verificación de la auditoría",
+        [Nexo.Infrastructure.Identity.SupportSessions.Id]="Vencimiento de accesos de soporte"
     };
     private object? Jobs()
     {

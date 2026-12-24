@@ -36,19 +36,42 @@ public sealed record AcceptInvitationCommand(string Token, string Password, NewA
 
 public sealed record NewAccount(string FirstName, string LastName, string Phone, bool AcceptTerms);
 
-public sealed record StartSupportAccessCommand(string Reason, int DurationMinutes, string? Ticket, bool AsOwner = false, bool ReadOnly = true)
+/// <summary>Duración del acceso de soporte. Se lee de la sección «Support» de la configuración.</summary>
+public sealed class SupportOptions
+{
+    public const string Section = "Support";
+
+    public int DurationMinutes { get; set; } = 60;
+    public int ExtensionMinutes { get; set; } = 15;
+    /// <summary>Tope desde que empezó, contando las ampliaciones.</summary>
+    public int MaximumMinutes { get; set; } = 240;
+}
+
+public sealed record StartSupportAccessCommand(string Reason, string? Ticket, bool AsOwner = false)
 {
     public Guid CompanyId { get; init; }
     public ClientInfo Client { get; init; } = ClientInfo.Unknown;
 }
 
-/// <summary>Suma tiempo al acceso de soporte abierto en esta sesión.</summary>
-public sealed record ExtendSupportAccessCommand(string Reason, int DurationMinutes);
+/// <summary>Suma <see cref="SupportOptions.ExtensionMinutes"/> al acceso de soporte abierto en esta sesión.</summary>
+public sealed record ExtendSupportAccessCommand;
 
-public sealed record EndSupportAccessCommand
+/// <summary>Cierra el acceso de soporte de esta sesión. La sesión de Plataforma no se toca.</summary>
+public sealed record EndSupportAccessCommand;
+
+/// <summary>Vuelve al acceso que el superadministrador ya tiene abierto.</summary>
+public sealed record ResumeSupportAccessCommand
 {
     public ClientInfo Client { get; init; } = ClientInfo.Unknown;
 }
+
+/// <summary>Acceso de soporte abierto por quien consulta, si lo hay, y cuánto dura uno nuevo.</summary>
+public sealed record OpenSupportQuery;
+
+public sealed record SupportStatus(SupportActivity? Open, int DurationMinutes);
+
+public sealed record SupportActivity(Guid GrantId, string CompanyName, string Reason, string? Ticket, DateTimeOffset StartedAt, DateTimeOffset ExpiresAt,
+    int Reads, int Changes);
 
 public sealed record TwoFactorSetupQuery;
 
@@ -65,7 +88,8 @@ public sealed record CurrentWorkspace(
     Guid Id, string Name, string Slug, string LogoInitials, string LogoBackground, CompanyRole? Role, string RoleName,
     decimal CardSurchargePercent, string TimeZone, string Currency, string? City, int BranchCount);
 
-public sealed record SupportInfo(Guid GrantId, string Reason, string? Ticket, DateTimeOffset ExpiresAt, bool AsOwner = false, bool ReadOnly = true);
+public sealed record SupportInfo(Guid GrantId, string Reason, string? Ticket, DateTimeOffset StartedAt, DateTimeOffset ExpiresAt, bool AsOwner = false,
+    int ExtensionMinutes = 15, int RemainingSeconds = 0, bool ReadOnly = true);
 
 public sealed record SessionDto(
     SessionUser User, IReadOnlyList<WorkspaceDto> Workspaces, CurrentWorkspace? Workspace, IReadOnlyList<string> Permissions,
@@ -138,19 +162,7 @@ internal sealed class StartSupportAccessValidator : AbstractValidator<StartSuppo
     public StartSupportAccessValidator()
     {
         RuleFor(x => x.Reason).NotEmpty().WithMessage("El motivo es obligatorio para acceder.").MaximumLength(500);
-        RuleFor(x => x.DurationMinutes).Must(m => m is 30 or 60 or 120)
-            .WithMessage("La duración debe ser de 30 minutos, 1 hora o 2 horas.");
         RuleFor(x => x.Ticket).MaximumLength(40);
-    }
-}
-
-internal sealed class ExtendSupportAccessValidator : AbstractValidator<ExtendSupportAccessCommand>
-{
-    public ExtendSupportAccessValidator()
-    {
-        RuleFor(x => x.Reason).NotEmpty().WithMessage("Escribe el motivo para ampliar el acceso.").MaximumLength(500);
-        RuleFor(x => x.DurationMinutes).Must(m => m is 30 or 60 or 120)
-            .WithMessage("La duración debe ser de 30 minutos, 1 hora o 2 horas.");
     }
 }
 

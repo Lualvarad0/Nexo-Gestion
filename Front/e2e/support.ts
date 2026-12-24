@@ -21,8 +21,8 @@ export const users = {
   inventory: 'ploor@tecnosur.ec',
 };
 
-export async function login(page: Page, email: string): Promise<void> {
-  await page.goto('/ingresar');
+export async function login(page: Page, email: string, address = '/ingresar'): Promise<void> {
+  await page.goto(address);
   await page.getByLabel('Correo').fill(email);
   await page.getByLabel('Contraseña', { exact: true }).fill(seedPassword());
   await page.getByRole('button', { name: 'Ingresar' }).click();

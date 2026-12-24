@@ -70,7 +70,27 @@ export interface SupportInfo {
   grantId: string;
   reason: string;
   ticket: string | null;
+  startedAt: string;
   expiresAt: string;
+  extensionMinutes: number;
+  /** Lo que queda según el servidor: la cuenta atrás no depende del reloj del equipo. */
+  remainingSeconds: number;
+}
+
+export interface SupportActivity {
+  grantId: string;
+  companyName: string;
+  reason: string;
+  ticket: string | null;
+  startedAt: string;
+  expiresAt: string;
+  reads: number;
+  changes: number;
+}
+
+export interface SupportStatus {
+  open: SupportActivity | null;
+  durationMinutes: number;
 }
 
 export interface Session {

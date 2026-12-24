@@ -10,7 +10,7 @@ namespace Nexo.Infrastructure.Identity;
 
 /// <summary>Crea sesiones, emite tokens y arma la información de sesión que consume el cliente.</summary>
 internal sealed class SessionIssuer(
-    ISystemDbContext db, ISecureTokens tokens, AccessTokenFactory accessTokens, TimeProvider clock, IOptions<JwtOptions> options)
+    ISystemDbContext db, ISecureTokens tokens, AccessTokenFactory accessTokens, TimeProvider clock, IOptions<JwtOptions> options, IOptionsSnapshot<SupportOptions> supportOptions)
 {
     public async Task<AuthResult> StartAsync(AppUser user, Guid? companyId, SupportAccessGrant? grant, ClientInfo client,
         CancellationToken ct)
@@ -33,7 +33,7 @@ internal sealed class SessionIssuer(
         await db.SaveChangesAsync(ct);
 
         var description = await DescribeAsync(user, session, ct);
-        var (access, expires) = accessTokens.Create(user, session, description.Workspace?.Role ?? role, description.Permissions, description.Support?.ReadOnly ?? true);
+        var (access, expires) = accessTokens.Create(user, session, description.Workspace?.Role ?? role, description.Permissions, description.Support);
         return new AuthResult(access, expires, refresh, session.ExpiresAt, description);
     }
 
@@ -45,7 +45,7 @@ internal sealed class SessionIssuer(
             role = await db.Memberships.Where(m => m.CompanyId == id && m.UserId == user.Id).Select(m => (CompanyRole?)m.Role)
                 .FirstOrDefaultAsync(ct);
         var description = await DescribeAsync(user, session, ct);
-        var (access, expires) = accessTokens.Create(user, session, description.Workspace?.Role ?? role, description.Permissions, description.Support?.ReadOnly ?? true);
+        var (access, expires) = accessTokens.Create(user, session, description.Workspace?.Role ?? role, description.Permissions, description.Support);
         return new AuthResult(access, expires, newRefreshToken, session.ExpiresAt, description);
     }
 
@@ -74,11 +74,11 @@ internal sealed class SessionIssuer(
             if (session.SupportGrantId is { } grantId)
             {
                 var grant = await db.SupportGrants.AsNoTracking().FirstAsync(g => g.Id == grantId, ct);
-                support = new SupportInfo(grant.Id, grant.Reason, grant.Ticket, grant.ExpiresAt, grant.AsOwner, !grant.AllowWrites);
+                support = new SupportInfo(grant.Id, grant.Reason, grant.Ticket, grant.StartedAt, grant.ExpiresAt, grant.AsOwner, supportOptions.Value.ExtensionMinutes,
+                    Math.Max(0, (int)Math.Ceiling((grant.ExpiresAt - clock.GetUtcNow()).TotalSeconds)));
                 CompanyRole? accessRole = grant.AsOwner ? CompanyRole.CompanyOwner : null;
-                var accessPermissions = accessRole is { } role ? RolePermissions.Flatten(role) :
-                    grant.AllowWrites ? RolePermissions.Flatten(CompanyRole.CompanyAdmin) : RolePermissions.FlattenSupport();
-                permissions = [.. accessPermissions.Where(p => (grant.AllowWrites || p.EndsWith(".View", StringComparison.Ordinal)) &&
+                var accessPermissions = accessRole is { } role ? RolePermissions.Flatten(role) : RolePermissions.FlattenSupport();
+                permissions = [.. accessPermissions.Where(p => p.EndsWith(".View", StringComparison.Ordinal) &&
                     !company.DisabledModules.Contains(p.Split('.')[0]))];
                 var accessName = grant.AsOwner ? "Propietario (acceso auditado)" : "Soporte auditado";
                 current = new CurrentWorkspace(company.Id, company.Name, company.Slug, company.LogoInitials, company.LogoBackground, accessRole,

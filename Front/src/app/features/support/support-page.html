@@ -325,16 +325,10 @@
   </nx-modal>
 }
 @if (reportedAccess(); as access) {
-  <nx-modal title="Abrir ruta reportada" [subtitle]="access.route" (closed)="reportedAccess.set(null)">
-    <p>El acceso es de solo lectura, dura 15 minutos y queda en la auditor?a.</p>
-    <label for="support-access-reason">Motivo del acceso</label>
-    <input id="support-access-reason" class="input support-input" [ngModel]="accessReason()" (ngModelChange)="accessReason.set($event)" />
-    @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
-    <ng-container footer>
-      <button class="btn btn-secondary" type="button" (click)="reportedAccess.set(null)">Cancelar</button>
-      <button class="btn btn-primary" type="button" [disabled]="busy() || !accessReason().trim()" (click)="openReportedRoute()">Abrir ruta</button>
-    </ng-container>
-  </nx-modal>
+  @defer (on immediate) {
+    <nx-support-access [company]="access.company" [name]="'Ruta reportada: ' + access.route" [reason]="'Seguimiento del ticket ' + access.ticket" [ticket]="access.ticket"
+      [route]="access.route" (closed)="reportedAccess.set(null)" />
+  }
 }
 @if (reopenOpen()) {
   <nx-modal title="Reabrir ticket" (closed)="reopenOpen.set(false)">

@@ -39,7 +39,7 @@ async function backToOriginal(page: Page): Promise<void> {
 test('edita una plantilla, inserta un dato en el cursor, guarda y restaura', async ({ page }) => {
   test.setTimeout(90_000);
   const save = page.getByRole('button', { name: 'Guardar', exact: true });
-  await expect(page.getByRole('navigation', { name: 'Plantillas de correo' }).getByRole('button')).toHaveCount(10);
+  await expect(page.getByRole('navigation', { name: 'Plantillas de correo' }).getByRole('button')).toHaveCount(11);
   await backToOriginal(page);
   await expect(save).toBeDisabled();
   await expect(mail(page).getByText('Hernán').first()).toBeVisible();

@@ -46,6 +46,7 @@ internal static class AuditPhrases
         ["support.started"] = "entró como soporte en",
         ["support.extended"] = "amplió el acceso de soporte a",
         ["support.ended"] = "cerró el acceso de soporte a",
+        ["support.expired"] = "dejó vencer el acceso de soporte a",
         ["health.trigger"] = "ejecutó la tarea",
         ["system.deployed"] = "aplicó el despliegue de la",
         ["backup.created"] = "hizo la",

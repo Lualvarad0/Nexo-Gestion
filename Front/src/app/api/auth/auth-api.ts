@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { ActivationView, AuthResponse, NewAccount } from '../../interfaces/auth';
+import type { ActivationView, AuthResponse, NewAccount, SupportStatus } from '../../interfaces/auth';
 import { Api } from '../core';
 
 @Injectable({ providedIn: 'root' })
@@ -30,28 +30,36 @@ export class AuthApi {
   startSupport(
     companyId: string,
     reason: string,
-    durationMinutes: number,
     ticket: string | null,
+    asOwner: boolean,
     token: string | null,
-    mode: { asOwner: boolean; readOnly: boolean },
   ) {
     return this.call(
       `/api/v1/platform/companies/${companyId}/support-access`,
-      { reason, durationMinutes, ticket, ...mode },
+      { reason, ticket, asOwner },
       token,
     );
   }
 
-  extendSupport(reason: string, durationMinutes: number, token: string | null) {
-    return this.call('/api/v1/auth/support/extend', { reason, durationMinutes }, token);
+  supportStatus() {
+    return firstValueFrom(this.api.get<SupportStatus>('/auth/support'));
+  }
+
+  resumeSupport(token: string | null) {
+    return this.call('/api/v1/auth/support/resume', {}, token);
+  }
+
+  extendSupport(token: string | null) {
+    return this.call('/api/v1/auth/support/extend', {}, token);
   }
 
   endSupport(token: string | null) {
     return this.call('/api/v1/auth/support/end', {}, token);
   }
 
-  refresh() {
-    return this.call('/api/v1/auth/refresh', {});
+  /** Verdadero: la sesión de soporte. Falso: la principal. Nulo: la de soporte si este navegador tiene una. */
+  refresh(support: boolean | null) {
+    return this.call('/api/v1/auth/refresh', { support });
   }
 
   logout(token: string | null) {

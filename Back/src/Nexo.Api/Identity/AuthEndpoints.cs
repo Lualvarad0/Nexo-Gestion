@@ -12,34 +12,44 @@ namespace Nexo.Api.Identity;
 public static class AuthEndpoints
 {
     public const string RefreshCookie = "nexo_refresh";
+    /// <summary>Sesión de soporte del superadministrador. Convive con <see cref="RefreshCookie"/>, que conserva la de Plataforma.</summary>
+    public const string SupportCookie = "nexo_support";
     public const string LoginRateLimit = "login";
     public const string ActivationRateLimit = "activation";
 
     public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string? RefreshToken, SessionDto Session);
 
-    public sealed record RefreshRequest(string? RefreshToken);
+    /// <param name="Support">Verdadero: solo la sesión de soporte. Falso: solo la principal. Nulo: la de soporte si la hay.</param>
+    public sealed record RefreshRequest(string? RefreshToken, bool? Support = null);
 
     public static RouteGroupBuilder MapAuth(this RouteGroupBuilder api)
     {
         var auth = api.MapGroup("/auth").WithTags("Autenticación");
 
         auth.MapPost("/login", async (LoginCommand body, HttpContext http, IHandler<LoginCommand, AuthResult> handler, CancellationToken ct) =>
-            Respond(await handler.Handle(body with { Client = Client(http) }, ct), http)).RequireRateLimiting(LoginRateLimit);
+        {
+            var result = await handler.Handle(body with { Client = Client(http) }, ct);
+            // Otra persona puede entrar en el mismo navegador: no debe heredar una sesión de soporte.
+            if (!result.IsFailure && !IsMobile(http)) ClearCookie(http, SupportCookie);
+            return Respond(result, http);
+        }).RequireRateLimiting(LoginRateLimit);
 
         auth.MapPost("/refresh", async (RefreshRequest? body, HttpContext http, IHandler<RefreshCommand, AuthResult> handler,
             CancellationToken ct) =>
         {
-            var token = IsMobile(http) ? body?.RefreshToken : http.Request.Cookies[RefreshCookie];
+            var cookie = body?.Support ?? http.Request.Cookies.ContainsKey(SupportCookie) ? SupportCookie : RefreshCookie;
+            var token = IsMobile(http) ? body?.RefreshToken : http.Request.Cookies[cookie];
             var result = await handler.Handle(new RefreshCommand(token ?? "") { Client = Client(http) }, ct);
-            if (result.IsFailure && !IsMobile(http)) ClearCookie(http);
+            if (result.IsFailure && !IsMobile(http)) ClearCookie(http, cookie);
             return Respond(result, http);
         }).RequireRateLimiting(LoginRateLimit);
 
-        auth.MapPost("/logout", async (RefreshRequest? body, HttpContext http, IHandler<LogoutCommand, Done> handler, CancellationToken ct) =>
+        auth.MapPost("/logout", async (RefreshRequest? body, HttpContext http, IHandler<LogoutCommand, Done> handler, ICurrentUser user, CancellationToken ct) =>
         {
             var token = IsMobile(http) ? body?.RefreshToken : http.Request.Cookies[RefreshCookie];
             await handler.Handle(new LogoutCommand(token), ct);
-            ClearCookie(http);
+            ClearCookie(http, SupportCookie);
+            if (!user.IsSupportSession) ClearCookie(http, RefreshCookie);
             return TypedResults.NoContent();
         });
 
@@ -65,12 +75,19 @@ public static class AuthEndpoints
 
         auth.MapAlertEmailConfirmation();
 
-        auth.MapPost("/support/end", async (HttpContext http, IHandler<EndSupportAccessCommand, AuthResult> handler, CancellationToken ct) =>
-            Respond(await handler.Handle(new EndSupportAccessCommand { Client = Client(http) }, ct), http))
+        auth.MapGet("/support", (IHandler<OpenSupportQuery, SupportStatus> handler, CancellationToken ct) => handler.Run(new OpenSupportQuery(), ct))
             .RequireAuthorization();
-
-        auth.MapPost("/support/extend", async (ExtendSupportAccessCommand body, HttpContext http,
-                IHandler<ExtendSupportAccessCommand, AuthResult> handler, CancellationToken ct) => Respond(await handler.Handle(body, ct), http))
+        auth.MapPost("/support/resume", async (HttpContext http, IHandler<ResumeSupportAccessCommand, AuthResult> handler, CancellationToken ct) =>
+            Respond(await handler.Handle(new ResumeSupportAccessCommand { Client = Client(http) }, ct), http))
+            .RequireAuthorization(Nexo.Infrastructure.Identity.NexoPolicies.PlatformAdmin);
+        auth.MapPost("/support/end", async (HttpContext http, IHandler<EndSupportAccessCommand, Done> handler, CancellationToken ct) =>
+        {
+            var result = await handler.Handle(new EndSupportAccessCommand(), ct);
+            ClearCookie(http, SupportCookie);
+            return result.IsFailure ? result.Error!.ToProblem() : TypedResults.NoContent();
+        }).RequireAuthorization();
+        auth.MapPost("/support/extend", async (HttpContext http, IHandler<ExtendSupportAccessCommand, AuthResult> handler, CancellationToken ct) =>
+            Respond(await handler.Handle(new ExtendSupportAccessCommand(), ct), http))
             .RequireAuthorization();
 
         auth.MapGet("/2fa/setup", (IHandler<TwoFactorSetupQuery, TwoFactorSetup> handler, CancellationToken ct) =>
@@ -88,13 +105,15 @@ public static class AuthEndpoints
         var mobile = IsMobile(http);
         if (!mobile && auth.RefreshToken is not null)
         {
-            http.Response.Cookies.Append(RefreshCookie, auth.RefreshToken, new CookieOptions
+            var support = auth.Session.Support is not null;
+            http.Response.Cookies.Append(support ? SupportCookie : RefreshCookie, auth.RefreshToken, new CookieOptions
             {
                 HttpOnly = true,
                 Secure = true,
                 SameSite = SameSiteMode.Strict,
                 Path = "/api/v1/auth",
-                Expires = auth.RefreshTokenExpiresAt,
+                // La de soporte dura más que el acceso para poder decir, al volver a abrir la pestaña, que terminó.
+                Expires = support ? auth.RefreshTokenExpiresAt.AddHours(12) : auth.RefreshTokenExpiresAt,
                 IsEssential = true,
             });
         }
@@ -107,6 +126,6 @@ public static class AuthEndpoints
     private static bool IsMobile(HttpContext http) =>
         string.Equals(http.Request.Headers["X-Client-Type"], "mobile", StringComparison.OrdinalIgnoreCase);
 
-    private static void ClearCookie(HttpContext http) =>
-        http.Response.Cookies.Delete(RefreshCookie, new CookieOptions { Path = "/api/v1/auth", Secure = true, SameSite = SameSiteMode.Strict });
+    private static void ClearCookie(HttpContext http, string name) =>
+        http.Response.Cookies.Delete(name, new CookieOptions { Path = "/api/v1/auth", Secure = true, SameSite = SameSiteMode.Strict });
 }

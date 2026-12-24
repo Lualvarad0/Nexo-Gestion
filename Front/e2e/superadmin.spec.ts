@@ -50,21 +50,22 @@ test.describe('Superadministrador', () => {
     await page.getByRole('button', { name: 'Más acciones de Climatec Andina' }).click();
     await page.getByRole('menuitem', { name: 'Solicitar acceso de soporte' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Iniciar acceso auditado' }).click();
+    await dialog.getByRole('button', { name: 'Entrar como soporte' }).click();
     await expect(dialog.getByText('El motivo es obligatorio para acceder.')).toBeVisible();
     await dialog.getByLabel('Motivo').fill('Prueba e2e de soporte');
-    await dialog.getByRole('button', { name: 'Iniciar acceso auditado' }).click();
+    await dialog.getByRole('button', { name: 'Entrar como soporte' }).click();
 
-    await expect(page.getByText('Estás como soporte en Climatec Andina')).toBeVisible();
-    await page.getByRole('button', { name: 'Ampliar', exact: true }).click();
-    await page.getByLabel('Motivo').fill('Falta revisar el inventario');
-    await page.getByRole('button', { name: 'Ampliar acceso' }).click();
-    await expect(page.getByText('Acceso de soporte ampliado y registrado.')).toBeVisible();
+    const strip = page.getByRole('region', { name: 'Modo soporte' });
+    await expect(strip).toContainText('Modo soporte en Climatec Andina');
+    await strip.getByRole('button', { name: '+15 min' }).click();
+    await expect(page.getByText('Sesión ampliada 15 min · queda registrado')).toBeVisible();
     await page.goto('/app/inventario/catalogo');
     await expect(page.getByRole('button', { name: 'Nuevo producto' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Salir', exact: true }).click();
-    await expect(page).toHaveURL(/plataforma\/historial/);
+    await strip.getByRole('button', { name: 'Volver a Plataforma' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Volver a Plataforma' }).click();
+    await expect(page).toHaveURL(/plataforma\/panel/);
+    await page.goto('/plataforma/historial');
     await expect(page.getByRole('button', { name: /cerró el acceso de soporte a Climatec Andina/ }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /amplió el acceso de soporte a Climatec Andina/ }).first()).toBeVisible();
   });

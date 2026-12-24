@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Nexo.Application.Common;
+using Nexo.Application.Identity;
 using Nexo.Domain.Identity;
 
 namespace Nexo.Infrastructure.Identity;
@@ -37,7 +38,7 @@ internal sealed class SecureTokens : ISecureTokens
 
 internal sealed class AccessTokenFactory(IOptions<JwtOptions> options, TimeProvider clock)
 {
-    public (string Token, DateTimeOffset ExpiresAt) Create(AppUser user, UserSession session, CompanyRole? role, IReadOnlyList<string> permissions, bool supportReadOnly = true)
+    public (string Token, DateTimeOffset ExpiresAt) Create(AppUser user, UserSession session, CompanyRole? role, IReadOnlyList<string> permissions, SupportInfo? support = null)
     {
         var o = options.Value;
         var now = clock.GetUtcNow();
@@ -58,7 +59,15 @@ internal sealed class AccessTokenFactory(IOptions<JwtOptions> options, TimeProvi
         if (session.SupportGrantId is { } grant)
         {
             claims[NexoClaims.SupportGrant] = grant.ToString();
-            claims[NexoClaims.SupportReadOnly] = supportReadOnly ? "true" : "false";
+            claims[NexoClaims.SupportReadOnly] = "true";
+            if (support is not null)
+            {
+                // El motivo completo está en la base; aquí se recorta para que la cabecera no crezca sin límite.
+                claims[NexoClaims.SupportReason] = support.Reason.Length > 120 ? support.Reason[..120] : support.Reason;
+                if (support.Ticket is not null) claims[NexoClaims.SupportTicket] = support.Ticket;
+                claims[NexoClaims.SupportStart] = support.StartedAt.ToUnixTimeSeconds();
+                claims[NexoClaims.SupportEnd] = support.ExpiresAt.ToUnixTimeSeconds();
+            }
         }
         if (user.IsPlatformAdmin && session.CompanyId is null) claims[NexoClaims.PlatformAdmin] = "true";
 

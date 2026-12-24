@@ -6,6 +6,8 @@ export type {
   Workspace,
   CurrentWorkspace,
   SupportInfo,
+  SupportActivity,
+  SupportStatus,
   Session,
   AuthResponse,
   ActivationInvitation,
