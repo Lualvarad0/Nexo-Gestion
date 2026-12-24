@@ -71,3 +71,10 @@ Maqueta: `docs/maquetas/maqueta-configuracion-plataforma.html` (versión con por
 - Cubren: solo entra el superadministrador, guardar pide contraseña, los secretos nunca salen enteros, aviso del puerto 25, redes permitidas, avisos de la portada, rutas, migas, buscador, menú con teclado y Esc, y que nada se desborde a 1440 ni a 390.
 - Capturas en `docs/capturas/config-plataforma`.
 - `platform-team.spec.ts` sigue con 5 pruebas que buscan textos de pantallas anteriores. No se tocaron aquí.
+
+## Resultado en 8081
+
+- Desplegado el 24/12/2026 desde `config-plataforma`, encima de `planes-combinado`. Migraciones nuevas: `20261224064350_BackupDownloads` y `20261224064458_PlatformSections`. Antes se copió la base y se conservaron las imágenes anteriores.
+- En 8081 se repitieron las pruebas de navegador que no cambian ajustes. Las que guardan se corrieron en un entorno desechable, para no dejar valores de prueba. De allí salen las capturas 15 y 16.
+- Fallan igual que antes de este cambio cinco pruebas de la API: una de `FieldVisitsTests`, tres de `InventarioTests` y una de `InventoryTests`.
+- Lo que depende de AWS (tamaño, región, certificado, lectura de la instancia) solo se puede comprobar en el servidor. En 8081 se muestra como no disponible.
