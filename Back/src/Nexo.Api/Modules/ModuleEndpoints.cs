@@ -146,6 +146,7 @@ public static class PlatformEndpoints
         g.MapPlatformSettings();
         PlatformAlerts.Map(g);
         api.MapBackupNotice();
+        api.MapPublicBrand();
 
         g.MapGet("/summary", (string? periodo, IHandler<GetPlatformSummaryQuery, PlatformSummary> h, CancellationToken ct) =>
             h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));

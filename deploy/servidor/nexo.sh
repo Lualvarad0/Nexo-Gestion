@@ -23,6 +23,7 @@ Uso: bash nexo.sh <orden>
   autorizar-aviso <arch> Crea el token de un solo uso con el que descargar-respaldo.ps1 avisa a Nexo que terminó.
   restaurar <arch>   Reemplaza los datos por los de un respaldo (.dump) o un paquete de empaquetar (.tar.gz).
   cambiar-dominio <d> Cambia la dirección pública. La anterior queda redirigiendo a la nueva.
+  quitar-redes       Quita la lista de redes permitidas, si dejó fuera a los superadministradores.
   mudar-bd           Pasa la base a otro PostgreSQL y conecta Nexo a ella.
 EOF
 }
@@ -83,8 +84,30 @@ arrancar_app() {
   app up -d && app restart web && esperar_api
 }
 
+# Datos que Nexo muestra en Configuración: la máquina, según AWS, y el commit que trae el código subido.
+identificar() {
+  local pase tipo region
+  if pase=$(curl -fsS -m 2 -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' 2>/dev/null); then
+    tipo=$(curl -fsS -m 2 -H "X-aws-ec2-metadata-token: $pase" http://169.254.169.254/latest/meta-data/instance-type 2>/dev/null) || tipo=''
+    region=$(curl -fsS -m 2 -H "X-aws-ec2-metadata-token: $pase" http://169.254.169.254/latest/meta-data/placement/region 2>/dev/null) || region=''
+    if [[ "$tipo" =~ ^[a-z0-9.-]+$ && "$region" =~ ^[a-z0-9-]+$ ]]; then
+      fijar NEXO_SERVER_PROVIDER "AWS EC2"; fijar NEXO_SERVER_INSTANCE "$tipo"; fijar NEXO_SERVER_REGION "$region"
+    fi
+  fi
+  if [[ "$(cat "$RAIZ/app/COMMIT" 2>/dev/null)" =~ ^[0-9a-f]{40}$ ]]; then fijar NEXO_COMMIT "${BASH_REMATCH[0]:0:12}"; fi
+}
+
+# Salida de emergencia si una lista de redes permitidas deja fuera a todos los superadministradores.
+quitar_redes() {
+  crear_trabajo
+  cargar_conexion
+  sql -c "UPDATE platform_sections SET data = jsonb_set(data, '{networks}', '[]'), version = version + 1, updated_at = now(), updated_by = 'nexo.sh' WHERE section = 'security'" >/dev/null
+  echo "Listo. En menos de un minuto se podrá entrar desde cualquier red."
+}
+
 iniciar() {
   levantar_base
+  identificar
   # De a uno: construir la web y la API a la vez agota la memoria de un servidor pequeño.
   app build api
   app build web
@@ -317,6 +340,7 @@ case "${1:-}" in
   respaldar) respaldar ;;
   empaquetar) empaquetar ;;
   autorizar-aviso) autorizar_aviso "${2:-}" ;;
+  quitar-redes) quitar_redes ;;
   restaurar) restaurar "${2:-}" ;;
   cambiar-dominio) cambiar_dominio "${2:-}" ;;
   mudar-bd) mudar_bd ;;

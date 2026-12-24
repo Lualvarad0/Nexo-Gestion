@@ -25,6 +25,7 @@ internal static class SettingsEndpoints
         g.MapBackupState();
         MailEndpoints.Map(g);
         IntegrationEndpoints.Map(g);
+        ServerEndpoints.Map(g);
         g.MapGet("/values/{section}", async (string section, NexoSystem system, PlatformSettingsStore store, MailServer mail, IConfiguration config, CancellationToken ct) =>
             Find(section) is { } rules ? Results.Ok(await ViewAsync(rules, system, store, mail, config, ct)) : NotFound());
         g.MapPut("/values/{section}", Save);

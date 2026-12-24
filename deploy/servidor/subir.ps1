@@ -15,7 +15,9 @@ Push-Location (Join-Path $PSScriptRoot '..' '..')
 try {
     if (git status --porcelain --untracked-files=no) { Write-Warning 'Hay cambios sin commit: no se subirán.' }
     # autocrlf=false: en el servidor los archivos deben llegar con los finales de línea del repositorio.
-    git -c core.autocrlf=false archive --format=tar.gz -o $paquete HEAD -- Back Front deploy docker-compose.yml docker-compose.public.yml global.json Directory.Build.props Directory.Packages.props .dockerignore
+    # COMMIT dice qué versión es; Nexo la muestra en Configuración > Versiones.
+    $commit = git rev-parse HEAD
+    git -c core.autocrlf=false archive --format=tar.gz -o $paquete "--add-virtual-file=COMMIT:$commit" HEAD -- Back Front deploy docker-compose.yml docker-compose.public.yml global.json Directory.Build.props Directory.Packages.props .dockerignore
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo empaquetar el código.' }
     scp -i $Llave $paquete "${Usuario}@${Servidor}:nexo-nuevo.tar.gz"
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo subir el código.' }

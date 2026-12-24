@@ -94,6 +94,12 @@ services:
       # Dominios aceptados sin consultar DNS al validar correos (solo pruebas, p. ej. ejemplo.test). Vacío en producción.
       EmailVerification__TrustedDomains: ${EMAIL_TRUSTED_DOMAINS:-}
       Https__Redirect: ${HTTPS_REDIRECT:-false}
+      # Solo informan en Configuración. En AWS los completa nexo.sh al arrancar.
+      Server__Provider: ${NEXO_SERVER_PROVIDER:-}
+      Server__Region: ${NEXO_SERVER_REGION:-}
+      Server__Instance: ${NEXO_SERVER_INSTANCE:-}
+      Server__BackupHour: ${BACKUP_HOUR:-2}
+      Server__BackupKeep: "7"
     volumes:
       - api-keys:/keys
 

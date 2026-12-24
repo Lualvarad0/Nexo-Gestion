@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Api.Common;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Domain.Common;
 using Nexo.Domain.Platform;
 using Nexo.Infrastructure.Persistence;
@@ -18,7 +19,6 @@ internal sealed record BackupState(LastBackup? Last, LastDownload? Download, int
 internal static partial class BackupEndpoints
 {
     public const string RateLimit = "backup-download";
-    public const int ReminderDays = 7;
 
     internal sealed record DownloadedInput(string? Token);
 
@@ -44,8 +44,8 @@ internal static partial class BackupEndpoints
         }).WithTags("Plataforma").AllowAnonymous().RequireRateLimiting(RateLimit);
 
     public static void MapBackupState(this RouteGroupBuilder settings) =>
-        settings.MapGet("/backups", async (ISystemDbContext db, TimeProvider clock, CancellationToken ct) =>
-            Results.Ok(await ReadAsync((NexoDbContext)db, clock.GetUtcNow(), ReminderDays, ct)));
+        settings.MapGet("/backups", async (ISystemDbContext db, IPlatformSettings store, TimeProvider clock, CancellationToken ct) =>
+            Results.Ok(await ReadAsync((NexoDbContext)db, clock.GetUtcNow(), store.Read<RetentionSettings>().ReminderDays, ct)));
 
     public static async Task<BackupState> ReadAsync(NexoDbContext db, DateTimeOffset now, int reminderDays, CancellationToken ct)
     {
