@@ -60,7 +60,7 @@ test.describe('Calendario', () => {
   test('ventas no puede crear eventos fijos de empresa', async ({ page }) => {
     await login(page, 'kjaramillo@tecnosur.ec');
     await page.goto('/app/calendario');
-    await page.getByRole('button', { name: 'Nuevo evento' }).click();
+    await page.getByRole('button', { name: 'Nuevo evento', exact: true }).click();
     const types = page.getByRole('dialog').getByLabel('Tipo').locator('option');
     await expect(types).toHaveText(['Reunión interna', 'Reunión presencial', 'Reunión virtual']);
   });
