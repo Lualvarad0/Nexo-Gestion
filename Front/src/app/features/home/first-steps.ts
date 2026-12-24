@@ -13,7 +13,7 @@ interface FirstStepsList { companyName: string; startedAt: string; hidden: boole
 
 const DAY = 86_400_000;
 
-/** Lista del propietario. Vale null cuando ya se completó o la empresa no pasó por el primer ingreso guiado. */
+/** Lista del propietario o, más corta, la del colaborador. Vale null cuando ya se completó o la persona entró antes de que existiera. */
 @Injectable({ providedIn: 'root' })
 export class FirstStepsStore {
   private readonly api = inject(Api);
@@ -21,7 +21,7 @@ export class FirstStepsStore {
   private readonly list = rxResource({
     params: () => {
       const workspace = this.auth.workspace();
-      return workspace?.role === 'CompanyOwner' && !this.auth.support() ? workspace.id : undefined;
+      return this.auth.support() ? undefined : workspace?.id;
     },
     stream: () => this.api.get<FirstStepsList | null>('/onboarding/steps'),
   });
@@ -83,6 +83,7 @@ export class FirstSteps {
   protected readonly icons = ICONS;
   protected readonly stepIcons: Record<string, (typeof ICONS)[keyof typeof ICONS]> = {
     account: ICONS.user, company: ICONS.building, team: ICONS.users, documents: ICONS.file, whatsapp: ICONS.message, order: ICONS.wrench,
+    alerts: ICONS.bell, stock: ICONS.box, visit: ICONS.pin, sale: ICONS.receipt,
   };
   /** En Ayuda y soporte se ve aunque se haya ocultado del inicio. */
   readonly help = input(false);

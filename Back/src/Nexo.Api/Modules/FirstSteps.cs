@@ -6,7 +6,10 @@ using Nexo.Infrastructure.Persistence;
 
 namespace Nexo.Api.Modules;
 
-/// <summary>Tarjeta «Primeros pasos» del propietario. Cada tarea se da por hecha al cumplirse, sin marcarla a mano.</summary>
+/// <summary>
+/// Tarjeta «Primeros pasos»: la del propietario y una corta, según el rol, para cada colaborador. Cada tarea se da por hecha al
+/// cumplirse, sin marcarla a mano.
+/// </summary>
 internal static class FirstSteps
 {
     internal sealed record Step(string Key, string Title, string Detail, bool Done, int Minutes, string Action, string Link);
@@ -17,7 +20,13 @@ internal static class FirstSteps
         group.MapGet("/steps", Read);
         group.MapPut("/steps", async (Visibility body, NexoDbContext db, ICurrentUser user, TimeProvider clock, CancellationToken ct) =>
         {
-            if (!OnboardingEndpoints.IsOwner(user)) return OnboardingEndpoints.OnlyOwner();
+            if (!OnboardingEndpoints.IsOwner(user))
+            {
+                if (user.IsSupportSession || await MemberAsync(db, user, ct) is not { } member) return Results.NoContent();
+                member.HideFirstSteps(body.Hidden, clock.GetUtcNow());
+                await db.SaveChangesAsync(ct);
+                return Results.NoContent();
+            }
             if (await db.CompanyOnboardings.SingleOrDefaultAsync(ct) is not { } row) return Results.NoContent();
             row.Hide(body.Hidden, clock.GetUtcNow());
             await db.SaveChangesAsync(ct);
@@ -25,10 +34,10 @@ internal static class FirstSteps
         });
     }
 
-    /// <summary>204 cuando no hay nada que mostrar: ya se completó, la empresa es anterior o quien pregunta no es el propietario.</summary>
-    private static async Task<IResult> Read(NexoDbContext db, ICurrentUser user, ITenantContext tenant, Evolution evolution, TimeProvider clock, CancellationToken ct)
+    /// <summary>204 cuando no hay nada que mostrar: ya se completó o la persona entró antes de que existiera la lista.</summary>
+    private static async Task<IResult> Read(NexoDbContext db, ISystemDbContext system, ICurrentUser user, ITenantContext tenant, Evolution evolution, TimeProvider clock, CancellationToken ct)
     {
-        if (!OnboardingEndpoints.IsOwner(user)) return Results.NoContent();
+        if (!OnboardingEndpoints.IsOwner(user)) return await ReadMember(db, system, user, tenant, clock, ct);
         if (await db.CompanyOnboardings.SingleOrDefaultAsync(ct) is not { CompletedAt: null } row) return Results.NoContent();
         var now = clock.GetUtcNow();
         var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == tenant.CompanyId, ct);
@@ -60,4 +69,54 @@ internal static class FirstSteps
         });
     }
 
+    private static Task<CompanyMembership?> MemberAsync(NexoDbContext db, ICurrentUser user, CancellationToken ct) =>
+        db.Memberships.SingleOrDefaultAsync(m => m.UserId == user.UserId && m.FirstStepsAt != null && m.FirstStepsDoneAt == null, ct);
+
+    private static async Task<IResult> ReadMember(NexoDbContext db, ISystemDbContext system, ICurrentUser user, ITenantContext tenant, TimeProvider clock, CancellationToken ct)
+    {
+        if (user.IsSupportSession || user.UserId is not { } me || await MemberAsync(db, user, ct) is not { } member) return Results.NoContent();
+        var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == tenant.CompanyId, ct);
+        List<Step> steps =
+        [
+            new("account", "Activar tu cuenta", "Tu acceso ya funciona", true, 0, "", ""),
+            new("alerts", "Elige cómo te avisamos", "En el celular, por correo o solo en Nexo", await Nexo.Api.Identity.AlertPreferenceEndpoints.Find(system, me, ct) is not null, 1,
+                "Elegir", "/app/perfil/notificaciones"),
+        ];
+        bool Can(Module module) => !company.DisabledModules.Contains(module.ToString()) && user.HasPermission(module, PermissionAction.Create);
+        var service = Can(Module.Service);
+        switch (member.Role)
+        {
+            case CompanyRole.Technician when service:
+                steps.Add(new("order", "Atiende tu primera orden", "Recibe un equipo o anota un avance en una orden", await db.ServiceOrders.AnyAsync(o =>
+                    o.ReceivedByUserId == me || o.StatusChanges.Any(s => s.ByUserId == me) || o.Notes.Any(n => n.ByUserId == me), ct), 3, "Ver órdenes", "/app/servicio/ordenes"));
+                break;
+            case CompanyRole.Inventory when Can(Module.Inventory):
+                steps.Add(new("stock", "Registra tu primer movimiento", "Una entrada, una salida o un traslado de repuestos",
+                    await db.StockMovements.AnyAsync(m => m.ByUserId == me, ct), 3, "Ir a inventario", "/app/inventario/repuestos"));
+                break;
+            case CompanyRole.FieldStaff when Can(Module.Visits):
+                steps.Add(new("visit", "Atiende tu primera visita", "Marca tu llegada y anota lo que hiciste",
+                    await db.Set<Nexo.Domain.Visits.VisitEvent>().AnyAsync(h => h.UserId == me, ct), 3, "Ver mis visitas", "/app/visitas"));
+                break;
+            case CompanyRole.CompanyAdmin or CompanyRole.GeneralManager or CompanyRole.Supervisor when service:
+                steps.Add(new("order", "Registra tu primera orden", "Puedes crear el cliente en el mismo paso",
+                    await db.ServiceOrders.AnyAsync(o => o.ReceivedByUserId == me, ct), 3, "Crear orden", "/app/servicio/recepcion"));
+                break;
+            case CompanyRole.Sales or CompanyRole.CompanyAdmin or CompanyRole.GeneralManager or CompanyRole.Supervisor when Can(Module.Sales):
+                steps.Add(new("sale", "Registra tu primera venta", "Puedes crear el cliente en el mismo paso",
+                    await db.Sales.AnyAsync(s => s.SoldByUserId == me, ct), 3, "Crear venta", "/app/ventas/nueva"));
+                break;
+        }
+        if (steps.All(s => s.Done))
+        {
+            member.CompleteFirstSteps(clock.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        }
+        return Results.Ok(new
+        {
+            companyName = company.Name, StartedAt = member.FirstStepsAt, hidden = member.FirstStepsHiddenAt is not null, done = steps.Count(s => s.Done), total = steps.Count,
+            minutes = steps.Where(s => !s.Done).Sum(s => s.Minutes), steps,
+        });
+    }
 }

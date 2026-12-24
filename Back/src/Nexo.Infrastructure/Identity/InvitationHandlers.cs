@@ -193,13 +193,15 @@ internal sealed class AcceptInvitationHandler(
             .FirstOrDefaultAsync(m => m.CompanyId == invitation.CompanyId && m.UserId == user.Id, ct);
         if (membership is null)
         {
-            db.Memberships.Add(CompanyMembership.Create(invitation.CompanyId, user.Id, invitation.Role, invitation.BranchIds));
+            membership = CompanyMembership.Create(invitation.CompanyId, user.Id, invitation.Role, invitation.BranchIds);
+            db.Memberships.Add(membership);
         }
         else
         {
             membership.ChangeRole(invitation.Role);
             membership.Reactivate();
         }
+        if (invitation.Role != CompanyRole.CompanyOwner) membership.StartFirstSteps(now);
 
         var starts = invitation.Kind == InvitationKind.Owner && company.Status == CompanyStatus.Pending;
         if (starts)

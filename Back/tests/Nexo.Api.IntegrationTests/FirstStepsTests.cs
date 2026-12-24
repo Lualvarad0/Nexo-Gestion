@@ -38,9 +38,15 @@ public sealed class FirstStepsTests(ActivationHost host) : IClassFixture<Activat
         steps = await StepsAsync(owner);
         Assert.Equal(["account", "company", "documents", "team"], steps.Where(s => s.Value).Select(s => s.Key).Order());
 
-        // Un colaborador no la ve.
+        // El colaborador ve una más corta, según su rol, y la oculta sin tocar la del propietario.
+        Assert.Equal(["account", "alerts", "order"], (await StepsAsync(member)).Keys);
+        (await member.PutAsJsonAsync("/api/v1/onboarding/steps", new { hidden = true }, Ct)).EnsureSuccessStatusCode();
+        Assert.True((await member.GetFromJsonAsync<JsonElement>("/api/v1/onboarding/steps", Ct)).GetProperty("hidden").GetBoolean());
+        Assert.False((await owner.GetFromJsonAsync<JsonElement>("/api/v1/onboarding/steps", Ct)).GetProperty("hidden").GetBoolean());
+        await SqlAsync($"UPDATE company_memberships SET role = 'ReadOnly' WHERE company_id = {company} AND role = 'Technician'");
+        Assert.Equal(["account", "alerts"], (await StepsAsync(member)).Keys);
+        (await member.PutAsJsonAsync("/api/v1/profile/avisos", new { push = false, email = true, whatsApp = false, emailAddress = "", topics = new { } }, Ct)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NoContent, (await member.GetAsync("/api/v1/onboarding/steps", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await member.PutAsJsonAsync("/api/v1/onboarding/steps", new { hidden = true }, Ct)).StatusCode);
 
         (await owner.PutAsJsonAsync("/api/v1/onboarding/steps", new { hidden = true }, Ct)).EnsureSuccessStatusCode();
         Assert.True((await owner.GetFromJsonAsync<JsonElement>("/api/v1/onboarding/steps", Ct)).GetProperty("hidden").GetBoolean());

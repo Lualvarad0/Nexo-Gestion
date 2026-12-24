@@ -17,6 +17,7 @@ import { SERVICE_STATUS, TOOL_STATUS } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState } from '../../shared/ui';
 import { CompleteRows } from '../../shared/ui/complete-rows';
+import { FirstSteps } from './first-steps';
 import { HomeMetric } from './home-metric';
 import { homeGreeting } from './home-greeting';
 import { SidebarData } from '../../layout/company/sidebar/sidebar-data';
@@ -44,7 +45,7 @@ function waitingDays(item: CalendarItem, today: Date): number {
 
 @Component({
   selector: 'nx-home-page',
-  imports: [EmptyState, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CompleteRows, InventoryAlert, HomeMetric],
+  imports: [EmptyState, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CompleteRows, InventoryAlert, FirstSteps, HomeMetric],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home-page.html',
   styleUrl: './home-page.css',

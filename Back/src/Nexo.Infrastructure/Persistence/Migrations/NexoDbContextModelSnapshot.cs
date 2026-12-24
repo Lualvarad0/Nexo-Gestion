@@ -1285,6 +1285,18 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<DateTimeOffset?>("FirstStepsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_steps_at");
+
+                    b.Property<DateTimeOffset?>("FirstStepsDoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_steps_done_at");
+
+                    b.Property<DateTimeOffset?>("FirstStepsHiddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_steps_hidden_at");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");

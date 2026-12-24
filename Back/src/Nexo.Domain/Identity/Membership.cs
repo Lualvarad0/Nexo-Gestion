@@ -19,6 +19,15 @@ public sealed class CompanyMembership : TenantEntity
     /// <summary>Responsable directo dentro de la empresa (organigrama).</summary>
     public Guid? SupervisorUserId { get; private set; }
 
+    /// <summary>«Primeros pasos» del colaborador. Sin fecha de inicio para quien entró antes de que existieran.</summary>
+    public DateTimeOffset? FirstStepsAt { get; private set; }
+    public DateTimeOffset? FirstStepsHiddenAt { get; private set; }
+    public DateTimeOffset? FirstStepsDoneAt { get; private set; }
+
+    public void StartFirstSteps(DateTimeOffset now) => FirstStepsAt ??= now;
+    public void HideFirstSteps(bool hidden, DateTimeOffset now) => FirstStepsHiddenAt = hidden ? now : null;
+    public void CompleteFirstSteps(DateTimeOffset now) => FirstStepsDoneAt ??= now;
+
     public static CompanyMembership Create(Guid companyId, Guid userId, CompanyRole role, IEnumerable<Guid> branchIds, string? jobTitle = null)
     {
         var membership = new CompanyMembership
