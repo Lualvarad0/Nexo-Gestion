@@ -72,6 +72,8 @@ internal sealed class SaveToolHandler(IAppDbContext db, ITenantContext tenant, T
             return Error.Validation("tool.responsible", "Selecciona un colaborador activo de esta empresa.");
 
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime.AddHours(-5));
+        if (DateRules.Check(DateField.Purchase, c.AssignedFrom, today, tool?.AssignedFrom) is { } fromError) return fromError;
+        if (DateRules.Check(DateField.Promise, c.DueOn, today, tool?.DueOn) is { } dateError) return dateError;
         if (tool is null)
         {
             tool = Tool.Create(companyId, code, c.Name, c.Type, c.Status, c.Location, c.ResponsibleId, c.AssignedFrom, c.DueOn);

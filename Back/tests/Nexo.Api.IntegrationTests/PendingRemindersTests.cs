@@ -7,7 +7,7 @@ using Nexo.Application.Visits;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class PendingRemindersTests(NexoApiFactory factory)
+public sealed class PendingRemindersTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private sealed class Clock : TimeProvider
     {
@@ -99,7 +99,7 @@ public sealed class PendingRemindersTests(NexoApiFactory factory)
         inbox.Fail = false;
         Assert.True(await job.SendAsync(company, id, ct));
         Assert.False(await job.SendAsync(company, id, ct));
-        var message = Assert.Single(inbox.Messages, message => message.Subject.StartsWith("Resumen diario"));
+        var message = Assert.Single(inbox.Messages, message => message.Subject == "Así le fue hoy a TecnoSur");
         Assert.Equal(auth.Session.User.Email, message.To);
         Assert.True(message.PropagateFailure);
         Assert.NotEmpty(message.Details);

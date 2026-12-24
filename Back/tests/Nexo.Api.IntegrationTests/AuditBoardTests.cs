@@ -6,7 +6,8 @@ using Npgsql;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class AuditBoardTests(NexoApiFactory factory)
+[Collection(SupportSessionTests.OneAtATime)]
+public sealed class AuditBoardTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private const string Root = "/api/plataforma/auditoria";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -112,7 +113,7 @@ public sealed class AuditBoardTests(NexoApiFactory factory)
 
         var (support, _) = await factory.LoginAsync("sofia.ortega@nexogestion.app");
         var company = (await support.GetFromJsonAsync<JsonElement>("/api/v1/platform/companies?search=tecnosur", Ct))[0].GetProperty("id").GetGuid();
-        var started = await support.PostAsJsonAsync($"/api/v1/platform/companies/{company}/support-access", new { reason = "Revisión para prueba de cierre", durationMinutes = 30 }, Ct);
+        var started = await support.PostAsJsonAsync($"/api/v1/platform/companies/{company}/support-access", new { reason = "Revisión para prueba de cierre" }, Ct);
         Assert.True(started.IsSuccessStatusCode, await started.Content.ReadAsStringAsync(Ct));
         support.DefaultRequestHeaders.Authorization = new("Bearer", (await started.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, Ct))!.AccessToken);
         Assert.Equal(HttpStatusCode.OK, (await support.GetAsync("/api/v1/auth/session", Ct)).StatusCode);

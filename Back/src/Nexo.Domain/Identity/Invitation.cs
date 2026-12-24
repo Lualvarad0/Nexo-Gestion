@@ -12,6 +12,8 @@ public enum InvitationKind
     Member,
 }
 
+public enum InvitationReminder { NotActivated, ExpiresSoon }
+
 /// <summary>
 /// Invitación con token de un solo uso. Solo se guarda el hash SHA-256 del token: el enlace original no se puede
 /// reconstruir desde la base de datos.
@@ -36,9 +38,17 @@ public sealed class Invitation : TenantEntity
     public Guid? AcceptedUserId { get; private set; }
     public DateTimeOffset? RevokedAt { get; private set; }
     public string? Message { get; private set; }
+    public DateTimeOffset? OpenedAt { get; private set; }
+    public DateTimeOffset? LinkRequestedAt { get; private set; }
+
+    /// <summary>Enlaces de los recordatorios: abren esta misma invitación.</summary>
+    public List<string> ReminderHashes { get; private set; } = [];
+    public DateTimeOffset? RemindedAt { get; private set; }
+    public DateTimeOffset? ExpiryRemindedAt { get; private set; }
 
     public static Invitation Create(Guid companyId, InvitationKind kind, string email, string fullName, CompanyRole role,
-        IEnumerable<Guid> branchIds, string tokenHash, DateTimeOffset now, Guid? invitedBy, string? message = null)
+        IEnumerable<Guid> branchIds, string tokenHash, DateTimeOffset now, Guid? invitedBy, string? message = null,
+        TimeSpan? lifetime = null)
     {
         var invitation = new Invitation
         {
@@ -49,7 +59,7 @@ public sealed class Invitation : TenantEntity
             BranchIds = [.. branchIds.Distinct()],
             TokenHash = tokenHash,
             SentAt = now,
-            ExpiresAt = now + DefaultLifetime,
+            ExpiresAt = now + (lifetime ?? DefaultLifetime),
             InvitedByUserId = invitedBy,
             Message = string.IsNullOrWhiteSpace(message) ? null : message.Trim(),
         };
@@ -88,6 +98,39 @@ public sealed class Invitation : TenantEntity
         Status = InvitationStatus.Revoked;
         RevokedAt = now;
         return Result.Success();
+    }
+
+    /// <summary>Primera vez que se abre el enlace. Devuelve true solo esa vez.</summary>
+    public bool MarkOpened(DateTimeOffset now)
+    {
+        if (OpenedAt is not null) return false;
+        OpenedAt = now;
+        return true;
+    }
+
+    /// <summary>La persona pidió un enlace nuevo. Devuelve false si ya lo pidió en las últimas 24 horas, para no repetir avisos.</summary>
+    public bool RequestLink(DateTimeOffset now)
+    {
+        if (LinkRequestedAt is { } last && now - last < TimeSpan.FromHours(24)) return false;
+        LinkRequestedAt = now;
+        return true;
+    }
+
+    /// <summary>Recordatorio que toca enviar ahora, si toca alguno de los activados en la plantilla.</summary>
+    public InvitationReminder? DueReminder(DateTimeOffset now, bool afterThreeDays = true, bool beforeExpiry = true)
+    {
+        if (EffectiveStatus(now) != InvitationStatus.Pending) return null;
+        if (ExpiresAt - now <= TimeSpan.FromDays(1)) return beforeExpiry && ExpiryRemindedAt is null ? InvitationReminder.ExpiresSoon : null;
+        return afterThreeDays && RemindedAt is null && now - SentAt >= TimeSpan.FromDays(3) ? InvitationReminder.NotActivated : null;
+    }
+
+    // Se guardan pocos: si el correo falla y se reintenta, los más viejos nunca llegaron a nadie.
+    public void AddReminderLink(string hash) => ReminderHashes = [.. ReminderHashes.TakeLast(4), hash];
+
+    public void MarkReminded(InvitationReminder reminder, DateTimeOffset now)
+    {
+        if (reminder == InvitationReminder.ExpiresSoon) ExpiryRemindedAt = now;
+        else RemindedAt = now;
     }
 
     /// <summary>Marca como vencida una invitación pendiente fuera de plazo. Devuelve true si cambió.</summary>

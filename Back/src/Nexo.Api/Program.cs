@@ -68,6 +68,7 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = context =>
     if (status >= 500) context.ProblemDetails.Detail = SpanishProblemTitles.Detail(500);
 });
 
+builder.Services.AddScoped<NexoSystem>();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -79,6 +80,17 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10),
             Window = TimeSpan.FromMinutes(1),
         }));
+    // Activación de cuentas: abrir el enlace, pedir otro y aceptar comparten el mismo cupo por IP.
+    o.AddPolicy(AuthEndpoints.ActivationRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimiting:ActivationPerMinute", 10),
+            Window = TimeSpan.FromMinutes(1),
+        }));
+    o.AddPolicy(Nexo.Api.Modules.PlatformSettings.BackupEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:BackupNoticePerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
     // Enlaces públicos (presupuesto, seguimiento y comprobante compartido): el token viaja en el enlace, así que se limita por IP.
     o.AddPolicy(EquipmentIntakeEndpoints.PublicLinkRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
@@ -115,7 +127,10 @@ builder.Services.AddScoped<VisitMessenger>();
 builder.Services.AddScoped<VisitReminderJob>();
 builder.Services.AddScoped<PendingPush>();
 builder.Services.AddScoped<PendingDigest>();
+builder.Services.AddScoped<Nexo.Api.Modules.PlatformSettings.PlatformAlerts>();
 builder.Services.AddScoped<PendingDigestRecipient>();
+builder.Services.AddScoped<AlertMessages>();
+builder.Services.AddScoped<AlertMessageRecipient>();
 builder.Services.AddHostedService<OrderNoticeWorker>();
 builder.Services.AddHttpClient<Evolution>(c =>
 {
@@ -164,6 +179,7 @@ app.Use(async (context, next) =>
 app.UseSerilogRequestLogging();
 app.UseCors();
 app.UseAuthentication();
+app.UseMiddleware<Nexo.Api.Identity.PlatformSecurityAccess>();
 app.UseMiddleware<Nexo.Api.Identity.SupportReadOnlyAccess>();
 app.UseMiddleware<Nexo.Api.Modules.InventoryCountAccess>();
 app.UseAuthorization();
@@ -206,6 +222,7 @@ app.MapGroup("/api/perfil").WithTags("Mi perfil").RequireAuthorization().MapProf
 api.MapPlatform();
 app.MapCompanyDirectory();
 app.MapPlatformAudit();
+app.MapPlatformPanel();
 api.MapCatalog();
 api.MapService();
 Evolution.Map(api);
@@ -220,6 +237,7 @@ api.MapVisits();
 api.MapCalendar();
 api.MapTeam();
 api.MapSettings();
+api.MapOnboarding();
 app.MapGlobalSearch();
 app.MapTicketSupport();
 app.MapCustomerDirectory();
@@ -232,7 +250,7 @@ app.MapOwnerHome();
 // Previsualización local sin alterar la marca de envío diario ni inicializar datos.
 if (args.Contains("--preview-digest"))
 {
-    if (!app.Environment.IsDevelopment() || app.Configuration["Email:Host"] != "mailpit" ||
+    if (!app.Environment.IsDevelopment() || app.Services.GetRequiredService<Nexo.Infrastructure.Services.MailServer>().Current.Host != "mailpit" ||
         app.Configuration["App:PublicUrl"] != "http://localhost:8081" || !Console.IsInputRedirected)
         throw new InvalidOperationException("Solo disponible en QA con Mailpit.");
     await using var scope = app.Services.CreateAsyncScope();
@@ -269,21 +287,31 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
     }
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<HealthHistory>(
         "platform.health", job=>job.Sample(CancellationToken.None),"*/5 * * * *", new RecurringJobOptions());
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Api.Modules.PlatformSettings.PlatformAlerts>(
+        Nexo.Api.Modules.PlatformSettings.PlatformAlerts.Id, job => job.RunAsync(CancellationToken.None), "2-59/5 * * * *", new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingPush>(
         "company.pending-push", job => job.RunAsync(CancellationToken.None), "*/5 * * * *");
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingDigest>(
         "company.pending-digest", job => job.RunAsync(CancellationToken.None), "0 * * * *", new RecurringJobOptions());
-    if (app.Environment.IsDevelopment() && app.Configuration["Email:Host"] == "mailpit")
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AlertMessages>(
+        AlertMessages.Id, job => job.RunAsync(CancellationToken.None), "10 * * * *", new RecurringJobOptions());
+    if (app.Environment.IsDevelopment() && app.Services.GetRequiredService<Nexo.Infrastructure.Services.MailServer>().Current.Host == "mailpit")
         app.Services.GetRequiredService<IBackgroundJobClient>().Enqueue<PendingDigest>(job => job.RunAsync(CancellationToken.None));
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<VisitReminderJob>(
         "visits.reminders", job => job.RunAsync(CancellationToken.None), "0 9-18 * * *",
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<InvitationRemindersJob>(
+        InvitationRemindersJob.Id, job => job.RunAsync(CancellationToken.None), "20 * * * *", new RecurringJobOptions());
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PlanRulesJob>(
+        PlanRulesJob.Id, job => job.RunAsync(CancellationToken.None), "5 * * * *", new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ExpireInvitationsJob>(
         ExpireInvitationsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PurgeExpiredTestCompaniesJob>(
         PurgeExpiredTestCompaniesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(5),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Infrastructure.Identity.SupportSessions>(
+        Nexo.Infrastructure.Identity.SupportSessions.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AuditIntegrity>(
         AuditIntegrity.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(3),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });

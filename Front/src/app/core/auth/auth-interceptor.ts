@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { Injector, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { AuthStore } from './auth-store';
@@ -15,6 +15,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   if (!request.url.startsWith('/api/')) return next(request);
   const auth = inject(AuthStore);
   const router = inject(Router);
+  const injector = inject(Injector);
   const token = auth.token();
   const revision = auth.sessionRevision();
   const sameSession = () =>
@@ -35,6 +36,17 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
           }
         });
         return throwError(() => error);
+      }
+      if (error instanceof HttpErrorResponse && error.status === 403 && sameSession()) {
+        // Acción crítica: se confirma la contraseña y se repite la misma petición.
+        if (error.headers.get('X-Nexo-Confirm') === 'password') {
+          return from(import('./password-confirm').then((m) => injector.get(m.PasswordConfirm).ask())).pipe(
+            switchMap((ok) => (ok && sameSession() ? next(withToken(request, auth.token())) : throwError(() => error))),
+          );
+        }
+        if (error.error?.code === 'auth.two_factor_required' && !auth.session()?.rules?.mustEnableTwoFactor) {
+          void auth.refresh().then((ok) => { if (ok) void router.navigateByUrl(auth.isPlatformAdmin() ? '/plataforma/perfil' : '/app/perfil/seguridad'); });
+        }
       }
       if (
         !token ||

@@ -1,7 +1,7 @@
-<main class="login">
+<main class="login" [style]="brand.style()">
   <div class="login-card">
     <section class="login-form" aria-labelledby="login-title">
-      <div class="login-brand">@if (empresa() && !noLogo()) { <img [src]="'/api/v1/settings/brand/' + empresa()" width="40" height="40" alt="Logo de la empresa" (error)="noLogo.set(true)"> } @else { <nx-brand-mark [size]="36" /> } <span>Nexo Gestión</span></div>
+      <div class="login-brand">@if (empresa() && !noLogo()) { <img [src]="'/api/v1/settings/brand/' + empresa()" width="40" height="40" alt="Logo de la empresa" (error)="noLogo.set(true)"> } @else { <nx-brand-mark [size]="36" /> } <span>{{ brand.value().name }}</span></div>
       <div class="login-heading">
         <h1 id="login-title">Ingresa a tu espacio de trabajo</h1>
         <p>Usa el correo con el que te invitaron.</p>
@@ -11,6 +11,12 @@
           <div class="alert alert-info" role="status">
             <svg [lucideIcon]="icons.info" aria-hidden="true"></svg>
             <div>Tu sesión terminó. Ingresa nuevamente.</div>
+          </div>
+        }
+        @if (motivo() === 'inactividad') {
+          <div class="alert alert-info" role="status">
+            <svg [lucideIcon]="icons.info" aria-hidden="true"></svg>
+            <div>Cerramos tu sesión por inactividad. Ingresa nuevamente.</div>
           </div>
         }
         @if (motivo() === 'acceso') {
@@ -71,7 +77,12 @@
           }
         </button>
       </form>
-      <p class="login-credit">Desarrollado por <a href="https://www.alvarado-dev.com/" target="_blank" rel="noopener noreferrer">Cornerstone Develop</a></p>
+      @if (brand.value().supportWhatsApp; as phone) {
+        <p class="login-credit">¿Necesitas ayuda? <a [href]="'https://wa.me/' + phone.replace('+', '')" target="_blank" rel="noopener noreferrer">Escríbenos por WhatsApp</a></p>
+      }
+      @if (brand.value().showDeveloper) {
+        <p class="login-credit">Desarrollado por <a href="https://www.alvarado-dev.com/" target="_blank" rel="noopener noreferrer">Cornerstone Develop</a></p>
+      }
     </section>
     <aside class="login-aside">
       <div class="login-aside-copy">

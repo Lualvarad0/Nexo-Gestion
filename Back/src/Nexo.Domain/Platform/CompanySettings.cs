@@ -49,13 +49,23 @@ public sealed record CompanyDetails(string WhatsApp, string Website, string Hour
 public sealed record WorkshopRules(string Prefix = "ST-", int Next = 1001, int AbandonmentDays = 90,
     decimal StorageFee = 0, decimal? RepairLimit = null, decimal MinimumDeposit = 0, bool? ChargeDiagnosis = null, decimal DiagnosisFee = 0);
 
+/// <summary>Tamaños del comprobante imprimible.</summary>
+public static class ReceiptFormats
+{
+    public const string A5 = "a5";
+    public const string A4 = "a4";
+    public const string Ticket = "ticket80";
+    public static readonly IReadOnlyList<string> All = [A5, A4, Ticket];
+}
+
 public sealed record TechnicalPreferences(decimal? GeneralReviewFee, IReadOnlyList<ReviewFee> DeviceFees, string? TicketLogo,
     PickupReminder? Reminder = null, IReadOnlyList<string>? PaymentMethods = null,
-    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false, CompanyDetails? Details = null, WorkshopRules? Workshop = null, SalesRules? Sales = null)
+    int DefaultDeliveryDays = 3, string ServiceTerms = "", int BoardAmberDays = 3, int BoardRedDays = 7, int WarrantyDays = 90, bool RepairWithoutApproval = false, bool BoardNotifyByEmail = false, System.Collections.Generic.Dictionary<string, Nexo.Domain.Visits.VisitChecklist>? FieldVisitChecklists = null, bool NotifyVisitDeparture = false, bool NotifyVisitReschedule = false, bool NotifyVisitReport = false, TimeOnly? OnSiteOpening = null, TimeOnly? OnSiteClosing = null, string? OnSiteTypesJson = null, string? WorkshopFocus = null, int? InvitationUserLimit = null, Dictionary<Guid, Dictionary<string, bool>>? MemberPermissionOverrides = null, BusinessActivity? Activity = null, decimal? ServiceVat = null, Dictionary<string, string>? OrderTemplates = null, bool NotifyVisitReminder = false, CompanyDetails? Details = null, WorkshopRules? Workshop = null, SalesRules? Sales = null, string? ReceiptFormat = null)
 {
     public static TechnicalPreferences Empty { get; } = new(null, [], null);
 
     public static IReadOnlyList<string> SupportedPaymentMethods { get; } = ["Efectivo", "Transferencia", "Tarjeta", "Cheque"];
+    public string EffectiveReceiptFormat() => ReceiptFormat ?? ReceiptFormats.A5;
     public PickupReminder EffectiveReminder() => Reminder ?? PickupReminder.Default;
     public IReadOnlyList<string> EffectivePaymentMethods() =>
         PaymentMethods?.Where(m => m != "Crédito").ToArray() ?? ["Efectivo", "Transferencia", "Tarjeta"];
@@ -92,14 +102,16 @@ public sealed partial class Company
 
     public string? TechnicalPreferencesJson { get; private set; }
 
-    public int? EffectiveUserLimit() => ReadTechnicalPreferences().InvitationUserLimit ??
-        (Plan switch { CompanyPlan.Basic => 10, CompanyPlan.Professional => 12, _ => null });
+    public int? EffectiveUserLimit() => ReadTechnicalPreferences().InvitationUserLimit ?? Plan?.MaxUsers;
 
     public TechnicalPreferences ReadTechnicalPreferences() => TechnicalPreferencesJson is { } json
         ? JsonSerializer.Deserialize<TechnicalPreferences>(json) ?? TechnicalPreferences.Empty
         : TechnicalPreferences.Empty;
 
     public void SetTimeZone(string zone) => TimeZone = zone;
+
+    /// <summary>Valores con los que nace una empresa, tomados de la configuración de la plataforma.</summary>
+    public void SetRegion(string zone, string currency) => (TimeZone, Currency) = (zone, currency);
 
     public void SetTechnicalPreferences(TechnicalPreferences preferences) =>
         TechnicalPreferencesJson = JsonSerializer.Serialize(preferences);
@@ -108,7 +120,13 @@ public sealed partial class Company
     public DataSource ProductSource { get; private set; } = DataSource.Manual;
     public ServiceTicketSettings ServiceTicket { get; private set; } = new();
 
-    public bool UsesModule(Module module) => CoreModules.Contains(module) || !DisabledModules.Contains(module.ToString());
+    public bool UsesModule(Module module) => CoreModules.Contains(module) || InPlan(module) && !DisabledModules.Contains(module.ToString());
+
+    /// <summary>Si su plan da acceso al módulo. Sin plan no hay tope: la empresa todavía no puede entrar.</summary>
+    public bool InPlan(Module module) => Plan?.Includes(module) ?? true;
+
+    /// <summary>Si un permiso «Módulo.Acción» le sirve: el rol lo da, pero el módulo puede estar apagado o fuera del plan.</summary>
+    public bool Allows(string permission) => Enum.TryParse<Module>(permission.Split('.')[0], out var module) && UsesModule(module);
 
     public Result UpdateIdentity(string name, string legalName, string? taxId, string? address, string? city, string? phone, string contactEmail, DateOnly? foundedOn,
         string logoInitials, string logoBackground)
@@ -145,6 +163,8 @@ public sealed partial class Company
     public Result SetModules(IEnumerable<Module> enabled)
     {
         var on = enabled.ToHashSet();
+        // Lo que el plan no incluye no se puede elegir: conserva lo que la empresa tenía decidido para cuando cambie de plan.
+        on.UnionWith(Enum.GetValues<Module>().Where(m => !InPlan(m) && !DisabledModules.Contains(m.ToString())));
         DisabledModules = [.. Enum.GetValues<Module>().Where(m => !CoreModules.Contains(m) && !on.Contains(m)).Select(m => m.ToString())];
         return Result.Success();
     }

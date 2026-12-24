@@ -14,7 +14,7 @@ internal static class PlatformSystemEndpoints
 
     public static void MapPlatformSystem(this RouteGroupBuilder platform)
     {
-        platform.MapGet("/status", async (NexoDbContext db, IConfiguration configuration, IMemoryCache cache, TimeProvider clock, CancellationToken ct) =>
+        platform.MapGet("/status", async (NexoDbContext db, IConfiguration configuration, MailServer server, IMemoryCache cache, TimeProvider clock, CancellationToken ct) =>
         {
             var errorsSince = clock.GetUtcNow().AddHours(-24);
             var services = await cache.GetOrCreateAsync("platform-system-status", async entry =>
@@ -37,11 +37,9 @@ internal static class PlatformSystemEndpoints
                     result.Add(new("Base de datos", "caído", "Sin conexión"));
                 }
 
-                var mail = configuration.GetSection(EmailOptions.Section);
-                var mailReady = string.Equals(mail["Mode"], "Smtp", StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(mail["Host"])
-                    && !string.IsNullOrWhiteSpace(mail["FromAddress"]);
-                result.Add(new("Correo", mailReady ? "ok" : "degradado", mailReady ? $"SMTP · {mail["Host"]}" : "SMTP sin configurar"));
+                var mail = server.Current;
+                var mailReady = mail.Mode == EmailMode.Smtp && !string.IsNullOrWhiteSpace(mail.Host) && !string.IsNullOrWhiteSpace(mail.FromAddress);
+                result.Add(new("Correo", mailReady ? "ok" : "degradado", mailReady ? $"SMTP · {mail.Host}" : "SMTP sin configurar"));
 
                 var whatsappReady = configuration.AsEnumerable().Any(pair =>
                     pair.Key.StartsWith("WhatsApp:", StringComparison.OrdinalIgnoreCase)

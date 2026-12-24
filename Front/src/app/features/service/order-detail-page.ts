@@ -28,12 +28,13 @@ import { ServiceTicket } from './service-ticket';
 import { PickupReminderPreview, pickupReminderPresets, renderPickupReminder } from './pickup-reminder';
 import { SettingsApi } from '../../api/settings';
 import { ServiceApi } from '../../api/service';
+import { DateField } from '../../shared/date';
 
 const DAY = 86_400_000;
 
 @Component({
   selector: 'nx-order-detail-page',
-  imports: [ResponsiveTable, WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
+  imports: [DateField, ResponsiveTable, WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, ServiceTicket, PickupReminderPreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
   styleUrls: ['./service-form.css', './order-budget.css', './order-detail.css'],
@@ -192,7 +193,14 @@ export class OrderDetailPage {
   }
   protected readonly manualNotice = computed(() => this.order.value()?.activity.some(event =>
     !!event.manual || event.kind === 'Visita · WhatsApp manual'));
+  private readonly outdated = signal(false);
+
   constructor() {
+    effect(() => {
+      if (!this.outdated() || this.order.isLoading()) return;
+      this.outdated.set(false);
+      this.order.reload();
+    });
     effect(cleanup => {
       if (!this.order.hasValue() || !this.order.value().noticePending || this.order.isLoading()) return;
       const timer = setTimeout(() => this.order.reload(), 8000);
@@ -521,12 +529,17 @@ export class OrderDetailPage {
     if (ok) this.deliveryStep.set(0);
   }
 
+  /** Con una consulta en curso no se puede pedir otra, y esa puede traer la orden de antes del cambio: se repite al terminar. */
+  private refresh(): void {
+    if (!this.order.reload()) this.outdated.set(true);
+  }
+
   private async act(call: () => Observable<void>, success: string | null, onError?: (message: string) => void): Promise<boolean> {
     this.busy.set(true);
     try {
       await firstValueFrom(call(), { defaultValue: undefined });
       if (success) this.toaster.show(success);
-      this.order.reload();
+      this.refresh();
       return true;
     } catch (e) {
       const message = (e as ApiError).message;

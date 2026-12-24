@@ -1,4 +1,3 @@
-import { firstValueFrom } from 'rxjs';
 import { PendingStore } from '../pending-store';
 import { Api } from '../../../api/core';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -6,6 +5,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../../core/auth/auth-store';
+import { PushDevice } from '../../../core/push-device';
 import { ICONS } from '../../../shared/icons';
 import { SearchPalette } from './search-palette';
 import { SupportLive } from '../../../features/support/support-live';
@@ -39,50 +39,7 @@ export class CompanyHeader {
   protected readonly count = computed(() =>
     (this.pending.hasValue() ? this.pending.value().total : 0) + this.support.unread());
 
-  protected readonly pushAvailable = typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
-  protected readonly pushBusy = signal(false);
-  protected readonly pushMessage = signal('');
-  private readonly pushRevision = signal(0);
-  private readonly pushId = computed(() => 'nexo.push.' + this.auth.workspace()?.id + '.' + this.auth.user()?.id);
-  protected readonly subscribed = computed(() => {
-    this.pushRevision();
-    return this.pushAvailable && localStorage.getItem(this.pushId()) === 'yes';
-  });
-
-  protected async togglePush() {
-    if (this.pushBusy()) return;
-    this.pushBusy.set(true);
-    this.pushMessage.set('');
-    try {
-      if (this.subscribed()) {
-        await firstValueFrom(this.api.post('/profile/push', { endpoint: null }));
-        const sw = await navigator.serviceWorker.getRegistration('/pending/' + this.pushId() + '/');
-        await (await sw?.pushManager.getSubscription())?.unsubscribe();
-        localStorage.removeItem(this.pushId());
-      } else {
-        if (await Notification.requestPermission() !== 'granted') {
-          this.pushMessage.set('Permite las notificaciones en el navegador para activarlas.');
-          return;
-        }
-        const { key } = await firstValueFrom(this.api.get<{ key: string | null }>('/profile/push'));
-        if (!key) { this.pushMessage.set('Web Push no está configurado en este entorno.'); return; }
-        const sw = await navigator.serviceWorker.register('/pending-sw.js', { scope: '/pending/' + this.pushId() + '/' });
-        const worker = sw.installing ?? sw.waiting;
-        if (!sw.active && worker) await new Promise<void>((resolve, reject) => {
-          worker.addEventListener('statechange', () => {
-            if (worker.state === 'activated') resolve();
-            if (worker.state === 'redundant') reject();
-          });
-        });
-        const sub = await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-        await firstValueFrom(this.api.post('/profile/push', { endpoint: sub.endpoint }));
-        localStorage.setItem(this.pushId(), 'yes');
-      }
-      this.pushRevision.update(n => n + 1);
-    } catch {
-      this.pushMessage.set('No se pudo actualizar Web Push. Revisa el permiso y la conexión.');
-    } finally { this.pushBusy.set(false); }
-  }
+  protected readonly push = inject(PushDevice);
 
   protected readonly failed = signal(false);
   protected dismiss(key: string, action: 'visto' | 'posponer') {
@@ -103,6 +60,7 @@ export class CompanyHeader {
   }
 
   protected readonly searchOpen = signal(false);
+  private readonly palette = viewChild(SearchPalette);
   protected readonly canCreate = computed(() =>
     this.auth.can('Service', 'Create') || this.auth.can('Customers', 'Create') || this.auth.can('Visits', 'Create'),
   );
@@ -117,19 +75,25 @@ export class CompanyHeader {
     return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${value('day')} ${value('month')}`;
   });
 
+  /** Si se pide justo al cerrarse, el buscador anterior aún está en la página: se vuelve a abrir ese mismo. */
+  protected openSearch(): void {
+    this.searchOpen.set(true);
+    this.palette()?.open();
+  }
+
   protected shortcut(event: KeyboardEvent): void {
     if (event.isComposing || event.repeat || event.altKey || this.drawerOpen()) return;
     const key = event.key.toLowerCase();
     if (key === 'k' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      this.searchOpen.set(true);
+      this.openSearch();
       return;
     }
     if (key === '/' && !event.ctrlKey && !event.metaKey &&
       !document.querySelector('[aria-modal="true"], [role="menu"]') &&
       !(event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]'))) {
       event.preventDefault();
-      this.searchOpen.set(true);
+      this.openSearch();
       return;
     }
     if (key !== 'n' || event.ctrlKey || event.metaKey || event.shiftKey || !this.auth.can('Service', 'Create')) return;

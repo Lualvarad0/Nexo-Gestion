@@ -14,7 +14,7 @@ Se conserva lo ya implementado en perfil-PENDIENTE, mensajeria-PENDIENTE, record
 - [ ] K5 Integrar conexión existente, modalidades, plantillas, recordatorios y prueba de correo.
 - [ ] K6 Horario y días del resumen y umbrales del motor existente.
 ## Parte 3
-- [ ] K7 Plan, uso, solicitud por ticket y cortesía configurable por plataforma.
+- [x] K7 Plan, uso, solicitud por ticket y cortesía configurable por plataforma. Hecho en `docs/planes-PENDIENTE.md` (PL1–PL7).
 - [ ] K8 Comprobar permisos y auditoría por sección sin secretos.
 - [ ] K9 Revisar consumidores y constantes restantes.
 - [ ] K10 Accesibilidad y responsive a tres tamaños.

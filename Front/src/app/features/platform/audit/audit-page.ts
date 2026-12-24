@@ -1,26 +1,24 @@
-import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
-  LucideArrowLeft, LucideArrowRight, LucideCheck, LucideDynamicIcon, LucideFileSpreadsheet, LucideKeyRound, LucideListChecks, LucideLock, LucideLogOut, LucideMonitorSmartphone,
+  LucideCheck, LucideDynamicIcon, LucideFileSpreadsheet, LucideKeyRound, LucideListChecks, LucideLock, LucideLogOut, LucideMonitorSmartphone,
   LucideOctagonExclamationPoint, LucideRefreshCw, LucideServerCog, LucideShieldCheck, LucideShieldExclamationPoint, LucideShieldUser, LucideTerminal, LucideGlobeLock, LucideGlobe,
-  LucideEyeOff, LucideGripVertical, LucideLayoutPanelTop, LucideMove, LucidePlus, LucideRotateCcw,
+  LucideLayoutPanelTop,
 } from '@lucide/angular';
-import { Subject, catchError, concatMap, EMPTY, firstValueFrom, of } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
+import { Board, BoardBlockTemplate, BoardState } from '../../../shared/board';
 import { ConfirmDialogService } from '../../../shared/confirm-dialog';
 import { Toaster } from '../../../shared/toaster';
-import { AUDIT_CATEGORIES, AuditApi, dateOf, daysAgo, initials, plural, shortDay, timeOf, when, type AuditSummary, type DashboardLayout, type SupportSession } from './audit-data';
+import { AUDIT_CATEGORIES, AuditApi, dateOf, daysAgo, initials, plural, shortDay, timeOf, when, type AuditSummary, type SupportSession } from './audit-data';
 import { AuditHistory } from './audit-history';
-
-const EMPTY_LAYOUT: DashboardLayout = { order: [], hidden: [], widths: {} };
 
 /** Tablero de auditoría del superadministrador. */
 @Component({
   selector: 'nx-audit-page',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, LucideDynamicIcon, RouterLink, AuditHistory],
+  imports: [Board, BoardBlockTemplate, LucideDynamicIcon, RouterLink, AuditHistory],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrls: ['./audit-base.css', './audit-page.css', './audit-blocks.css', './audit-edit.css'],
+  styleUrls: ['./audit-base.css', './audit-page.css', './audit-blocks.css'],
   templateUrl: './audit-page.html',
 })
 export class AuditPage {
@@ -34,12 +32,11 @@ export class AuditPage {
     shield: LucideShieldCheck.icon, broken: LucideShieldExclamationPoint.icon, lock: LucideLock.icon, export: LucideFileSpreadsheet.icon, support: LucideShieldUser.icon,
     logout: LucideLogOut.icon, list: LucideListChecks.icon, alert: LucideOctagonExclamationPoint.icon, key: LucideKeyRound.icon, check: LucideCheck.icon,
     refresh: LucideRefreshCw.icon, system: LucideServerCog.icon, script: LucideTerminal.icon, blocked: LucideGlobeLock.icon, globe: LucideGlobe.icon, device: LucideMonitorSmartphone.icon,
-    customize: LucideLayoutPanelTop.icon, move: LucideMove.icon, grip: LucideGripVertical.icon, hide: LucideEyeOff.icon, add: LucidePlus.icon, restore: LucideRotateCcw.icon,
-    before: LucideArrowLeft.icon, after: LucideArrowRight.icon,
+    customize: LucideLayoutPanelTop.icon,
   };
   protected readonly ranges = [{ days: 1, label: 'Hoy' }, { days: 7, label: '7 días' }, { days: 30, label: '30 días' }, { days: 90, label: '90 días' }];
   protected readonly range = signal(7);
-  protected readonly category = signal('todas');
+  protected readonly category = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('categoria')==='soporte'?'soporte':'todas');
   protected readonly version = signal(0);
   protected readonly busy = signal('');
   protected readonly tip = signal<number | null>(null);
@@ -49,26 +46,14 @@ export class AuditPage {
     source: () => (this.summary.hasValue() ? this.summary.value() : undefined), computation: (value, previous) => value ?? previous?.value,
   });
 
-  /** Bloques del tablero con su ancho original y los que admiten, en columnas de 12. */
-  protected readonly blocks: Record<string, { title: string; width: number; widths: number[] }> = {
-    kpi: { title: 'Indicadores', width: 12, widths: [12] }, integ: { title: 'Integridad del registro', width: 4, widths: [4, 6] },
+  protected readonly board = new BoardState('auditoria', {
+    kpi: { title: 'Indicadores', width: 12, widths: [12], bare: true }, integ: { title: 'Integridad del registro', width: 4, widths: [4, 6] },
     days: { title: 'Actividad por día', width: 8, widths: [6, 8, 12] }, cats: { title: 'Por tipo de acción', width: 4, widths: [4, 6] },
     who: { title: 'Quién hizo cambios', width: 4, widths: [4, 6] }, sec: { title: 'Seguridad', width: 4, widths: [4, 6] },
     sup: { title: 'Sesiones de soporte · hoy', width: 12, widths: [8, 12] }, log: { title: 'Historial completo', width: 12, widths: [12] },
-  };
-  protected readonly sizes: Record<number, string> = { 4: 'S', 6: 'M', 8: 'L', 12: 'XL' };
-  protected readonly editing = signal(false);
-  private readonly saved = rxResource({ stream: () => this.api.layout().pipe(catchError(() => of(EMPTY_LAYOUT))) });
-  protected readonly layout = linkedSignal<DashboardLayout>(() => (this.saved.hasValue() ? this.saved.value() : EMPTY_LAYOUT));
-  /** Orden completo: lo guardado primero y, detrás, los bloques que no existían cuando se guardó. */
-  private readonly allBlocks = computed(() => {
-    const saved = this.layout().order.filter((id) => id in this.blocks);
-    return [...saved, ...Object.keys(this.blocks).filter((id) => !saved.includes(id))];
   });
-  protected readonly order = computed(() => this.allBlocks().filter((id) => !this.layout().hidden.includes(id)));
-  protected readonly hidden = computed(() => this.allBlocks().filter((id) => this.layout().hidden.includes(id)));
-  protected readonly ready = computed(() => !!this.data() && !this.saved.isLoading());
-  private readonly saves = new Subject<DashboardLayout>();
+  protected readonly blocks = this.board.blocks;
+  protected readonly ready = computed(() => !!this.data() && this.board.ready());
 
   /** Hora del servidor: el contador de soporte no depende del reloj de quien mira. */
   private readonly clock = signal(Date.now());
@@ -131,11 +116,6 @@ export class AuditPage {
   protected readonly initials = initials;
 
   constructor() {
-    // En fila: si se mueven dos bloques seguidos, el último en guardarse es siempre el último movimiento.
-    this.saves.pipe(concatMap((layout) => this.api.saveLayout(layout).pipe(catchError(() => {
-      this.toaster.show('No pudimos guardar tu diseño. Inténtalo de nuevo.', 'err');
-      return EMPTY;
-    }))), takeUntilDestroyed()).subscribe();
     const refresh = setInterval(() => { if (!document.hidden) this.summary.reload(); }, 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(refresh));
     effect((onCleanup) => {
@@ -143,42 +123,6 @@ export class AuditPage {
       const tick = setInterval(() => this.clock.set(Date.now()), 1000);
       onCleanup(() => clearInterval(tick));
     });
-  }
-
-  protected width(id: string): number {
-    const width = this.layout().widths[id];
-    return this.blocks[id].widths.includes(width) ? width : this.blocks[id].width;
-  }
-
-  protected resize(id: string, width: number): void { this.change({ widths: { ...this.layout().widths, [id]: width } }); }
-  protected hide(id: string): void { this.change({ hidden: [...this.layout().hidden, id] }); }
-  protected add(id: string): void { this.change({ hidden: this.layout().hidden.filter((h) => h !== id) }); }
-  protected drop(event: CdkDragDrop<unknown>): void { this.moveTo(event.previousIndex, event.currentIndex); }
-
-  /** Mueve un bloque visible y conserva los ocultos al final. */
-  protected moveTo(from: number, to: number): void {
-    const order = [...this.order()];
-    if (from === to || to < 0 || to >= order.length) return;
-    moveItemInArray(order, from, to);
-    this.change({ order: [...order, ...this.hidden()] });
-  }
-
-  private change(part: Partial<DashboardLayout>): void {
-    this.layout.update((layout) => ({ ...layout, order: this.allBlocks(), ...part }));
-    this.saves.next(this.layout());
-  }
-
-  protected async restore(): Promise<void> {
-    await this.run('restore', async () => {
-      await firstValueFrom(this.api.resetLayout());
-      this.layout.set(EMPTY_LAYOUT);
-      this.toaster.show('Diseño original restaurado');
-    }, 'No pudimos restaurar el diseño.');
-  }
-
-  protected finish(): void {
-    this.editing.set(false);
-    this.toaster.show('Diseño guardado');
   }
 
   private spark(values: number[], full: boolean): { line: string; area: string } {
@@ -189,7 +133,7 @@ export class AuditPage {
 
   protected show(category: string): void {
     this.category.set(category);
-    this.host.nativeElement.querySelector('#historial')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    this.host.nativeElement.querySelector('#bloque-log')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
 
   protected personIcon(name: string, userId: string | null) { return userId ? null : name === 'Sistema' ? this.icons.system : this.icons.script; }

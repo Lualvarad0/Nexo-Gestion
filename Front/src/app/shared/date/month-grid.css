@@ -1,0 +1,14 @@
+:host{display:block}
+.wk,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px 0}
+.wk span{font-size:11px;color:#5d6680;text-align:center;padding:4px 0;font-weight:500}
+button{font:inherit;height:38px;border:0;padding:0;background:none;border-radius:9px;font-variant-numeric:tabular-nums;font-size:13px;color:#141a2b;position:relative;cursor:pointer}
+button:hover:not(:disabled):not(.sel){background:#eef4ff}
+button:focus-visible{outline:2px solid #2563eb;outline-offset:-2px;z-index:1}
+.o{color:#6b748a}.gone{visibility:hidden}
+.td{font-weight:700;color:#2563eb}.td::after{content:"";position:absolute;bottom:5px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#2563eb}
+.sel{background:#2563eb;color:#fff}.sel::after{background:#fff}.sel:focus-visible{outline-color:#fff;outline-offset:-4px}
+.in{background:#eef4ff;border-radius:0}.rs{border-radius:9px 0 0 9px}.re{border-radius:0 9px 9px 0}
+.hol::before{content:"";position:absolute;top:5px;right:22%;width:5px;height:5px;border-radius:50%;background:#f47230}
+button:disabled{color:#a3a9b8;cursor:not-allowed;text-decoration:line-through;text-decoration-color:#a3a9b8}
+@media (max-width:900px){button{height:46px;font-size:15px}.wk span{font-size:12px}}
+@media (forced-colors:active){.sel{outline:2px solid}}

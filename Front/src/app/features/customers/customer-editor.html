@@ -32,7 +32,7 @@
         } @else if(!final()){
           <label class="f"><span>Nombres</span><span class="in"><svg [lucideIcon]="icons.user"></svg><input formControlName="firstNames" placeholder="Andrea Carolina"></span></label>
           <label class="f"><span>Apellidos</span><span class="in"><svg [lucideIcon]="icons.user"></svg><input formControlName="lastNames" placeholder="Bajaña Torres"></span></label>
-          <label class="f"><span>Fecha de nacimiento <span class="op">· opcional</span></span><span class="in"><svg [lucideIcon]="icons.calendar"></svg><input formControlName="birthDate" type="date"></span></label>
+          <label class="f"><span>Fecha de nacimiento <span class="op">· opcional</span></span><nx-date-field class="birth" rule="nacimiento" label="Fecha de nacimiento" formControlName="birthDate" /></label>
         }
       </div>
     </section>

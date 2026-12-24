@@ -46,14 +46,22 @@ public sealed class AuditLog : Entity
     /// <summary>Acciones que se resaltan como sensibles: accesos de soporte, planes, roles, suspensiones y seguridad.</summary>
     public static readonly IReadOnlySet<string> SensitiveActions = new HashSet<string>(StringComparer.Ordinal)
     {
-        "admin.bootstrapped", "company.archive_restored", "company.archived", "company.modules_changed", "company.plan_changed",
+        "admin.bootstrapped", "company.archive_restored", "company.archived", "company.modules_changed", "company.plan_changed", "platform.billing_changed", "platform.grace_changed", "plan.created", "plan.updated",
         "company.reactivated", "company.suspended", "device.new", "login.blocked", "login.failed", "member.deactivated",
         "member.operational_role_changed", "member.permission_exceptions_changed", "member.platform_access_changed",
         "member.platform_password_reset", "member.reactivated", "member.role_changed", "session.refresh_reuse",
-        "support.ended", "support.extended", "support.started",
+        "support.ended", "support.expired", "support.extended", "support.started",
     };
 
     private AuditLog() { }
+
+    /// <summary>El antes y después de cada campo. Vacío en los registros antiguos, que solo guardaban nombres internos.</summary>
+    public IReadOnlyList<AuditChange> ReadChanges()
+    {
+        if (string.IsNullOrWhiteSpace(Changes)) return [];
+        try { return JsonSerializer.Deserialize<List<AuditChange>>(Changes, JsonSerializerOptions.Web) ?? []; }
+        catch (JsonException) { return []; }
+    }
 
     public AuditScope Scope { get; private set; }
     public AuditCategory Category { get; private set; }

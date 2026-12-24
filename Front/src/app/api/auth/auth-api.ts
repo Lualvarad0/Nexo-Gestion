@@ -1,22 +1,26 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { AuthResponse, InvitationPreview } from '../../interfaces/auth';
+import type { ActivationView, AuthResponse, NewAccount, SupportStatus } from '../../interfaces/auth';
 import { Api } from '../core';
 
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
   private readonly api = inject(Api);
 
-  previewInvitation(token: string) {
-    return this.api.get<InvitationPreview>(`/auth/invitations/${encodeURIComponent(token)}`);
+  openActivation(token: string) {
+    return this.api.post<ActivationView>('/auth/invitations/open', { token });
+  }
+
+  requestActivationLink(token: string, email: string | null) {
+    return this.api.post<void>('/auth/invitations/request-link', { token, email });
   }
 
   login(email: string, password: string, totpCode?: string) {
     return this.call('/api/v1/auth/login', { email, password, totpCode: totpCode || null });
   }
 
-  acceptInvitation(token: string, fullName: string, password: string) {
-    return this.call('/api/v1/auth/invitations/accept', { token, fullName, password });
+  acceptInvitation(token: string, password: string, account: NewAccount | null) {
+    return this.call('/api/v1/auth/invitations/accept', { token, password, account });
   }
 
   switchCompany(companyId: string, token: string | null) {
@@ -26,28 +30,36 @@ export class AuthApi {
   startSupport(
     companyId: string,
     reason: string,
-    durationMinutes: number,
     ticket: string | null,
+    asOwner: boolean,
     token: string | null,
-    mode: { asOwner: boolean; readOnly: boolean },
   ) {
     return this.call(
       `/api/v1/platform/companies/${companyId}/support-access`,
-      { reason, durationMinutes, ticket, ...mode },
+      { reason, ticket, asOwner },
       token,
     );
   }
 
-  extendSupport(reason: string, durationMinutes: number, token: string | null) {
-    return this.call('/api/v1/auth/support/extend', { reason, durationMinutes }, token);
+  supportStatus() {
+    return firstValueFrom(this.api.get<SupportStatus>('/auth/support'));
+  }
+
+  resumeSupport(token: string | null) {
+    return this.call('/api/v1/auth/support/resume', {}, token);
+  }
+
+  extendSupport(token: string | null) {
+    return this.call('/api/v1/auth/support/extend', {}, token);
   }
 
   endSupport(token: string | null) {
     return this.call('/api/v1/auth/support/end', {}, token);
   }
 
-  refresh() {
-    return this.call('/api/v1/auth/refresh', {});
+  /** Verdadero: la sesión de soporte. Falso: la principal. Nulo: la de soporte si este navegador tiene una. */
+  refresh(support: boolean | null) {
+    return this.call('/api/v1/auth/refresh', { support });
   }
 
   logout(token: string | null) {

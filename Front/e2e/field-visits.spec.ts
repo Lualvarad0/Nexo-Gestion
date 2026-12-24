@@ -1,5 +1,5 @@
 ﻿import { expect, test } from '@playwright/test';
-import { login, seedPassword, users } from './support';
+import { completeVisitChecks, freeVisitSlot, login, seedPassword, users } from './support';
 
 test('abre la agenda en tres tamaños y finaliza una visita con firma en móvil', async ({ page, request }, info) => {
   const api = '/api/visitas';
@@ -12,9 +12,9 @@ test('abre la agenda en tres tamaños y finaliza una visita con firma en móvil'
   const tech = await session(users.technician);
   const owner = await session(users.owner);
   const customers = await (await request.get('/api/servicio/recepcion/clientes', tech)).json() as { id: string }[];
-  const start = new Date(Date.now() + (20 + Math.floor(Math.random() * 50)) * 86400000).toISOString().slice(0, 10);
+  const { day: start, hour } = await freeVisitSlot(request, tech.headers, tech.id, 45);
   const schedule = await request.post(api, { headers: owner.headers, data: {
-    clienteId: customers[0].id, direccion: 'Avenida de verificación 123', tipo: 'Instalacion', fecha: start, hora: '13:20',
+    clienteId: customers[0].id, direccion: 'Avenida de verificación 123', tipo: 'Instalacion', fecha: start, hora: hour,
     duracionMinutos: 45, tecnicoId: tech.id, contacto: 'Cliente de prueba', telefono: '0991234567',
     descripcion: 'Instalar punto de red en recepción', saldo: 20,
   } });
@@ -39,7 +39,14 @@ test('abre la agenda en tres tamaños y finaliza una visita con firma en móvil'
   await card.getByRole('button', { name: 'Finalizar visita' }).click();
   const report = page.getByRole('dialog', { name: /Finalizar visita/ });
   await report.getByLabel('Trabajo realizado').fill('Cable instalado y funcionamiento verificado.');
-  await report.getByText('Internet funcionando en todos los puntos').click();
+  const next = report.getByRole('button', { name: 'Siguiente' });
+  await next.click();
+  await next.click();
+  await expect(report.getByRole('alert')).toContainText('Completa las verificaciones');
+  await completeVisitChecks(report);
+  await next.click();
+  await expect(report.getByRole('heading', { name: 'Materiales usados' })).toBeVisible();
+  await next.click();
   await report.getByLabel('Forma de pago').selectOption('Efectivo');
   await report.getByLabel('Nombre de quien firma').fill('Cliente de prueba');
   const canvas = report.getByLabel('Área de firma del cliente');
@@ -49,7 +56,7 @@ test('abre la agenda en tres tamaños y finaliza una visita con firma en móvil'
   await page.mouse.down();
   await page.mouse.move(bounds.x + 130, bounds.y + 55, { steps: 8 });
   await page.mouse.up();
-  await report.getByRole('button', { name: 'Finalizar y enviar informe' }).click();
+  await report.getByRole('button', { name: 'Finalizar visita' }).click();
   await expect(card.getByRole('button', { name: 'Ver informe' })).toBeVisible();
   await expect(card.getByText(/Firmada/)).toBeVisible();
   const pdf = await request.get(api + '/' + visit.id + '/informe', tech);

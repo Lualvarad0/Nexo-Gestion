@@ -1,0 +1,86 @@
+<form class="frm" (ngSubmit)="submit()">
+  <div class="heading">
+    <span class="kicker">Paso 1 de {{ total() }}</span>
+    @if (invitation().accountExists) {
+      <h1>Únete con tu cuenta</h1>
+      <p class="lead">Ya usas Nexo Gestión con este correo. Confirma tu contraseña para sumar {{ invitation().companyName }} a tus espacios.</p>
+    } @else {
+      <h1>Crea tu acceso</h1>
+      <p class="lead">Con este correo y contraseña entrarás desde cualquier dispositivo.</p>
+    }
+  </div>
+
+  @if (!invitation().accountExists) {
+    <div class="row">
+      <div class="field">
+        <label for="first-name">Nombre</label>
+        <span class="with-icon"><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>
+          <input id="first-name" class="input" name="firstName" autocomplete="given-name" maxlength="60" required [(ngModel)]="firstName" /></span>
+      </div>
+      <div class="field">
+        <label for="last-name">Apellido</label>
+        <span class="with-icon"><svg [lucideIcon]="icons.user" aria-hidden="true"></svg>
+          <input id="last-name" class="input" name="lastName" autocomplete="family-name" maxlength="59" required [(ngModel)]="lastName" /></span>
+      </div>
+    </div>
+  }
+
+  <div class="field">
+    <label for="access-email">Correo para entrar</label>
+    <span class="with-icon"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>
+      <input id="access-email" class="input" type="email" name="username" autocomplete="username" readonly [value]="invitation().email" aria-describedby="access-email-help" /></span>
+    <small id="access-email-help">Viene de tu invitación.</small>
+  </div>
+
+  @if (!invitation().accountExists) {
+    <div class="field">
+      <label for="phone">Celular</label>
+      <span class="with-icon"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg>
+        <input id="phone" class="input" type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="09 9999 9999" maxlength="20" required
+          [attr.aria-invalid]="phoneTouched() && !phoneOk() ? true : null" aria-describedby="phone-help" [(ngModel)]="phone" (blur)="phoneTouched.set(true)" /></span>
+      @if (phoneTouched() && !phoneOk()) {
+        <small id="phone-help" class="bad">Escribe un celular válido, por ejemplo 09 9999 9999.</small>
+      } @else {
+        <small id="phone-help">Para contactarte y, si quieres, recibir avisos por WhatsApp.</small>
+      }
+    </div>
+  }
+
+  <div class="field">
+    <label for="password">{{ invitation().accountExists ? 'Tu contraseña actual' : 'Contraseña' }}</label>
+    <span class="with-icon"><svg [lucideIcon]="icons.lock" aria-hidden="true"></svg>
+      <nx-password-input inputId="password" name="password" required [autocomplete]="invitation().accountExists ? 'current-password' : 'new-password'"
+        [describedBy]="invitation().accountExists ? null : 'password-rules'" [ngModel]="password()" (ngModelChange)="password.set($event)" /></span>
+  </div>
+
+  @if (!invitation().accountExists) {
+    <div class="strength" [attr.data-level]="strength()">
+      <div class="meter" role="meter" aria-label="Seguridad de la contraseña" aria-valuemin="0" aria-valuemax="4" [attr.aria-valuenow]="strength()" [attr.aria-valuetext]="strengthLabel() || 'Sin escribir'">
+        <i [style.width.%]="strength() * 25"></i>
+      </div>
+      <ul id="password-rules" class="rules" aria-label="Requisitos de la contraseña">
+        @for (check of checks(); track check.label) {
+          <li [class.ok]="check.ok"><svg [lucideIcon]="check.ok ? icons.ok : icons.circle" aria-hidden="true"></svg>{{ check.label }}<span class="sr-only">{{ check.ok ? '(cumplido)' : '(pendiente)' }}</span></li>
+        }
+      </ul>
+    </div>
+    <div class="field">
+      <label for="repeat">Repite la contraseña</label>
+      <span class="with-icon"><svg [lucideIcon]="icons.lock" aria-hidden="true"></svg>
+        <nx-password-input inputId="repeat" name="repeat" required autocomplete="new-password" describedBy="repeat-help" [ngModel]="repeat()" (ngModelChange)="repeat.set($event)" /></span>
+      <small id="repeat-help" aria-live="polite" [class.good]="match()" [class.bad]="!match()">@if (repeat()) { {{ match() ? 'Coinciden' : 'No coinciden' }} }</small>
+    </div>
+    <label class="terms">
+      <input type="checkbox" name="terms" [(ngModel)]="terms" />
+      <span>Acepto los <a href="/terminos" target="_blank" rel="noopener">términos de uso</a> y la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span>
+    </label>
+  }
+
+  @if (error()) { <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ error() }}</div></div> }
+  <div class="actions">
+    <button class="btn btn-primary push" type="submit" [disabled]="busy() || !ready()">
+      @if (busy()) { <svg [lucideIcon]="icons.loader" class="animate-spin" aria-hidden="true"></svg>Activando… }
+      @else { Continuar <svg [lucideIcon]="icons.next" aria-hidden="true"></svg> }
+    </button>
+  </div>
+</form>

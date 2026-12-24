@@ -49,6 +49,8 @@ public interface ICurrentUser
 public interface IAppDbContext
 {
     DbSet<Company> Companies { get; }
+    DbSet<Plan> Plans { get; }
+    DbSet<PlatformSettings> PlatformSettings { get; }
     DbSet<Branch> Branches { get; }
     DbSet<Location> Locations { get; }
     DbSet<CompanyMembership> Memberships { get; }
@@ -130,7 +132,18 @@ public sealed record EmailMessage(string To, string Subject, string Heading, IRe
     public string? Footnote { get; init; }
     public EmailBrand? Brand { get; init; }
     public bool PropagateFailure { get; init; }
+    public string? ReplyTo { get; init; }
+    public EmailLayout Layout { get; init; }
+    /// <summary>Nombre que se ve como remitente; la dirección es siempre la del servidor.</summary>
+    public string? FromName { get; init; }
+    public EmailTracking? Tracking { get; init; }
 }
+
+/// <summary>Diseño del correo: el general o el de las plantillas que edita el superadministrador.</summary>
+public enum EmailLayout { Standard, Template }
+
+/// <summary>Cómo se mide un correo: una imagen invisible al abrirlo y una marca en el enlace del botón.</summary>
+public sealed record EmailTracking(string PixelUrl, string? ButtonUrl);
 
 public sealed record EmailDetail(string Label, string Value);
 

@@ -114,6 +114,11 @@
       </button>
       <ng-template #helpMenu>
         <div class="menu-panel help-menu" cdkMenu aria-label="Ayuda y soporte">
+          @if (firstSteps.value()) {
+            <a cdkMenuItem routerLink="/app/soporte" (click)="onLinkClick($event)">
+              <svg [lucideIcon]="icons.rocket" aria-hidden="true"></svg>Primeros pasos
+            </a>
+          }
           <a cdkMenuItem routerLink="/app/soporte" [queryParams]="{ ayuda: true }" (click)="onLinkClick($event)">
             <svg [lucideIcon]="icons.help" aria-hidden="true"></svg>Centro de ayuda
           </a>

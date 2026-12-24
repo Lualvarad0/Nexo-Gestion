@@ -1,0 +1,115 @@
+<header class="ttl">
+  <span class="ico"><svg [lucideIcon]="icons.package" aria-hidden="true"></svg></span>
+  <div class="tx"><h1>Planes y límites</h1><p>Elige un plan para ver qué incluye y qué empresas lo tienen</p></div>
+  <div class="act">
+    <div class="seg" role="group" aria-label="Precios">
+      <button type="button" [class.on]="!yearly()" [attr.aria-pressed]="!yearly()" (click)="yearly.set(false)">Mensual</button>
+      <button type="button" [class.on]="yearly()" [attr.aria-pressed]="yearly()" (click)="yearly.set(true)">Anual</button>
+    </div>
+    <button type="button" class="btn btn-secondary" [disabled]="!data.hasValue()" (click)="editing.set({ plan: null, companies: 0 })"><svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nuevo plan</button>
+  </div>
+</header>
+
+@if (data.error()) {
+  <nx-load-error message="No pudimos cargar los planes."><button type="button" class="btn btn-secondary" (click)="data.reload()">Reintentar</button></nx-load-error>
+} @else if (data.value(); as d) {
+  <nx-plan-strip [billing]="d.billing" [courtesy]="courtesy()" [atLimit]="overCount()" (changed)="data.reload()" />
+
+  <div #tabs class="ptabs" role="tablist" aria-label="Planes" (keydown)="move($event)">
+    @for (t of tabItems(); track t.key) {
+      <button type="button" class="pt" role="tab" [id]="'tab-' + t.key" aria-controls="plan-panel" [class.none]="t.key === 'sin-plan'" [class.on]="selected() === t.key"
+        [attr.aria-selected]="selected() === t.key" [attr.tabindex]="selected() === t.key ? 0 : -1" [style.--pc]="t.color" (click)="select(t.key)">
+        <span class="nm"><i></i>{{ t.name }}</span><span class="pr">{{ t.price }}</span>
+        <span class="ct"><b>{{ t.count }}</b><span>{{ t.count === 1 ? 'empresa' : 'empresas' }}{{ t.income }}</span></span>
+        <span class="al">@if (t.over) { <svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>{{ t.over }} al límite }@if (t.over && t.courtesy) { · }@if (t.courtesy) { {{ t.courtesy }} en cortesía }</span>
+      </button>
+    }
+  </div>
+
+  <div class="ws" id="plan-panel" role="tabpanel" [attr.aria-labelledby]="'tab-' + selected()">
+    <aside class="pd" [style.--pc]="plan()?.color ?? '#5d6680'" aria-label="Detalle del plan">
+      @if (plan(); as p) {
+        <div class="hd5">
+          <button type="button" class="btn btn-sm btn-secondary eb" (click)="editing.set({ plan: p, companies: count(p.key) })"><svg [lucideIcon]="icons.edit" aria-hidden="true"></svg>Editar</button>
+          <span class="k">{{ p.tagline }}</span><h2>{{ p.name }}</h2>
+          <div class="pr2"><b>{{ money(yearly() ? p.yearlyPrice : p.monthlyPrice) }}</b><span>/ {{ yearly() ? 'año' : 'mes' }}</span></div>
+          <small>{{ yearly() ? 'equivale a ' + money(round(p.yearlyPrice / 12)) + ' al mes' : 'o ' + money(p.yearlyPrice) + ' al año' + saving(p) }} · más IVA</small>
+          @if (p.nextPriceAt) { <small class="nx">Desde el {{ date(p.nextPriceAt) }}: {{ money(p.nextMonthlyPrice!) }} al mes o {{ money(p.nextYearlyPrice!) }} al año</small> }
+        </div>
+        <div class="lims">
+          @for (l of limits(p); track l.label) { <div><svg [lucideIcon]="l.icon" aria-hidden="true"></svg><span><span>{{ l.label }}</span><b>{{ l.value }}</b></span></div> }
+        </div>
+        <div class="mods"><h3>Módulos</h3><ul>
+          @for (m of p.modules; track m.key) {
+            <li [class.y]="m.included" [class.n]="!m.included"><svg [lucideIcon]="m.included ? icons.ok : minus" aria-hidden="true"></svg>{{ m.label }}@if (!m.included) { <span class="sr-only">, no incluido</span> }</li>
+          }
+        </ul></div>
+        <div class="gr2"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg><span>
+          @if (d.billing.graceUsers) { Si pasa el límite: <b>+{{ d.billing.graceUsers }} {{ d.billing.graceUsers === 1 ? 'usuario' : 'usuarios' }} por {{ d.billing.graceDays }} {{ d.billing.graceDays === 1 ? 'día' : 'días' }}</b>, luego no deja invitar más. }
+          @else { Al llegar al límite no deja invitar más, sin gracia. }
+          <button type="button" class="lk" (click)="grace.set(true)">Cambiar</button></span></div>
+      } @else if (selected() === 'sin-plan') {
+        <div class="hd5 none"><span class="k">Sin plan</span><h2>Empresas por activar</h2><small>No pueden entrar hasta tener un plan. Asígnales uno pagado, de prueba o de cortesía.</small></div>
+        <div class="gr2"><svg [lucideIcon]="icons.info" aria-hidden="true"></svg><span>{{ d.billing.active ? 'Los cobros están activos: también puedes asignar un plan pagado.' : 'Mientras los cobros estén desactivados, puedes asignar cualquier plan como cortesía.' }}</span></div>
+      } @else {
+        <div class="hd5"><span class="k">Comparación</span><h2>Los {{ d.plans.length }} planes</h2><small>Toca un plan arriba para ver y editar el detalle</small></div>
+        <div class="cw"><table class="cmpt">
+          <thead><tr><td></td>@for (p of d.plans; track p.key) { <th scope="col"><i [style.background]="p.color"></i>{{ p.name }}</th> }</tr></thead>
+          <tbody>
+            <tr><th scope="row">Precio</th>@for (p of d.plans; track p.key) { <td><b>{{ money(yearly() ? p.yearlyPrice : p.monthlyPrice) }}</b></td> }</tr>
+            @for (row of comparison(); track row.label) { <tr><th scope="row">{{ row.label }}</th>@for (v of row.values; track $index) { <td>{{ v }}</td> }</tr> }
+            @for (m of d.plans[0]?.modules; track m.key; let i = $index) {
+              <tr><th scope="row">{{ m.label }}</th>@for (p of d.plans; track p.key) {
+                <td><svg [class.y]="p.modules[i].included" [lucideIcon]="p.modules[i].included ? icons.check : minusPlain" role="img" [attr.aria-label]="p.modules[i].included ? 'Incluido' : 'No incluido'"></svg></td> }</tr>
+            }
+          </tbody>
+        </table></div>
+      }
+    </aside>
+
+    <section class="lst" [attr.aria-label]="listTitle()">
+      <div class="lh"><h2>{{ listTitle() }}</h2><span class="cnt" aria-live="polite">{{ filtered().length }} {{ filtered().length === 1 ? 'empresa' : 'empresas' }}</span>
+        <label class="sr"><svg [lucideIcon]="icons.search" aria-hidden="true"></svg><input class="input" type="search" placeholder="Buscar empresa" aria-label="Buscar empresa" [ngModel]="query()" (ngModelChange)="query.set($event)" /></label></div>
+      <div class="sub" role="group" aria-label="Filtros">
+        @for (f of filters(); track f.key) { <button type="button" class="chip" [class.on]="filter() === f.key" [attr.aria-pressed]="filter() === f.key" (click)="filter.set(f.key)">{{ f.label }} <em>{{ f.count }}</em></button> }
+      </div>
+      <ul class="rows" [class.np]="selected() === 'sin-plan'">
+        @for (r of rows(); track r.company.id) {
+          <li>
+            <div class="co4"><nx-company-logo size="sm" [initials]="r.initials" [background]="r.company.logoBackground || '#2563EB'" />
+              <div><b>{{ r.company.name }}</b><div class="tgs">
+                @if (selected() === 'todas' && r.plan) { <span class="pc2"><i [style.background]="r.plan.color"></i>{{ r.plan.name }}</span> }
+                @for (t of r.tags; track t.label) { <span class="tg3" [class]="t.tone">@if (t.tone === 'c') { <svg [lucideIcon]="gift" aria-hidden="true"></svg> }{{ t.label }}</span> }
+              </div></div></div>
+            <div class="us" [style.--pc]="r.plan?.color">
+              @if (!r.plan) { <span class="mt" aria-label="Sin plan">—</span> }
+              @else if (r.company.userLimit; as limit) { <span [attr.aria-label]="r.used + ' de ' + limit + ' usuarios'">{{ r.used }}/{{ limit }}</span><span class="tr" aria-hidden="true"><i [class.w]="r.used === limit" [class.r]="r.used > limit" [style.width.%]="r.percent"></i></span> }
+              @else { <span>{{ r.used }} {{ r.used === 1 ? 'usuario' : 'usuarios' }}</span> }
+            </div>
+            <span class="bil" [class]="r.charge.tone">{{ r.charge.text }}</span>
+            @if (!r.plan) { <button type="button" class="btn btn-sm btn-secondary as" [attr.aria-label]="'Asignar plan a ' + r.company.name" (click)="assign(r.company)">Asignar</button> }
+            @else { <button type="button" class="mn" [cdkMenuTriggerFor]="menu" [cdkMenuTriggerData]="{ $implicit: r.company }" [attr.aria-label]="'Opciones de ' + r.company.name"><svg [lucideIcon]="icons.more" aria-hidden="true"></svg></button> }
+          </li>
+        } @empty { <li class="empty2">{{ query() || filter() !== 'all' ? 'No hay empresas con este filtro.' : selected() === 'sin-plan' ? 'Todas las empresas tienen un plan.' : 'Todavía no hay empresas aquí.' }}</li> }
+      </ul>
+      @if (filtered().length) {
+        <div class="ft3"><span>{{ rows().length < filtered().length ? 'Mostrando ' + rows().length : rows().length }} de {{ filtered().length }}</span>
+          @if (rows().length < filtered().length) { <button type="button" class="btn btn-sm btn-secondary" (click)="showAll.set(true)">Ver todas</button> }</div>
+      }
+    </section>
+  </div>
+} @else { <nx-loading /> }
+
+<ng-template #menu let-c>
+  <div class="menu-panel" cdkMenu>
+    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="assign(c)"><svg [lucideIcon]="icons.sort" aria-hidden="true"></svg>Cambiar plan</button>
+    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="assign(c)"><svg [lucideIcon]="gift" aria-hidden="true"></svg>Dar cortesía</button>
+    <a cdkMenuItem [routerLink]="['/plataforma/empresas', c.id]"><svg [lucideIcon]="icons.building" aria-hidden="true"></svg>Abrir ficha de la empresa</a>
+    <button type="button" cdkMenuItem (cdkMenuItemTriggered)="history.set(c)"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg>Ver historial del plan</button>
+  </div>
+</ng-template>
+
+@if (assigning(); as c) { <nx-plan-dialog [company]="c" (closed)="assigning.set(null)" (saved)="assigning.set(null); data.reload()" /> }
+@if (editing(); as e) { <nx-plan-editor [plan]="e.plan" [companies]="e.companies" [billing]="data.value()!.billing.active" (closed)="editing.set(null)" (saved)="edited($event)" /> }
+@if (grace()) { <nx-grace-dialog [billing]="data.value()!.billing" (closed)="grace.set(false)" (saved)="grace.set(false); data.reload()" /> }
+@if (history(); as c) { <nx-plan-history [company]="c" (closed)="history.set(null)" /> }

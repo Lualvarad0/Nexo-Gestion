@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { actionGuard, anonymousGuard, authGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, settingsMatch, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
+import { actionGuard, anonymousGuard, authGuard, companyOwnerGuard, notFoundReturnGuard, ownerHomeGuard, permissionGuard, platformCanMatchGuard, platformGuard, serviceCustomersGuard, settingsMatch, technicalSettingsGuard, upcomingReturnGuard, workspaceGuard } from './core/auth/guards';
 import { confirmUnsavedChanges } from './shared/unsaved-changes.guard';
 
 const configSections: Routes = ['empresa','servicio-tecnico','documentos','mensajes','recordatorios','ventas','plan'].map(section => ({
@@ -35,10 +35,47 @@ export const routes: Routes = [
     canActivate: [anonymousGuard],
     loadComponent: () => import('./features/auth/login-page').then((m) => m.LoginPage),
   },
+  // Enlaces enviados antes de cambiar la dirección.
+  { path: 'invitacion/:token', redirectTo: 'activar/:token' },
   {
-    path: 'invitacion/:token',
-    title: 'Aceptar invitación · Nexo Gestión',
-    loadComponent: () => import('./features/auth/invitation-page').then((m) => m.InvitationPage),
+    path: 'activar/:token',
+    title: 'Activa tu cuenta · Nexo Gestión',
+    loadComponent: () => import('./features/activation/activation-page').then((m) => m.ActivationPage),
+  },
+  {
+    path: 'bienvenida',
+    canActivate: [authGuard, workspaceGuard],
+    children: [
+      {
+        path: 'empresa',
+        title: 'Tu empresa · Nexo Gestión',
+        canActivate: [companyOwnerGuard],
+        loadComponent: () => import('./features/activation/company-step').then((m) => m.CompanyStep),
+      },
+      {
+        path: 'avisos',
+        title: 'Tus avisos · Nexo Gestión',
+        loadComponent: () => import('./features/activation/alerts-step').then((m) => m.AlertsStep),
+      },
+      { path: '**', redirectTo: '/app' },
+    ],
+  },
+  {
+    path: 'confirmar-correo/:token',
+    title: 'Confirma tu correo · Nexo Gestión',
+    loadComponent: () => import('./features/alerts/confirm-email-page').then((m) => m.ConfirmEmailPage),
+  },
+  {
+    path: 'terminos',
+    title: 'Términos de uso · Nexo Gestión',
+    data: { document: 'terms' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
+  },
+  {
+    path: 'privacidad',
+    title: 'Política de privacidad · Nexo Gestión',
+    data: { document: 'privacy' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
   },
   {
     path: 'espacios',

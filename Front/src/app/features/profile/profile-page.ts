@@ -16,8 +16,10 @@ import { PasswordInput } from '../../shared/password-input';
 import { LoadError, Loading, Toaster } from '../../shared/ui';
 import { apiMessage } from '../sales/sale-dialogs';
 import { validEcuadorDocument } from '../service/intake-form';
+import { AlertPreferencesForm } from '../alerts/alert-preferences';
 import { ProfileSignature } from './profile-signature';
 import { SidebarService } from '../../layout/company/sidebar/sidebar.service';
+import { DateField } from '../../shared/date';
 
 const TABS = [
   { id: 'datos', label: 'Datos personales', icon: ICONS.user },
@@ -31,7 +33,7 @@ type Tab = typeof TABS[number]['id'];
 /** Mi perfil: datos personales, contraseña, verificación en dos pasos, sesiones abiertas y empresas a las que pertenece. */
 @Component({
   selector: 'nx-profile-page',
-  imports: [ResponsiveTable, Loading, LoadError, PasswordInput, ProfileSignature, FormsModule, LucideDynamicIcon, DatePipe, RouterLink],
+  imports: [DateField, ResponsiveTable, Loading, LoadError, PasswordInput, ProfileSignature, FormsModule, LucideDynamicIcon, DatePipe, RouterLink, AlertPreferencesForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './profile-page.css',
   template: `
@@ -65,6 +67,12 @@ type Tab = typeof TABS[number]['id'];
       </div>
 
       <div id="perfil-panel" role="tabpanel" [attr.aria-labelledby]="'perfil-tab-' + tab()">
+      @if (alertsOpen()) {
+        <section class="card mb-4" [hidden]="tab() !== 'notificaciones'">
+          <div class="card-hd"><span class="profile-card-icon" data-tone="blue"><svg [lucideIcon]="icons.bell" aria-hidden="true"></svg></span><h3>Avisos importantes</h3></div>
+          <div class="card-bd"><nx-alert-preferences /></div>
+        </section>
+      }
       @switch (tab()) {
         @case ('datos') {
           <div class="profile-data-grid">
@@ -149,7 +157,7 @@ type Tab = typeof TABS[number]['id'];
                 </div>
                 <div class="field">
                   <label for="pf7">Fecha de nacimiento <span class="profile-help">· opcional</span></label>
-                  <input id="pf7" type="date" class="input" aria-describedby="pf7h" [(ngModel)]="form.birthDate" />
+                  <nx-date-field inputId="pf7" rule="nacimiento" describedby="pf7h" [(ngModel)]="form.birthDate" />
                   <small id="pf7h">Solo para el aviso de cumpleaños en el equipo.</small>
                 </div>
               </div>
@@ -243,7 +251,7 @@ type Tab = typeof TABS[number]['id'];
           @if (noticeDraft(); as notice) {
             <div class="profile-stack">
               <section class="card">
-                <div class="card-hd"><span class="profile-card-icon" data-tone="blue"><svg [lucideIcon]="icons.bell" aria-hidden="true"></svg></span><h3>Qué te avisamos y por dónde</h3></div>
+                <div class="card-hd"><span class="profile-card-icon" data-tone="blue"><svg [lucideIcon]="icons.bell" aria-hidden="true"></svg></span><h3>Otros avisos</h3></div>
                 <table nxResponsiveTable="Avisos" class="profile-notices">
                   <thead><tr><th data-rt="titulo" data-rt-icon="user" scope="col">Aviso</th>@for (channel of notificationChannels; track channel.id) { <th data-rt="dato" scope="col">{{ channel.label }}</th> }</tr></thead>
                   <tbody>
@@ -401,6 +409,12 @@ export class ProfilePage {
   protected readonly sidebar = inject(SidebarService);
   protected readonly tabs = TABS;
   protected readonly tab = signal<Tab>('datos');
+  private readonly alerts = viewChild(AlertPreferencesForm);
+  /** Se conserva al cambiar de pestaña para no perder lo que se editó. */
+  protected readonly alertsOpen = linkedSignal<boolean, boolean>({
+    source: () => this.tab() === 'notificaciones' && !!this.auth.workspace() && !this.auth.support(),
+    computation: (open, previous) => open || !!previous?.value,
+  });
   private readonly tabStrip = viewChild<ElementRef<HTMLDivElement>>('tabStrip');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -482,7 +496,6 @@ export class ProfilePage {
     { id: 'support', label: 'Soporte respondió mi ticket', help: 'Mensaje del desarrollador' },
     { id: 'tool', label: 'Tengo una herramienta por devolver', help: 'Un día antes de la fecha' },
     { id: 'kit', label: 'Mi kit necesita reposición', help: 'Cuando algo baja de la mitad' },
-    { id: 'summary', label: 'Resumen del día', help: 'A las 07:30, con mis visitas y pendientes' },
   ] as const;
   protected readonly notificationOptions = rxResource({ stream: () => this.api.notifications() });
   protected readonly noticeDraft = linkedSignal(() => this.notificationOptions.hasValue() ? this.notificationOptions.value() : null);
@@ -561,6 +574,8 @@ export class ProfilePage {
       if (inner.left < outer.left) strip.scrollLeft += inner.left - outer.left;
       else if (inner.right > outer.right) strip.scrollLeft += inner.right - outer.right;
     });
+    // Quien debe activar la verificación en dos pasos llega directo a donde se activa.
+    if (this.auth.session()?.rules?.mustEnableTwoFactor) this.tab.set('seguridad');
     const section = toSignal(this.route.paramMap);
     effect(() => {
       const id = section()?.get('seccion');
@@ -580,7 +595,7 @@ export class ProfilePage {
 
   hasUnsavedChanges(): boolean {
     const saved = this.savedForm;
-    return this.phoneChanged() || this.workChanged() || this.noticesChanged() || this.signature() !== undefined || !!saved && (saved.fullName !== this.form.fullName || saved.city !== this.form.city ||
+    return !!this.alerts()?.changed() || this.phoneChanged() || this.workChanged() || this.noticesChanged() || this.signature() !== undefined || !!saved && (saved.fullName !== this.form.fullName || saved.city !== this.form.city ||
       saved.birthDate !== this.form.birthDate || saved.emailNotifications !== this.form.emailNotifications);
   }
 
@@ -594,6 +609,7 @@ export class ProfilePage {
       this.phoneDraft.set(this.localPhone(this.profile.hasValue() ? this.profile.value().phone : null));
       this.phoneError.set('');
     }
+    this.alerts()?.discard();
     this.workDraft.set(this.savedWork());
     if (this.notificationOptions.hasValue()) this.noticeDraft.set(this.notificationOptions.value());
     this.signature.set(undefined);
@@ -684,6 +700,11 @@ export class ProfilePage {
     this.busy.set(true);
     this.error.set(null);
     try {
+      const alerts = this.alerts();
+      if (alerts?.changed() && !(await alerts.save())) {
+        this.selectTab('notificaciones');
+        return;
+      }
       const notice = this.noticeDraft();
       if (notice && this.noticesChanged()) {
         this.notificationOptions.set(await firstValueFrom(this.api.saveNotifications(notice)));
@@ -763,6 +784,8 @@ export class ProfilePage {
       this.setup.set(null);
       this.code = '';
       this.toaster.show('Verificación en dos pasos activada.');
+      // La sesión deja de estar limitada a Mi perfil.
+      if (this.auth.session()?.rules?.mustEnableTwoFactor) await this.auth.refresh();
       this.profile.reload();
     } catch (e) {
       this.twoFactorError.set(apiMessage(e));

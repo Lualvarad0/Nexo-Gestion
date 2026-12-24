@@ -11,7 +11,7 @@ import type { CompanyItem } from '../../interfaces/platform';
 import { BUSINESS_ACTIVITIES } from '../../interfaces/platform/platform-contracts';
 import { CompanyLogo } from '../../layout/shared/brand';
 import { ICONS } from '../../shared/icons';
-import { COMPANY_STATUS, INVITATION_STATE, PLAN_LABEL } from '../../shared/labels';
+import { COMPANY_STATUS, INVITATION_STATE } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, PageHeader, StatusBadge, Toaster } from '../../shared/ui';
 import { EmailHint, EmailVerification } from './email-check';
@@ -63,7 +63,7 @@ type InvitationFilter = CompanyItem['invitation'] | '';
                       <span><strong>{{ c.name }}</strong><small>{{ c.activity ? activities[c.activity] : 'Actividad sin clasificar' }}</small></span>
                     </span>
                     <span class="invitation-company-account">
-                      <span><small>Plan</small><strong>{{ plans[c.plan] }}</strong></span>
+                      <span><small>Plan</small><strong>{{ c.planName ?? 'Sin plan' }}</strong></span>
                       <span><small>Equipo activo</small><strong>{{ c.users }} / {{ c.userLimit ?? 'Sin límite' }}</strong></span>
                     </span>
                     <span class="invitation-company-footer">
@@ -94,7 +94,7 @@ type InvitationFilter = CompanyItem['invitation'] | '';
             </div>
             <dl class="invitation-company-profile">
               <div><dt>Actividad</dt><dd>{{ c.activity ? activities[c.activity] : 'Sin clasificar' }}</dd></div>
-              <div><dt>Plan contratado</dt><dd>{{ plans[c.plan] }}</dd></div>
+              <div><dt>Plan contratado</dt><dd>{{ c.planName ?? 'Sin plan' }}</dd></div>
               <div><dt>Identificador</dt><dd class="mono">{{ c.slug }}</dd></div>
               <div><dt>Responsable</dt><dd>{{ c.ownerName }}<small>{{ c.ownerEmail }}</small></dd></div>
             </dl>
@@ -145,7 +145,7 @@ type InvitationFilter = CompanyItem['invitation'] | '';
                 </label>
                 <p class="small muted">Incluye las personas activas y las invitaciones vigentes. Deja el campo vacío para recuperar el cupo del plan.</p>
                 @if (quotaError()) { <p class="small text-err" role="alert">{{ quotaError() }}</p> }
-                <button type="button" class="btn btn-sm btn-secondary" [disabled]="quotaBusy() || quotaLimit() === (c.userLimit ?? null)" (click)="saveQuota(c)">Guardar límite</button>
+                <button type="button" class="btn btn-sm btn-secondary" [disabled]="quotaBusy() || quotaLimit() === (c.ownUserLimit ?? null)" (click)="saveQuota(c)">Guardar límite</button>
                 <a class="btn btn-sm btn-ghost" [routerLink]="['/plataforma/empresas', c.id, 'equipo']">Ver equipo</a>
               </section>
               <h4>Invitación del propietario</h4>
@@ -218,7 +218,6 @@ export class InvitationsPage {
   protected readonly icons = ICONS;
   protected readonly invitation = INVITATION_STATE;
   protected readonly status = COMPANY_STATUS;
-  protected readonly plans = PLAN_LABEL;
   protected readonly activities = BUSINESS_ACTIVITIES;
   protected readonly chips: { value: InvitationFilter; label: string }[] = [
     { value: '', label: 'Todas' },
@@ -265,7 +264,7 @@ export class InvitationsPage {
     this.selectedId.set(id);
     requestAnimationFrame(() => document.getElementById('company-invitation-detail')?.focus());
   }
-  protected readonly quotaLimit = linkedSignal(() => this.selected()?.userLimit ?? null);
+  protected readonly quotaLimit = linkedSignal(() => this.selected()?.ownUserLimit ?? null);
   protected readonly quotaBusy = signal(false);
   protected readonly quotaError = linkedSignal({ source: () => this.selected()?.id, computation: () => '' });
   /** Formulario que se reinicia al elegir otra empresa. */

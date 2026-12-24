@@ -18,7 +18,7 @@ public interface IReceptionSignature
 
 public interface IIntakeReceiptRenderer
 {
-    byte[] Render(IntakeReceiptData receipt, string trackingUrl, bool ticket);
+    byte[] Render(IntakeReceiptData receipt, string trackingUrl, string format);
 }
 public interface IIntakeSharing
 {

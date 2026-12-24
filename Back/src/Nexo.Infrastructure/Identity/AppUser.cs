@@ -26,6 +26,9 @@ public sealed class AppUser : IdentityUser<Guid>
     public string? PhoneVerification { get; set; }
     public DateTimeOffset? WhatsAppVerifiedAt { get; set; }
 
+    /// <summary>Cuándo aceptó los términos de uso y la política de privacidad. Vacío en las cuentas anteriores a la activación guiada.</summary>
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+
     /// <summary>Fin de bloqueo que marca una cuenta deshabilitada de forma indefinida, distinta del bloqueo por intentos fallidos.</summary>
     public static readonly DateTimeOffset DisabledUntil = new(9999, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -65,6 +68,10 @@ public static class NexoClaims
     public const string Role = "role";
     public const string PlatformAdmin = "platform_admin";
     public const string SupportGrant = "support_grant";
+    public const string SupportReason = "support_reason";
+    public const string SupportTicket = "support_ticket";
+    public const string SupportStart = "support_start";
+    public const string SupportEnd = "support_end";
     public const string SupportReadOnly = "support_read_only";
     public const string Name = "name";
     public const string Email = "email";

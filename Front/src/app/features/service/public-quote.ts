@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { PlatformBrand } from '../../core/platform-brand';
 import { orderMoney } from './order-format';
 import type { QuoteVersion } from '../../interfaces/service/service-order-contracts';
 
@@ -49,6 +50,7 @@ interface CustomerQuote { brandSlug?: string; cancelled?: boolean; company: stri
         } @else if (number !== 'visita') { <p>El taller aún no ha enviado el presupuesto.</p> }
       } @else if (busy()) { <p>{{ number === 'visita' ? 'Cargando visita…' : 'Cargando presupuesto…' }}</p> }
       @if (error()) { <p role="alert">{{ error() }}</p> }
+      @if (brand.value().showDeveloper) { <p class="small muted mt-6">{{ brand.value().name }} · Desarrollado por <a href="https://www.alvarado-dev.com/" target="_blank" rel="noopener noreferrer">Cornerstone Develop</a></p> }
     </main>
   `,
 })
@@ -56,6 +58,7 @@ export class PublicQuote {
   protected readonly steps = location.pathname.endsWith('/seguimiento/visita') ? ['Programada','En camino','En sitio','Finalizada'] : ['Recibido','Diagnóstico','Aprobación','Reparación','Listo','Entregado'];
   protected readonly number = inject(ActivatedRoute).snapshot.paramMap.get('numero');
   protected readonly money = orderMoney;
+  protected readonly brand = inject(PlatformBrand);
   private readonly http = inject(HttpClient);
   protected readonly busy = signal(false);
   protected readonly data = signal<CustomerQuote | null>(null);

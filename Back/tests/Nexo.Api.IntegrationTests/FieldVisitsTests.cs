@@ -13,7 +13,7 @@ using Nexo.Domain.Visits;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class FieldVisitsTests(NexoApiFactory factory)
+public sealed class FieldVisitsTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
@@ -34,13 +34,18 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
         var (tech, auth) = await factory.LoginAsync("mvelez@tecnosur.ec");
         var customers = (await tech.GetFromJsonAsync<IntakeCustomer[]>("/api/servicio/recepcion/clientes", Json, ct))!;
         var today = (await tech.GetFromJsonAsync<FieldVisitSettings>("/api/visitas/configuracion", Json, ct))!.Hoy;
+        // Mañana puede ser feriado: se agenda en un día libre y luego se reprograma para mañana.
+        var (date, time) = await TestDates.FreeVisitSlotAsync(tech, auth.Session.User.Id, 5, ct);
         var body = new OnSiteRequest(customers.Single(c => c.Identificacion == "0923456781").Id, "Punto de prueba", "Instalación de red",
-            today.AddDays(1), new TimeOnly(16, 30), 30, auth.Session.User.Id,
+            date, time, 30, auth.Session.User.Id,
             "Configurar el equipo de red", 25, "Prueba", "0991234567", Recordatorio: true);
         var created = await tech.PostAsJsonAsync("/api/servicio/en-sitio", body, Json, ct);
         created.EnsureSuccessStatusCode();
         var id = (await created.Content.ReadFromJsonAsync<OnSiteCreated>(Json, ct))!.VisitaId;
         var visit = (await tech.GetFromJsonAsync<FieldVisitDto>("/api/visitas/" + id, Json, ct))!;
+        using var moved = await tech.PostAsJsonAsync($"/api/visitas/{id}/reprogramar",
+            new { rowVersion = visit.RowVersion, motivo = "Prueba del recordatorio", fecha = today.AddDays(1), hora = "16:30:00" }, ct);
+        Assert.True(moved.IsSuccessStatusCode, await moved.Content.ReadAsStringAsync(ct));
         var fake = new ReminderMail();
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
             services => services.AddSingleton<IEmailSender>(fake)));
@@ -150,9 +155,9 @@ public sealed class FieldVisitsTests(NexoApiFactory factory)
         var ct = TestContext.Current.CancellationToken;
         var (tech, auth) = await factory.LoginAsync("mvelez@tecnosur.ec");
         var customers = (await tech.GetFromJsonAsync<IntakeCustomer[]>("/api/servicio/recepcion/clientes", Json, ct))!;
-        var catalog = (await tech.GetFromJsonAsync<IntakeCatalog>("/api/servicio/tipos-equipo", Json, ct))!;
+        var (date, time) = await TestDates.FreeVisitSlotAsync(tech, auth.Session.User.Id, 41, ct);
         var body = new OnSiteRequest(customers[0].Id, "Dirección de visita", "Instalación de red",
-            DateOnly.Parse(catalog.Hoy).AddDays(41), new TimeOnly(9, 30), 30, auth.Session.User.Id,
+            date, time, 30, auth.Session.User.Id,
             "Instalar una toma de red", 25, "Prueba", "0991234567");
         const string route = "/api/servicio/en-sitio";
         var stock = Assert.Single((await tech.GetFromJsonAsync<OnSiteStock[]>(route + "/materiales?q=RJ45-C6", Json, ct))!);

@@ -7,8 +7,16 @@ import { Toaster } from '../../shared/toaster';
 
 const returnNavigation = Symbol('returnNavigation');
 
+const PLATFORM_HOMES = { panel: '/plataforma/panel', empresas: '/plataforma/empresas', soporte: '/admin/soporte', estado: '/plataforma/estado' };
+
+/** Donde se activa la verificación en dos pasos cuando ya es obligatoria. */
+function twoFactorPath(auth: AuthStore): string | null {
+  if (!auth.session()?.rules?.mustEnableTwoFactor) return null;
+  return auth.isPlatformAdmin() ? '/plataforma/perfil' : auth.workspace() ? '/app/perfil/seguridad' : null;
+}
+
 function initialPath(auth: AuthStore, chooseWorkspace = false): string {
-  if (auth.isPlatformAdmin()) return '/plataforma/panel';
+  if (auth.isPlatformAdmin()) return twoFactorPath(auth) ?? PLATFORM_HOMES[auth.session()?.rules?.preferences?.home ?? 'panel'] ?? '/plataforma/panel';
   if (auth.session()?.countOnly) return '/conteo-asignado';
   if (
     !auth.workspace() ||
@@ -80,14 +88,14 @@ export const upcomingReturnGuard: CanActivateFn = async (route) => {
 export const notFoundReturnGuard: CanActivateFn = () =>
   returnFallback(inject(Router), inject(AuthStore)) ?? true;
 
-async function ensureSession(auth: AuthStore): Promise<boolean> {
-  if (auth.status() === 'unknown' || auth.tokenExpired()) await auth.refresh();
+async function ensureSession(auth: AuthStore, company = false): Promise<boolean> {
+  if (auth.status() === 'unknown' || auth.tokenExpired()) await auth.refresh(company);
   return auth.status() === 'authenticated';
 }
 
 export const ownerHomeGuard: CanMatchFn = async () => {
   const auth = inject(AuthStore);
-  if (!(await ensureSession(auth))) return false;
+  if (!(await ensureSession(auth, true))) return false;
   const role = auth.workspace()?.role;
   return role === 'CompanyOwner' || role === 'CompanyAdmin';
 };
@@ -95,8 +103,10 @@ export const ownerHomeGuard: CanMatchFn = async () => {
 export const authGuard: CanActivateFn = async (_, state) => {
   const auth = inject(AuthStore);
   const router = inject(Router);
-  if (await ensureSession(auth)) {
+  if (await ensureSession(auth, /^\/app(?:[/?#]|$)/.test(state.url))) {
     if (auth.session()?.countOnly && state.url.split(/[?#]/)[0] !== '/conteo-asignado') return router.parseUrl('/conteo-asignado');
+    const secure = twoFactorPath(auth);
+    if (secure && !/\/perfil(?:\/|$)/.test(state.url.split(/[?#]/)[0])) return router.parseUrl(secure);
     return true;
   }
   const volver = router.currentNavigation()?.trigger === 'popstate' ? undefined : state.url;
@@ -127,9 +137,18 @@ export const workspaceGuard: CanActivateFn = async () => {
   const auth = inject(AuthStore);
   const router = inject(Router);
   // Los guardas de una ruta corren en paralelo: espera a que la sesión se haya recuperado.
-  if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  if (!(await ensureSession(auth, true))) return router.createUrlTree(['/ingresar']);
   if (auth.workspace()) return true;
+  // «Adelante» del navegador después de volver a Plataforma: el acceso de soporte puede seguir abierto.
+  if (auth.isPlatformAdmin() && (await auth.useOpenSupport())) return true;
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
+};
+
+/** Paso «Tu empresa» de la activación: un colaborador lo salta. */
+export const companyOwnerGuard: CanActivateFn = async () => {
+  const auth = inject(AuthStore), router = inject(Router);
+  if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  return !auth.support() && auth.workspace()?.role === 'CompanyOwner' ? true : router.parseUrl('/app');
 };
 
 export function canManageTechnicalSettings(auth: AuthStore): boolean {
@@ -146,7 +165,7 @@ export const serviceCustomersGuard: CanActivateFn = () => {
 
 export const settingsMatch: CanMatchFn = async () => {
   const auth = inject(AuthStore), router = inject(Router), toast = inject(Toaster);
-  if (!(await ensureSession(auth))) return router.parseUrl('/ingresar');
+  if (!(await ensureSession(auth, true))) return router.parseUrl('/ingresar');
   if (canManageTechnicalSettings(auth)) return true;
   toast.show('403 · Solo el propietario o un administrador puede configurar la empresa.', 'err');
   return router.parseUrl('/app/sin-acceso');
@@ -160,10 +179,17 @@ export const technicalSettingsGuard: CanActivateFn = () => {
   return new RedirectCommand(router.parseUrl(auth.can('Home') ? '/app/inicio' : '/app/sin-acceso'), { replaceUrl: true });
 };
 
+/** «Atrás» desde la empresa: Plataforma usa siempre la sesión de superadministrador, nunca la de soporte. */
+let switching: Promise<boolean> | null = null;
+function toPlatform(auth: AuthStore): Promise<boolean> {
+  return (switching ??= auth.usePlatform().finally(() => (switching = null)));
+}
+
 export const platformGuard: CanActivateFn = async () => {
   const auth = inject(AuthStore);
   const router = inject(Router);
   if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  if (auth.support() && !(await toPlatform(auth))) return router.createUrlTree(['/ingresar'], { queryParams: { volver: '/plataforma/panel' } });
   if (auth.isPlatformAdmin()) return true;
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
 };
@@ -173,6 +199,7 @@ export const platformCanMatchGuard: CanMatchFn = async () => {
   const auth = inject(AuthStore);
   const router = inject(Router);
   if (!(await ensureSession(auth))) return router.parseUrl('/ingresar');
+  if (auth.support() && !(await toPlatform(auth))) return router.createUrlTree(['/ingresar'], { queryParams: { volver: '/plataforma/panel' } });
   if (auth.isPlatformAdmin()) return true;
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
 };

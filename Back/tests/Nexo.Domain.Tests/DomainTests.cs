@@ -56,7 +56,7 @@ public sealed class CompanyTests
     public void Slug_suggestion_removes_accents_and_symbols()
     {
         Assert.Equal("ws-optica-vision-clara", Company.SuggestSlug("Óptica Visión Clara"));
-        Assert.True(Company.Create("X", "X S.A.", "Mal Slug", "A", "a@b.ec", "Ecuador", CompanyPlan.Basic, InventoryMode.OwnLocations).IsFailure);
+        Assert.True(Company.Create("X", "X S.A.", "Mal Slug", "A", "a@b.ec", "Ecuador", InventoryMode.OwnLocations).IsFailure);
     }
 
     [Theory]
@@ -65,16 +65,20 @@ public sealed class CompanyTests
     [InlineData("TecnoSur", "ws-tecnosur", false)]
     public void Test_spaces_are_marked_from_their_reserved_identifier(string name, string slug, bool expected)
     {
-        var company = Company.Create(name, name, slug, "Persona", "persona@example.ec", "Ecuador", CompanyPlan.Basic, InventoryMode.OwnLocations).Value;
+        var company = Company.Create(name, name, slug, "Persona", "persona@example.ec", "Ecuador", InventoryMode.OwnLocations).Value;
         Assert.Equal(expected, company.IsTest);
     }
 
     [Fact]
     public void Suspension_requires_reason_and_reactivation_requires_suspension()
     {
-        var company = Company.Create("Agro", "Agro S.A.", "ws-agro", "Ana", "ana@agro.ec", "Ecuador", CompanyPlan.Basic, InventoryMode.Mixed).Value;
+        var company = Company.Create("Agro", "Agro S.A.", "ws-agro", "Ana", "ana@agro.ec", "Ecuador", InventoryMode.Mixed).Value;
         Assert.True(company.Reactivate(null).IsFailure);
-        company.Activate();
+        var today = new DateOnly(2026, 12, 23);
+        Assert.Equal("company.without_plan", company.Activate(today).Error!.Code);
+        company.AssignPlan(Plan.Create(PlanKeys.Basic, 1, Plan.Defaults[0].Content).Value, Subscription.Trial(today.AddDays(-10), PlanEnd.NotifyMe, "Piloto", DateTimeOffset.UnixEpoch));
+        Assert.True(company.Activate(today).IsSuccess);
+        Assert.Equal(today.AddDays(Subscription.TrialDays), company.Subscription!.Until);
         Assert.True(company.Suspend(" ").IsFailure);
         Assert.True(company.Suspend("Falta de pago").IsSuccess);
         Assert.Equal(CompanyStatus.Suspended, company.Status);
@@ -102,13 +106,21 @@ public sealed class InvitationTests
     }
 
     [Fact]
-    public void Support_grant_needs_reason_and_allowed_duration()
+    public void Support_grant_needs_reason_and_extends_up_to_the_maximum()
     {
         Assert.True(SupportAccessGrant.Start(Guid.NewGuid(), Guid.NewGuid(), "", null, TimeSpan.FromMinutes(30), Now).IsFailure);
-        Assert.True(SupportAccessGrant.Start(Guid.NewGuid(), Guid.NewGuid(), "Ticket", null, TimeSpan.FromMinutes(45), Now).IsFailure);
+        Assert.True(SupportAccessGrant.Start(Guid.NewGuid(), Guid.NewGuid(), "Ticket", null, TimeSpan.Zero, Now).IsFailure);
         var grant = SupportAccessGrant.Start(Guid.NewGuid(), Guid.NewGuid(), "Ticket #1", "#1", TimeSpan.FromHours(1), Now).Value;
         Assert.True(grant.IsActive(Now.AddMinutes(59)));
         Assert.False(grant.IsActive(Now.AddMinutes(61)));
+        Assert.False(grant.AllowWrites);
+
+        var (step, maximum) = (TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(80));
+        Assert.True(grant.Extend(step, maximum, Now.AddMinutes(50)).IsSuccess);
+        Assert.Equal(Now.AddMinutes(75), grant.ExpiresAt);
+        Assert.Equal(15, grant.ExtendedMinutes);
+        Assert.Equal("support.maximum", grant.Extend(step, maximum, Now.AddMinutes(70)).Error!.Code);
+        Assert.Equal("support.ended", grant.Extend(step, maximum, Now.AddMinutes(76)).Error!.Code);
     }
 }
 

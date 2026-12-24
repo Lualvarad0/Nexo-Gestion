@@ -7,7 +7,7 @@ using Nexo.Domain.Service;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class ServiceBoardTests(NexoApiFactory factory)
+public sealed class ServiceBoardTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {

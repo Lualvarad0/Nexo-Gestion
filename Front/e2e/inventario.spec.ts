@@ -16,7 +16,7 @@ test.describe('Inventario y stock', () => {
   test('ingresa mercadería y se refleja en existencias y movimientos', async ({ page }) => {
     await page.goto('/app/stock/ingreso');
     await page.getByLabel('Ubicación de ingreso').selectOption({ label: 'Tienda Daule · Sucursal Daule' });
-    await page.getByLabel('Producto').first().selectOption({ label: 'Mouse inalámbrico Logitech M170 · LOG-M170' });
+    await page.getByLabel('Producto', { exact: true }).first().selectOption({ label: 'Mouse inalámbrico Logitech M170 · LOG-M170' });
     await page.getByLabel('Cantidad').first().fill('3');
     await page.getByLabel('Documento o factura').fill('E2E-FAC-1');
     await page.getByRole('button', { name: 'Registrar ingreso' }).click();

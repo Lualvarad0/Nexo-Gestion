@@ -5,9 +5,10 @@ using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+
 using MimeKit;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 
 namespace Nexo.Infrastructure.Services;
 
@@ -33,7 +34,6 @@ public sealed class EmailOptions
 /// <summary>Plantilla de correo de Nexo Gestión: HTML compatible con clientes de correo (tablas y estilos en línea) y texto plano.</summary>
 public static class EmailTemplate
 {
-    private const string Brand = "#2563EB";
     private const string Navy = "#14204A";
     private const string Ink = "#17202A";
     private const string Muted = "#667085";
@@ -43,9 +43,21 @@ public static class EmailTemplate
     // Conserva tildes y eñes legibles en el HTML; solo escapa lo necesario.
     private static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
 
-    public static string Html(EmailMessage m, string? logoContentId = null)
+    internal static string Encode(string? value) => Encoder.Encode(value ?? "");
+
+    /// <summary>Cuadro con el logo de la plataforma: la imagen (<c>cid:</c> en el correo, <c>data:</c> en la vista previa) o la inicial.</summary>
+    internal static string Mark(PlatformBrand brand, string? logoSource) => logoSource is null ? Encode(brand.Name[..1].ToUpperInvariant())
+        : $"""<img src="{Encode(logoSource)}" alt="" width="34" height="34" style="display:block;width:34px;height:34px;border-radius:9px">""";
+
+    public static string DataUri(PlatformBrand brand) => "data:image/png;base64," + Convert.ToBase64String(brand.Logo!);
+
+    public static string Html(EmailMessage m, string? logoContentId = null, PlatformBrand? platform = null, string? platformLogo = null)
     {
-        static string E(string? value) => Encoder.Encode(value ?? "");
+        var nexo = platform ?? PlatformBrand.Default;
+        if (nexo.Logo is not null) platformLogo ??= DataUri(nexo);
+        if (m.Layout == EmailLayout.Template) return TemplateLayout.Html(m, nexo, platformLogo);
+        static string E(string? value) => Encode(value);
+        var Brand = nexo.Color;
         var sb = new StringBuilder();
         sb.Append($$"""
             <!doctype html>
@@ -58,8 +70,8 @@ public static class EmailTemplate
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
             <tr><td style="padding:0 4px 16px">
               <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-                <td style="width:34px;height:34px;background:{{Brand}};border-radius:9px;color:#fff;font-weight:700;font-size:15px;text-align:center;vertical-align:middle">N</td>
-                <td style="padding-left:10px;font-weight:700;font-size:17px;color:{{Navy}}">Nexo Gestión</td>
+                <td style="width:34px;height:34px;background:{{Brand}};border-radius:9px;color:#fff;font-weight:700;font-size:15px;text-align:center;vertical-align:middle">{{Mark(nexo, platformLogo)}}</td>
+                <td style="padding-left:10px;font-weight:700;font-size:17px;color:{{Navy}}">{{E(nexo.Name)}}</td>
               </tr></table>
             </td></tr>
             <tr><td style="background:#fff;border:1px solid {{Line}};border-radius:14px;overflow:hidden">
@@ -106,15 +118,16 @@ public static class EmailTemplate
               </table>
             </td></tr>
             <tr><td style="padding:16px 4px;font-size:12px;line-height:1.5;color:{{Muted}};text-align:center">
-              Nexo Gestión · Inventario, ventas, servicio técnico y equipo en un solo lugar.<br>Este es un correo automático.
+              {{E(nexo.Footer ?? $"{nexo.Name} · Inventario, ventas, servicio técnico y equipo en un solo lugar.")}}<br>Este es un correo automático.
             </td></tr>
             </table></td></tr></table></body></html>
             """);
         return sb.ToString();
     }
 
-    public static string Text(EmailMessage m)
+    public static string Text(EmailMessage m, PlatformBrand? platform = null)
     {
+        if (m.Layout == EmailLayout.Template) return TemplateLayout.Text(m, platform ?? PlatformBrand.Default);
         var sb = new StringBuilder();
         if (m.Brand is { } b) sb.AppendLine(b.CompanyName).AppendLine();
         sb.AppendLine(m.Heading).AppendLine();
@@ -125,37 +138,46 @@ public static class EmailTemplate
         foreach (var d in m.Details) sb.AppendLine($"{d.Label}: {d.Value}");
         if (m.Details.Count > 0) sb.AppendLine();
         if (m.Footnote is not null) sb.AppendLine(m.Footnote).AppendLine();
-        sb.AppendLine("— Nexo Gestión");
+        sb.AppendLine($"— {(platform ?? PlatformBrand.Default).Name}");
         return sb.ToString();
     }
 
-    public static MimeMessage ToMime(EmailMessage m, EmailOptions options)
+    public static MimeMessage ToMime(EmailMessage m, EmailOptions options, PlatformBrand? platform = null, string? replyTo = null)
     {
+        var nexo = platform ?? PlatformBrand.Default;
         var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(options.FromName, options.FromAddress));
+        message.From.Add(new MailboxAddress(m.FromName ?? options.FromName, options.FromAddress));
         message.To.Add(MailboxAddress.Parse(m.To));
+        if ((m.ReplyTo ?? replyTo) is { } reply) message.ReplyTo.Add(MailboxAddress.Parse(reply));
         message.Subject = m.Subject;
-        var builder = new BodyBuilder { TextBody = Text(m) };
+        var builder = new BodyBuilder { TextBody = Text(m, nexo) };
         string? logoContentId = null;
+        string? platformLogo = null;
+        if (nexo.Logo is { } mark)
+        {
+            var image = builder.LinkedResources.Add("nexo.png", mark, ContentType.Parse("image/png"));
+            image.ContentId = MimeKit.Utils.MimeUtils.GenerateMessageId();
+            platformLogo = "cid:" + image.ContentId;
+        }
         if (m.Brand is { Logo.Length: > 0, LogoContentType: "image/png" or "image/jpeg" or "image/webp" } brand)
         {
             var logo = builder.LinkedResources.Add("logo", brand.Logo, ContentType.Parse(brand.LogoContentType));
             logoContentId = logo.ContentId = MimeKit.Utils.MimeUtils.GenerateMessageId();
         }
-        builder.HtmlBody = Html(m, logoContentId);
+        builder.HtmlBody = Html(m, logoContentId, nexo, platformLogo);
         message.Body = builder.ToMessageBody();
         return message;
     }
 }
 
-internal sealed partial class EmailSender(IOptions<EmailOptions> options, ILogger<EmailSender> logger) : IEmailSender
+internal sealed partial class EmailSender(MailServer server, IPlatformSettings settings, ILogger<EmailSender> logger) : IEmailSender
 {
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        var o = options.Value;
+        var o = server.Current;
         if (o.Mode == EmailMode.Log)
         {
-            LogEmail(message.To, message.Subject, EmailTemplate.Text(message));
+            LogEmail(message.To, message.Subject, EmailTemplate.Text(message, PlatformBrand.From(settings)));
             return;
         }
 
@@ -163,10 +185,8 @@ internal sealed partial class EmailSender(IOptions<EmailOptions> options, ILogge
         try
         {
             using var client = new SmtpClient();
-            var security = Enum.TryParse<SecureSocketOptions>(o.Security, true, out var s) ? s : SecureSocketOptions.None;
-            await client.ConnectAsync(o.Host, o.Port, security, cancellationToken);
-            if (!string.IsNullOrWhiteSpace(o.UserName)) await client.AuthenticateAsync(o.UserName, o.Password ?? "", cancellationToken);
-            await client.SendAsync(new SendRequest(EmailTemplate.ToMime(message, o)), cancellationToken);
+            await SmtpSession.OpenAsync(client, o, cancellationToken);
+            await client.SendAsync(new SendRequest(EmailTemplate.ToMime(message, o, PlatformBrand.From(settings), server.ReplyTo)), cancellationToken);
             await client.DisconnectAsync(true, cancellationToken);
             LogSent(message.To, message.Subject);
         }

@@ -32,7 +32,7 @@ test.describe('Mi perfil', () => {
   test('el calendario trae los feriados nacionales', async ({ page }) => {
     await login(page, 'gsuarez@tecnosur.ec');
     await page.goto('/app/calendario');
-    await page.getByRole('button', { name: 'Lista' }).click();
+    await page.getByRole('button', { name: 'Lista', exact: true }).click();
     await expect(page.getByRole('button', { name: /Navidad/ })).toBeVisible();
   });
 });

@@ -1,4 +1,0 @@
-# Caddy recibe el tráfico público, pone el HTTPS y lo pasa a nginx (que reparte entre la web y la API).
-{$PUBLIC_HOST} {
-	reverse_proxy web:80
-}

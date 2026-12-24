@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { TeamApi } from '../../api/team';
+import { RouterLink } from '@angular/router';
 import type { CompanyRole } from '../../interfaces/auth';
 import type { Member, WorkTeam } from '../../interfaces/team';
 import { ICONS } from '../../shared/icons';
@@ -30,7 +31,7 @@ function toggle(list: string[], id: string): string[] {
 /** Invitar colaboradores en tres pasos: correos, rol y sucursales, revisión. */
 @Component({
   selector: 'nx-invite-dialog',
-  imports: [Modal, Loading, Steps, FormsModule, LucideDynamicIcon],
+  imports: [Modal, Loading, Steps, FormsModule, LucideDynamicIcon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-modal title="Invitar colaboradores" subtitle="Cada persona recibe su propio enlace por correo, válido por 7 días" [wide]="true" (closed)="closed.emit()">
@@ -44,7 +45,7 @@ function toggle(list: string[], id: string): string[] {
             <svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>
             <div>
               <strong>{{ opt.quota.remaining === 0 ? 'No quedan cupos para invitar.' : opt.quota.remaining === 1 ? 'Queda 1 cupo para invitar.' : 'Quedan 2 cupos para invitar.' }}</strong>
-              <p class="m-0">Contacta al administrador de Nexo Gestión para ampliar el límite de tu empresa.</p>
+              <p class="m-0"><a routerLink="/app/configuracion/plan" (click)="closed.emit()">Mejorar mi plan</a> para sumar a más personas.</p>
             </div>
           </div>
         }

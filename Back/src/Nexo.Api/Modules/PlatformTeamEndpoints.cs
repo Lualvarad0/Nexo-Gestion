@@ -4,6 +4,7 @@ using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Application.Platform;
 using Nexo.Application.Identity;
 using Nexo.Domain.Common;
@@ -73,7 +74,7 @@ internal static class PlatformTeamEndpoints
         {
             editablePermissions = RolePermissions.EditableExceptions,
             modules = ModuleCatalog.All.Select(m => new { m.Module, m.Label, m.Description,
-                enabled = workspace.UsesModule(m.Module), core = Company.CoreModules.Contains(m.Module) }),
+                enabled = workspace.UsesModule(m.Module), core = Company.CoreModules.Contains(m.Module), inPlan = workspace.InPlan(m.Module) }),
             company = new { workspace.Id, workspace.Name, workspace.LogoInitials, workspace.LogoBackground, workspace.Status },
             branches = await db.Branches.AsNoTracking().Where(b => b.CompanyId == company).OrderBy(b => b.Name).Select(b => new { b.Id, b.Name }).ToListAsync(ct),
             invitations = await db.Invitations.AsNoTracking().Where(i => i.CompanyId == company &&
@@ -126,7 +127,7 @@ internal static class PlatformTeamEndpoints
     private sealed record PasswordInput(string? Password, string? Reason);
 
     private static async Task<IResult> Invite(Guid company, InviteInput input, ISystemDbContext db, ICurrentUser actor,
-        UserManager<AppUser> users, TimeProvider clock, ISecureTokens tokens, IAppLinks links, IEmailSender email, IInvitationQuotaLock quotaLock, CancellationToken ct)
+        UserManager<AppUser> users, TimeProvider clock, ISecureTokens tokens, IAppLinks links, ITemplateMailer mailer, IInvitationQuotaLock quotaLock, CancellationToken ct)
     {
         if (actor.IsSupportSession || actor.UserId is null) return Results.Forbid();
         var name = input.Name?.Trim();
@@ -147,23 +148,20 @@ internal static class PlatformTeamEndpoints
         var pending = await db.Invitations.Where(i => i.CompanyId == company && i.Kind == InvitationKind.Member &&
             i.Email == address && i.Status == InvitationStatus.Pending).ToListAsync(ct);
         var quota = await InvitationQuota.Read(db, workspace, now, ct);
-        if (!quota.Allows(pending.Any(i => i.EffectiveStatus(now) == InvitationStatus.Pending) ? 0 : 1))
-            return Results.Problem(statusCode: 409, detail: InvitationQuota.Full.Message);
+        if (quota.Reserve(workspace, pending.Any(i => i.EffectiveStatus(now) == InvitationStatus.Pending) ? 0 : 1, now) is { } full)
+            return Results.Problem(statusCode: 409, detail: full.Message);
         foreach (var old in pending) old.Revoke(now);
         var (token, hash) = tokens.Generate();
-        var invitation = Invitation.Create(company, InvitationKind.Member, address, name, input.Role, branches, hash, now, actor.UserId, null);
+        var invitation = Invitation.Create(company, InvitationKind.Member, address, name, input.Role, branches, hash, now, actor.UserId, null,
+            await mailer.LifetimeAsync(EmailTemplates.Member, ct));
         db.Invitations.Add(invitation);
         Record(db, company, actor, now, "member.platform_invited", $"Invitó a {address} como {RoleNames.Spanish(input.Role)}.", invitation.Id,
             new AuditDetail { Object = address, Changes = [new("Rol", null, RoleNames.Spanish(input.Role))] }, AuditCategory.Administrative);
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
-        await email.SendAsync(new EmailMessage(address, $"Invitación a {workspace.Name} en Nexo Gestión", $"Únete a {workspace.Name}",
-            [$"Te invitamos a participar como {RoleNames.Spanish(input.Role)}.", "Abre el enlace para aceptar la invitación."])
-        {
-            Greeting = $"Hola, {name}:", ActionText = "Aceptar invitación", ActionUrl = links.Invitation(token),
-            Brand = new EmailBrand(workspace.Name, workspace.LogoInitials, workspace.LogoBackground),
-            PropagateFailure = true,
-        }, ct);
+        var branchNames = await db.Branches.Where(b => b.CompanyId == company && branches.Contains(b.Id)).Select(b => b.Name).ToListAsync(ct);
+        await mailer.SendAsync(InvitationEmail.Member(workspace, invitation, token, links, InvitationEmail.Developer, branchNames)
+            with { PropagateFailure = true }, ct);
         return Results.NoContent();
     }
 
@@ -179,7 +177,7 @@ internal static class PlatformTeamEndpoints
             var workspace = await db.Companies.SingleOrDefaultAsync(c => c.Id == company, ct);
             if (workspace is null) return Results.NotFound();
             var quota = await InvitationQuota.Read(db, workspace, clock.GetUtcNow(), ct);
-            if (!quota.Allows(1)) return Results.Problem(statusCode: 409, detail: InvitationQuota.Full.Message);
+            if (quota.Reserve(workspace, 1, clock.GetUtcNow()) is { } full) return Results.Problem(statusCode: 409, detail: full.Message);
         }
         var status = input.Active ? MembershipStatus.Active : MembershipStatus.Inactive;
         var changed = await db.Memberships.Where(m => m.CompanyId == company && m.UserId == member && m.Status != status &&
@@ -291,15 +289,17 @@ internal static class PlatformTeamEndpoints
         if (input.Limit < quota.ActiveUsers + quota.PendingInvitations)
             return Results.Problem(statusCode: 409, detail: "El límite no puede ser menor que los usuarios activos más las invitaciones vigentes.");
         workspace.SetTechnicalPreferences(workspace.ReadTechnicalPreferences() with { InvitationUserLimit = input.Limit });
+        var limit = workspace.EffectiveUserLimit();
+        if (limit is null || quota.Used <= limit) workspace.Subscription?.ClearGrace();
         Record(db, company, actor, now, "company.invitation_quota_changed",
-            $"Cambió el cupo de {quota.Limit?.ToString() ?? "sin límite"} a {input.Limit?.ToString() ?? "sin límite"}.", company,
+            $"Cambió el cupo de {quota.Limit?.ToString() ?? "sin límite"} a {limit?.ToString() ?? "sin límite"}{(input.Limit is null ? " (el del plan)" : "")}.", company,
             new AuditDetail
             {
-                Object = workspace.Name, Changes = [new("Cupo de usuarios", quota.Limit?.ToString() ?? "Sin límite", input.Limit?.ToString() ?? "Sin límite")],
+                Object = workspace.Name, Changes = [new("Cupo de usuarios", quota.Limit?.ToString() ?? "Sin límite", limit?.ToString() ?? "Sin límite")],
             }, AuditCategory.DataChange);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return Results.Ok(quota with { Limit = input.Limit });
+        return Results.Ok(await InvitationQuota.Read(db, workspace, now, ct));
     }
 
     private sealed record PermissionsInput(Dictionary<string, bool>? Exceptions, string? Reason);
@@ -349,12 +349,14 @@ internal static class PlatformTeamEndpoints
             return Results.Problem(statusCode: 400, detail: "Selecciona los módulos e indica un motivo de 8 a 300 caracteres.");
         var enabled = input.Enabled.ToHashSet();
         enabled.UnionWith(Company.CoreModules);
-        if (!enabled.Contains(Module.Inventory) && enabled.Overlaps([Module.Sales, Module.CustomerOrders, Module.Purchases]))
-            return Results.Problem(statusCode: 400, detail: "Compras, pedidos y ventas necesitan el módulo de Inventario.");
         await using var tx = await companyLock.AcquireAsync(db, company, ct);
         var workspace = await db.Companies.SingleOrDefaultAsync(c => c.Id == company, ct);
         if (workspace is null) return Results.NotFound();
         if (workspace.Status == CompanyStatus.Archived) return Results.Conflict();
+        if (workspace.InPlan(Module.Inventory) && !enabled.Contains(Module.Inventory) && enabled.Overlaps([Module.Sales, Module.CustomerOrders, Module.Purchases]))
+            return Results.Problem(statusCode: 400, detail: "Compras, pedidos y ventas necesitan el módulo de Inventario.");
+        if (enabled.Any(m => !workspace.InPlan(m)))
+            return Results.Problem(statusCode: 409, detail: $"El plan {workspace.Plan?.Name} no incluye todos esos módulos. Cambia el plan primero.");
         var previous = Enum.GetValues<Module>().Where(workspace.UsesModule).ToHashSet();
         if (!previous.SetEquals(input.Previous))
             return Results.Problem(statusCode: 409, detail: "Otro administrador cambió los módulos. Recarga la empresa.");

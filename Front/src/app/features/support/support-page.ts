@@ -1,4 +1,5 @@
-﻿import { DatePipe } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender,
   computed, effect, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
@@ -8,11 +9,15 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom, of, switchMap, timer } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth-store';
+import { FirstSteps } from '../home/first-steps';
 import { ICONS } from '../../shared/icons';
 import { Modal } from '../../shared/modal';
 import { EmptyState } from '../../shared/ui';
 import { STATUS_LABELS, STATUS_TONES, SupportApi, TICKET_STATUSES, type TicketAttachment,
   type TicketEntry, type TicketPatch, type TicketPriority, type TicketStatus } from './support-api';
+import { SupportBoard } from './support-board';
+import { ActiveSession } from './active-session';
+import { SupportAccess } from '../platform/support-access';
 import { SupportLive } from './support-live';
 import { SupportFiles } from './support-files';
 import { SupportUpload } from './support-upload';
@@ -26,17 +31,17 @@ const REPLIES = [
   'Aplicamos una corrección. ¿Puedes confirmar si ya funciona?',
 ];
 const STATUS_NEXT: Record<TicketStatus, TicketStatus[]> = {
-  Abierto: ['EnRevision'], EnRevision: ['EsperandoRespuesta', 'Resuelto'],
-  EsperandoRespuesta: ['EnRevision', 'Resuelto'], Resuelto: ['Cerrado'], Cerrado: [],
+  Abierto: ['EsperandoRespuesta','EnRevision','Resuelto'], EnRevision: ['Abierto','EsperandoRespuesta', 'Resuelto'],
+  EsperandoRespuesta: ['Abierto','EnRevision', 'Resuelto'], Resuelto: ['Abierto','EnRevision','EsperandoRespuesta','Cerrado'], Cerrado: [],
 };
 const localDay = (date: string) => new Date(date).toDateString();
 
 @Component({
   selector: 'nx-support-page',
-  imports: [RouterLink, FormsModule, DatePipe, LucideDynamicIcon, Modal, SupportReport, SupportUpload, EmptyState],
+  imports: [A11yModule, SupportBoard, ActiveSession, SupportAccess, FirstSteps, RouterLink, FormsModule, DatePipe, LucideDynamicIcon, Modal, SupportReport, SupportUpload, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './support-page.html',
-  styleUrl: './support-page.css',
+  styleUrls: ['./support-page.css','./ticket-drawer.css'],
 })
 export class SupportPage {
   private readonly api = inject(SupportApi);
@@ -47,12 +52,28 @@ export class SupportPage {
   private readonly injector = inject(Injector);
   private readonly threadElement = viewChild<ElementRef<HTMLElement>>('thread');
   protected readonly icons = ICONS;
-  protected readonly labels = STATUS_LABELS;
+  protected readonly labels = this.route.snapshot.data['admin'] ? {...STATUS_LABELS,Abierto:'Reportado',EsperandoRespuesta:'Pendiente de solución',EnRevision:'En revisión por el desarrollador'} : STATUS_LABELS;
+  readonly boardView=viewChild(SupportBoard);
+  readonly resolveAfter=signal(false);
+  readonly editingReplies=signal(false);
+  readonly draftReplies=signal('');
+  get replyKey(){return 'nexo.support.replies.'+this.auth.user()?.id}
+  editReplies(){this.draftReplies.set(this.quickReplies.join('\n'));this.editingReplies.set(true)}
+  saveReplies(){
+    this.quickReplies=this.draftReplies().split('\n').map(s=>s.trim()).filter(Boolean);
+    localStorage.setItem(this.replyKey,this.quickReplies.join('\n'));
+    this.editingReplies.set(false);
+  }
+  escapeDrawer(event:Event){
+    if(this.admin&&this.id()&&!this.reportedAccess()&&!this.technicalOpen()&&!this.editingReplies()){
+      event.preventDefault();void this.router.navigateByUrl(this.root);
+    }
+  }
   protected readonly tones = STATUS_TONES;
   protected readonly nextStatus = STATUS_NEXT;
   protected readonly statuses = TICKET_STATUSES;
   protected readonly priorities = PRIORITIES;
-  protected readonly quickReplies = REPLIES;
+  protected quickReplies = localStorage.getItem(this.replyKey)?.split('\n').filter(Boolean)??REPLIES;
   protected readonly modules = SUPPORT_MODULES;
   protected readonly admin = this.route.snapshot.data['admin'] === true;
   protected readonly root = this.admin ? '/admin/soporte' : '/app/soporte';
@@ -123,7 +144,6 @@ export class SupportPage {
   protected readonly loadingOlder = signal(false);
   protected readonly error = signal('');
   protected readonly reportedAccess = signal<{ route: string; company: string; ticket: string } | null>(null);
-  protected readonly accessReason = signal('');
   protected readonly technicalOpen = linkedSignal({ source: this.id, computation: () => false });
   protected readonly ratingOpen = linkedSignal({ source: this.id, computation: () => false });
   protected readonly reopenOpen = linkedSignal({ source: this.id, computation: () => false });
@@ -240,17 +260,7 @@ export class SupportPage {
 
   protected requestAccess(route: string, company: string, ticket: string): void {
     this.technicalOpen.set(false);
-    this.accessReason.set('Seguimiento del ticket ' + ticket);
     this.reportedAccess.set({ route, company, ticket });
-  }
-
-  protected async openReportedRoute(): Promise<void> {
-    const target = this.reportedAccess();
-    const reason = this.accessReason().trim();
-    if (!target || !reason) return;
-    if (await this.act(() => this.auth.startSupport(target.company, reason, 15, target.ticket))) {
-      await this.router.navigateByUrl(target.route);
-    }
   }
 
   protected async olderMessages(): Promise<void> {
@@ -272,7 +282,7 @@ export class SupportPage {
   }
 
   protected sendKey(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    if (event.key !== 'Enter' || (this.admin && !event.ctrlKey && !event.metaKey) || event.shiftKey || event.isComposing) return;
     event.preventDefault();
     void this.send();
   }
@@ -301,6 +311,7 @@ export class SupportPage {
     if (await this.act(() => firstValueFrom(this.api.send(this.admin, id, body))) && this.id() === id) {
       this.message.set('');
       this.files.clear();
+      if(this.admin&&!this.note()&&this.resolveAfter()){this.resolveAfter.set(false);await this.patch({estado:'Resuelto'})}
     }
   }
 
@@ -346,6 +357,7 @@ export class SupportPage {
       await action();
       this.refresh.update((value) => value + 1);
       this.live.refreshBadge();
+      this.boardView()?.report.reload();
       return true;
     } catch (error) {
       this.reportError(error);

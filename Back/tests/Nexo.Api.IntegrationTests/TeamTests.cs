@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class TeamTests(NexoApiFactory factory)
+public sealed class TeamTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
@@ -105,8 +105,11 @@ public sealed class TeamTests(NexoApiFactory factory)
         try
         {
             (await owner.PostAsJsonAsync("/api/v1/team/invitations", Invite(email), Ct)).EnsureSuccessStatusCode();
-            Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync("/api/v1/team/invitations",
-                Invite($"otro-{Guid.NewGuid():N}@ejemplo.test"), Ct)).StatusCode);
+            // Pasado el cupo quedan los dos de la gracia; tres más no caben.
+            Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync("/api/v1/team/invitations", new
+            {
+                emails = Enumerable.Range(0, 3).Select(_ => $"otro-{Guid.NewGuid():N}@ejemplo.test"), role = "FieldStaff", branchIds = new[] { branch },
+            }, Ct)).StatusCode);
             var rows = await owner.GetFromJsonAsync<JsonElement>("/api/v1/team/invitations", Ct);
             var invitation = rows.EnumerateArray().Single(i => i.GetProperty("email").GetString() == email).GetProperty("id").GetGuid();
             (await owner.PostAsync($"/api/v1/team/invitations/{invitation}/resend", null, Ct)).EnsureSuccessStatusCode();
@@ -115,7 +118,7 @@ public sealed class TeamTests(NexoApiFactory factory)
                 i.GetProperty("status").GetString() == "Pending").GetProperty("id").GetGuid();
             (await owner.PostAsync($"/api/v1/team/invitations/{pending}/revoke", null, Ct)).EnsureSuccessStatusCode();
             options = await owner.GetFromJsonAsync<JsonElement>("/api/v1/team/options", Ct);
-            Assert.Equal(1, options.GetProperty("quota").GetProperty("remaining").GetInt32());
+            Assert.Equal(3, options.GetProperty("quota").GetProperty("remaining").GetInt32());
         }
         finally
         {
@@ -245,11 +248,10 @@ public sealed class TeamTests(NexoApiFactory factory)
         Assert.Equal(1, group.GetProperty("peopleCount").GetInt32());
         Assert.Equal(2, group.GetProperty("invitations").GetArrayLength());
 
-        object Edit(string plan) => new { company.name, company.legalName, company.contactEmail, company.country, company.activity, plan };
-        using var unchanged = await platform.PutAsJsonAsync(url, Edit("Basic"), Ct);
+        using var unchanged = await platform.PutAsJsonAsync(url, new { company.name, company.legalName, company.contactEmail, company.country, company.activity }, Ct);
         unchanged.EnsureSuccessStatusCode();
         Assert.Equal(firstAssigned, (await unchanged.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("planAssignedAt").GetDateTimeOffset());
-        using var changed = await platform.PutAsJsonAsync(url, Edit("Enterprise"), Ct);
+        using var changed = await platform.PutAsJsonAsync(url + "/subscription", new { plan = "Enterprise", payment = "Trial", reason = "Quiere probarlo" }, Ct);
         changed.EnsureSuccessStatusCode();
         var current = await changed.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal("Enterprise", current.GetProperty("plan").GetString());

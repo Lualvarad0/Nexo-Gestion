@@ -15,6 +15,7 @@ import { parseSerials } from '../../shared/serials';
 import { apiMessage } from './sale-dialogs';
 import type { SaleProduct } from '../../interfaces/sales';
 import { SalesApi } from '../../api/sales';
+import { DateField } from '../../shared/date';
 
 interface Item {
   productId: string;
@@ -28,7 +29,7 @@ function isoDay(d: Date): string {
 
 @Component({
   selector: 'nx-new-sale-page',
-  imports: [ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
+  imports: [DateField, ResponsiveTable, PageHeader, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="btn btn-ghost btn-sm mb-2" routerLink="/app/ventas/facturas"><svg [lucideIcon]="icons.back" aria-hidden="true"></svg>Ventas</a>
@@ -148,7 +149,7 @@ function isoDay(d: Date): string {
                   </select>
                 </div>
                 @if (pendingPickup()) {
-                  <div class="field"><label for="nv6">Fecha prevista de retiro</label><input id="nv6" class="input" type="date" [(ngModel)]="pickupOn" /></div>
+                  <div class="field"><label for="nv6">Fecha prevista de retiro</label><nx-date-field inputId="nv6" rule="entrega" [(ngModel)]="pickupOn" /></div>
                 }
               </div>
               @if (pendingPickup()) {

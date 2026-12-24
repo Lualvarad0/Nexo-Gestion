@@ -1,9 +1,9 @@
-@if (auth.status() === 'authenticated') {
-  @let ws = auth.workspace();
+@if (auth.status() === 'authenticated' && auth.workspace()) {
   <a class="skip" href="#contenido" [inert]="drawerOpen()" (click)="$event.preventDefault(); mainContent.focus()"
     >Saltar al contenido</a
   >
-  <div class="app company-app" [class.rail-layout]="collapsed()" [class.mobile-layout]="mobile()">
+  @if (auth.support()) { <nx-support-strip (height)="stripHeight.set($event)" /> }
+  <div class="app company-app" [style.--support-strip.px]="auth.support() ? stripHeight() : 0" [class.rail-layout]="collapsed()" [class.mobile-layout]="mobile()">
     @if (drawerOpen()) {
       <button type="button" class="drawer-overlay" tabindex="-1" aria-label="Cerrar navegación"
         (click)="closeDrawer()"></button>
@@ -19,26 +19,6 @@
       </div>
     }
     <div class="main" [inert]="drawerOpen()">
-      @if (auth.support(); as support) {
-        <div class="support-bar" role="status">
-          <svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>
-          <span class="min-w-0 flex-1">
-            <b>Estás como {{ support.asOwner ? 'propietario' : 'soporte' }} en {{ ws?.name }}</b> · quedan {{ minutesLeft() }} min
-            @if (support.readOnly) { · Solo lectura }
-          </span>
-          <button class="btn btn-sm btn-secondary" [attr.aria-expanded]="extending()" (click)="extending.set(!extending())">Ampliar</button>
-          <button class="btn btn-sm btn-secondary" (click)="endSupport()">Salir</button>
-          @if (extending()) {
-            <form class="support-extend" (submit)="$event.preventDefault(); extendSupport(reason.value, +time.value)">
-              <label>Motivo <input #reason class="input" name="reason" required minlength="8" maxlength="500" autocomplete="off" placeholder="Qué falta por revisar" /></label>
-              <label>Tiempo
-                <select #time class="input" name="time"><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select>
-              </label>
-              <button class="btn btn-sm btn-primary" [disabled]="busy()">Ampliar acceso</button>
-            </form>
-          }
-        </div>
-      }
       <nx-company-header [sectionLabel]="pageLabel()" [mobile]="mobile()"
         [drawerOpen]="drawerOpen()" (openNavigation)="drawerOpen.set(true)" />
       <main #mainContent id="contenido" class="content company-content" tabindex="-1">

@@ -5,7 +5,7 @@ using Nexo.Application.Common;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class ProfileAlertEmailTests(NexoApiFactory factory)
+public sealed class ProfileAlertEmailTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     [Fact]
     public async Task Support_mail_is_routed_for_the_user_but_an_opted_out_event_is_skipped()

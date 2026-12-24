@@ -119,6 +119,7 @@ internal sealed class CreateCustomerOrderHandler(IAppDbContext db, ITenantContex
     public async Task<Result<Guid>> Handle(CreateCustomerOrderCommand c, CancellationToken ct)
     {
         if (tenant.CompanyId is not { } companyId) return Guard.NoCompany;
+        if (DateRules.Check(DateField.Promise, c.RequiredOn, clock) is { } dateError) return dateError;
         if (!await db.Customers.AnyAsync(x => x.Id == c.CustomerId, ct)) return Error.NotFound("customer.not_found", "No encontramos el cliente.");
         var productIds = c.Lines.Select(l => l.ProductId).ToList();
         var products = await db.Products.Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
@@ -180,12 +181,13 @@ internal sealed class ReserveOrderHandler(IAppDbContext db) : IHandler<ReserveOr
     }
 }
 
-internal sealed class MarkOrderReadyHandler(IAppDbContext db) : IHandler<MarkOrderReadyCommand, Done>
+internal sealed class MarkOrderReadyHandler(IAppDbContext db, TimeProvider clock) : IHandler<MarkOrderReadyCommand, Done>
 {
     public async Task<Result<Done>> Handle(MarkOrderReadyCommand c, CancellationToken ct)
     {
         var order = await OrderShared.LoadAsync(db, c.OrderId, ct);
         if (order is null) return OrderShared.NotFound;
+        if (DateRules.Check(DateField.Promise, c.ScheduledOn, clock, order.ScheduledDeliveryOn) is { } dateError) return dateError;
         var ready = order.MarkReady(c.ScheduledOn);
         if (ready.IsFailure) return ready.Error!;
         await db.SaveChangesAsync(ct);

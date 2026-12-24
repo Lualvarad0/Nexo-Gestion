@@ -1,14 +1,15 @@
 ﻿import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, PLATFORM_ID, inject, signal, viewChild } from '@angular/core';
+import { DatePipe, isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, PLATFORM_ID, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { PlatformAlerts } from '../../../core/platform-alerts';
 import { SupportLive } from '../../../features/support/support-live';
 import { ICONS } from '../../../shared/icons';
 
 @Component({
   selector: 'nx-platform-header',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, LucideDynamicIcon, RouterLink],
+  imports: [DatePipe, CdkMenu, CdkMenuItem, CdkMenuTrigger, LucideDynamicIcon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-header.html',
   styleUrls: ['../../shared/header.css', './platform-header.css'],
@@ -19,14 +20,24 @@ export class PlatformHeader {
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   protected readonly icons = ICONS;
   protected readonly support = inject(SupportLive);
+  protected readonly alerts = inject(PlatformAlerts);
   protected readonly query = signal('');
   protected readonly environment = this.resolveEnvironment();
+
+  constructor() {
+    if (!this.browser) return;
+    const timer = window.setInterval(() => this.alerts.refresh(), 120_000);
+    inject(DestroyRef).onDestroy(() => window.clearInterval(timer));
+  }
 
   @HostListener('window:keydown', ['$event'])
   protected onGlobalShortcut(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       this.searchInput()?.nativeElement.focus();
+    } else if ((event.ctrlKey || event.metaKey) && event.key === ',' && !document.querySelector('[aria-modal=true]')) {
+      event.preventDefault();
+      void this.router.navigateByUrl('/plataforma/configuracion');
     }
   }
 

@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Domain.Common;
 using Nexo.Domain.Platform;
 
@@ -72,16 +73,18 @@ internal sealed class SaveBranchHandler(IAppDbContext db, ITenantContext tenant)
 {
     public async Task<Result<Done>> Handle(SaveBranchCommand c, CancellationToken ct)
     {
-        if (tenant.CompanyId is null) return Guard.NoCompany;
+        if (tenant.CompanyId is not { } companyId) return Guard.NoCompany;
         Branch branch;
         if (c.Id is { } id)
         {
             var existing = await db.Branches.FirstOrDefaultAsync(b => b.Id == id, ct);
             if (existing is null) return Error.NotFound("branch.not_found", "No encontramos la sucursal.");
+            if (c.IsActive && !existing.IsActive && await PlanLimits.CheckBranchesAsync(db, companyId, 1, ct) is { } closed) return closed;
             branch = existing;
         }
         else
         {
+            if (c.IsActive && await PlanLimits.CheckBranchesAsync(db, companyId, 1, ct) is { } full) return full;
             var code = await LocationCodes.UniqueAsync(db.Branches, code => b => b.Code == code, c.Name, ct);
             branch = Branch.Create(c.Name, code, c.City, c.Address);
             db.Branches.Add(branch);

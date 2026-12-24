@@ -2,13 +2,17 @@ import { Injectable, inject } from '@angular/core';
 import { Api } from '../core';
 import type { CompanyInviter } from '../../interfaces/platform/platform-contracts';
 import type {
+  AssignPlan,
+  BillingState,
   CompanyItem,
   CompanyDirectoryPage,
   CompanyStatus,
   CreateCompany,
   EmailCheck,
   PlatformDashboard,
-  PlatformSummary,
+  PlanHistoryItem,
+  PlatformPlan,
+  SavePlan,
   SendOwnerInvitation,
   SlugAvailability,
   UpdateCompany,
@@ -22,16 +26,32 @@ export class PlatformApi {
     return this.api.get<PlatformDashboard>('/platform/dashboard');
   }
 
-  summary(periodo: '1d' | '7d' | '30d') {
-    return this.api.get<PlatformSummary>('/platform/summary', { periodo });
+  plans() {
+    return this.api.get<PlatformPlan[]>('/platform/plans');
   }
 
-  systemStatus() {
-    return this.api.get<PlatformSystemService[]>('/platform/status');
+  billing() {
+    return this.api.get<BillingState>('/platform/plans/billing');
   }
 
-  attention() {
-    return this.api.get<PlatformAttention[]>('/platform/attention');
+  setBilling(active: boolean) {
+    return this.api.put<BillingState>('/platform/plans/billing', { active });
+  }
+
+  setGrace(users: number, days: number) {
+    return this.api.put<BillingState>('/platform/plans/grace', { users, days });
+  }
+
+  savePlan(key: string | null, body: SavePlan) {
+    return key ? this.api.put<PlatformPlan>(`/platform/plans/${key}`, body) : this.api.post<PlatformPlan>('/platform/plans', body);
+  }
+
+  planHistory(id: string) {
+    return this.api.get<PlanHistoryItem[]>(`/platform/companies/${id}/plan-history`);
+  }
+
+  assignPlan(id: string, body: AssignPlan) {
+    return this.api.put<CompanyItem>(`/platform/companies/${id}/subscription`, body);
   }
 
   companies(search?: string, status?: CompanyStatus | '', createdFrom?: string, includeTestSpaces = false) {
@@ -95,14 +115,8 @@ export class PlatformApi {
   }
 }
 
-export interface PlatformSystemService {
-  name: string;
-  status: 'ok' | 'degradado' | 'caído';
-  metric: string;
-}
-
 export interface PlatformAttention {
-  type: 'support' | 'invitations' | 'capacity' | 'suspended' | 'server-error';
+  type: 'support' | 'invitations' | 'capacity' | 'plan-ending' | 'suspended' | 'server-error';
   title: string;
   detail: string;
   severity: 'high' | 'medium' | 'low';

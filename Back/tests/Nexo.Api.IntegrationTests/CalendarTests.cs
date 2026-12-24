@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class CalendarTests(NexoApiFactory factory)
+public sealed class CalendarTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
@@ -63,7 +63,7 @@ public sealed class CalendarTests(NexoApiFactory factory)
 
         var created = await supervisor.PostAsJsonAsync("/api/v1/calendar/events", new
         {
-            title = "Revisión de metas de diciembre", type = "VirtualMeeting", date = "2026-12-02", start = "17:00", end = "17:30", allDay = false,
+            title = "Revisión de metas de diciembre", type = "VirtualMeeting", date = TestDates.InDays(20), start = "17:00", end = "17:30", allDay = false,
             responsibleUserId = me, participants = new[] { kevin }, guests = new[] { new { name = "Proveedor Lenovo", email = "canal@lenovo.test" } },
             platform = "Google Meet", link = "https://meet.google.com/abc-defg-hij", notify = true,
         }, Ct);
@@ -71,7 +71,7 @@ public sealed class CalendarTests(NexoApiFactory factory)
 
         var noLink = await supervisor.PostAsJsonAsync("/api/v1/calendar/events", new
         {
-            title = "Sin enlace", type = "VirtualMeeting", date = "2026-12-02", start = "17:00", end = "17:30", allDay = false,
+            title = "Sin enlace", type = "VirtualMeeting", date = TestDates.InDays(20), start = "17:00", end = "17:30", allDay = false,
             responsibleUserId = me, participants = Array.Empty<Guid>(), notify = false,
         }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, noLink.StatusCode);
@@ -79,7 +79,7 @@ public sealed class CalendarTests(NexoApiFactory factory)
         var (kevinClient, _) = await factory.LoginAsync("kjaramillo@tecnosur.ec");
         var fixedBySales = await kevinClient.PostAsJsonAsync("/api/v1/calendar/events", new
         {
-            title = "Cierre", type = "CompanyEvent", date = "2026-12-15", start = "08:00", end = "09:00", allDay = false,
+            title = "Cierre", type = "CompanyEvent", date = TestDates.InDays(25), start = "08:00", end = "09:00", allDay = false,
             responsibleUserId = kevin, participants = Array.Empty<Guid>(), notify = false,
         }, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, fixedBySales.StatusCode);

@@ -2,6 +2,8 @@ using ImageMagick;
 using Nexo.Application.Settings;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Api.Common;
+using Nexo.Application.Platform;
 using Nexo.Domain.Customers;
 using Nexo.Domain.Platform;
 using Nexo.Infrastructure.Identity;
@@ -16,6 +18,7 @@ internal static class CompanyConfiguration
         string WhatsApp, string Email, string Website, string Hours, string Zone, Office[] Branches);
     internal record TaxSettings(decimal Rate, bool Included, string Rounding, string[] Methods, string[] Lists);
     internal record Draft(uint RowVersion, Identity Identity, string? Logo = null, bool RemoveLogo = false, WorkshopConfiguration? Workshop = null, TaxSettings? Sales = null);
+    internal record DocumentSettings(string ReceiptFormat);
     internal record LogoChange(uint RowVersion, string Logo);
 
     public static void Map(RouteGroupBuilder settings)
@@ -29,6 +32,24 @@ internal static class CompanyConfiguration
         settings.MapGet("/price-lists", async (NexoDbContext db, ITenantContext tenant, CancellationToken ct) =>
             (await db.Companies.SingleAsync(x => x.Id == tenant.CompanyId, ct)).ReadTechnicalPreferences().PriceLists())
             .RequireAuthorization(NexoPolicies.CompanyMember);
+        // Tamaño del comprobante: se elige en el primer ingreso y se cambia en Configuración → Documentos.
+        var documents = settings.MapGroup("/documents").RequireAuthorization(NexoPolicies.CompanyAdministrator);
+        documents.MapGet("", async (NexoDbContext db, ITenantContext tenant, CancellationToken ct) =>
+            new DocumentSettings((await db.Companies.AsNoTracking().SingleAsync(x => x.Id == tenant.CompanyId, ct)).ReadTechnicalPreferences().EffectiveReceiptFormat()));
+        documents.MapPut("", async (DocumentSettings body, NexoDbContext db, ITenantContext tenant, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (!ReceiptFormats.All.Contains(body.ReceiptFormat)) return Invalid("Elige A5, A4 o ticket de 80 mm.");
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM companies WHERE id = {tenant.CompanyId} FOR UPDATE", ct);
+            var company = await db.Companies.SingleAsync(x => x.Id == tenant.CompanyId, ct);
+            company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with { ReceiptFormat = body.ReceiptFormat });
+            (await db.CompanyOnboardings.SingleOrDefaultAsync(ct))?.ReviewDocuments(clock.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return Results.Ok(body);
+        });
+        settings.MapGet("/plan", (IHandler<MyPlanQuery, MyPlan> h, CancellationToken ct) => h.Run(new MyPlanQuery(), ct))
+            .RequireAuthorization(NexoPolicies.CompanyAdministrator);
         var group = settings.MapGroup("/configuration").RequireAuthorization(NexoPolicies.CompanyAdministrator);
         group.MapGet("", (NexoDbContext db, ITenantContext tenant, CancellationToken ct) => Run(db, tenant, null, null, null, ct));
         group.MapPut("", (Draft body, NexoDbContext db, ITenantContext tenant, CancellationToken ct) =>
@@ -97,6 +118,9 @@ internal static class CompanyConfiguration
                 main != Guid.Empty && !d.Branches.Any(x => x.Main && x.Id == main) ||
                 d.Branches.Where(x => x.Id != null).GroupBy(x => x.Id).Any(g => g.Count() > 1))
                 return Invalid("Debes conservar la sucursal principal.");
+            // Solo cuenta lo que se suma: guardar los datos con las sucursales que ya tenía siempre se puede.
+            if (d.Branches.Length > offices.Count(o => o.IsActive) &&
+                await PlanLimits.CheckBranchesAsync(db, id, d.Branches.Length - offices.Count(o => o.IsActive), ct) is { } full) return full.ToProblem();
             var contacts = new Dictionary<Guid, BranchContact>();
             foreach (var item in d.Branches)
             {
@@ -149,15 +173,15 @@ internal static class CompanyConfiguration
         });
     }
 
-    private static byte[]? Normalize(string data)
+    internal static byte[]? Normalize(string data, int maxBytes = Company.MaxLogoBytes, bool webp = true)
     {
-        if (data.Length > 410000) return null;
+        if (data.Length > maxBytes / 3 * 4 + 200) return null;
         try
         {
             var bytes = Convert.FromBase64String(data[(data.IndexOf(',') + 1)..]);
-            if (bytes.Length is < 12 or > Company.MaxLogoBytes) return null;
+            if (bytes.Length < 12 || bytes.Length > maxBytes) return null;
             var info = new MagickImageInfo(bytes);
-            if (info.Format is not (MagickFormat.Jpeg or MagickFormat.Png or MagickFormat.WebP)
+            if (info.Format is not (MagickFormat.Jpeg or MagickFormat.Png) && !(webp && info.Format == MagickFormat.WebP)
                 || (long)info.Width * info.Height > 24000000) return null;
             using var image = new MagickImage(bytes);
             image.AutoOrient();

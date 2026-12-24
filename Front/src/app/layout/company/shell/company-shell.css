@@ -9,7 +9,7 @@
   --sidebar-rail-width: calc(var(--spacing) * 19);
   display: flex;
   width: 100%;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--support-strip, 0px));
 }
 
 .company-app .main {
@@ -26,9 +26,9 @@
 
 .sidebar-slot {
   position: sticky;
-  top: 0;
+  top: var(--support-strip, 0px);
   align-self: flex-start;
-  height: 100dvh;
+  height: calc(100dvh - var(--support-strip, 0px));
   min-width: 0;
   flex: none;
   width: var(--sidebar-width);
@@ -54,7 +54,7 @@
 
 .sidebar-slot.drawer {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: var(--support-strip, 0px) auto 0 0;
   width: calc(var(--spacing) * 70);
   max-width: calc(100% - var(--spacing) * 12);
   z-index: 40;
@@ -66,9 +66,3 @@
     transition: none;
   }
 }
-
-.support-bar { position: sticky; top: 0; z-index: 45; background: #ede9fe; color: #4c1d95; border-color: #ddd6fe; }
-
-.support-extend { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
-.support-extend label { display: grid; gap: 4px; font-weight: 500; }
-.support-extend label:first-child { flex: 1 1 240px; }

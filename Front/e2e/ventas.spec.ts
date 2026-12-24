@@ -10,7 +10,19 @@ async function pick(select: Locator, text: string): Promise<void> {
 /** Registra la venta abierta en «Registrar venta» y devuelve el número de factura del aviso. */
 async function confirmSale(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Registrar venta y factura' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar venta' }).click();
+  // Si al cliente le faltan datos para facturar, la pantalla los pide antes de confirmar.
+  const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirmar venta' });
+  const missing = page.getByRole('dialog', { name: 'Completa los datos para facturar' });
+  await expect(confirm.or(missing.getByRole('heading'))).toBeVisible();
+  if (await missing.isVisible()) {
+    // Con cédula de ejemplo no válida se factura a consumidor final; si falta el celular, se completa.
+    if (await missing.getByLabel(/^Cédula o RUC/).isVisible()) await missing.getByRole('button', { name: 'Seguir como consumidor final' }).click();
+    else {
+      await missing.getByLabel(/^Celular/).fill('09' + String(Date.now()).slice(-8));
+      await missing.getByRole('button', { name: 'Guardar y continuar' }).click();
+    }
+  }
+  await confirm.click();
   const toast = page.getByText(/Venta \d{3}-\d{3}-\d{9} registrada/);
   await expect(toast).toBeVisible();
   return /\d{3}-\d{3}-\d{9}/.exec((await toast.textContent()) ?? '')![0];

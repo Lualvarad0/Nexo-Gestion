@@ -1,0 +1,9 @@
+# Caddy recibe el tráfico público, pone el HTTPS y lo pasa a nginx (que reparte entre la web y la API).
+{$PUBLIC_HOST} {
+	reverse_proxy web:80
+}
+
+# Direcciones que tuvo Nexo antes de cambiar de dominio: llevan a la actual y conservan el resto del enlace.
+{$PUBLIC_HOST_ANTERIOR} {
+	redir https://{$PUBLIC_HOST}{uri}
+}

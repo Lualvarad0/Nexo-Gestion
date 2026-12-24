@@ -7,11 +7,13 @@ import { CompanyLogo } from '../../shared/brand';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '../../../core/auth/auth-store';
+import { SupportSession } from '../../../core/auth/support-session';
 import { ProfileWorkPreferences } from '../../../core/auth/work-preferences';
 import { IfRole } from '../../../core/auth/if-role';
 import { canManageTechnicalSettings } from '../../../core/auth/guards';
 import type { NavModule } from '../../../core/navigation';
 import { ICONS } from '../../../shared/icons';
+import { FirstStepsStore } from '../../../features/home/first-steps';
 import { Toaster } from '../../../shared/ui';
 import { CompleteRows } from '../../../shared/ui/complete-rows';
 import { PendingStore } from '../pending-store';
@@ -67,6 +69,8 @@ export class CompanySidebar {
   private readonly work = inject(ProfileWorkPreferences);
   protected readonly showRecents = computed(() => this.work.read(this.auth.user()?.id)?.recents ?? true);
   protected readonly support = inject(SupportLive);
+  private readonly supportSession = inject(SupportSession);
+  protected readonly firstSteps = inject(FirstStepsStore);
   protected readonly sun = LucideSun.icon;
   readonly modules = input.required<NavModule[]>();
   readonly collapsed = input(false);
@@ -136,6 +140,12 @@ export class CompanySidebar {
   }
 
   protected async logout(): Promise<void> {
+    // En soporte solo se cierra el acceso a la empresa, con la misma confirmación que la franja.
+    if (this.auth.support()) {
+      this.closeRequested.emit();
+      this.supportSession.leaving.set(true);
+      return;
+    }
     await this.auth.logout();
     await this.router.navigateByUrl('/ingresar', { replaceUrl: true });
   }

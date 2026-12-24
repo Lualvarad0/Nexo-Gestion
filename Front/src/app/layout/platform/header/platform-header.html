@@ -8,9 +8,9 @@
     <kbd>Ctrl K</kbd>
   </form>
   <div class="platform-header-actions">
-    <button class="icon-btn relative" [cdkMenuTriggerFor]="notifications" aria-label="Notificaciones">
+    <button class="icon-btn relative" [cdkMenuTriggerFor]="notifications" (cdkMenuClosed)="alerts.markRead()" aria-label="Notificaciones">
       <svg [lucideIcon]="icons.bell" aria-hidden="true"></svg>
-      @if (support.unread()) { <span class="platform-notification-dot" role="img" aria-label="Notificaciones sin leer"></span> }
+      @if (support.unread() || alerts.unread()) { <span class="platform-notification-dot" role="img" aria-label="Notificaciones sin leer"></span> }
     </button>
     <a class="btn btn-primary platform-create" routerLink="/plataforma/crear">
       <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg><span>Crear espacio</span>
@@ -24,8 +24,18 @@
       <a cdkMenuItem routerLink="/admin/soporte"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>
         {{ unread === 1 ? '1 ticket sin revisar' : unread + ' tickets sin revisar' }}
       </a>
-    } @else {
+    }
+    @for (alert of alerts.items(); track alert.id) {
+      <a cdkMenuItem class="platform-alert" [routerLink]="alert.path ?? '/plataforma/panel'">
+        <i [class.on]="!alert.read" aria-hidden="true"></i>
+        <span><b>{{ alert.title }}@if (!alert.read) { <span class="sr-only"> (sin leer)</span> }</b>
+          @if (alert.detail) { <small>{{ alert.detail }}</small> }<small>{{ alert.createdAt | date: 'dd/MM HH:mm' }}</small></span>
+      </a>
+    }
+    @if (!support.unread() && !alerts.items().length) {
       <p class="small muted m-0 px-2 py-1">No tienes notificaciones nuevas.</p>
     }
+    <hr />
+    <a cdkMenuItem routerLink="/plataforma/configuracion/avisos">Elegir qué avisos recibo</a>
   </div>
 </ng-template>

@@ -2,6 +2,7 @@ using System.Globalization;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Application.Identity;
 
 using Nexo.Application.Purchasing;
@@ -222,7 +223,7 @@ internal sealed class SetMemberStatusHandler(IAppDbContext db, ISystemDbContext 
             if (!m.IsActive)
             {
                 var company = await db.Companies.SingleAsync(x => x.Id == companyId, ct);
-                if (!(await InvitationQuota.Read(db, company, now, ct)).Allows(1)) return InvitationQuota.Full;
+                if ((await InvitationQuota.Read(db, company, now, ct)).Reserve(company, 1, now) is { } full) return full;
             }
             m.Reactivate();
         }
@@ -341,7 +342,7 @@ internal sealed class InviteMembersValidator : AbstractValidator<InviteMembersCo
 
 /// <summary>Invita colaboradores a la empresa activa con un rol y sucursales; cada persona recibe su propio enlace.</summary>
 internal sealed class InviteMembersHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, IUserDirectory users, TimeProvider clock,
-    ISecureTokens tokens, IAppLinks links, IEmailSender email, IInvitationQuotaLock quotaLock) : IHandler<InviteMembersCommand, InviteResult>
+    ISecureTokens tokens, IAppLinks links, ITemplateMailer mailer, IInvitationQuotaLock quotaLock) : IHandler<InviteMembersCommand, InviteResult>
 {
     public async Task<Result<InviteResult>> Handle(InviteMembersCommand c, CancellationToken ct)
     {
@@ -360,8 +361,9 @@ internal sealed class InviteMembersHandler(IAppDbContext db, ITenantContext tena
         var quota = await InvitationQuota.Read(db, company, now, ct);
         var newReservations = emails.Count(address => !memberEmails.Contains(address) &&
             !pending.Any(i => i.Email == address && i.EffectiveStatus(now) == InvitationStatus.Pending));
-        if (!quota.Allows(newReservations)) return InvitationQuota.Full;
+        if (quota.Reserve(company, newReservations, now) is { } full) return full;
 
+        var lifetime = await mailer.LifetimeAsync(EmailTemplates.Member, ct);
         var sent = new List<(Invitation Invitation, string Token)>();
         var skipped = new List<string>();
         foreach (var address in emails)
@@ -370,7 +372,7 @@ internal sealed class InviteMembersHandler(IAppDbContext db, ITenantContext tena
             foreach (var old in pending.Where(i => i.Email == address)) old.Revoke(now);
             var (token, hash) = tokens.Generate();
             var name = emails.Count == 1 && !string.IsNullOrWhiteSpace(c.FullName) ? c.FullName.Trim() : address.Split('@')[0];
-            var invitation = Invitation.Create(companyId, InvitationKind.Member, address, name, c.Role, c.BranchIds, hash, now, user.UserId, c.Message);
+            var invitation = Invitation.Create(companyId, InvitationKind.Member, address, name, c.Role, c.BranchIds, hash, now, user.UserId, c.Message, lifetime);
             db.Invitations.Add(invitation);
             sent.Add((invitation, token));
         }
@@ -382,39 +384,14 @@ internal sealed class InviteMembersHandler(IAppDbContext db, ITenantContext tena
 
         var branchNames = await db.Branches.Where(b => c.BranchIds.Contains(b.Id)).Select(b => b.Name).ToListAsync(ct);
         foreach (var (invitation, token) in sent)
-            await MemberInvitationEmail.SendAsync(email, links, company, invitation, token, user.Name, branchNames, ct);
+            await mailer.SendAsync(InvitationEmail.Member(company, invitation, token, links, user.Name, branchNames), ct);
         return new InviteResult([.. sent.Select(s => s.Invitation.Email)], skipped);
     }
 }
 
-internal static class MemberInvitationEmail
-{
-    public static Task SendAsync(IEmailSender email, IAppLinks links, Company company, Invitation invitation, string token, string invitedBy,
-        IReadOnlyList<string> branches, CancellationToken ct)
-    {
-        var expires = invitation.ExpiresAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
-        var role = RoleNames.Spanish(invitation.Role);
-        return email.SendAsync(new EmailMessage(invitation.Email, $"{invitedBy} te invitó a {company.Name} en Nexo Gestión",
-            $"Únete al equipo de {company.Name}",
-            [$"{invitedBy} te invitó a trabajar en el espacio de {company.Name} como {role.ToLowerInvariant()}.",
-             "Crea tu contraseña para empezar. Si ya tienes una cuenta en Nexo Gestión, usa la misma."])
-        {
-            Preheader = $"Tu invitación vence el {expires}.",
-            Greeting = "Hola:",
-            ActionText = "Aceptar invitación",
-            ActionUrl = links.Invitation(token),
-            Details = [new EmailDetail("Empresa", company.Name), new EmailDetail("Rol", role), new EmailDetail("Sucursales", string.Join(", ", branches)),
-                new EmailDetail("Vence", $"{expires} (hora de Ecuador)")],
-            Note = invitation.Message,
-            Brand = new EmailBrand(company.Name, company.LogoInitials, company.LogoBackground),
-            Footnote = "El enlace es personal y de un solo uso. Si no esperabas esta invitación, ignora este correo.",
-        }, ct);
-    }
-}
-
-/// <summary>Reenvía una invitación pendiente o vencida: la anterior deja de funcionar y se envía un enlace nuevo con 7 días de vigencia.</summary>
+/// <summary>Reenvía una invitación pendiente o vencida: la anterior deja de funcionar y se envía un enlace nuevo con el plazo de la plantilla.</summary>
 internal sealed class ResendMemberInvitationHandler(IAppDbContext db, ITenantContext tenant, ICurrentUser user, TimeProvider clock, ISecureTokens tokens,
-    IAppLinks links, IEmailSender email, IInvitationQuotaLock quotaLock) : IHandler<ResendMemberInvitationCommand, Done>
+    IAppLinks links, ITemplateMailer mailer, IInvitationQuotaLock quotaLock) : IHandler<ResendMemberInvitationCommand, Done>
 {
     public async Task<Result<Done>> Handle(ResendMemberInvitationCommand c, CancellationToken ct)
     {
@@ -428,15 +405,16 @@ internal sealed class ResendMemberInvitationHandler(IAppDbContext db, ITenantCon
         if (!TeamShared.CanAssign(user, old.Role)) return Error.Forbidden("team.role_forbidden", "No puedes invitar con ese rol.");
         var company = await db.Companies.FirstAsync(x => x.Id == companyId, ct);
         var quota = await InvitationQuota.Read(db, company, now, ct);
-        if (!quota.Allows(old.EffectiveStatus(now) == InvitationStatus.Pending ? 0 : 1)) return InvitationQuota.Full;
+        if (quota.Reserve(company, old.EffectiveStatus(now) == InvitationStatus.Pending ? 0 : 1, now) is { } full) return full;
         old.Revoke(now);
         var (token, hash) = tokens.Generate();
-        var invitation = Invitation.Create(companyId, InvitationKind.Member, old.Email, old.FullName, old.Role, old.BranchIds, hash, now, user.UserId, old.Message);
+        var invitation = Invitation.Create(companyId, InvitationKind.Member, old.Email, old.FullName, old.Role, old.BranchIds, hash, now, user.UserId, old.Message,
+            await mailer.LifetimeAsync(EmailTemplates.Member, ct));
         db.Invitations.Add(invitation);
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
         var branches = await db.Branches.Where(b => old.BranchIds.Contains(b.Id)).Select(b => b.Name).ToListAsync(ct);
-        await MemberInvitationEmail.SendAsync(email, links, company, invitation, token, user.Name, branches, ct);
+        await mailer.SendAsync(InvitationEmail.Member(company, invitation, token, links, user.Name, branches), ct);
         return new Done();
     }
 }

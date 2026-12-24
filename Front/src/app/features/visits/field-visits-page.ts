@@ -20,6 +20,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { SidebarData } from '../../layout/company/sidebar/sidebar-data';
 import { ICONS } from '../../shared/icons';
 import { decimalAmount, preparePhoto } from '../service/intake-form';
+import { DateField } from '../../shared/date';
 
 const TYPES = {
   Instalacion: { label: 'Instalación', tone: 'blue', icon: LucideRouter.icon },
@@ -42,7 +43,7 @@ function shift(value: string, days: number): string {
 
 @Component({
   selector: 'nx-field-visits-page',
-  imports: [WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, VisitMap, VisitPicker, CurrencyPipe, DatePipe, FormsModule, LucideDynamicIcon, RouterLink, MaterialsUsed],
+  imports: [DateField, WhatsAppConsent, CdkMenu, CdkMenuItem, CdkMenuTrigger, VisitMap, VisitPicker, CurrencyPipe, DatePipe, FormsModule, LucideDynamicIcon, RouterLink, MaterialsUsed],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './field-visits-page.html',
   styleUrls: ['./field-visits-page.css', './visit-wizard.css'],

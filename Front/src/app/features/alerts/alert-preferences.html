@@ -1,0 +1,59 @@
+@if (draft(); as value) {
+  <div class="channels">
+    <div class="channel">
+      <span class="top"><span class="ic" data-tone="blue"><svg [lucideIcon]="icons.bell" aria-hidden="true"></svg></span><b>En Nexo</b>
+        <input type="checkbox" role="switch" class="switch" checked disabled aria-label="En Nexo, siempre activo" /></span>
+      <span>La campana de arriba. Siempre activo.</span>
+    </div>
+    <div class="channel">
+      <span class="top"><span class="ic" data-tone="violet"><svg [lucideIcon]="icons.phone" aria-hidden="true"></svg></span><b>Push</b>
+        <input #push type="checkbox" role="switch" class="switch" aria-label="Push" [checked]="value.push || device.subscribed()" [disabled]="device.busy() || (!device.available && !value.push)" (change)="setPush(push)" /></span>
+      <span aria-live="polite">{{ device.message() || (device.available ? 'En este navegador o celular, aunque Nexo esté cerrado.' : 'Este navegador no admite avisos push.') }}</span>
+    </div>
+    <div class="channel">
+      <span class="top"><span class="ic" data-tone="amber"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg></span><b>Correo</b>
+        <input #mail type="checkbox" role="switch" class="switch" aria-label="Correo" [checked]="value.email" (change)="set('email', mail.checked)" /></span>
+      <span>Resúmenes y avisos importantes.</span>
+    </div>
+    <div class="channel">
+      <span class="top"><span class="ic" data-tone="green"><svg [lucideIcon]="icons.message" aria-hidden="true"></svg></span><b>WhatsApp</b>
+        <input #whats type="checkbox" role="switch" class="switch" aria-label="WhatsApp" [checked]="value.whatsApp" [disabled]="!value.whatsAppConnected && !value.whatsApp" (change)="set('whatsApp', whats.checked)" /></span>
+      @if (!value.whatsAppConnected) { <span>Disponible cuando la empresa conecte WhatsApp en Configuración.</span> }
+      @else if (!value.phoneVerified) { <span>Lo mismo que marques en Correo. Antes verifica tu celular en Mi perfil → Datos personales.</span> }
+      @else { <span>Lo mismo que marques en Correo, a tu celular.</span> }
+    </div>
+  </div>
+
+  <div class="address">
+    <label for="alert-email">Correo para los avisos</label>
+    <span class="with-icon"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg>
+      <input #address id="alert-email" class="input" type="email" maxlength="254" autocomplete="email" [value]="value.emailAddress" [disabled]="busy()" aria-describedby="alert-email-help" (input)="set('emailAddress', address.value)" /></span>
+    @if (value.pendingEmail && value.emailAddress === value.pendingEmail) {
+      <small id="alert-email-help" class="pending">Falta confirmarlo: abre el enlace que enviamos a {{ value.pendingEmail }}. Mientras tanto los avisos llegan a {{ saved.value()?.emailAddress }}.
+        <button type="button" class="link" [disabled]="resending()" (click)="resend()">Enviar otro enlace</button></small>
+    } @else {
+      <small id="alert-email-help">Puede ser otro, por ejemplo el de administración. Le enviaremos un enlace para confirmarlo.</small>
+    }
+  </div>
+
+  <table class="matrix">
+    <thead><tr><th scope="col">Qué te avisamos</th><th scope="col">Nexo</th><th scope="col">Push</th><th scope="col">Correo</th></tr></thead>
+    <tbody>
+      @for (topic of topics(); track topic.id) {
+        <tr>
+          <th scope="row"><b>{{ topic.label }}</b><small>{{ topic.help }}</small></th>
+          <td><input type="checkbox" checked disabled [attr.aria-label]="topic.label + ' · Nexo, siempre activo'" /></td>
+          <td><input #box type="checkbox" [attr.aria-label]="topic.label + ' · Push'" [checked]="value.topics[topic.id]!.push" (change)="setTopic(topic.id, 'push', box.checked)" /></td>
+          <td><input #letter type="checkbox" [attr.aria-label]="topic.label + ' · Correo'" [checked]="topic.id === 'billing' || value.topics[topic.id]!.email" [disabled]="topic.id === 'billing' || !mailColumn()" (change)="setTopic(topic.id, 'email', letter.checked)" /></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  @if (!value.push && !device.subscribed()) { <p class="hint">Lo que marques en Push empezará a llegar cuando actives ese canal.</p> }
+  <div class="note"><svg [lucideIcon]="icons.info" aria-hidden="true"></svg>
+    <span>@if (onboarding()) { Puedes cambiar todo esto cuando quieras en <b>Mi perfil → Notificaciones</b>. } Los avisos de seguridad y de pago siempre llegan por correo.
+    @if (!onboarding() && value.whatsAppConnected && !value.phoneVerified) { <a routerLink="/app/perfil/datos">Verificar mi celular</a> }</span></div>
+  @if (error()) { <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ error() }}</div></div> }
+} @else if (saved.error()) {
+  <nx-load-error message="No pudimos cargar tus preferencias de avisos."><button class="btn btn-secondary" type="button" (click)="saved.reload()">Reintentar</button></nx-load-error>
+} @else { <nx-loading /> }

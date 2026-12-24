@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { ApiError } from '../../api/core';
+import { toApiError } from '../../api/core';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ICONS } from '../../shared/icons';
 import { PAYMENT_METHODS, SALE_DELIVERY, SALE_PAYMENT_STATUS } from '../../shared/labels';
@@ -15,7 +15,7 @@ import { LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { SalesApi } from '../../api/sales';
 
 export function apiMessage(e: unknown): string {
-  const err = e as ApiError;
+  const err = toApiError(e);
   return [err.message, ...Object.values(err.errors ?? {}).map((v) => v[0])].join(' ');
 }
 

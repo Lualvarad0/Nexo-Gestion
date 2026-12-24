@@ -1,4 +1,4 @@
-﻿:host {
+:host {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -54,6 +54,7 @@
   min-height: max(440px, calc(100dvh - 280px));
   gap: calc(var(--spacing) * 3);
 }
+.support-page.admin:not(.thread-selected){display:none}
 .admin .support-grid { grid-template-columns: minmax(140px, 180px) minmax(250px, 360px) minmax(0, 1fr); }
 .support-filters,
 .ticket-list,

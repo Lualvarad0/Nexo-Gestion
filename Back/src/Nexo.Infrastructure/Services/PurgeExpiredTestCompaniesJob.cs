@@ -10,10 +10,11 @@ using Nexo.Infrastructure.Persistence;
 
 namespace Nexo.Infrastructure.Services;
 
-/// <summary>Elimina espacios reservados para pruebas automáticas que llevan más de 24 horas.</summary>
+/// <summary>Elimina espacios reservados para pruebas automáticas que pasaron el plazo de «Copias y retención» (24 horas por defecto).</summary>
 public sealed class PurgeExpiredTestCompaniesJob(
     ISystemDbContext systemDb,
     TimeProvider clock,
+    Nexo.Application.Platform.IPlatformSettings settings,
     ILogger<PurgeExpiredTestCompaniesJob> logger)
 {
     public const string Id = "platform-purge-expired-test-companies";
@@ -21,7 +22,7 @@ public sealed class PurgeExpiredTestCompaniesJob(
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        var cutoff = clock.GetUtcNow().AddHours(-24);
+        var cutoff = clock.GetUtcNow().AddDays(-settings.Read<Nexo.Application.Platform.RetentionSettings>().TestSpaceDays);
         var candidates = await _db.Companies.IgnoreQueryFilters().AsNoTracking()
             .Where(company => company.IsTest && company.CreatedAt <= cutoff)
             .Select(company => new { company.Id, company.Name, company.Slug, company.CreatedAt })

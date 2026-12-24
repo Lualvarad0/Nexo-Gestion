@@ -11,7 +11,7 @@ internal static class CompanyDirectoryEndpoints
 {
     public static void MapCompanyDirectory(this WebApplication app)
     {
-        app.MapGet("/api/plataforma/empresas", async (string? estado, string? q, CompanyPlan? plan, string? actividad, string? orden,
+        app.MapGet("/api/plataforma/empresas", async (string? estado, string? q, string? plan, string? actividad, string? orden,
             bool? incluirPruebas, int? pagina, int? tamano, IHandler<ListCompanyDirectoryQuery, PlatformCompanyDirectory> handler, CancellationToken ct) =>
         {
             CompanyStatus? status = estado switch

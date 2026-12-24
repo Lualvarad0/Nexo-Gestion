@@ -36,6 +36,10 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
     {
         b.ToTable("companies");
         b.HasIndex(x => x.Slug).IsUnique();
+        b.Property(x => x.PlanKey).HasColumnName("plan").HasMaxLength(40);
+        b.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanKey).OnDelete(DeleteBehavior.Restrict);
+        b.Navigation(x => x.Plan).AutoInclude();
+        b.OwnsOne(x => x.Subscription, s => s.Property(p => p.Reason).HasMaxLength(300));
         b.Property(x => x.IsTest).HasDefaultValue(false);
         b.Property(x => x.Name).HasMaxLength(120);
         b.Property(x => x.LegalName).HasMaxLength(160);
@@ -65,6 +69,35 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         b.Property(x => x.PrimaryColor).HasMaxLength(40);
         b.Property(x => x.CardSurchargePercent).HasPrecision(5, 2);
         b.Property(x => x.MetaMensual).HasPrecision(11, 2);
+    }
+}
+
+internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
+{
+    public void Configure(EntityTypeBuilder<Plan> b)
+    {
+        b.ToTable("plans");
+        b.HasKey(x => x.Key);
+        b.Property(x => x.Key).HasMaxLength(40).ValueGeneratedNever();
+        b.HasIndex(x => x.Name).IsUnique();
+        b.Property(x => x.Name).HasMaxLength(40);
+        b.Property(x => x.Tagline).HasMaxLength(80);
+        b.Property(x => x.Color).HasMaxLength(9);
+        b.HasData(Plan.Defaults.Select((p, i) => new
+        {
+            p.Key, Position = i + 1, p.Content.Name, p.Content.Tagline, p.Content.Color, p.Content.MonthlyPrice, p.Content.YearlyPrice, p.Content.MaxUsers,
+            p.Content.MaxBranches, p.Content.StorageGb, p.Content.OrdersPerMonth, p.Content.SupportHours, Modules = p.Content.Modules.Select(m => m.ToString()).ToArray(),
+        }));
+    }
+}
+
+internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<PlatformSettings>
+{
+    public void Configure(EntityTypeBuilder<PlatformSettings> b)
+    {
+        b.ToTable("platform_settings", t => t.HasCheckConstraint("ck_platform_settings_single", "id = 1"));
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasData(new { Id = PlatformSettings.SingleId, BillingActive = false, GraceUsers = 2, GraceDays = 15 });
     }
 }
 
@@ -350,6 +383,129 @@ internal sealed class UserDashboardLayoutConfiguration : IEntityTypeConfiguratio
     }
 }
 
+internal sealed class CompanyOnboardingConfiguration : IEntityTypeConfiguration<CompanyOnboarding>
+{
+    public void Configure(EntityTypeBuilder<CompanyOnboarding> b)
+    {
+        b.ToTable("company_onboarding");
+        b.HasIndex(x => x.CompanyId).IsUnique();
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class BackupDownloadConfiguration : IEntityTypeConfiguration<BackupDownload>
+{
+    public void Configure(EntityTypeBuilder<BackupDownload> b)
+    {
+        b.ToTable("backup_downloads");
+        b.Property(x => x.TokenHash).HasMaxLength(64);
+        b.Property(x => x.FileName).HasMaxLength(120);
+        b.HasIndex(x => x.TokenHash).IsUnique();
+        b.HasIndex(x => x.CompletedAt);
+    }
+}
+
+internal sealed class PlatformSectionConfiguration : IEntityTypeConfiguration<PlatformSection>
+{
+    public void Configure(EntityTypeBuilder<PlatformSection> b)
+    {
+        b.ToTable("platform_sections");
+        b.HasKey(x => x.Section);
+        b.Property(x => x.Section).HasMaxLength(40);
+        b.Property(x => x.Data).HasColumnType("jsonb");
+        b.Property(x => x.Secret).HasMaxLength(4000);
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.Property(x => x.UpdatedBy).HasMaxLength(200);
+    }
+}
+
+internal sealed class PlatformAlertConfiguration : IEntityTypeConfiguration<PlatformAlert>
+{
+    public void Configure(EntityTypeBuilder<PlatformAlert> b)
+    {
+        b.ToTable("platform_alerts");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Topic).HasMaxLength(40);
+        b.Property(x => x.Key).HasMaxLength(200);
+        b.Property(x => x.Title).HasMaxLength(200);
+        b.Property(x => x.Detail).HasMaxLength(500);
+        b.Property(x => x.Path).HasMaxLength(200);
+        b.HasIndex(x => new { x.UserId, x.Key }).IsUnique();
+        b.HasIndex(x => new { x.UserId, x.CreatedAt });
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PlatformUserSettingConfiguration : IEntityTypeConfiguration<PlatformUserSetting>
+{
+    public void Configure(EntityTypeBuilder<PlatformUserSetting> b)
+    {
+        b.ToTable("platform_user_settings");
+        b.HasKey(x => new { x.UserId, x.Section });
+        b.Property(x => x.Section).HasMaxLength(40);
+        b.Property(x => x.Data).HasColumnType("jsonb");
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class EmailTemplateVersionConfiguration : IEntityTypeConfiguration<EmailTemplateVersion>
+{
+    public void Configure(EntityTypeBuilder<EmailTemplateVersion> b)
+    {
+        b.ToTable("email_template_versions");
+        b.HasIndex(x => new { x.Key, x.Version }).IsUnique();
+        b.Property(x => x.Key).HasMaxLength(40);
+        b.Property(x => x.SenderName).HasMaxLength(80);
+        b.Property(x => x.ReplyTo).HasMaxLength(254);
+        b.Property(x => x.Subject).HasMaxLength(200);
+        b.Property(x => x.Preview).HasMaxLength(250);
+        b.Property(x => x.Title).HasMaxLength(200);
+        b.Property(x => x.Body).HasMaxLength(4000);
+        b.Property(x => x.Button).HasMaxLength(60);
+        b.Property(x => x.Footer).HasMaxLength(600);
+        b.Property(x => x.AuthorName).HasMaxLength(200);
+        b.Property(x => x.Summary).HasMaxLength(300);
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.SetNull);
+        b.HasData(Nexo.Application.Emails.EmailTemplates.All.Select((t, i) => new
+        {
+            Id = new Guid($"e3a11000-0000-4000-8000-{t.SeedId ?? i + 1:D12}"), t.Key, Version = 1, t.Original.SenderName, t.Original.ReplyTo, t.Original.Subject,
+            t.Original.Preview, t.Original.Title, t.Original.Body, t.Original.Button, Details = t.Original.Details.ToArray(), t.Original.LifetimeDays,
+            t.Original.RemindAfterThreeDays, t.Original.RemindBeforeExpiry, t.Original.NotifyExpiry, t.Original.Footer,
+            AuthorName = "Nexo Gestión", Summary = "Texto original", CreatedAt = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero),
+        }));
+    }
+}
+
+internal sealed class EmailDeliveryConfiguration : IEntityTypeConfiguration<EmailDelivery>
+{
+    public void Configure(EntityTypeBuilder<EmailDelivery> b)
+    {
+        b.ToTable("email_deliveries");
+        b.HasIndex(x => new { x.Key, x.SentAt });
+        b.Property(x => x.Key).HasMaxLength(40);
+        b.HasOne<Invitation>().WithMany().HasForeignKey(x => x.InvitationId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class UserAlertPreferencesConfiguration : IEntityTypeConfiguration<UserAlertPreferences>
+{
+    public void Configure(EntityTypeBuilder<UserAlertPreferences> b)
+    {
+        b.ToTable("user_alert_preferences");
+        b.HasKey(x => x.UserId);
+        b.Property(x => x.UserId).ValueGeneratedNever();
+        b.Property(x => x.Topics).HasColumnType("jsonb");
+        b.Property(x => x.Sent).HasColumnType("jsonb");
+        b.Property(x => x.AlertEmail).HasMaxLength(254);
+        b.Property(x => x.PendingEmail).HasMaxLength(254);
+        b.Property(x => x.PendingEmailHash).HasMaxLength(64);
+        b.HasIndex(x => x.PendingEmailHash).IsUnique();
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithOne().HasForeignKey<UserAlertPreferences>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class UserSessionConfiguration : IEntityTypeConfiguration<UserSession>
 {
     public void Configure(EntityTypeBuilder<UserSession> b)
@@ -374,6 +530,7 @@ internal sealed class SupportAccessGrantConfiguration : IEntityTypeConfiguration
         b.ToTable("support_access_grants");
         b.Property(x => x.Reason).HasMaxLength(500);
         b.Property(x => x.Ticket).HasMaxLength(40);
+        b.HasIndex(x => x.PlatformUserId).IsUnique().HasFilter("ended_at IS NULL");
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.PlatformUserId).OnDelete(DeleteBehavior.Restrict);
     }

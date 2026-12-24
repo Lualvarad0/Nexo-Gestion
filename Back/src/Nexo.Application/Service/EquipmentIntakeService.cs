@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Application.Customers;
 using Nexo.Domain.Common;
 using Nexo.Domain.Customers;
@@ -19,7 +20,7 @@ public sealed record IntakeFieldDto(string Clave, string Etiqueta, IntakeFieldKi
 public sealed record IntakeTypeDto(Guid Id, string Codigo, string Nombre, string Icono, string[] MarcasSugeridas,
     string[] Accesorios, string[] Danos, string[] ProblemasFrecuentes, string? PlaceholderModelo, IReadOnlyList<IntakeFieldDto> Campos);
 public sealed record IntakeCatalog(IReadOnlyList<IntakeTypeDto> Tipos, int DiasEntregaPorDefecto, string Hoy,
-    IReadOnlyList<PersonRef> Tecnicos, IReadOnlyList<string> FormasPago, decimal AbonoSugerido = 0);
+    IReadOnlyList<PersonRef> Tecnicos, IReadOnlyList<string> FormasPago, decimal AbonoSugerido = 0, string FormatoComprobante = "a5");
 public sealed record IntakeCustomer(Guid Id, string Nombre, string Identificacion, string? Telefono, int EnTaller);
 public sealed record QuickOrder(string Codigo, string Trabajo, DateTimeOffset Fecha);
 public sealed record QuickHistory(int Ingresos, QuickOrder? UltimaOrden, DateOnly? GarantiaVigenteHasta);
@@ -55,6 +56,14 @@ public interface IIntakeImages
 
 public static class IntakeRules
 {
+    /// <summary>Una fecha de compra o de factura no puede ser futura; las demás fechas propias de la empresa van de 2000 a cinco años más.</summary>
+    public static Error? CheckDate(EquipmentField field, string? value, DateOnly today)
+    {
+        if (field.Kind != IntakeFieldKind.Fecha || !DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return null;
+        var purchase = field.Label.Contains("compra", StringComparison.OrdinalIgnoreCase) || field.Label.Contains("factura", StringComparison.OrdinalIgnoreCase);
+        return DateRules.Check(purchase ? DateField.Purchase : DateField.Free, date, today);
+    }
+
     public static bool ValidValue(EquipmentField field, string value)
     {
         if (value.Length > 500) return false;
@@ -127,7 +136,7 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         return new IntakeCatalog(orderedTypes.Select(t => TypeRow(t, fields[t.Id])).ToArray(),
             prefs.DefaultDeliveryDays, Today(company).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             names.Values.OrderBy(n => n.FullName).Select(n => new PersonRef(n.Id, n.FullName)).ToArray(),
-            prefs.EffectivePaymentMethods().ToArray(), prefs.Workshop?.MinimumDeposit ?? 0);
+            prefs.EffectivePaymentMethods().ToArray(), prefs.Workshop?.MinimumDeposit ?? 0, prefs.EffectiveReceiptFormat());
     }
 
     public async Task<Result<IntakeTypeDto>> AddType(IntakeCatalogUpdate input, CancellationToken ct)
@@ -267,7 +276,7 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
             ErrorFor("tecnicoId", "Selecciona un técnico activo de la empresa.");
         if (input.FallaReportada?.Trim().Length is not (>= 10 and <= 1000))
             ErrorFor("fallaReportada", "Describe la falla con entre 10 y 1.000 caracteres.");
-        if (input.FechaEntregaEstimada < Today(company)) ErrorFor("fechaEntregaEstimada", "Elige una fecha desde hoy.");
+        if (DateRules.Check(DateField.Promise, input.FechaEntregaEstimada, Today(company)) is { } dateError) ErrorFor("fechaEntregaEstimada", dateError.Message);
         if (input.Marca?.Length > 60) ErrorFor("marca", "La marca admite hasta 60 caracteres.");
         if (input.Modelo?.Length > 80) ErrorFor("modelo", "El modelo admite hasta 80 caracteres.");
         if (input.Serie?.Length > 60) ErrorFor("serie", "La serie admite hasta 60 caracteres.");
@@ -295,10 +304,13 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
                 if (field.Required) ErrorFor("campos." + field.Key, "Completa este campo.");
             }
             else if (!IntakeRules.ValidValue(field, value)) ErrorFor("campos." + field.Key, "Revisa el formato de este campo.");
+            else if (IntakeRules.CheckDate(field, value, Today(company)) is { } fieldDate) ErrorFor("campos." + field.Key, fieldDate.Message);
         }
         if (errors.Count > 0) return Error.Validation("intake.invalid", "Revisa los datos de la recepción.") with { Details = errors };
 
         var now = clock.GetUtcNow();
+        if (await PlanLimits.CheckOrdersAsync(db, companyId, now, ct) is { } full) return full;
+        if (await PlanLimits.CheckStorageAsync(db, companyId, photos.Sum(p => (long)p.Bytes.Length), ct) is { } noSpace) return noSpace;
         var accessories = Clean(input.Accesorios);
         var order = ServiceOrder.Receive(companyId, await NextNumber(db, companyId, ct), input.ClienteId, null, type!.Name,
             input.Marca ?? "", input.Modelo ?? "", input.Serie ?? "", string.Join(", ", accessories), input.EstadoFisico ?? "",

@@ -37,6 +37,9 @@ module.exports = defineConfig([
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    rules: {},
+    rules: {
+      // El selector de fecha contiene su propio campo de texto: la etiqueta que lo envuelve sí queda asociada.
+      '@angular-eslint/template/label-has-associated-control': ['error', { controlComponents: ['nx-date-field'] }],
+    },
   },
 ]);

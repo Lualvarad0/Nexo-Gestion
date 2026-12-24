@@ -7,11 +7,14 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Testcontainers.PostgreSql;
 
-[assembly: AssemblyFixture(typeof(Nexo.Api.IntegrationTests.NexoApiFactory))]
 
 namespace Nexo.Api.IntegrationTests;
 
-/// <summary>API real sobre PostgreSQL 18 en un contenedor, con migraciones (incluida RLS) y los datos de ejemplo.</summary>
+/// <summary>
+/// API real sobre PostgreSQL 18 en un contenedor, con migraciones (incluida RLS) y los datos de ejemplo.
+/// Cada clase de pruebas usa la suya (IClassFixture): así ninguna depende de lo que otra dejó.
+/// xunit.runner.json limita cuántas corren a la vez, por la memoria de Docker.
+/// </summary>
 public sealed class NexoApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string SeedPassword = "Prueba-Nexo-2026";
@@ -50,6 +53,7 @@ public sealed class NexoApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("RateLimiting:LoginPerMinute", "1000");
+        builder.UseSetting("RateLimiting:ActivationPerMinute", "1000");
         builder.UseSetting("EmailVerification:TrustedDomains", "ejemplo.test");
     }
 

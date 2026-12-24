@@ -55,8 +55,7 @@ const ACTIONS = {
                   <button class="btn btn-secondary btn-sm" type="button" [disabled]="busy()" (click)="order(row)">Pedir</button>
                 }
                 @case ('plan') {
-                  <a class="btn btn-secondary btn-sm" routerLink="/app/soporte"
-                    [queryParams]="{ nuevo: true, tipoReporte: 'Consulta', asunto: 'Ampliar el cupo de usuarios' }">Ampliar</a>
+                  <a class="btn btn-secondary btn-sm" routerLink="/app/configuracion/plan">Mejorar mi plan</a>
                 }
               }
             </li>

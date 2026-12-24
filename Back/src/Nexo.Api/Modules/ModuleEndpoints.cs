@@ -1,4 +1,5 @@
 using Nexo.Api.Common;
+using Nexo.Api.Modules.PlatformSettings;
 using Nexo.Api.Identity;
 using Nexo.Application.Catalog;
 using Nexo.Application.Common;
@@ -139,6 +140,13 @@ public static class PlatformEndpoints
         g.MapPlatformTeam();
         g.MapPlatformSystem();
         g.MapPlatformAttention();
+        g.MapEmailTemplates();
+        g.MapPlans();
+        api.MapEmailTracking();
+        g.MapPlatformSettings();
+        PlatformAlerts.Map(g);
+        api.MapBackupNotice();
+        api.MapPublicBrand();
 
         g.MapGet("/summary", (string? periodo, IHandler<GetPlatformSummaryQuery, PlatformSummary> h, CancellationToken ct) =>
             h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));
@@ -161,7 +169,7 @@ public static class PlatformEndpoints
         g.MapPut("/companies/{id:guid}", (Guid id, UpdateCompanyCommand body, IHandler<UpdateCompanyCommand, CompanyListItem> h,
             CancellationToken ct) => h.Run(body with { Id = id }, ct));
         g.MapPost("/companies/{id:guid}/suspend", (Guid id, SuspendCompanyCommand body, IHandler<SuspendCompanyCommand, Done> h,
-            CancellationToken ct) => h.Run(body with { Id = id }, ct));
+            CancellationToken ct) => h.Run(body with { Id = id }, ct)).RequireRecentPassword();
         g.MapPost("/companies/{id:guid}/reactivate", (Guid id, ReactivateCompanyCommand body, IHandler<ReactivateCompanyCommand, Done> h,
             CancellationToken ct) => h.Run(body with { Id = id }, ct));
         g.MapPost("/companies/{id:guid}/activate", (Guid id, IHandler<ActivateCompanyCommand, Done> h, CancellationToken ct) =>
@@ -172,7 +180,7 @@ public static class PlatformEndpoints
             h.Run(new RevokeOwnerInvitationCommand(id), ct));
         g.MapPost("/companies/{id:guid}/support-access", async (Guid id, StartSupportAccessCommand body, HttpContext http,
                 IHandler<StartSupportAccessCommand, AuthResult> h, CancellationToken ct) =>
-            AuthEndpoints.Respond(await h.Handle(body with { CompanyId = id, Client = AuthEndpoints.Client(http) }, ct), http));
+            AuthEndpoints.Respond(await h.Handle(body with { CompanyId = id, Client = AuthEndpoints.Client(http) }, ct), http)).RequireRecentPassword();
         g.MapGet("/audit", (string? search, AuditCategory? category, Guid? companyId, IHandler<ListAuditQuery, IReadOnlyList<AuditEntryDto>> h,
             CancellationToken ct) => h.Run(new ListAuditQuery(search, category, companyId), ct));
         return api;

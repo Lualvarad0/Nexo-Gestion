@@ -1,16 +1,18 @@
 import { ChangeDetectionStrategy, Component, input, signal, computed, Injectable, inject } from '@angular/core';
+import { PlatformBrand } from '../../core/platform-brand';
 
 @Injectable({ providedIn: 'root' })
 export class BrandVersion { readonly revision = signal(0); }
 
-/** Símbolo de Nexo Gestión. */
+/** Símbolo de la plataforma: el logo de Marca o, sin él, el de Nexo Gestión. */
 @Component({
   selector: 'nx-brand-mark',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-grid' },
-  template: `<img src="icons/nexo-mark.svg" [width]="size()" [height]="size()" alt="" />`,
+  template: `<img [src]="brand.value().logo ?? 'icons/nexo-mark.svg'" [width]="size()" [height]="size()" alt="" />`,
 })
 export class BrandMark {
+  protected readonly brand = inject(PlatformBrand);
   readonly size = input(22);
 }
 

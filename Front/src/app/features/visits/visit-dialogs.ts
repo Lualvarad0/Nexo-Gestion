@@ -16,6 +16,7 @@ import { VisitPicker, type Point } from './visit-map';
 import { FieldVisitsApi, type FieldVisitType } from '../../api/visits/field-visits-api';
 import { decimalAmount } from '../service/intake-form';
 import { VisitsApi } from '../../api/visits';
+import { DateField } from '../../shared/date';
 
 export function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -24,7 +25,7 @@ export function isoDay(d: Date): string {
 /** Asigna una visita a un colaborador. */
 @Component({
   selector: 'nx-visit-create-dialog',
-  imports: [VisitPicker, Modal, Loading, FormsModule, LucideDynamicIcon],
+  imports: [DateField, VisitPicker, Modal, Loading, FormsModule, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-modal title="Asignar visita" subtitle="La persona asignada la verá en su celular" (closed)="closed.emit()">
@@ -79,7 +80,7 @@ export function isoDay(d: Date): string {
             </select>
           </div>
           <div class="field col-span-full"><label for="vc5">Motivo <span class="req">*</span></label><input id="vc5" class="input" placeholder="Ej.: Mantenimiento preventivo" [(ngModel)]="form.reason" /></div>
-          <div class="field"><label for="vc6">Fecha</label><input id="vc6" class="input" type="date" [(ngModel)]="form.date" /></div>
+          <div class="field"><label for="vc6">Fecha</label><nx-date-field inputId="vc6" rule="visita" required [(ngModel)]="form.date" /></div>
           <div class="field"><label for="vc7">Hora</label><input id="vc7" class="input" type="time" [(ngModel)]="form.time" /></div>
           <label class="field">Duración estimada (minutos)<input class="input" type="number" min="15" max="480" [(ngModel)]="form.duration" /></label>
           <label class="field">Contacto<input class="input" [(ngModel)]="form.contact" maxlength="120" /></label>
@@ -214,7 +215,7 @@ type Mode = 'view' | 'reschedule' | 'cancel';
 /** Detalle de una visita para la oficina: resultado, próxima acción, adjuntos y cambios de estado. */
 @Component({
   selector: 'nx-visit-detail-dialog',
-  imports: [Modal, Loading, LoadError, StatusBadge, FormsModule, LucideDynamicIcon, DatePipe],
+  imports: [DateField, Modal, Loading, LoadError, StatusBadge, FormsModule, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (visit.value(); as v) {
@@ -225,7 +226,7 @@ type Mode = 'view' | 'reschedule' | 'cancel';
         @switch (mode()) {
           @case ('reschedule') {
             <div class="form-grid">
-              <div class="field"><label for="vr1">Nueva fecha</label><input id="vr1" class="input" type="date" [(ngModel)]="newDate" /></div>
+              <div class="field"><label for="vr1">Nueva fecha</label><nx-date-field inputId="vr1" rule="visita" required [(ngModel)]="newDate" /></div>
               <div class="field"><label for="vr2">Nueva hora</label><input id="vr2" class="input" type="time" [(ngModel)]="newTime" /></div>
               <div class="field col-span-full"><label for="vr3">Motivo</label><input id="vr3" class="input" placeholder="Ej.: Cliente pidió otro día" [(ngModel)]="reason" /></div>
             </div>

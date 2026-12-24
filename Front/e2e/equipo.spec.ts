@@ -21,14 +21,20 @@ test.describe('Equipo y permisos', () => {
 
     const mail = await waitForEmail(request, email);
     expect(mail.Subject).toContain('te invitó a TecnoSur');
-    const link = /href="(http[^"]+\/invitacion\/[^"]+)"/.exec(mail.HTML)?.[1];
+    const link = /href="(http[^"]+\/activar\/[^"]+)"/.exec(mail.HTML)?.[1];
     expect(link).toBeTruthy();
 
     const guest = await (await browser.newContext()).newPage();
     await guest.goto(new URL(link!).pathname);
-    await expect(guest.getByText('Personal de campo').first()).toBeVisible();
-    await guest.getByLabel('Crea tu contraseña').fill(seedPassword());
-    await guest.getByRole('button', { name: 'Crear acceso y entrar' }).click();
+    await expect(guest.getByText('Paso 1 de 2')).toBeVisible();
+    await expect(guest.getByLabel('Nombre', { exact: true })).toHaveValue('Rosa');
+    await guest.getByLabel('Celular').fill('0998123456');
+    await guest.getByLabel('Contraseña', { exact: true }).fill(seedPassword());
+    await guest.getByLabel('Repite la contraseña').fill(seedPassword());
+    await guest.getByRole('checkbox').check();
+    await guest.getByRole('button', { name: 'Continuar' }).click();
+    await expect(guest).toHaveURL(/bienvenida\/avisos/);
+    await guest.getByRole('button', { name: 'Entrar a Nexo' }).click();
     await expect(guest).toHaveURL(/app\/inicio/);
     await expect(guest.getByRole('navigation').getByRole('link', { name: 'Visitas' }).first()).toBeVisible();
     await expect(guest.getByRole('navigation').getByRole('link', { name: 'Ventas' })).toHaveCount(0);

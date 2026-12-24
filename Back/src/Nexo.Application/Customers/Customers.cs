@@ -310,11 +310,12 @@ internal sealed class CreateFollowUpValidator : AbstractValidator<CreateFollowUp
     }
 }
 
-internal sealed class CreateFollowUpHandler(IAppDbContext db, ITenantContext tenant) : IHandler<CreateFollowUpCommand, Done>
+internal sealed class CreateFollowUpHandler(IAppDbContext db, ITenantContext tenant, TimeProvider clock) : IHandler<CreateFollowUpCommand, Done>
 {
     public async Task<Result<Done>> Handle(CreateFollowUpCommand c, CancellationToken ct)
     {
         if (tenant.CompanyId is not { } companyId) return Guard.NoCompany;
+        if (DateRules.Check(DateField.Visit, c.DueOn, clock) is { } dateError) return dateError;
         if (!await db.Customers.AnyAsync(x => x.Id == c.CustomerId, ct)) return CustomerShared.NotFound;
         if (!await db.Memberships.AnyAsync(m => m.UserId == c.ResponsibleId && m.Status == Domain.Identity.MembershipStatus.Active, ct))
             return Error.Validation("followup.responsible_invalid", "El responsable no pertenece a la empresa.");

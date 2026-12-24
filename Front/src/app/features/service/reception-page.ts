@@ -13,13 +13,14 @@ import { LucideBatteryCharging, LucideDynamicIcon, LucideLaptop, LucideMonitor, 
 import { firstValueFrom, map, switchMap, timer } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth-store';
 import { IntakeApi, IntakeError, type IntakeCreated, type IntakeCustomer, type IntakePower,
-  type IntakePriority, type IntakeType, type ReceiptFormat } from '../../api/service/intake-api';
+  type IntakePriority, type IntakeType, type ReceiptFormat, RECEIPT_FORMATS } from '../../api/service/intake-api';
 import { ICONS } from '../../shared/icons';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import type { HasUnsavedChanges } from '../../shared/unsaved-changes.guard';
 import { Modal } from '../../shared/modal';
 import { decimalAmount, deliveryDate, dynamicControls, pendingBalance, PHOTO_LABELS,
   preparePhoto, publicFields, type PhotoLabel } from './intake-form';
+import { DateField, type DateRule } from '../../shared/date';
 
 interface Photo { id: string; file: Blob; name: string; preview: string | null; label: PhotoLabel }
 interface Outcome { order: IntakeCreated; customer: string; equipment: string; technician: string; photos: number }
@@ -34,7 +35,7 @@ const trimmedIssue: ValidatorFn = control => String(control.value).trim().length
 
 @Component({
   selector: 'nx-reception-page',
-  imports: [ReactiveFormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [DateField, ReactiveFormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe, NgTemplateOutlet, Modal, CdkDropList, CdkDrag, CdkDragHandle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reception-page.html',
   styleUrls: ['./service-form.css', './reception-page.css'],
@@ -129,6 +130,7 @@ export class ReceptionPage implements HasUnsavedChanges {
   protected readonly signatureOpen = signal(false);
   protected readonly signed = signal(false);
   protected readonly receiptFormat = signal<ReceiptFormat>('a5');
+  protected readonly receiptFormats = RECEIPT_FORMATS;
   private signature: Blob | null = null;
   private pointer: number | null = null;
   private destroyed = false;
@@ -167,6 +169,7 @@ export class ReceptionPage implements HasUnsavedChanges {
       if (!config || !company || company === configured) return;
       configured = company;
       untracked(() => {
+        this.receiptFormat.set(config.formatoComprobante ?? 'a5');
         if (!this.form.controls.tipoEquipoId.value && config.tipos[0]) this.setType(config.tipos[0]);
         if (!this.form.controls.tecnicoId.value) {
           this.form.controls.tecnicoId.setValue(config.tecnicos.find(tech => tech.id === this.auth.user()?.id)?.id ?? '');
@@ -246,6 +249,9 @@ export class ReceptionPage implements HasUnsavedChanges {
     this.form.controls.tipoEquipoId.setValue(type.id);
     this.reveal.set([]);
   }
+
+  /** Una fecha de compra o de factura no puede ser futura: la misma regla que aplica la API. */
+  protected dateRule(label: string): DateRule { return /compra|factura/i.test(label) ? 'compra' : 'libre'; }
 
   protected toggleSecret(key: string): void {
     this.reveal.update(keys => keys.includes(key) ? keys.filter(item => item !== key) : [...keys, key]);

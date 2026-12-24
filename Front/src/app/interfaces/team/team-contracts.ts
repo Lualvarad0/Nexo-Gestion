@@ -96,7 +96,8 @@ export interface RolePermissionRow {
 }
 
 export interface TeamOptions {
-  quota: { activeUsers: number; pendingInvitations: number; limit: number | null; remaining: number | null };
+  quota: { activeUsers: number; pendingInvitations: number; limit: number | null; remaining: number | null;
+    state: 'Ok' | 'AtLimit' | 'Grace' | 'GraceEnded'; graceEndsAt: string | null };
   branches: TeamRef[];
   people: TeamRef[];
   teams: TeamRef[];

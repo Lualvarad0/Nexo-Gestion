@@ -4,17 +4,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthStore } from '../../../core/auth/auth-store';
 import { LucideDownload, LucideDynamicIcon, LucideRotateCcwClock } from '@lucide/angular';
 import { WorkshopApi } from '../../../api/inventory/workshop-api';
 import type { MovementRow, MovementType } from '../../../interfaces/inventory/workshop-contracts';
 import { EmptyState, LoadError, Loading } from '../../../shared/ui';
 import { downloadCsv, MOVEMENT_LOOK, withUnit } from './inventory-format';
 import { InventoryState } from './inventory-state';
+import { DateRangeField } from '../../../shared/date';
 
 /** Pestaña «Movimientos»: libro de movimientos con filtros y exportación a Excel. */
 @Component({
   selector: 'nx-movements-tab',
-  imports: [ResponsiveTable, MobileFilters, FormsModule, LucideDynamicIcon, RouterLink, DatePipe, EmptyState, Loading, LoadError],
+  imports: [DateRangeField, ResponsiveTable, MobileFilters, FormsModule, LucideDynamicIcon, RouterLink, DatePipe, EmptyState, Loading, LoadError],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workshop.css',
   template: `
@@ -25,16 +27,13 @@ import { InventoryState } from './inventory-state';
           <option value="">Todos los tipos</option>
           @for (t of types; track t[0]) { <option [value]="t[0]">{{ t[1].text }}</option> }
         </select>
-        <div class="field" style="margin: 0"><label class="sr-only" for="mv-from">Desde</label>
-          <input id="mv-from" class="input" type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" /></div>
-        <div class="field" style="margin: 0"><label class="sr-only" for="mv-to">Hasta</label>
-          <input id="mv-to" class="input" type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" /></div>
+        <nx-date-range label="Fechas de los movimientos" [(from)]="from" [(to)]="to" />
         <input class="input" style="width: 160px" aria-label="Filtrar por orden (ST-1058)" placeholder="Orden (ST-1058)" [ngModel]="order()" (ngModelChange)="order.set($event)" />
         @if (article()) {
           <button type="button" class="tag" data-tone="blue" style="cursor: pointer" (click)="article.set('')">{{ articleName() }} ✕</button>
         }
-        <button type="button" class="btn btn-sm btn-secondary" style="margin-left: auto" [disabled]="!rows().length" (click)="export()">
-          <svg [lucideIcon]="i.download" aria-hidden="true"></svg> Exportar a Excel</button>
+        @if (canExport) { <button type="button" class="btn btn-sm btn-secondary" style="margin-left: auto" [disabled]="!rows().length" (click)="export()">
+          <svg [lucideIcon]="i.download" aria-hidden="true"></svg> Exportar a Excel</button> }
       </div>
       @if (list.isLoading() && !list.hasValue()) {
         <div class="empty-row"><nx-loading /></div>
@@ -83,6 +82,7 @@ export class MovementsTab {
   protected readonly from = signal('');
   protected readonly to = signal('');
   protected readonly order = signal('');
+  protected readonly canExport = inject(AuthStore).includes('FullExport');
   protected readonly article = linkedSignal(() => this.articulo() ?? '');
 
   protected readonly list = rxResource({

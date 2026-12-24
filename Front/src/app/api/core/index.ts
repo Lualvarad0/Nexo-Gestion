@@ -1,2 +1,2 @@
 export { Api } from './api';
-export { ApiError } from './api-error';
+export { ApiError, toApiError } from './api-error';

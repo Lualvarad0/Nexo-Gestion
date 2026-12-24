@@ -1,0 +1,40 @@
+:host{display:flex;flex-direction:column;gap:16px}
+.ttl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ttl h1{margin:0;font-size:22px;font-weight:600;line-height:1.3}.ttl p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.ttl .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;color:#fff;background:linear-gradient(135deg,#7c3aed,#2563eb);flex:none}
+.names{flex:1 1 300px}
+.bc{display:flex;gap:6px;font-size:12px;color:var(--mut)}.bc a{color:var(--acc);text-decoration:none}.bc a:hover{text-decoration:underline}
+.find{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:9px;padding:0 10px;height:38px;width:240px;background:#fff;color:var(--mut)}
+.find:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px #2563eb22}
+.find input{border:0;outline:0;flex:1;background:none;color:var(--ink);font-size:13px}
+.legend{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--mut);background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.hg h2{margin:6px 0 10px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;font-weight:600;font-family:inherit}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:16px;color:inherit;text-decoration:none;min-height:150px;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:#c4b5fd;box-shadow:0 10px 28px #2a1f6b14}
+.card .row{display:flex;width:100%;align-items:center;gap:8px}.card .tile{width:42px;height:42px;border-radius:12px;font-size:21px}
+.card .row .wh{margin-left:auto;white-space:normal}.card .row .wh+.chev{display:none}.card .chev{color:#8a92a8;font-size:18px}.card .row .tile+.chev{margin-left:auto}
+.tile.d{background:var(--b1);color:var(--b3)}
+.tt b{display:block;font-size:15px;font-weight:600}.tt span{font-size:12px;color:var(--mut)}
+.card>.wh{margin-top:auto}
+.none,.load{padding:24px 16px;color:var(--mut);margin:0}
+.det{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;align-items:start}
+.menu{position:sticky;top:72px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px}
+.menu h2{margin:0;font-size:11px;font-weight:400;font-family:inherit;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:8px 10px 4px}
+.menu a{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:13px}
+.menu a svg{font-size:17px;color:var(--mut)}.menu a:hover{background:#f7f8fb}
+.menu a.on{background:var(--v1);color:var(--v4);font-weight:500}.menu a.on svg{color:var(--v3)}
+.dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--a3);flex:none}
+.cd{background:#fff;border:1px solid var(--line);border-radius:14px}
+.cd>.h{display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid #f0f2f6;flex-wrap:wrap}
+.hx{flex:1 1 240px}.hx h2{margin:0;font-size:14px;font-weight:600}.hx p{margin:0;font-size:12px;color:var(--mut)}
+.rt{display:flex;gap:6px;flex-wrap:wrap}
+.last{margin:0;padding:10px 16px;border-top:1px solid #f0f2f6;font-size:12px;color:var(--mut)}
+.unsaved{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px #0003}
+.unsaved span{flex:1 1 180px;font-size:13px}.unsaved .btn{background:#ffffff14;border-color:#ffffff33;color:#fff;min-height:34px}.unsaved .btn.p{background:#fff;color:var(--ink);border-color:#fff}
+@media (max-width:1150px){
+  .det{grid-template-columns:minmax(0,1fr);gap:12px}
+  .menu{position:static;display:flex;overflow-x:auto;gap:4px;padding:6px;scrollbar-width:thin}.menu h2{display:none}.menu a{white-space:nowrap;flex:none;min-height:40px}.dot{margin-left:0}
+}
+@media (max-width:700px){.hgrid{grid-template-columns:minmax(0,1fr)}.card{min-height:0}.find{width:100%;height:42px}.rt{margin-left:42px}}
+@media (max-width:640px){.unsaved{bottom:calc(76px + env(safe-area-inset-bottom))}}

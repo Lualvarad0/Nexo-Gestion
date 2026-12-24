@@ -1285,6 +1285,18 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<DateTimeOffset?>("FirstStepsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_steps_at");
+
+                    b.Property<DateTimeOffset?>("FirstStepsDoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_steps_done_at");
+
+                    b.Property<DateTimeOffset?>("FirstStepsHiddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_steps_hidden_at");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
@@ -1388,6 +1400,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<DateTimeOffset?>("ExpiryRemindedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expiry_reminded_at");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -1408,10 +1424,27 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("kind");
 
+                    b.Property<DateTimeOffset?>("LinkRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("link_requested_at");
+
                     b.Property<string>("Message")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("message");
+
+                    b.Property<DateTimeOffset?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<DateTimeOffset?>("RemindedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminded_at");
+
+                    b.PrimitiveCollection<List<string>>("ReminderHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("reminder_hashes");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1489,9 +1522,17 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<int>("ExtendedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("extended_minutes");
+
                     b.Property<Guid>("PlatformUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("platform_user_id");
+
+                    b.Property<int>("Reads")
+                        .HasColumnType("integer")
+                        .HasColumnName("reads");
 
                     b.Property<string>("Reason")
                         .IsRequired()
@@ -1515,9 +1556,72 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_support_access_grants_company_id");
 
                     b.HasIndex("PlatformUserId")
-                        .HasDatabaseName("ix_support_access_grants_platform_user_id");
+                        .IsUnique()
+                        .HasDatabaseName("ix_support_access_grants_platform_user_id")
+                        .HasFilter("ended_at IS NULL");
 
                     b.ToTable("support_access_grants", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Identity.UserAlertPreferences", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("AlertEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("alert_email");
+
+                    b.Property<bool>("Email")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email");
+
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("pending_email");
+
+                    b.Property<DateTimeOffset?>("PendingEmailAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pending_email_at");
+
+                    b.Property<string>("PendingEmailHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("pending_email_hash");
+
+                    b.Property<bool>("Push")
+                        .HasColumnType("boolean")
+                        .HasColumnName("push");
+
+                    b.Property<string>("Sent")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sent");
+
+                    b.Property<string>("Topics")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("topics");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<bool>("WhatsApp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("whats_app");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_user_alert_preferences");
+
+                    b.HasIndex("PendingEmailHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_alert_preferences_pending_email_hash");
+
+                    b.ToTable("user_alert_preferences", (string)null);
                 });
 
             modelBuilder.Entity("Nexo.Domain.Identity.UserDashboardLayout", b =>
@@ -1572,6 +1676,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("LastRefreshedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_refreshed_at");
+
+                    b.Property<DateTimeOffset?>("PasswordConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("password_confirmed_at");
 
                     b.Property<string>("PreviousRefreshTokenHash")
                         .HasMaxLength(64)
@@ -2530,6 +2638,49 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("order_payments", (string)null);
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Platform.BackupDownload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_backup_downloads");
+
+                    b.HasIndex("CompletedAt")
+                        .HasDatabaseName("ix_backup_downloads_completed_at");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_backup_downloads_token_hash");
+
+                    b.ToTable("backup_downloads", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Platform.Branch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2739,8 +2890,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("phone");
 
-                    b.Property<string>("Plan")
-                        .IsRequired()
+                    b.Property<string>("PlanKey")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("plan");
@@ -2800,11 +2950,529 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_companies");
 
+                    b.HasIndex("PlanKey")
+                        .HasDatabaseName("ix_companies_plan");
+
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("ix_companies_slug");
 
                     b.ToTable("companies", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.CompanyOnboarding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset?>("CompanyReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("company_reviewed_at");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateTimeOffset?>("DocumentsReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("documents_reviewed_at");
+
+                    b.Property<DateTimeOffset?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hidden_at");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateTimeOffset?>("WhatsAppConnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("whats_app_connected_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_onboarding");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_onboarding_company_id");
+
+                    b.ToTable("company_onboarding", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.EmailDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClickedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("clicked_at");
+
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<Guid?>("InvitationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invitation_id");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_deliveries");
+
+                    b.HasIndex("InvitationId")
+                        .HasDatabaseName("ix_email_deliveries_invitation_id");
+
+                    b.HasIndex("Key", "SentAt")
+                        .HasDatabaseName("ix_email_deliveries_key_sent_at");
+
+                    b.ToTable("email_deliveries", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.EmailTemplateVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("author_name");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("body");
+
+                    b.Property<string>("Button")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("button");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.PrimitiveCollection<string[]>("Details")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("details");
+
+                    b.Property<string>("Footer")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("footer");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<int?>("LifetimeDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("lifetime_days");
+
+                    b.Property<bool>("NotifyExpiry")
+                        .HasColumnType("boolean")
+                        .HasColumnName("notify_expiry");
+
+                    b.Property<string>("Preview")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("preview");
+
+                    b.Property<bool>("RemindAfterThreeDays")
+                        .HasColumnType("boolean")
+                        .HasColumnName("remind_after_three_days");
+
+                    b.Property<bool>("RemindBeforeExpiry")
+                        .HasColumnType("boolean")
+                        .HasColumnName("remind_before_expiry");
+
+                    b.Property<string>("ReplyTo")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("reply_to");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("sender_name");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_template_versions");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_email_template_versions_author_id");
+
+                    b.HasIndex("Key", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_template_versions_key_version");
+
+                    b.ToTable("email_template_versions", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000001"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "{{invita}} creó tu cuenta de {{rol}} en Nexo Gestión, donde vas a llevar clientes, ventas, servicio técnico e inventario en un solo lugar.\n\nActiva tu cuenta para elegir tu contraseña. Te toma unos 3 minutos.",
+                            Button = "Activar mi cuenta",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "correo", "plan", "vence" },
+                            Footer = "Si no esperabas este correo, ignóralo: nadie podrá entrar sin el enlace.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "invitation",
+                            LifetimeDays = 7,
+                            NotifyExpiry = true,
+                            Preview = "Activa tu cuenta y elige tu contraseña en 3 minutos",
+                            RemindAfterThreeDays = true,
+                            RemindBeforeExpiry = true,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Te invitaron a {{empresa}} en Nexo Gestión",
+                            Summary = "Texto original",
+                            Title = "Hola {{nombre}}, tu espacio de {{empresa}} está listo",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000002"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, te recordamos que tu espacio de {{empresa}} ya está listo. Actívalo antes del {{vence}}.",
+                            Button = "Activar ahora",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "correo", "plan", "vence" },
+                            Footer = "Si no esperabas este correo, ignóralo: nadie podrá entrar sin el enlace.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "reminder",
+                            NotifyExpiry = false,
+                            Preview = "El enlace vence el {{vence}}",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "{{nombre}}, tu cuenta de {{empresa}} te espera",
+                            Summary = "Texto original",
+                            Title = "Aún no activas tu cuenta",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000003"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, {{invita}} te dio acceso como {{rol}}. Crea tu contraseña para empezar.",
+                            Button = "Unirme al equipo",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "correo", "vence" },
+                            Footer = "Si no esperabas este correo, ignóralo: nadie podrá entrar sin el enlace.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "member",
+                            LifetimeDays = 7,
+                            NotifyExpiry = false,
+                            Preview = "Únete al equipo en Nexo Gestión",
+                            RemindAfterThreeDays = true,
+                            RemindBeforeExpiry = true,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "{{invita}} te invitó a {{empresa}}",
+                            Summary = "Texto original",
+                            Title = "Te sumaron al equipo de {{empresa}}",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000004"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Te dejamos una lista de primeros pasos en tu inicio: invita a tu equipo, revisa tus documentos y registra tu primera orden.",
+                            Button = "Ir a mi inicio",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "correo", "plan" },
+                            Footer = "Recibes este correo porque activaste tu cuenta. Si no fuiste tú, respóndenos.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "welcome",
+                            NotifyExpiry = false,
+                            Preview = "Tus primeros pasos para dejar todo a punto",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "¡Bienvenido a Nexo Gestión, {{nombre}}!",
+                            Summary = "Texto original",
+                            Title = "Ya estás dentro de {{empresa}}",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000005"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, recibimos una solicitud para restablecer tu contraseña. Si no fuiste tú, ignora este correo.",
+                            Button = "Elegir nueva contraseña",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "correo", "vence" },
+                            Footer = "Si no esperabas este correo, ignóralo: nadie podrá entrar sin el enlace.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "password",
+                            NotifyExpiry = false,
+                            Preview = "El enlace es válido por 1 hora",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Restablece tu contraseña de Nexo Gestión",
+                            Summary = "Texto original",
+                            Title = "¿Olvidaste tu contraseña?",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000006"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "{{nombre}} quiere recibir aquí los avisos de {{empresa}}. Confirma para activarlos.",
+                            Button = "Confirmar correo",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "vence" },
+                            Footer = "Si no conoces a esta persona, ignóralo: no enviaremos nada más a esta dirección.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "alert-email",
+                            NotifyExpiry = false,
+                            Preview = "Un clic y listo",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Confirma tu correo para recibir avisos",
+                            Summary = "Texto original",
+                            Title = "Confirma este correo",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000007"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, {{invita}} entró a {{empresa}} en modo {{acceso}} para atender tu solicitud.",
+                            Button = "Ver detalle",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa" },
+                            Footer = "Si no pediste ayuda a soporte, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "support",
+                            NotifyExpiry = false,
+                            Preview = "Motivo y duración del acceso",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Soporte entró a {{empresa}}",
+                            Summary = "Texto original",
+                            Title = "Soporte revisó tu cuenta",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000008"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, tu espacio de {{empresa}} está suspendido. Tus datos se conservan. Escríbenos para reactivarlo.",
+                            Button = "Hablar con soporte",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "plan" },
+                            Footer = "Si crees que es un error, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "suspended",
+                            NotifyExpiry = false,
+                            Preview = "Cómo reactivarlo",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Tu espacio de {{empresa}} está suspendido",
+                            Summary = "Texto original",
+                            Title = "Suspendimos tu espacio",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000009"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, reactivamos {{empresa}}. Todo quedó como lo dejaste.",
+                            Button = "Entrar",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "plan" },
+                            Footer = "Si tienes dudas, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "reactivated",
+                            NotifyExpiry = false,
+                            Preview = "Todo quedó como lo dejaste",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "{{empresa}} ya está activa otra vez",
+                            Summary = "Texto original",
+                            Title = "¡Bienvenido de vuelta!",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000010"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, este es tu resumen del día.",
+                            Button = "Ver el detalle",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new string[0],
+                            Footer = "Para dejar de recibirlo, cámbialo en Mi perfil → Notificaciones.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "digest",
+                            NotifyExpiry = false,
+                            Preview = "Ventas, órdenes y pendientes",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Así le fue hoy a {{empresa}}",
+                            Summary = "Texto original",
+                            Title = "Tu día en {{empresa}}",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000011"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, terminó el acceso de {{invita}} a {{empresa}}. Fue en modo {{acceso}} y quedó registrado en la auditoría.",
+                            Button = "Ver detalle",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa" },
+                            Footer = "Si no pediste ayuda a soporte, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "support-ended",
+                            NotifyExpiry = false,
+                            Preview = "Cuánto duró el acceso",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Soporte salió de {{empresa}}",
+                            Summary = "Texto original",
+                            Title = "Soporte salió de tu espacio",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000101"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, actualizamos el plan de {{empresa}}. En tu Configuración ves qué incluye y cuánto estás usando.",
+                            Button = "Ver mi plan",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "plan" },
+                            Footer = "Si tienes dudas sobre tu plan, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "plan-changed",
+                            NotifyExpiry = false,
+                            Preview = "Qué incluye y hasta cuándo",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "El plan de {{empresa}} cambió",
+                            Summary = "Texto original",
+                            Title = "Tu plan ahora es {{plan}}",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000102"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, el plan {{plan}} de {{empresa}} tendrá un precio nuevo. Hasta entonces nada cambia.",
+                            Button = "Ver mi plan",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "plan" },
+                            Footer = "Si tienes dudas sobre el cambio, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "plan-price",
+                            NotifyExpiry = false,
+                            Preview = "Te avisamos con 30 días",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "El precio del plan {{plan}} va a cambiar",
+                            Summary = "Texto original",
+                            Title = "El precio de tu plan va a cambiar",
+                            Version = 1
+                        });
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.Location", b =>
@@ -2924,6 +3592,321 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_locations_company_id_responsible_user_id");
 
                     b.ToTable("locations", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.Plan", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)")
+                        .HasColumnName("color");
+
+                    b.Property<int?>("MaxBranches")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_branches");
+
+                    b.Property<int?>("MaxUsers")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_users");
+
+                    b.PrimitiveCollection<string[]>("Modules")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("modules");
+
+                    b.Property<decimal>("MonthlyPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("monthly_price");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal?>("NextMonthlyPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("next_monthly_price");
+
+                    b.Property<DateTimeOffset?>("NextPriceAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_price_at");
+
+                    b.Property<decimal?>("NextYearlyPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("next_yearly_price");
+
+                    b.Property<int?>("OrdersPerMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("orders_per_month");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<int?>("StorageGb")
+                        .HasColumnType("integer")
+                        .HasColumnName("storage_gb");
+
+                    b.Property<int>("SupportHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("support_hours");
+
+                    b.Property<string>("Tagline")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("tagline");
+
+                    b.Property<decimal>("YearlyPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("yearly_price");
+
+                    b.HasKey("Key")
+                        .HasName("pk_plans");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plans_name");
+
+                    b.ToTable("plans", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Key = "Basic",
+                            Color = "#257de0",
+                            MaxBranches = 1,
+                            MaxUsers = 4,
+                            Modules = new[] { "Sales", "Service", "Inventory", "Reminders" },
+                            MonthlyPrice = 19m,
+                            Name = "Básico",
+                            Position = 1,
+                            StorageGb = 5,
+                            SupportHours = 24,
+                            Tagline = "Para empezar a ordenarse",
+                            YearlyPrice = 190m
+                        },
+                        new
+                        {
+                            Key = "Professional",
+                            Color = "#7c3aed",
+                            MaxBranches = 3,
+                            MaxUsers = 12,
+                            Modules = new[] { "Sales", "Service", "Inventory", "Tools", "Visits", "WhatsApp", "Reminders" },
+                            MonthlyPrice = 39m,
+                            Name = "Profesional",
+                            Position = 2,
+                            StorageGb = 20,
+                            SupportHours = 8,
+                            Tagline = "Equipos que crecen",
+                            YearlyPrice = 390m
+                        },
+                        new
+                        {
+                            Key = "Enterprise",
+                            Color = "#00b894",
+                            Modules = new[] { "Sales", "Service", "Inventory", "Tools", "Visits", "WhatsApp", "Reminders", "BranchPermissions", "FullExport" },
+                            MonthlyPrice = 89m,
+                            Name = "Empresarial",
+                            Position = 3,
+                            StorageGb = 100,
+                            SupportHours = 4,
+                            Tagline = "Varias sucursales",
+                            YearlyPrice = 890m
+                        });
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("detail");
+
+                    b.Property<bool>("EmailPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_pending");
+
+                    b.Property<bool>("InApp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_app");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("path");
+
+                    b.Property<bool>("PushPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("push_pending");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("topic");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_platform_alerts");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_platform_alerts_user_id_created_at");
+
+                    b.HasIndex("UserId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_platform_alerts_user_id_key");
+
+                    b.ToTable("platform_alerts", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformSection", b =>
+                {
+                    b.Property<string>("Section")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("section");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<string>("Secret")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("secret");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Section")
+                        .HasName("pk_platform_sections");
+
+                    b.ToTable("platform_sections", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("BillingActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("billing_active");
+
+                    b.Property<DateTimeOffset?>("BillingChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("billing_changed_at");
+
+                    b.Property<int>("GraceDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("grace_days");
+
+                    b.Property<int>("GraceUsers")
+                        .HasColumnType("integer")
+                        .HasColumnName("grace_users");
+
+                    b.HasKey("Id")
+                        .HasName("pk_platform_settings");
+
+                    b.ToTable("platform_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_platform_settings_single", "id = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            BillingActive = false,
+                            GraceDays = 15,
+                            GraceUsers = 2
+                        });
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformUserSetting", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Section")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("section");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("UserId", "Section")
+                        .HasName("pk_platform_user_settings");
+
+                    b.ToTable("platform_user_settings", (string)null);
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.ServerError", b =>
@@ -6116,6 +7099,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("security_stamp");
 
+                    b.Property<DateTimeOffset?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terms_accepted_at");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("two_factor_enabled");
@@ -6336,6 +7323,16 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_support_access_grants_asp_net_users_platform_user_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Identity.UserAlertPreferences", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Nexo.Domain.Identity.UserAlertPreferences", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_alert_preferences_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Identity.UserDashboardLayout", b =>
@@ -6567,6 +7564,12 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Nexo.Domain.Platform.Company", b =>
                 {
+                    b.HasOne("Nexo.Domain.Platform.Plan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_plans_plan");
+
                     b.OwnsOne("Nexo.Domain.Platform.ServiceTicketSettings", "ServiceTicket", b1 =>
                         {
                             b1.Property<Guid>("CompanyId")
@@ -6615,8 +7618,88 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_companies_companies_id");
                         });
 
+                    b.OwnsOne("Nexo.Domain.Platform.Subscription", "Subscription", b1 =>
+                        {
+                            b1.Property<Guid>("CompanyId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<DateTimeOffset>("AssignedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("subscription_assigned_at");
+
+                            b1.Property<string>("AtEnd")
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)")
+                                .HasColumnName("subscription_at_end");
+
+                            b1.Property<DateTimeOffset?>("GraceStartedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("subscription_grace_started_at");
+
+                            b1.Property<string>("Payment")
+                                .IsRequired()
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)")
+                                .HasColumnName("subscription_payment");
+
+                            b1.Property<string>("Reason")
+                                .IsRequired()
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("subscription_reason");
+
+                            b1.Property<DateOnly>("Since")
+                                .HasColumnType("date")
+                                .HasColumnName("subscription_since");
+
+                            b1.Property<DateOnly?>("Until")
+                                .HasColumnType("date")
+                                .HasColumnName("subscription_until");
+
+                            b1.HasKey("CompanyId");
+
+                            b1.ToTable("companies");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CompanyId")
+                                .HasConstraintName("fk_companies_companies_id");
+                        });
+
+                    b.Navigation("Plan");
+
                     b.Navigation("ServiceTicket")
                         .IsRequired();
+
+                    b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.CompanyOnboarding", b =>
+                {
+                    b.HasOne("Nexo.Domain.Platform.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_onboarding_companies_company_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.EmailDelivery", b =>
+                {
+                    b.HasOne("Nexo.Domain.Identity.Invitation", null)
+                        .WithMany()
+                        .HasForeignKey("InvitationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_email_deliveries_invitations_invitation_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.EmailTemplateVersion", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_email_template_versions_asp_net_users_author_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.Location", b =>
@@ -6627,6 +7710,26 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_locations_branches_branch_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformAlert", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_platform_alerts_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformUserSetting", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_platform_user_settings_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Purchasing.PurchaseOrder", b =>

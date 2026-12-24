@@ -121,6 +121,7 @@ internal sealed class StartCountHandler(IAppDbContext db, ITenantContext tenant,
         var today = CountShared.Today(now);
         if (c.ScheduledFor is { } scheduled && (scheduled < today || !user.HasPermission(Module.Inventory, PermissionAction.Approve)))
             return Error.Validation("count.schedule", "La fecha debe ser de hoy o posterior y debe programarla un responsable de aprobación de inventario.");
+        if (DateRules.Check(DateField.Visit, c.ScheduledFor, today) is { } dateError) return dateError;
         await using var tx = await companyLock.AcquireAsync(db, companyId, ct);
         var location = await db.Locations.FirstOrDefaultAsync(l => l.Id == c.LocationId && l.IsActive, ct);
         if (location is null) return Error.NotFound("location.not_found", "No encontramos la ubicación.");

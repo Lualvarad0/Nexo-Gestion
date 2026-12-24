@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Application.Service;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
@@ -254,7 +255,8 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             if (v.Status is not (VisitStatus.Pending or VisitStatus.Rescheduled))
                 return Error.Conflict("visit.edit", "Solo se puede editar una visita pendiente.");
         }
-        if (body.DuracionMinutos is < 15 or > 480 || body.Saldo is < 0 or > 1000000 || body.Fecha < Today ||
+        if (DateRules.Check(DateField.Visit, body.Fecha, Today) is { } dateError) return dateError;
+        if (body.DuracionMinutos is < 15 or > 480 || body.Saldo is < 0 or > 1000000 ||
             body.Tipo is null || !Defaults.ContainsKey(body.Tipo) || body.Descripcion?.Trim().Length is not (>= 3 and <= 300) ||
             body.Contacto?.Length > 120 || body.Telefono?.Length > 40 || body.Referencia?.Length > 200 || body.Ciudad?.Length > 80 || body.Provincia?.Length > 60)
             return Error.Validation("visit.schedule", "Revisa la fecha, el tipo, la descripción, la duración y el saldo.");
@@ -284,6 +286,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         var orderId = v.ServiceOrderId;
         if (onSiteWork is not null)
         {
+            if (await PlanLimits.CheckOrdersAsync(db, v.CompanyId, clock.GetUtcNow(), ct) is { } full) return full;
             var order = ServiceOrder.ScheduleOnSite(v.CompanyId, await EquipmentIntakeService.NextNumber(db, v.CompanyId, ct),
                 v.CustomerId, user.UserId!.Value, v.AssignedUserId, onSiteWork, body.Descripcion, estimate, clock.GetUtcNow());
             v.SetOnSiteWork(workCode ?? onSiteWork, workData ?? [], reminder);
@@ -343,8 +346,9 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             case "salir": result = visit.Depart(now, actor); break;
             case "llegar": result = visit.Arrive(now, actor, location?.Latitud, location?.Longitud); break;
             case "reprogramar":
-                if (change?.Fecha is not { } date || change.Hora is not { } time || date < Today || comment?.Length is not (>= 3 and <= 300))
+                if (change?.Fecha is not { } date || change.Hora is not { } time || comment?.Length is not (>= 3 and <= 300))
                     return Error.Validation("visit.reschedule", "Selecciona nueva fecha y hora e indica el motivo.");
+                if (DateRules.Check(DateField.Visit, date, Today) is { } dateError) return dateError;
                 if (await Overlap(visit.AssignedUserId, date, time, visit.DurationMinutes, id, ct))
                     return Error.Conflict("visit.overlap", "El técnico tiene otra visita que se cruza con ese horario.");
 
@@ -375,6 +379,8 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             return Error.Conflict("visit.finish", "Registra la llegada antes de finalizar la visita.");
         if (await db.OrderMaterials.AnyAsync(m => m.VisitId == id && !m.Confirmed, ct))
             return Error.Conflict("visit.drafts", "Confirma o retira los materiales pendientes antes de finalizar la visita.");
+        // La firma siempre se guarda: sin espacio solo se rechazan las fotos.
+        if (await PlanLimits.CheckStorageAsync(db, visit.CompanyId, files.Where(f => !f.Signature).Sum(f => (long)f.Payload.Bytes.Length), ct) is { } noSpace) return noSpace;
         var now = clock.GetUtcNow();
         var prefs = (await Company(ct)).ReadTechnicalPreferences();
         var checklists = Checks(prefs);

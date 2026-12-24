@@ -1,11 +1,11 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class SupportTests(NexoApiFactory factory)
+public sealed class SupportTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -27,6 +27,15 @@ public sealed class SupportTests(NexoApiFactory factory)
         var id = target.GetProperty("id").GetGuid();
         var route = $"/api/soporte/tickets/{id}";
         var adminRoute = $"/api/admin/soporte/tickets/{id}";
+        const string board = "/api/admin/soporte/tablero";
+        Assert.Equal(HttpStatusCode.Forbidden,(await requester.GetAsync(board,Ct)).StatusCode);
+        var snapshot = await admin.GetFromJsonAsync<JsonElement>(board,NexoApiFactory.Json,Ct);
+        var row = snapshot.GetProperty("tickets").EnumerateArray().Single(t=>t.GetProperty("id").GetGuid()==id);
+        Assert.Equal("Abierto",row.GetProperty("estado").GetString());
+        Assert.True(row.GetProperty("unread").GetBoolean());
+        Assert.Equal(8,snapshot.GetProperty("goal").GetInt32());
+        Assert.True(snapshot.GetProperty("now").GetDateTimeOffset()>=row.GetProperty("creadoEn").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null,row.GetProperty("primeraRespuestaEn").ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, (await colleague.GetAsync(route, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await requester.GetAsync(adminRoute, Ct)).StatusCode);
         using var company = await manager.GetAsync(route, Ct);
@@ -41,6 +50,10 @@ public sealed class SupportTests(NexoApiFactory factory)
         (await admin.PostAsync(adminRoute + "/mensajes", note, Ct)).EnsureSuccessStatusCode();
         var adminThread = await admin.GetFromJsonAsync<JsonElement>(adminRoute + "/mensajes", NexoApiFactory.Json, Ct);
         var privateMessage = adminThread.GetProperty("entradas").EnumerateArray().Single(e => e.GetProperty("esNotaInterna").GetBoolean());
+        var afterNote = await admin.GetFromJsonAsync<JsonElement>(board,NexoApiFactory.Json,Ct);
+        Assert.DoesNotContain("diagnóstico.",afterNote.ToString());
+        Assert.Equal(JsonValueKind.Null,afterNote.GetProperty("tickets").EnumerateArray()
+            .Single(t=>t.GetProperty("id").GetGuid()==id).GetProperty("ultimoSoporteEn").ValueKind);
         var privateId = privateMessage.GetProperty("adjuntos")[0].GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.NotFound, (await requester.GetAsync(route + $"/adjuntos/{privateId}", Ct)).StatusCode);
         var thread = await requester.GetFromJsonAsync<JsonElement>(route + "/mensajes", NexoApiFactory.Json, Ct);

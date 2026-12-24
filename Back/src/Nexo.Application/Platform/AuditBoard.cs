@@ -6,7 +6,7 @@ namespace Nexo.Application.Platform;
 // Contratos del tablero de auditoría del superadministrador (/api/plataforma/auditoria).
 
 public sealed record AuditFilter(string? Text = null, DateOnly? From = null, DateOnly? To = null, string? Person = null, Guid? CompanyId = null,
-    string? Category = null, bool OnlySensitive = false, bool HideAutomatic = false);
+    string? Category = null, bool OnlySensitive = false, bool HideAutomatic = false, bool HideTests = false);
 
 /// <summary>Un registro contado como frase: «Persona» + verbo + objeto. Los intentos fallidos seguidos llegan como uno solo.</summary>
 public sealed record AuditItem(Guid Id, DateTimeOffset At, string Person, string Verb, string? Object, string Action, string Category,
@@ -37,7 +37,7 @@ public sealed record AuditSecurity(int Failed, int BlockedAddresses, int NewDevi
     IReadOnlyList<AuditAddress> Addresses, IReadOnlyList<AuditDevice> Devices);
 
 public sealed record AuditSupportSession(Guid Id, Guid CompanyId, string CompanyName, string? CompanyInitials, string? CompanyColor, string Person,
-    string Reason, string? Ticket, bool ReadOnly, DateTimeOffset StartedAt, DateTimeOffset ExpiresAt, DateTimeOffset? EndedAt, string State, int Minutes);
+    string Reason, string? Ticket, bool ReadOnly, DateTimeOffset StartedAt, DateTimeOffset ExpiresAt, DateTimeOffset? EndedAt, string State, int Minutes, int ExtendedMinutes);
 
 public sealed record AuditIntegrityInfo(bool? Intact, string? Problem, DateTimeOffset? CheckedAt, long Total, DateTimeOffset? OldestAt, IReadOnlyList<int> Series);
 

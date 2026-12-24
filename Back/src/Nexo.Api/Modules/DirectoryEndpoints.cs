@@ -1,4 +1,5 @@
 using Nexo.Application.Common;
+using Nexo.Domain.Platform;
 using Nexo.Domain.Customers;
 using System.Globalization;
 using System.Text.Json;
@@ -81,8 +82,10 @@ public static class DirectoryEndpoints
         return (await handler.Run(stream, file.FileName, confirm, ct)).ToHttp();
     }
 
-    private static async Task<IResult> Export([AsParameters] DirectoryFilters filter, CustomerDirectory directory, CancellationToken ct)
+    private static async Task<IResult> Export([AsParameters] DirectoryFilters filter, CustomerDirectory directory, ITenantContext tenant, ICompanyModuleCache plan, CancellationToken ct)
     {
+        if (tenant.CompanyId is { } company && !await plan.IncludesAsync(company, PlanModule.FullExport, ct))
+            return Error.Forbidden("plan.export", "Tu plan no incluye la exportación completa. Mejora tu plan en Configuración para descargar tus clientes.").ToProblem();
         var data = await DirectoryWorkbook.Write(
             ["Nombre", "Identificación", "Tipo", "Teléfono", "Correo", "Equipos en taller", "Último estado", "Último servicio", "Cliente desde"],
             DirectoryWorkbook.Rows(directory.Export(filter)), ct);

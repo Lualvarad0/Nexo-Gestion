@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class PurchasingTests(NexoApiFactory factory)
+public sealed class PurchasingTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
@@ -29,7 +29,7 @@ public sealed class PurchasingTests(NexoApiFactory factory)
 
         var created = await client.PostAsJsonAsync("/api/v1/purchasing/orders", new
         {
-            supplierId = supplier, locationId = central, expectedOn = "2026-12-15", send = false,
+            supplierId = supplier, locationId = central, expectedOn = TestDates.InDays(20), send = false,
             lines = new[] { new { productId = monitor, quantity = 3, unitCost = 95m } },
         }, Ct);
         created.EnsureSuccessStatusCode();
@@ -76,7 +76,7 @@ public sealed class PurchasingTests(NexoApiFactory factory)
         // El UPS tiene 1 unidad y ya está reservada para el pedido PC-0384: no queda nada por reservar.
         var created = await client.PostAsJsonAsync("/api/v1/customer-orders", new
         {
-            customerId = customer, requiredOn = "2026-12-20", reserve = true, initialPayment = 50m, paymentMethod = "Efectivo",
+            customerId = customer, requiredOn = TestDates.InDays(25), reserve = true, initialPayment = 50m, paymentMethod = "Efectivo",
             lines = new[] { new { productId = ups, quantity = 2 } },
         }, Ct);
         created.EnsureSuccessStatusCode();

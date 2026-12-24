@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class TenantIsolationTests(NexoApiFactory factory)
+public sealed class TenantIsolationTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 

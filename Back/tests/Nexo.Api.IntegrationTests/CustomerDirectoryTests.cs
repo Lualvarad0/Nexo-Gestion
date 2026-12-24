@@ -7,7 +7,7 @@ using Nexo.Application.Customers;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class CustomerDirectoryTests(NexoApiFactory factory)
+public sealed class CustomerDirectoryTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -55,7 +55,19 @@ public sealed class CustomerDirectoryTests(NexoApiFactory factory)
         Assert.Equal("directorio@ejemplo.test", detail.Correo);
         Assert.Equal("099 756 4321", detail.Telefono);
 
-        using var document = await tech.GetAsync(root + "/exportar?q=agata", Ct);
+        // TecnoSur tiene Profesional, que no incluye la exportación completa: se le suma al plan solo mientras se revisa el archivo.
+        Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync(root + "/exportar?q=agata", Ct)).StatusCode);
+        var plan = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/platform/plans", Ct)).EnumerateArray().Single(p => p.GetProperty("key").GetString() == "Professional");
+        async Task Modules(params string[] extra)
+        {
+            var body = plan.Deserialize<Dictionary<string, object>>()!;
+            body["modules"] = plan.GetProperty("modules").EnumerateArray().Where(m => m.GetProperty("included").GetBoolean()).Select(m => m.GetProperty("key").GetString()!).Concat(extra);
+            (await admin.PutAsJsonAsync("/api/v1/platform/plans/Professional", body, Ct)).EnsureSuccessStatusCode();
+        }
+        await Modules("FullExport");
+        HttpResponseMessage document;
+        try { document = await tech.GetAsync(root + "/exportar?q=agata", Ct); }
+        finally { await Modules(); }
         document.EnsureSuccessStatusCode();
         Assert.Equal(DirectoryWorkbook.Mime, document.Content.Headers.ContentType!.MediaType);
         using var zip = new ZipArchive(await document.Content.ReadAsStreamAsync(Ct));

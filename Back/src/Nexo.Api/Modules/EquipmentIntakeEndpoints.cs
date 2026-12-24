@@ -6,6 +6,7 @@ using Nexo.Api.Common;
 using Nexo.Application.Service;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
+using Nexo.Domain.Platform;
 using Nexo.Domain.Service;
 using Nexo.Infrastructure.Identity;
 
@@ -174,11 +175,12 @@ public static class EquipmentIntakeEndpoints
     {
         Private(http);
         if (result.IsFailure) return result.Error!.ToProblem();
-        if (format is not (null or "a5" or "ticket80"))
-            return Error.Validation("intake.receipt_format", "Selecciona A5 o ticket de 80 mm.").ToProblem();
+        format ??= ReceiptFormats.A5;
+        if (!ReceiptFormats.All.Contains(format))
+            return Error.Validation("intake.receipt_format", "Selecciona A5, A4 o ticket de 80 mm.").ToProblem();
         var data = result.Value;
         var tracking = PublicRoot(config) + "/api/servicio/seguimiento/" + data.Tracking;
-        return Results.File(renderer.Render(data, tracking, format == "ticket80"), "application/pdf");
+        return Results.File(renderer.Render(data, tracking, format), "application/pdf");
     }
 
     private static string PublicRoot(IConfiguration config) => (config["App:PublicUrl"] ?? "http://localhost:4200").TrimEnd('/');

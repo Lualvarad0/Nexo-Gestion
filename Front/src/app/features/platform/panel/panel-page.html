@@ -1,0 +1,122 @@
+<header class="ttl">
+  <div><h1>{{ greeting() }}</h1>
+    <p>{{ today() }}@if (data(); as d) { · {{ d.panel.totals.companies }} empresas, {{ d.panel.kpis.companies.value }} activas }
+      @if (systemNotices(); as n) { · <a class="notice" routerLink="/plataforma/estado"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg> {{ n }} {{ n === 1 ? 'aviso' : 'avisos' }} del sistema</a> }</p></div>
+  <div class="r">
+    <div class="seg" role="group" aria-label="Periodo del panel">
+      @for (r of ranges; track r.key) { <button type="button" [class.on]="range().key === r.key" [attr.aria-pressed]="range().key === r.key" (click)="setRange({ key: r.key })">{{ r.label }}</button> }
+      <button #custom type="button" aria-haspopup="dialog" [class.on]="range().key === 'personalizado'" [attr.aria-pressed]="range().key === 'personalizado'" (click)="pickRange(custom)">{{ range().key === 'personalizado' ? rangeText() : 'Personalizado' }}</button>
+    </div>
+    <button class="btn" type="button" aria-label="Personalizar panel" [class.on]="board.editing()" [attr.aria-pressed]="board.editing()" (click)="board.editing.set(!board.editing())"><svg [lucideIcon]="icons.customize" aria-hidden="true"></svg><span class="lb">Personalizar panel</span></button>
+  </div>
+</header>
+
+@if (source.error()) {
+  <section class="state" [class.slim]="data()" role="alert"><b>{{ data() ? 'No pudimos actualizar el panel. Ves los últimos datos cargados.' : 'No pudimos cargar el panel' }}</b><button class="btn s" type="button" (click)="source.reload()">Reintentar</button></section>
+} @else if (!data()) {
+  <section class="state" role="status">Cargando el panel…</section>
+}
+@if (board.ready() && data(); as d) {
+  <nx-board [board]="board" [busy]="source.isLoading()">
+    <ng-template nxBoardBlock="kpi">
+      <div class="kpw"><div class="kp">
+        @for (k of kpis(); track k.label) {
+          <a class="k" [routerLink]="k.link" [queryParams]="k.params">
+            <span class="h"><svg [lucideIcon]="k.icon" aria-hidden="true"></svg>{{ k.label }}</span>
+            <span class="row"><span class="big">{{ k.value }}</span>@if (k.delta; as x) { <span class="delta {{ x.tone }}"><span aria-hidden="true">{{ x.mark }}</span> {{ x.text }}</span> }</span>
+            <span class="s">{{ k.hint }}</span>
+            <nx-sparkline [values]="k.series" [title]="d.panel.kpis.seriesUnit" />
+          </a>
+        }
+      </div></div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="att">
+      <div class="wh"><h2>Requiere tu atención</h2>@if (d.attention.length) { <span class="sub">{{ d.attention.length }}</span> }</div>
+      <div class="wb">
+        <ul class="ls">
+          @for (i of attention().items; track i.type + i.title) {
+            <li><span class="ai" [class.r]="i.severity === 'high'" [class.a]="i.severity !== 'high'"><svg [lucideIcon]="i.icon" aria-hidden="true"></svg></span>
+              <span class="tx"><b>{{ i.title }}</b><span>{{ i.detail }}</span></span>
+              @if (i.link) { <a class="btn s" [routerLink]="i.link" [queryParams]="i.link[0] === '/plataforma/planes' ? { empresa: i.targetId } : null">{{ i.action }}</a> } @else { <button class="btn s" type="button" (click)="resendExpired()">{{ i.action }}</button> }</li>
+          } @empty { <li class="none">Todo en orden. No hay pendientes.</li> }
+        </ul>
+        @if (attention().more > 0) { <button class="link more" type="button" (click)="allAttention.set(!allAttention())">{{ allAttention() ? 'Ver menos' : 'Ver ' + attention().more + ' más' }}</button> }
+      </div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="sys">
+      <div class="wh"><h2>Estado del sistema</h2><a class="link" routerLink="/plataforma/estado">Ver estado →</a></div>
+      <div class="wb">
+        @if (system().known) {
+          <div class="mini"><div class="g"><b>{{ system().working }}</b><span>{{ system().working === 1 ? 'operativo' : 'operativos' }}</span></div>
+            <div [class.a]="system().warning"><b>{{ system().warning }}</b><span>con aviso</span></div><div [class.r]="system().down"><b>{{ system().down }}</b><span>{{ system().down === 1 ? 'caído' : 'caídos' }}</span></div></div>
+          <ul class="ls">
+            @for (s of system().issues; track s.id) {
+              <li><span class="ai" [class.r]="s.down" [class.a]="!s.down"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg></span><span class="tx"><b>{{ s.name }}</b><span>{{ s.detail }}</span></span></li>
+            } @empty { <li class="none">Todos los servicios responden.</li> }
+          </ul>
+        } @else { <p class="none">No hay una comprobación reciente.</p> }
+      </div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="mrr">
+      <div class="wh"><h2>Ingresos recurrentes por mes</h2><a class="link" routerLink="/plataforma/facturacion">Facturación →</a></div>
+      <div class="wb">
+        @if (income(); as i) {
+          <div class="sum"><span class="big">{{ money(i.now.amount) }}</span>@if (i.change) { <span class="delta" [class.up]="i.change > 0" [class.dn]="i.change < 0">{{ i.change > 0 ? '▲' : '▼' }} {{ money(i.change < 0 ? -i.change : i.change) }} este mes</span> }
+            <span class="sub end">Estimado: tarifa actual × empresas activas con plan pagado</span></div>
+          <nx-income-chart [months]="i.months" />
+        } @else { <p class="none">Falta configurar la tarifa mensual de los planes.</p> }
+      </div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="plan">
+      <div class="wh"><h2>Empresas por plan</h2><a class="link" routerLink="/plataforma/planes">Planes →</a></div>
+      <div class="wb">
+        <div class="big">{{ plans().total }} <span class="sub">{{ plans().total === 1 ? 'empresa activa' : 'empresas activas' }}</span></div>
+        <div class="seg2" role="img" [attr.aria-label]="plans().label">@for (p of plans().rows; track p.plan) { @if (p.companies) { <i [style.background]="p.color" [style.flex-grow]="p.companies" [title]="p.name + ': ' + p.companies"></i> } }</div>
+        <ul class="pl">
+          @for (p of plans().rows; track p.plan) {
+            <li><i [style.background]="p.color"></i><span>{{ p.name }} <span class="sub">· {{ money(p.price) }}/mes</span></span><b>{{ p.companies }}</b><span class="m">{{ money(p.income) }}/mes</span></li>
+          }
+        </ul>
+      </div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="act">
+      <div class="wh"><h2>Empresas más activas</h2><a class="link" routerLink="/plataforma/empresas">Empresas →</a></div>
+      <div class="wb"><p class="sub lead">Órdenes de servicio creadas · {{ rangeText() }}</p>
+        @if (d.panel.ranking.length) { <nx-ranking-bars [companies]="d.panel.ranking" /> } @else { <p class="none">Ninguna empresa creó órdenes en este periodo.</p> }</div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="heat">
+      <div class="wh"><h2>Cuándo se usa Nexo</h2></div>
+      <div class="wb"><p class="sub lead">Acciones por hora · {{ d.panel.heatmap.days === 30 ? 'últimos 30 días' : d.panel.heatmap.days + ' días' }} · hora de Ecuador</p><nx-usage-heatmap [data]="d.panel.heatmap" /></div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="fun">
+      <div class="wh"><h2>Activación de empresas nuevas</h2></div>
+      <div class="wb"><nx-activation-funnel [data]="d.panel.funnel" /></div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="sop">
+      <div class="wh"><h2>Soporte</h2><a class="link" routerLink="/admin/soporte">Abrir soporte →</a></div>
+      <div class="wb"><ul class="ls">
+        @for (t of d.panel.tickets; track t.id) {
+          <li><a class="hit" [routerLink]="['/admin/soporte', t.id]"><span class="ai lo" [style.background]="t.color">{{ t.initials }}</span><span class="tx"><b>{{ t.subject }}</b><span>{{ t.company }} · {{ t.updatedAt | platformRelativeDate }}</span></span>
+            @if (t.unread) { <span class="unread" role="img" aria-label="Sin leer"></span> }</a></li>
+        } @empty { <li class="none">No hay conversaciones abiertas.</li> }
+      </ul></div>
+    </ng-template>
+
+    <ng-template nxBoardBlock="aud">
+      <div class="wh"><h2>Actividad reciente</h2><a class="link" routerLink="/plataforma/historial">Ver auditoría →</a></div>
+      <div class="wb"><ul class="ls">
+        @for (a of d.panel.audit; track a.id) {
+          <li><span class="ai {{ toneOf(a.category) }}"><svg [lucideIcon]="iconOf(a)" aria-hidden="true"></svg></span><span class="tx"><b>{{ a.person }} {{ a.verb }} {{ a.object }}</b><span>{{ when(a.at) }}</span></span></li>
+        } @empty { <li class="none">Aún no hay acciones registradas.</li> }
+      </ul></div>
+    </ng-template>
+  </nx-board>
+}

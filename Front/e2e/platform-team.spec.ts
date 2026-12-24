@@ -3,9 +3,9 @@ import { login, seedPassword, users } from './support';
 
 test.use({ serviceWorkers: 'block' });
 
-test('el inicio de sesión atribuye el desarrollo a Cornstone Development', async ({ page }) => {
+test('el inicio de sesión atribuye el desarrollo a Cornerstone Develop', async ({ page }) => {
   await page.goto('/ingresar');
-  const credit = page.getByRole('link', { name: 'Cornstone Development', exact: true });
+  const credit = page.getByRole('link', { name: 'Cornerstone Develop', exact: true });
   await expect(credit).toBeVisible();
   await expect(credit).toHaveAttribute('href', 'https://www.alvarado-dev.com/');
 });
@@ -42,9 +42,8 @@ test('las invitaciones muestran remitentes por empresa y Planes lista las asigna
   await history.getByText('Remitente de prueba').click();
   await expect(history.getByText('Invitado de prueba', { exact: true }).first()).toBeVisible();
   await page.goto('/plataforma/planes');
-  await page.getByRole('button', { name: /Profesional/ }).click();
-  await expect(page.getByRole('region', { name: 'Empresas con plan Profesional' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Empresas con plan Básico' })).toHaveCount(0);
+  await page.getByRole('tab', { name: /^Profesional/ }).click();
+  await expect(page.getByRole('region', { name: 'Empresas en Profesional' })).toBeVisible();
 });
 
 test('el administrador encuentra la programación y las preferencias de empresa', async ({ page }) => {
@@ -75,32 +74,37 @@ test('un contador asignado entra al conteo dedicado', async ({ page }) => {
 test('la consola mantiene los controles dentro de la misma empresa', async ({ page }) => {
   await login(page, users.superadmin);
   await page.goto('/plataforma/empresas');
-  await expect(page.getByLabel('Actividad comercial')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Actividad', exact: true })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Buscar empresas' }).fill('TecnoSur');
-  await page.getByRole('article').filter({ has: page.getByRole('heading', { name: /TecnoSur/i }) })
-    .getByRole('link', { name: 'Administrar empresa' }).click();
-  const nav = page.getByRole('navigation', { name: 'Administración de la empresa' });
+  await page.getByRole('link', { name: 'TecnoSur', exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Secciones de la empresa' });
+  await nav.getByRole('link', { name: 'Zona de riesgo' }).click();
   await expect(page.getByRole('button', { name: 'Archivar empresa' })).toBeVisible();
-  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  await nav.getByRole('link', { name: 'Configuración técnica' }).click();
+  await page.getByRole('button', { name: 'Editar datos básicos' }).click();
   await expect(page.getByRole('dialog').getByLabel('Actividad comercial')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
-  await nav.getByRole('link', { name: 'Invitaciones y cupos' }).click();
-  await expect(page).toHaveURL(/\/plataforma\/empresas\/[^/]+\/invitaciones$/);
+  await nav.getByRole('link', { name: /^Usuarios y accesos/ }).click();
+  await page.locator('main a[href*="seccion=invitaciones"]').click();
+  await expect(page).toHaveURL(/\/plataforma\/empresas\/[^/]+\?seccion=invitaciones$/);
   await expect(page.getByRole('region', { name: 'Cupo de la empresa' })).toBeVisible();
   await nav.getByRole('link', { name: 'Historial', exact: true }).click();
-  await expect(page).toHaveURL(/\/plataforma\/empresas\/[^/]+\/historial$/);
+  await expect(page).toHaveURL(/\/plataforma\/empresas\/[^/]+\?seccion=historial$/);
   await expect(page.getByRole('region', { name: 'Historial' })).toBeVisible();
-  await page.goto('/plataforma/control');
-  await expect(page.getByRole('heading', { name: 'Empresas por actividad' })).toBeVisible();
-  await page.getByRole('article').filter({ hasText: 'Reparación de celulares' }).getByRole('link', { name: 'Abrir directorio' }).click();
-  await expect(page.getByLabel('Actividad comercial')).toHaveValue('MobileRepair');
+  // El filtro por actividad está en el directorio.
+  await page.goto('/plataforma/empresas');
+  await page.getByRole('button', { name: 'Actividad', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Reparación de celulares' }).click();
+  await expect(page).toHaveURL(/actividad=MobileRepair/);
+  await expect(page.getByRole('button', { name: 'Actividad', exact: true })).toContainText('Reparación de celulares');
 });
 
-test('el panel permite buscar una empresa y abrir la configuración de módulos', async ({ page }) => {
+test('desde el directorio se busca una empresa y se abre la configuración de módulos', async ({ page }) => {
   await login(page, users.superadmin);
-  await page.goto('/plataforma/panel');
-  await page.getByRole('searchbox', { name: 'Buscar empresa' }).fill('TecnoSur');
-  await page.getByRole('link', { name: /Administrar TecnoSur/ }).click();
+  await page.goto('/plataforma/empresas');
+  await page.getByRole('searchbox', { name: 'Buscar empresas' }).fill('TecnoSur');
+  await page.getByRole('link', { name: 'TecnoSur', exact: true }).click();
+  await page.getByRole('link', { name: 'Módulos y funciones' }).click();
   await page.getByRole('button', { name: 'Configurar módulos' }).click();
   const dialog = page.getByRole('dialog', { name: 'Configurar módulos' });
   await expect(dialog.getByRole('checkbox', { name: /Inicio/ })).toBeDisabled();
@@ -111,19 +115,19 @@ test('el panel permite buscar una empresa y abrir la configuración de módulos'
 test('la ruta del día abre el mapa y conserva el orden de las paradas', async ({ page }) => {
   await login(page, users.owner);
   const stop = { cliente: 'Cliente de prueba', tipo: 'Instalacion', fecha: '2026-12-07', hora: '09:00', duracionMinutos: 30,
-    saldo: 0, estado: 'Pending', latitud: null, longitud: null, descripcion: 'Visita de prueba' };
+    saldo: 0, estado: 'Pending', descripcion: 'Visita de prueba' };
   await page.route(/\/api\/visitas\?/, route => route.fulfill({ json: [
-    { ...stop, id: 'a', direccion: 'Malecón 2000, Guayaquil' },
-    { ...stop, id: 'b', direccion: 'Parque Centenario, Guayaquil', hora: '10:00' },
-    { ...stop, id: 'c', direccion: 'Terminal Terrestre, Guayaquil', hora: '11:00' },
+    { ...stop, id: 'a', direccion: 'Malecón 2000, Guayaquil', latitud: -2.1925, longitud: -79.8797 },
+    { ...stop, id: 'b', direccion: 'Parque Centenario, Guayaquil', hora: '10:00', latitud: -2.1897, longitud: -79.8876 },
+    { ...stop, id: 'c', direccion: 'Terminal Terrestre, Guayaquil', hora: '11:00', latitud: null, longitud: null },
   ] }));
-  await page.route('https://www.openstreetmap.org/export/embed.html?**', route => route.fulfill({ body: 'Mapa', contentType: 'text/html' }));
   await page.goto('/app/visitas?fecha=2026-12-07');
-  await page.getByRole('button', { name: 'Ver mapa de Guayaquil' }).click();
-  await expect(page.getByTitle('Mapa de Guayaquil en OpenStreetMap')).toBeVisible();
+  const map = page.getByRole('region', { name: 'Mapa de visitas' });
+  await expect(map).toBeVisible();
+  await expect(map.locator('.visit-pin')).toHaveText(['1', '2']);
   const link = new URL((await page.getByRole('link', { name: 'Abrir recorrido' }).getAttribute('href'))!);
-  expect(link.searchParams.get('origin')).toContain('Malecón 2000');
-  expect(link.searchParams.get('waypoints')).toContain('Parque Centenario');
+  expect(link.searchParams.get('origin')).toBe('-2.1925,-79.8797');
+  expect(link.searchParams.get('waypoints')).toBe('-2.1897,-79.8876');
   expect(link.searchParams.get('destination')).toContain('Terminal Terrestre');
 });
 
@@ -131,11 +135,9 @@ test('el superadministrador puede gestionar al equipo y revisar permisos', async
   await login(page, users.superadmin);
   await page.goto('/plataforma/empresas');
   await page.getByRole('searchbox', { name: 'Buscar empresas' }).fill('TecnoSur');
-  const company = page.getByRole('article').filter({ has: page.getByRole('heading', { name: /TecnoSur/i }) });
-  await expect(company.getByRole('link', { name: 'Equipo y permisos' })).toBeVisible();
-  await page.getByRole('button', { name: /Más acciones de TecnoSur/i }).click();
+  await page.getByRole('button', { name: 'Más acciones de TecnoSur', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Equipo y permisos' }).click();
-  await expect(page.getByRole('heading', { name: 'Equipo y permisos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Usuarios y accesos' })).toBeVisible();
   const companyId = new URL(page.url()).pathname.split('/')[3];
   const signIn = await request.post('/api/v1/auth/login', {
     headers: { 'X-Client-Type': 'mobile' },
@@ -151,7 +153,7 @@ test('el superadministrador puede gestionar al equipo y revisar permisos', async
   await expect(page.getByRole('dialog').getByLabel('Rol inicial')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
   await page.getByRole('searchbox', { name: 'Buscar personas' }).fill(users.technician);
-  await page.getByRole('button', { name: /Excepciones/ }).click();
+  await page.locator('.access-member').filter({ hasText: users.technician }).getByRole('button', { name: /Excepciones/ }).click();
   const exceptions = page.getByRole('dialog', { name: 'Excepciones de permisos' });
   await exceptions.getByLabel('Módulo').selectOption('Inventory');
   await expect(exceptions.getByRole('option', { name: 'Heredar rol' }).first()).toBeAttached();
@@ -220,7 +222,7 @@ test('la empresa recibe un aviso cuando queda un cupo', async ({ page }) => {
   await page.goto('/app/equipo/invitaciones');
   await expect(page.getByText('Queda 1 cupo para invitar.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Invitar colaboradores' }).click();
-  await expect(page.getByRole('dialog').getByText('Contacta al administrador de Nexo Gestión', { exact: false })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Mejorar mi plan' })).toBeVisible();
 });
 
 test('la recepción de un celular muestra el ícono y los datos del equipo', async ({ page }) => {

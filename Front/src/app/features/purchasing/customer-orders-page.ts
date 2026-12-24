@@ -15,6 +15,7 @@ import { EmptyState, Kpi, LoadError, Loading, PageHeader, StatusBadge, Toaster }
 import { StockApi } from '../../api/stock';
 import type { CustomerOrder } from '../../interfaces/purchasing';
 import { PurchasingApi } from '../../api/purchasing';
+import { DateField } from '../../shared/date';
 
 interface DraftLine {
   productId: string;
@@ -35,7 +36,7 @@ function todayPlus(days: number): string {
 
 @Component({
   selector: 'nx-customer-orders-page',
-  imports: [ResponsiveTable, MobileFilters, PageHeader, EmptyState, Kpi, Loading, LoadError, StatusBadge, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
+  imports: [DateField, ResponsiveTable, MobileFilters, PageHeader, EmptyState, Kpi, Loading, LoadError, StatusBadge, Modal, FormsModule, RouterLink, LucideDynamicIcon, CurrencyPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Pedidos de clientes" subtitle="Productos comprometidos con clientes: reservas, abonos y despacho" [icon]="icons.clipboard">
@@ -155,7 +156,7 @@ function todayPlus(days: number): string {
                 }
               </select>
             </div>
-            <div class="field"><label for="cp2">Fecha requerida <span class="req">*</span></label><input id="cp2" class="input" type="date" [(ngModel)]="draft.requiredOn" /></div>
+            <div class="field"><label for="cp2">Fecha requerida <span class="req">*</span></label><nx-date-field inputId="cp2" rule="entrega" required [(ngModel)]="draft.requiredOn" /></div>
             <div class="field">
               <label for="cp3">Abono inicial</label>
               <input id="cp3" class="input num" type="number" min="0" step="0.01" placeholder="0,00" [(ngModel)]="draft.initialPayment" />
@@ -240,7 +241,7 @@ function todayPlus(days: number): string {
         @if (error(); as e) {
           <div class="alert alert-err" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg><div>{{ e }}</div></div>
         }
-        <div class="field"><label for="rd1">Fecha programada de entrega</label><input id="rd1" class="input" type="date" [(ngModel)]="scheduledOn" /></div>
+        <div class="field"><label for="rd1">Fecha programada de entrega</label><nx-date-field inputId="rd1" rule="entrega" [(ngModel)]="scheduledOn" /></div>
         <p class="small muted mb-0 mt-2">Cuando esté listo, usa «Facturar» para registrar la venta y la entrega.</p>
         <ng-container footer>
           <button class="btn btn-secondary" (click)="readying.set(null)">Cancelar</button>

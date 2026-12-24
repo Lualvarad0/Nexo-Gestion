@@ -2,7 +2,7 @@
   <a class="skip" href="#contenido" (click)="$event.preventDefault(); mainContent.focus()"
     >Saltar al contenido</a
   >
-  <div class="app">
+  <div class="app" [class.compact]="auth.session()?.rules?.preferences?.compact">
     <nx-platform-sidebar />
     <div class="main">
       <nx-platform-header />

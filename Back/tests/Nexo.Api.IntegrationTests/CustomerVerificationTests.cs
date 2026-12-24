@@ -7,7 +7,7 @@ using Nexo.Application.Customers;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class CustomerVerificationTests(NexoApiFactory factory)
+public sealed class CustomerVerificationTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     [Fact]
     public async Task Consent_refusal_is_audited_once_and_profile_can_change_it()

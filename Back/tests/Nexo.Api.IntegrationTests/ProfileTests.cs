@@ -5,7 +5,7 @@ using Nexo.Application.Calendar;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class ProfileTests(NexoApiFactory factory)
+public sealed class ProfileTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 

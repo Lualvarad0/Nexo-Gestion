@@ -1,6 +1,8 @@
-<div class="support-page" [class.thread-selected]="!!id()" [class.admin]="admin"
+@if(admin){<nx-active-session/><nx-support-board/>}
+@if(admin && id()){<div class="sp-shade" [routerLink]="root"></div>}
+<div [cdkTrapFocus]="admin && !!id() && !reportedAccess() && !editingReplies() && !technicalOpen()" [cdkTrapFocusAutoCapture]="admin && !!id()" (keydown.escape)="escapeDrawer($event)" [attr.role]="admin && id()?'dialog':null" [attr.aria-modal]="admin && id()?true:null" aria-label="Conversación de soporte" class="support-page" [class.thread-selected]="!!id()" [class.admin]="admin"
   [style.--support-viewport-height]="viewportHeight() ? viewportHeight() + 'px' : null">
-  <header class="support-heading">
+  @if(!admin){<header class="support-heading">
     <div>
       <h1>{{ admin ? 'Bandeja de soporte' : 'Mis tickets' }}</h1>
       <p class="muted">{{ admin ? 'Conversaciones de todas las empresas' : 'Sigue tus reportes y conversa con Soporte Nexo.' }}</p>
@@ -12,6 +14,8 @@
       </div>
     }
   </header>
+
+  @if (!admin && !id()) { <nx-first-steps [help]="true" /> }
 
   @if (summary.hasValue(); as loaded) {
     @if (loaded) {
@@ -39,7 +43,7 @@
     }
   }
 
-  <div class="support-grid">
+  }<div class="support-grid">@if(!admin){
     @if (admin) {
       <section class="card support-filters" aria-label="Filtros administrativos">
         <h2>Filtros</h2>
@@ -130,7 +134,7 @@
       }
     </section>
 
-    <section class="card ticket-chat" aria-label="Conversación del ticket">
+    }<section class="card ticket-chat" aria-label="Conversación del ticket">
       @if (id()) {
         @if (details.hasValue()) {
           @let detail = details.value();
@@ -152,6 +156,9 @@
             </button>
           </header>
           @if (admin) {
+            @if(boardView()?.company(ticket.empresaId);as c){
+            <section class="company-facts"><span><b>{{c.name}} · {{c.plan==='Professional'?'Profesional':c.plan==='Basic'?'Básico':c.plan==='Enterprise'?'Empresarial':c.plan}}</b>Usuarios {{c.users}}{{c.limit?' de '+c.limit:''}} · {{ticket.modulo}} · Último uso {{(c.last|date:'dd/MM HH:mm')||'sin registro'}} · Errores 500 (24 h) {{c.errors}}</span>
+            <button (click)="requestAccess('/app/inicio',ticket.empresaId,ticket.codigo)">Entrar como soporte</button></section>}
             <div class="admin-controls">
               <label class="field">Estado
                 <select class="input" [ngModel]="ticket.estado" [disabled]="busy()" (ngModelChange)="patch({ estado: $event })">
@@ -240,9 +247,11 @@
               @if (admin) {
                 <div class="composer-tools">
                   <label class="support-checkbox"><input type="checkbox" [ngModel]="note()" (ngModelChange)="note.set($event)" /> Nota interna</label>
+                  @if(!note()&&ticket.estado!=='Resuelto'){<label class="support-checkbox"><input type="checkbox" [(ngModel)]="resolveAfter">Resolver al enviar</label>}
+                  <button class="edit-replies" (click)="editReplies()">Editar respuestas</button>
                   <select class="input" aria-label="Respuestas rápidas" [ngModel]="''" (ngModelChange)="message.set($event)">
                     <option value="">Respuestas rápidas</option>
-                    @for (reply of quickReplies; track reply) { <option [value]="reply">{{ reply }}</option> }
+                    @for (reply of quickReplies; track $index) { <option [value]="reply">{{ reply }}</option> }
                   </select>
                 </div>
               }
@@ -322,17 +331,15 @@
     </ng-container>
   </nx-modal>
 }
+@if(editingReplies()){
+<nx-modal title="Respuestas rápidas" subtitle="Una respuesta por línea. Se guardan en este dispositivo." (closed)="editingReplies.set(false)">
+<textarea class="input" rows="8" maxlength="8000" aria-label="Respuestas rápidas" [(ngModel)]="draftReplies"></textarea>
+<button footer class="btn btn-primary" (click)="saveReplies()">Guardar</button></nx-modal>}
 @if (reportedAccess(); as access) {
-  <nx-modal title="Abrir ruta reportada" [subtitle]="access.route" (closed)="reportedAccess.set(null)">
-    <p>El acceso es de solo lectura, dura 15 minutos y queda en la auditor?a.</p>
-    <label for="support-access-reason">Motivo del acceso</label>
-    <input id="support-access-reason" class="input support-input" [ngModel]="accessReason()" (ngModelChange)="accessReason.set($event)" />
-    @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
-    <ng-container footer>
-      <button class="btn btn-secondary" type="button" (click)="reportedAccess.set(null)">Cancelar</button>
-      <button class="btn btn-primary" type="button" [disabled]="busy() || !accessReason().trim()" (click)="openReportedRoute()">Abrir ruta</button>
-    </ng-container>
-  </nx-modal>
+  @defer (on immediate) {
+    <nx-support-access [separateTab]="true" [company]="access.company" [name]="details.value()?.ticket?.empresa || access.route" [reason]="'Seguimiento de '+access.ticket+' · '+(details.value()?.ticket?.asunto || '')" [ticket]="access.ticket"
+      [route]="access.route" (closed)="reportedAccess.set(null)" />
+  }
 }
 @if (reopenOpen()) {
   <nx-modal title="Reabrir ticket" (closed)="reopenOpen.set(false)">

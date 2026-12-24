@@ -3,6 +3,7 @@ using System.Globalization;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Platform;
@@ -16,7 +17,7 @@ namespace Nexo.Application.Platform;
 public enum OwnerInvitationState { NotSent, Pending, Accepted, Expired, Revoked }
 
 public sealed record CompanyListItem(
-    Guid Id, string Name, string LegalName, string Slug, string Country, CompanyPlan Plan, CompanyStatus Status, string? StatusReason,
+    Guid Id, string Name, string LegalName, string Slug, string Country, string? Plan, string? PlanName, CompanyStatus Status, string? StatusReason,
     string OwnerName, string OwnerEmail, DateTimeOffset CreatedAt, int Users, OwnerInvitationState Invitation,
     DateTimeOffset? InvitationSentAt, DateTimeOffset? InvitationExpiresAt, InventoryMode InventoryMode, int? UserLimit = null,
     int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null,
@@ -29,6 +30,12 @@ public sealed record CompanyListItem(
         CompanyStatus.Suspended => "suspendida",
         _ => "archivada",
     };
+    public SubscriptionItem? Subscription { get; init; }
+    /// <summary>Si está al límite de usuarios, en gracia o con la gracia terminada. Cuenta también las invitaciones vigentes.</summary>
+    public LimitState LimitState { get; init; }
+    public DateTimeOffset? GraceEndsAt { get; init; }
+    /// <summary>Cupo fijado a mano para esta empresa. Nulo: rige el del plan.</summary>
+    public int? OwnUserLimit { get; init; }
     public string? InvitationUrl { get; init; }
     public string? TaxId { get; init; }
     public string? LogoBackground { get; init; }
@@ -70,7 +77,7 @@ public sealed record ListCompaniesQuery(string? Search, CompanyStatus? Status, D
 public sealed record PlatformCompanyDirectory(IReadOnlyList<CompanyListItem> Items, int Total, int Page, int Size,
     IReadOnlyDictionary<string, int> StatusCounts, int HiddenTestCount = 0);
 public sealed record ListCompanyDirectoryQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom,
-    bool IncludeTestSpaces, int Page, int Size, string Sort, CompanyPlan? Plan = null, string? Activity = null, bool IncludeMetrics = false);
+    bool IncludeTestSpaces, int Page, int Size, string Sort, string? Plan = null, string? Activity = null, bool IncludeMetrics = false);
 
 public sealed record GetCompanyQuery(Guid Id);
 
@@ -80,10 +87,10 @@ public sealed record SlugAvailability(string Slug, bool Available, string Sugges
 
 public sealed record CreateCompanyCommand(
     string Name, string LegalName, string ContactName, string ContactEmail, string Country, InventoryMode InventoryMode,
-    string? OperatorName, string? OperatorTaxId, string? OperatorContact, string Slug, CompanyPlan Plan, BusinessActivity? Activity = null);
+    string? OperatorName, string? OperatorTaxId, string? OperatorContact, string Slug, string? Plan, BusinessActivity? Activity = null,
+    PlanPayment Payment = PlanPayment.Trial, string? PlanReason = null);
 
-public sealed record UpdateCompanyCommand(string Name, string LegalName, string ContactEmail, string Country, CompanyPlan Plan, BusinessActivity? Activity = null,
-    string? PlanReason = null)
+public sealed record UpdateCompanyCommand(string Name, string LegalName, string ContactEmail, string Country, BusinessActivity? Activity = null)
 {
     public Guid Id { get; init; }
 }
@@ -124,12 +131,9 @@ internal static class PlatformShared
 {
     public static Error CompanyNotFound => Error.NotFound("company.not_found", "No encontramos la empresa.");
 
-    public static string Plan(CompanyPlan plan) => plan switch
-    {
-        CompanyPlan.Basic => "Básico",
-        CompanyPlan.Enterprise => "Empresarial",
-        _ => "Profesional",
-    };
+    public static Error PlanNotFound => Error.Validation("plan.not_found", "Elige un plan de la lista.");
+
+    public static string Plan(Company company) => company.Plan?.Name ?? "Sin plan";
 
     public static string InventoryLabel(InventoryMode mode) => mode switch
     {
@@ -143,7 +147,7 @@ internal static class PlatformShared
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, category, companyId, now, user.UserId, user.Name, action, description,
             "Company", companyId?.ToString(), detail: detail));
 
-    public static string UserLimit(Company company) => company.EffectiveUserLimit() is { } limit ? $"{limit} usuarios" : "Sin límite";
+    public static string UserLimit(Company company) => company.EffectiveUserLimit() is { } limit ? $"{limit} usuarios" : company.Plan is null ? "" : "Sin límite";
 
     /// <summary>Solo los campos que de verdad cambiaron.</summary>
     public static IReadOnlyList<AuditChange> Changed(params (string Field, string? Before, string? After)[] fields) =>
@@ -177,6 +181,7 @@ internal static class PlatformShared
         var reserved = await db.Invitations.Where(i => ids.Contains(i.CompanyId) && i.Status == InvitationStatus.Pending && i.ExpiresAt > now)
             .GroupBy(i => i.CompanyId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
+        var settings = await db.PlatformSettings.AsNoTracking().SingleAsync(ct);
         return [.. list.Select(c =>
         {
             invitations.TryGetValue(c.Id, out var inv);
@@ -187,9 +192,11 @@ internal static class PlatformShared
                 InvitationStatus.Revoked => OwnerInvitationState.Revoked,
                 _ => OwnerInvitationState.Pending,
             };
-            return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.Plan, c.Status, c.StatusReason, c.ContactName,
-                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.EffectiveUserLimit(), reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt, c.City, activity.GetValueOrDefault(c.Id), c.IsTest)
-            { TaxId = c.TaxId, LogoBackground = c.LogoBackground, LogoInitials = c.LogoInitials };
+            return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.PlanKey, c.Plan?.Name, c.Status, c.StatusReason, c.ContactName,
+                c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.EffectiveUserLimit(), reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.Subscription?.AssignedAt, c.City, activity.GetValueOrDefault(c.Id), c.IsTest)
+            { TaxId = c.TaxId, LogoBackground = c.LogoBackground, LogoInitials = c.LogoInitials, Subscription = SubscriptionItem.From(c.Subscription),
+                LimitState = PlanLimits.State(c, users.GetValueOrDefault(c.Id) + reserved.GetValueOrDefault(c.Id), settings, now),
+                GraceEndsAt = PlanLimits.GraceEnds(c, settings), OwnUserLimit = c.ReadTechnicalPreferences().InvitationUserLimit };
         })];
     }
 
@@ -267,7 +274,7 @@ internal sealed class ListCompanyDirectoryHandler(ISystemDbContext db, TimeProvi
         var query = db.Companies.AsNoTracking();
         var hidden = q.IncludeMetrics && !q.IncludeTestSpaces ? await query.CountAsync(c => c.IsTest, ct) : 0;
         if (!q.IncludeTestSpaces) query = query.Where(company => !company.IsTest);
-        if (q.Plan is { } plan) query = query.Where(company => company.Plan == plan);
+        if (q.Plan is { Length: > 0 } plan) query = query.Where(company => company.PlanKey == plan);
         if (q.CreatedFrom is { } from)
         {
             var fromUtc = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -380,10 +387,13 @@ internal sealed class CreateCompanyValidator : AbstractValidator<CreateCompanyCo
             .MaximumLength(60);
         RuleFor(x => x.OperatorName).NotEmpty().When(x => x.InventoryMode != InventoryMode.OwnLocations)
             .WithMessage("Registra la entidad que opera la bodega.");
+        RuleFor(x => x.Payment).IsInEnum().WithMessage("Elige la forma de pago.");
+        RuleFor(x => x.PlanReason).NotEmpty().When(x => !string.IsNullOrEmpty(x.Plan) && x.Payment == PlanPayment.Courtesy)
+            .WithMessage("Escribe el motivo de la cortesía: queda en Auditoría.").MaximumLength(300);
     }
 }
 
-internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock)
+internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IPlatformSettings settings)
     : IHandler<CreateCompanyCommand, CompanyListItem>
 {
     public async Task<Result<CompanyListItem>> Handle(CreateCompanyCommand c, CancellationToken ct)
@@ -392,10 +402,21 @@ internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser use
         if (await db.Companies.AnyAsync(x => x.Slug == slug, ct))
             return Error.Conflict("company.slug_taken", "Ese identificador ya existe.");
 
-        var created = Company.Create(c.Name, c.LegalName, slug, c.ContactName, c.ContactEmail, c.Country, c.Plan, c.InventoryMode);
+        var created = Company.Create(c.Name, c.LegalName, slug, c.ContactName, c.ContactEmail, c.Country, c.InventoryMode);
         if (created.IsFailure) return created.Error!;
         var company = created.Value;
-        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with { Activity = c.Activity, PlanAssignedAt = clock.GetUtcNow() });
+        var now = clock.GetUtcNow();
+        company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with { Activity = c.Activity });
+        if (!string.IsNullOrEmpty(c.Plan))
+        {
+            if (await db.Plans.FirstOrDefaultAsync(p => p.Key == c.Plan, ct) is not { } plan) return PlatformShared.PlanNotFound;
+            var terms = AssignPlanHandler.Terms(c.Payment, null, null, c.PlanReason ?? "Alta de la empresa", DateRules.Today(clock), now,
+                await db.PlatformSettings.AsNoTracking().Select(s => s.BillingActive).SingleAsync(ct));
+            if (terms.IsFailure) return terms.Error!;
+            company.AssignPlan(plan, terms.Value);
+        }
+        var general = settings.Read<GeneralSettings>();
+        company.SetRegion(general.TimeZone, general.Currency);
         db.Companies.Add(company);
 
         // Sede inicial con su bodega. Si la opera otra entidad, se registra como responsable de la operación.
@@ -414,13 +435,13 @@ internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser use
             db.DeliveryRequirements.Add(requirement);
         }
 
-        var now = clock.GetUtcNow();
         db.Audit(user, now, AuditCategory.Administrative, company.Id, "company.created",
-            $"Creó el espacio {slug} ({PlatformShared.Plan(c.Plan)}) · inventario: {PlatformShared.InventoryLabel(c.InventoryMode)}",
+            $"Creó el espacio {slug} ({PlatformShared.Plan(company)}) · inventario: {PlatformShared.InventoryLabel(c.InventoryMode)}",
             new AuditDetail
             {
                 Object = company.Name,
-                Changes = [new("Plan", null, PlatformShared.Plan(c.Plan)), new("Inventario", null, PlatformShared.InventoryLabel(c.InventoryMode)),
+                Reason = company.Subscription?.Reason,
+                Changes = [new("Plan", null, PlatformShared.Plan(company)), new("Condiciones", null, PlanLabels.Terms(company.Subscription)), new("Inventario", null, PlatformShared.InventoryLabel(c.InventoryMode)),
                     new("Correo de contacto", null, company.ContactEmail)],
             });
         await db.SaveChangesAsync(ct);
@@ -463,19 +484,6 @@ internal sealed class UpdateCompanyHandler(ISystemDbContext db, ICurrentUser use
         var changes = PlatformShared.Changed(("Nombre comercial", before.Name, company.Name), ("Razón social", before.LegalName, company.LegalName),
             ("Correo de contacto", before.ContactEmail, company.ContactEmail), ("País", before.Country, company.Country),
             ("Actividad", PlatformShared.ActivityLabel(settings.Activity), PlatformShared.ActivityLabel(c.Activity)));
-        if (company.Plan != c.Plan)
-        {
-            var (plan, limit) = (PlatformShared.Plan(company.Plan), PlatformShared.UserLimit(company));
-            company.SetPlan(c.Plan);
-            db.Audit(user, now, AuditCategory.DataChange, company.Id, "company.plan_changed",
-                $"Cambió el plan de {plan} a {PlatformShared.Plan(c.Plan)}.", new AuditDetail
-                {
-                    Object = company.Name, Reason = c.PlanReason,
-                    Changes = [new("Plan", plan, PlatformShared.Plan(c.Plan)),
-                        .. PlatformShared.Changed(("Usuarios incluidos", limit, PlatformShared.UserLimit(company)))],
-                });
-            settings = settings with { PlanAssignedAt = now };
-        }
         company.SetTechnicalPreferences(settings with { Activity = c.Activity });
         if (changes.Count > 0)
             db.Audit(user, now, AuditCategory.DataChange, company.Id, "company.updated", $"Editó datos básicos de {company.Slug}",
@@ -485,7 +493,7 @@ internal sealed class UpdateCompanyHandler(ISystemDbContext db, ICurrentUser use
     }
 }
 
-internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IEmailSender email)
+internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, ITemplateMailer mailer, IAppLinks links)
     : IHandler<SuspendCompanyCommand, Done>
 {
     public async Task<Result<Done>> Handle(SuspendCompanyCommand c, CancellationToken ct)
@@ -509,21 +517,14 @@ internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser us
             });
         await db.SaveChangesAsync(ct);
 
-        await email.SendAsync(new EmailMessage(company.ContactEmail, $"Tu espacio {company.Name} fue suspendido",
-            "Tu espacio de trabajo está suspendido",
-            [$"El espacio de {company.Name} en Nexo Gestión fue suspendido y por ahora nadie de tu equipo puede ingresar.",
-             "Tus datos se conservan completos. Cuando regularices la cuenta volverás a tener acceso con los mismos usuarios y permisos."])
-        {
-            Preheader = $"Motivo: {company.StatusReason}",
-            Greeting = $"Hola, {company.ContactName}:",
-            Details = [new EmailDetail("Motivo", company.StatusReason ?? ""), new EmailDetail("Espacio", company.Slug)],
-            Footnote = "Si crees que es un error, responde a este correo y te ayudamos.",
-        }, ct);
+        await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.Suspended, company, company.ContactEmail, company.ContactName,
+            $"mailto:{links.SupportEmail}?subject={Uri.EscapeDataString($"Reactivar {company.Name}")}",
+            [new("Motivo", company.StatusReason ?? ""), new("Espacio", company.Slug)], ("motivo", company.StatusReason)), ct);
         return new Done();
     }
 }
 
-internal sealed class ReactivateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock) : IHandler<ReactivateCompanyCommand, Done>
+internal sealed class ReactivateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, ITemplateMailer mailer, IAppLinks links) : IHandler<ReactivateCompanyCommand, Done>
 {
     public async Task<Result<Done>> Handle(ReactivateCompanyCommand c, CancellationToken ct)
     {
@@ -538,6 +539,7 @@ internal sealed class ReactivateCompanyHandler(ISystemDbContext db, ICurrentUser
                 Changes = [new("Estado", CompanyLabels.Status(CompanyStatus.Suspended), CompanyLabels.Status(company.Status))],
             });
         await db.SaveChangesAsync(ct);
+        await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.Reactivated, company, company.ContactEmail, company.ContactName, links.Page("/ingresar")), ct);
         return new Done();
     }
 }
@@ -550,7 +552,7 @@ internal sealed class ActivateCompanyHandler(ISystemDbContext db, ICurrentUser u
         if (company is null) return PlatformShared.CompanyNotFound;
         if (company.Status != CompanyStatus.Pending)
             return Error.Conflict("company.not_pending", "Solo se puede activar manualmente un espacio pendiente.");
-        company.Activate();
+        if (company.Activate(DateRules.Today(clock)) is { IsFailure: true } activated) return activated.Error!;
         db.Audit(user, clock.GetUtcNow(), AuditCategory.Reactivation, company.Id, "company.activated", $"Activó manualmente {company.Slug}",
             new AuditDetail
             {
@@ -576,7 +578,7 @@ internal sealed class SendOwnerInvitationValidator : AbstractValidator<SendOwner
 
 /// <summary>Envía o reenvía la invitación del propietario. Cualquier enlace anterior deja de funcionar.</summary>
 internal sealed class SendOwnerInvitationHandler(
-    ISystemDbContext db, ICurrentUser user, TimeProvider clock, ISecureTokens tokens, IAppLinks links, IEmailSender email, IInvitationQuotaLock quotaLock)
+    ISystemDbContext db, ICurrentUser user, TimeProvider clock, ISecureTokens tokens, IAppLinks links, ITemplateMailer mailer, IInvitationQuotaLock quotaLock)
     : IHandler<SendOwnerInvitationCommand, CompanyListItem>
 {
     public async Task<Result<CompanyListItem>> Handle(SendOwnerInvitationCommand c, CancellationToken ct)
@@ -585,6 +587,7 @@ internal sealed class SendOwnerInvitationHandler(
         var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.CompanyId, ct);
         if (company is null) return PlatformShared.CompanyNotFound;
         if (company.Status == CompanyStatus.Archived) return Error.Conflict("company.archived", "Restaura la empresa antes de enviar invitaciones.");
+        if (company.Subscription is null) return Error.Conflict("company.without_plan", "Asígnale un plan antes de invitar a su propietario.");
         var reason = c.Reason?.Trim();
         if ((c.CopyOnly || c.PendingOnly) && (company.Status != CompanyStatus.Pending || c.Role != CompanyRole.CompanyOwner ||
             !string.Equals(c.Email, company.ContactEmail, StringComparison.OrdinalIgnoreCase) ||
@@ -595,12 +598,13 @@ internal sealed class SendOwnerInvitationHandler(
         if (previous.Any(i => i.Status == InvitationStatus.Accepted))
             return Error.Conflict("invitation.already_accepted", "El propietario ya aceptó la invitación.");
         var quota = await InvitationQuota.Read(db, company, now, ct);
-        if (!quota.Allows(1 - previous.Count(i => i.EffectiveStatus(now) == InvitationStatus.Pending))) return InvitationQuota.Full;
+        if (quota.Reserve(company, 1 - previous.Count(i => i.EffectiveStatus(now) == InvitationStatus.Pending), now) is { } full) return full;
         foreach (var old in previous.Where(i => i.Status is InvitationStatus.Pending or InvitationStatus.Expired))
             old.Revoke(now);
 
         var (token, hash) = tokens.Generate();
-        var invitation = Invitation.Create(company.Id, InvitationKind.Owner, c.Email, c.FullName, c.Role, [], hash, now, user.UserId, c.Message);
+        var invitation = Invitation.Create(company.Id, InvitationKind.Owner, c.Email, c.FullName, c.Role, [], hash, now, user.UserId, c.Message,
+            await mailer.LifetimeAsync(EmailTemplates.Invitation, ct));
         db.Invitations.Add(invitation);
         company.SetOwnerContact(c.FullName, c.Email);
         db.Audit(user, now, AuditCategory.Administrative, company.Id,
@@ -621,22 +625,7 @@ internal sealed class SendOwnerInvitationHandler(
             var item = (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
             return item with { InvitationUrl = links.Invitation(token) };
         }
-        var expires = invitation.ExpiresAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
-        var role = Identity.RoleNames.Spanish(invitation.Role);
-        await email.SendAsync(new EmailMessage(invitation.Email, $"Configura tu espacio de {company.Name} en Nexo Gestión",
-            $"{company.Name} ya tiene su espacio en Nexo Gestión",
-            [$"Se creó el espacio de trabajo de {company.Name} y te invitamos como {role.ToLowerInvariant()} para que lo configures.",
-             "Crea tu contraseña y empieza a registrar el logo, las sucursales, las bodegas y a tu equipo."])
-        {
-            Preheader = $"Tu invitación vence el {expires}.",
-            Greeting = $"Hola, {invitation.FullName}:",
-            ActionText = "Configurar mi contraseña",
-            ActionUrl = links.Invitation(token),
-            Details = [new EmailDetail("Empresa", company.Name), new EmailDetail("Correo de acceso", invitation.Email),
-                new EmailDetail("Rol", role), new EmailDetail("Vence", $"{expires} (hora de Ecuador)")],
-            Note = invitation.Message,
-            Footnote = "El enlace es personal y de un solo uso. Si no esperabas esta invitación, ignora este correo.",
-        }, ct);
+        await mailer.SendAsync(Identity.InvitationEmail.Owner(company, invitation, token, links), ct);
 
         return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
     }

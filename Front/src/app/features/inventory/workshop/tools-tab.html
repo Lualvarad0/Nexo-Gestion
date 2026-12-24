@@ -117,7 +117,7 @@
               @for (x of destinations; track x[0]) { <option [value]="x[0]">{{ x[1] }}</option> }
             </select></div>
           <div class="field"><label for="ln-due">Devolver el</label>
-            <input id="ln-due" class="input" type="date" [min]="today" [ngModel]="d.due" (ngModelChange)="patch({ due: $event })" /></div>
+            <nx-date-field inputId="ln-due" rule="entrega" [ngModel]="d.due" (ngModelChange)="patch({ due: $event })" /></div>
         </div>
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         <ng-container footer>
@@ -157,7 +157,7 @@
     @case ('maintenance-in') {
       <nx-modal title="Recibir de mantenimiento" [subtitle]="d.tool.nombre" (closed)="close()">
         <div class="field"><label for="mi-next">Próximo mantenimiento</label>
-          <input id="mi-next" class="input" type="date" [min]="today" [ngModel]="d.next" (ngModelChange)="patch({ next: $event })" /></div>
+          <nx-date-field inputId="mi-next" rule="plazo" [ngModel]="d.next" (ngModelChange)="patch({ next: $event })" /></div>
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         <ng-container footer>
           <button type="button" class="btn btn-secondary" (click)="close()">Cancelar</button>
@@ -189,7 +189,7 @@
           <div class="field"><label for="ed-loc">Ubicación</label>
             <input id="ed-loc" class="input" [ngModel]="d.location" (ngModelChange)="patch({ location: $event })" /></div>
           <div class="field"><label for="ed-next">Próximo mantenimiento</label>
-            <input id="ed-next" class="input" type="date" [ngModel]="d.next" (ngModelChange)="patch({ next: $event })" /></div>
+            <nx-date-field inputId="ed-next" rule="plazo" [ngModel]="d.next" (ngModelChange)="patch({ next: $event })" /></div>
         </div>
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         <ng-container footer>

@@ -46,7 +46,9 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
             Rows.Add(new(metric.Key,"Operativo",metric.Value,now,Build));
         Rows.AddRange(probes.Select(p=>new SystemHealthSnapshot(p.Id,p.State,p.Ms,now,Build)));
         await db.SaveChangesAsync(ct);
-        await Rows.Where(s=>s.At<now.AddDays(-90)).ExecuteDeleteAsync(ct);
+        // Los despliegues se conservan: de ahí salen la versión anterior y su fecha.
+        var days=provider.GetRequiredService<Nexo.Application.Platform.IPlatformSettings>().Read<Nexo.Application.Platform.RetentionSettings>().HealthDays;
+        await Rows.Where(s=>s.At<now.AddDays(-days) && s.Service!="release").ExecuteDeleteAsync(ct);
     }
 
     private async Task<Dictionary<string,long>> Metrics(DateTimeOffset now,CancellationToken ct)
@@ -62,10 +64,11 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
 
     private static readonly Dictionary<string,string> Titles=new(){
         ["platform.health"]="Salud del sistema",["company.pending-push"]="Avisos a dispositivos",
-        ["company.pending-digest"]="Resumen diario",["visits.reminders"]="Recordatorios de visitas",
+        ["company.pending-digest"]="Resumen diario",["company.alerts"]="Avisos por correo",["invitation-reminders"]="Recordatorios de activación",["visits.reminders"]="Recordatorios de visitas",
         ["expire-invitations"]="Vencimiento de invitaciones",["close-resolved-tickets"]="Cierre de tickets",
         ["platform-purge-expired-test-companies"]="Limpieza de empresas de prueba",
-        ["platform-audit-integrity"]="Verificación de la auditoría"
+        ["platform-audit-integrity"]="Verificación de la auditoría",["platform.alerts"]="Avisos a superadministradores",
+        [Nexo.Infrastructure.Identity.SupportSessions.Id]="Vencimiento de accesos de soporte"
     };
     private object? Jobs()
     {

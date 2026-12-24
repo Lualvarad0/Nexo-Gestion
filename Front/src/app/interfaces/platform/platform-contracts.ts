@@ -11,7 +11,76 @@ export const BUSINESS_ACTIVITIES: Record<BusinessActivity, string> = {
   Other: 'Otra actividad',
 };
 
-export type CompanyPlan = 'Basic' | 'Professional' | 'Enterprise';
+/** Clave de un plan: Basic, Professional, Enterprise o la de uno nuevo. Su nombre viene del servidor. */
+export type CompanyPlan = string;
+
+export type PlanModule = 'Sales' | 'Service' | 'Inventory' | 'Tools' | 'Visits' | 'WhatsApp' | 'Reminders' | 'BranchPermissions' | 'FullExport';
+
+/** Un límite nulo significa «sin límite». Precios en dólares, sin IVA. */
+export interface PlatformPlan {
+  key: CompanyPlan;
+  name: string;
+  tagline: string;
+  color: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  maxUsers: number | null;
+  maxBranches: number | null;
+  storageGb: number | null;
+  ordersPerMonth: number | null;
+  supportHours: number;
+  modules: { key: PlanModule; label: string; included: boolean }[];
+  nextMonthlyPrice: number | null;
+  nextYearlyPrice: number | null;
+  nextPriceAt: string | null;
+}
+
+export type PlanPayment = 'Courtesy' | 'Trial' | 'Paid';
+export type PlanEnd = 'NotifyMe' | 'MoveToBasic' | 'MoveToPaid';
+
+/** Cómo tiene su plan la empresa. `until` es el último día incluido; nulo, sin fecha. */
+export interface CompanySubscription {
+  payment: PlanPayment;
+  since: string;
+  until: string | null;
+  atEnd: PlanEnd | null;
+  reason: string;
+  assignedAt: string;
+}
+
+/** Cupo de usuarios: al límite, en gracia o con la gracia terminada (ya no puede invitar). */
+export type LimitState = 'Ok' | 'AtLimit' | 'Grace' | 'GraceEnded';
+
+export interface BillingState {
+  active: boolean;
+  changedAt: string | null;
+  collected: number;
+  /** Lo que entraría al mes con los planes pagados, sin cortesías ni pruebas. */
+  expected: number;
+  payingCompanies: number;
+  graceUsers: number;
+  graceDays: number;
+}
+
+export interface AssignPlan {
+  plan: CompanyPlan;
+  payment: PlanPayment;
+  until: string | null;
+  atEnd: PlanEnd | null;
+  reason: string;
+}
+
+export interface SavePlan extends Pick<PlatformPlan, 'name' | 'tagline' | 'color' | 'monthlyPrice' | 'yearlyPrice' | 'maxUsers' | 'maxBranches' | 'storageGb' | 'ordersPerMonth' | 'supportHours'> {
+  modules: PlanModule[];
+}
+
+export interface PlanHistoryItem {
+  at: string;
+  by: string;
+  description: string;
+  reason: string | null;
+  changes: { field: string; before: string | null; after: string | null }[];
+}
 
 export type InventoryMode = 'OwnLocations' | 'ThirdPartyWarehouse' | 'Mixed';
 
@@ -26,7 +95,12 @@ export interface CompanyItem {
   legalName: string;
   slug: string;
   country: string;
-  plan: CompanyPlan;
+  plan: CompanyPlan | null;
+  planName: string | null;
+  subscription: CompanySubscription | null;
+  limitState: LimitState;
+  graceEndsAt: string | null;
+  ownUserLimit: number | null;
   status: CompanyStatus;
   statusReason: string | null;
   ownerName: string;
@@ -102,18 +176,6 @@ export interface PlatformDashboard {
   expiredInvitations: CompanyItem[];
 }
 
-export interface PlatformSummary {
-  activeCompanies: number;
-  newCompaniesThisMonth: number;
-  companiesUsedThisWeek: number;
-  pendingCompanies: number;
-  expiredInvitations: number;
-  openTickets: number;
-  ticketsWithoutResponse24Hours: number;
-  activeUsers: number;
-  registeredUsers: number;
-  ordersCreated: number;
-}
 export interface EmailCheck {
   email: string;
   valid: boolean;
@@ -133,7 +195,9 @@ export interface CreateCompany {
   operatorTaxId: string | null;
   operatorContact: string | null;
   slug: string;
-  plan: CompanyPlan;
+  plan: CompanyPlan | null;
+  payment: PlanPayment;
+  planReason: string | null;
 }
 
 export interface SlugAvailability {
@@ -143,13 +207,11 @@ export interface SlugAvailability {
 }
 
 export interface UpdateCompany {
-  planReason?: string | null;
   activity?: BusinessActivity | null;
   name: string;
   legalName: string;
   contactEmail: string;
   country: string;
-  plan: CompanyPlan;
 }
 
 export interface SendOwnerInvitation {

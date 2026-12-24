@@ -1,0 +1,44 @@
+.logo {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  border: 1px dashed #c9cfe0;
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--color-surface);
+}
+.logo img,
+.initials {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 14px;
+}
+.logo img {
+  object-fit: cover;
+  border: 1px solid var(--color-line);
+}
+.initials {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 600;
+  font-size: 20px;
+}
+.logo-text {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.logo-text span {
+  display: block;
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+.logo-text .bad {
+  color: var(--color-err);
+}
+.logo-actions {
+  display: flex;
+  gap: 6px;
+}

@@ -4,6 +4,7 @@ using Nexo.Domain.Purchasing;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Domain.Common;
 using Nexo.Domain.Customers;
 using Nexo.Domain.Identity;
@@ -417,6 +418,7 @@ internal sealed class ReceiveEquipmentHandler(IAppDbContext db, ITenantContext t
             db.Customers.Add(customer);
         }
 
+        if (await PlanLimits.CheckOrdersAsync(db, companyId, clock.GetUtcNow(), ct) is { } full) return full;
         var number = await EquipmentIntakeService.NextNumber(db, companyId, ct);
         var order = ServiceOrder.Receive(companyId, number, customer.Id, c.BranchId, c.DeviceType, c.Brand, c.Model, c.SerialNumber,
             c.Accessories ?? "", c.Condition ?? "", c.ReportedIssue, me, c.TechnicianId, clock.GetUtcNow());
@@ -723,6 +725,7 @@ internal sealed class ScheduleOrderHandler(IAppDbContext db, ICurrentUser user, 
             if (request.Priority is { } priority && !Enum.IsDefined(priority))
                 return Error.Validation("service.priority", "Prioridad desconocida.");
             var intake = await db.ServiceIntakes.SingleOrDefaultAsync(i => i.OrderId == order.Id, ct);
+            if (DateRules.Check(DateField.Promise, request.Promise, clock, intake?.EstimatedDelivery ?? order.LegacyPromise) is { } dateError) return dateError;
             order.Schedule(intake, request.Technician, request.Promise, request.Priority);
             order.AddNote(request.Priority != null ? $"Prioridad · {request.Priority}" :
                 request.Promise != null ? $"Fecha prometida · {request.Promise:dd/MM/yyyy}" : "Técnico reasignado", actor, now);

@@ -37,8 +37,30 @@ test.describe('Inventario de taller', () => {
     await expect(page.getByLabel('Kit de')).toBeVisible();
     await shot(page, 'kits-1366');
     await page.getByRole('tab', { name: 'Movimientos' }).click();
-    await expect(page.getByRole('button', { name: 'Exportar a Excel' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Tipo de movimiento' })).toBeVisible();
+    await expect(page.getByRole('table')).toBeVisible();
+    // La exportación completa no viene en el plan Profesional.
+    await expect(page.getByRole('button', { name: 'Exportar a Excel' })).toHaveCount(0);
     await shot(page, 'movimientos-1366');
+  });
+
+  test('los movimientos se exportan a Excel cuando el plan lo incluye', async ({ browser, baseURL }) => {
+    // Sin service worker: si responde él, la prueba no puede cambiar el plan de la sesión.
+    const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await page.route(/\/api\/v1\/auth\/(login|refresh)$/, async (route) => {
+      const response = await route.fetch();
+      const result = await response.json();
+      const workspace = result.session?.workspace;
+      if (workspace) workspace.features = [...workspace.features, 'FullExport'];
+      await route.fulfill({ response, json: result });
+    });
+    await login(page, users.owner);
+    await page.goto('/app/inventario/movimientos');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportar a Excel' }).click();
+    expect((await download).suggestedFilename()).toMatch(/\.(xlsx|csv)$/);
+    await context.close();
   });
 
   test('bodega registra una entrada por compra y queda en movimientos', async ({ page }) => {
@@ -93,7 +115,7 @@ test.describe('Inventario de taller', () => {
 test.describe('Inventario de taller en móvil', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('el encabezado se apila y la tabla se puede desplazar', async ({ page }) => {
+  test('el encabezado se apila y las herramientas se ven como tarjetas', async ({ page }) => {
     await login(page, users.owner);
     await page.goto('/app/inventario/repuestos');
     await expect(page.getByRole('heading', { name: 'Inventario', level: 1 })).toBeVisible();
@@ -101,7 +123,7 @@ test.describe('Inventario de taller en móvil', () => {
     // Sin desplazamiento horizontal de la página: solo la tabla se desplaza.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByRole('tab', { name: /Herramientas/ }).click();
-    await expect(page.getByRole('cell', { name: /^Multímetro Fluke 117/ })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Herramientas' }).getByRole('listitem').filter({ hasText: 'Multímetro Fluke 117' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await shot(page, 'herramientas-390');
   });
@@ -111,7 +133,8 @@ test.describe('Inventario en Configuración general', () => {
   test('el administrador ve las recetas y la opción de stock negativo', async ({ page }) => {
     await login(page, users.owner);
     await page.goto('/app/configuracion');
-    await page.getByRole('button', { name: 'Inventario' }).click();
+    await page.getByRole('link', { name: 'Importación, módulos e inventario' }).click();
+    await page.getByRole('navigation', { name: 'Secciones de configuración' }).getByRole('button', { name: 'Inventario' }).click();
     await expect(page.getByRole('heading', { name: 'Recetas de consumo sugerido' })).toBeVisible();
     await expect(page.getByText('Mantenimiento preventivo de laptop')).toBeVisible();
     await expect(page.getByLabel('Permitir stock negativo')).not.toBeChecked();

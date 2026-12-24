@@ -17,13 +17,14 @@ import { ConfirmDialogService } from '../../shared/confirm-dialog';
 import { ICONS } from '../../shared/icons';
 
 import { decimalAmount } from './intake-form';
+import { DateField } from '../../shared/date';
 
 const STEPS = ['Cliente y lugar', 'Trabajo', 'Fecha', 'Confirmar'];
 const WORK_ICONS = { router: LucideRouter.icon, wrench: ICONS.wrench, truck: ICONS.truck, clipboard: ICONS.clipboard };
 
 @Component({
   selector: 'nx-on-site-page',
-  imports: [VisitPicker, ReactiveFormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe],
+  imports: [DateField, VisitPicker, ReactiveFormsModule, RouterLink, LucideDynamicIcon, DatePipe, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './on-site-page.html',
   styleUrl: './on-site-page.css',

@@ -58,6 +58,8 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public Guid? CurrentCompanyId => _tenant?.CompanyId;
 
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<PlatformSettings> PlatformSettings => Set<PlatformSettings>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<CompanyMembership> Memberships => Set<CompanyMembership>();
@@ -105,6 +107,14 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<TicketEvento> TicketEventos => Set<TicketEvento>();
     public DbSet<ServerError> ServerErrors => Set<ServerError>();
     public DbSet<UserDashboardLayout> DashboardLayouts => Set<UserDashboardLayout>();
+    public DbSet<CompanyOnboarding> CompanyOnboardings => Set<CompanyOnboarding>();
+    public DbSet<UserAlertPreferences> AlertPreferences => Set<UserAlertPreferences>();
+    public DbSet<EmailTemplateVersion> EmailTemplates => Set<EmailTemplateVersion>();
+    public DbSet<EmailDelivery> EmailDeliveries => Set<EmailDelivery>();
+    public DbSet<BackupDownload> BackupDownloads => Set<BackupDownload>();
+    public DbSet<PlatformSection> PlatformSections => Set<PlatformSection>();
+    public DbSet<PlatformAlert> PlatformAlerts => Set<PlatformAlert>();
+    public DbSet<PlatformUserSetting> PlatformUserSettings => Set<PlatformUserSetting>();
     public DbSet<AuditSeal> AuditSeals => Set<AuditSeal>();
     public DbSet<AuditCheck> AuditChecks => Set<AuditCheck>();
 

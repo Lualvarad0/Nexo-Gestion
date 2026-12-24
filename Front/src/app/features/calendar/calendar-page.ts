@@ -17,6 +17,7 @@ import { apiMessage } from '../sales/sale-dialogs';
 import { isoDay } from '../visits/visit-dialogs';
 import { EventDialog } from './event-dialog';
 import { isCalendarHoliday } from './holiday';
+import { DateField } from '../../shared/date';
 
 const AREAS: { key: string; label: string; dot: string }[] = [
   { key: 'reuniones', label: 'Reuniones', dot: 'bg-brand' },
@@ -47,7 +48,7 @@ function startOfWeek(d: Date): Date {
 
 @Component({
   selector: 'nx-calendar-page',
-  imports: [PageHeader, Loading, LoadError, EmptyState, Modal, EventDialog, FormsModule, RouterLink, LucideDynamicIcon, DatePipe],
+  imports: [DateField, PageHeader, Loading, LoadError, EmptyState, Modal, EventDialog, FormsModule, RouterLink, LucideDynamicIcon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './calendar-page.css',
   template: `
@@ -179,7 +180,7 @@ function startOfWeek(d: Date): Date {
     }
     @if (moving(); as visit) {
       <nx-modal title="Reprogramar visita" [subtitle]="visit.title" (closed)="!busy() && moving.set(null)">
-        <div class="field"><label for="move-date">Fecha</label><input id="move-date" class="input" type="date" [min]="today" [(ngModel)]="targetDay"></div>
+        <div class="field"><label for="move-date">Fecha</label><nx-date-field inputId="move-date" rule="visita" required [(ngModel)]="targetDay" /></div>
         <div class="field"><label for="move-time">Hora</label><input id="move-time" class="input" type="time" [(ngModel)]="targetTime"></div>
         <div class="field"><label for="move-reason">Motivo</label><input id="move-reason" class="input" [(ngModel)]="moveReason" maxlength="300"></div>
         <label class="flex items-center gap-2 py-3"><input type="checkbox" [(ngModel)]="notifyVisit">Avisar al cliente según configuración</label>

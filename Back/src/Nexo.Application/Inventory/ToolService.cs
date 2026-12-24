@@ -77,11 +77,13 @@ public sealed class ToolService(IAppDbContext db, InventoryAccess access, IUserD
         {
             tool = await db.Tools.FirstOrDefaultAsync(t => t.Id == existing, ct);
             if (tool is null) return Missing;
+            if (DateRules.Check(DateField.Term, body.ProximoMantenimiento, clock, tool.NextMaintenanceOn) is { } dateError) return dateError;
             tool.Describe(code, body.Nombre, body.Categoria ?? "", body.Ubicacion ?? tool.Location, body.ProximoMantenimiento);
             tool.AddHistory(Today, "Datos de la herramienta actualizados.");
         }
         else
         {
+            if (DateRules.Check(DateField.Term, body.ProximoMantenimiento, clock) is { } newDateError) return newDateError;
             tool = Tool.Create(companyId, code, body.Nombre, body.Categoria ?? "", ToolStatus.Available, body.Ubicacion ?? "Bodega", null, null, null);
             tool.Describe(code, body.Nombre, body.Categoria ?? "", body.Ubicacion ?? "Bodega", body.ProximoMantenimiento);
             tool.AddHistory(Today, "Herramienta registrada.");
@@ -98,6 +100,7 @@ public sealed class ToolService(IAppDbContext db, InventoryAccess access, IUserD
             return Error.Forbidden("tool.own_only", "Solo puedes prestarte herramientas a tu nombre.");
         if (!await db.Memberships.AnyAsync(m => m.UserId == body.UsuarioId && m.Status == MembershipStatus.Active, ct))
             return Error.Validation("tool.person", "Elige un colaborador activo de esta empresa.");
+        if (DateRules.Check(DateField.Promise, body.DevolverEl, clock) is { } dateError) return dateError;
         var tool = await LoadAsync(id, ct);
         if (tool is null) return Missing;
         var name = (await users.GetAsync([body.UsuarioId], ct)).GetValueOrDefault(body.UsuarioId)?.FullName ?? "colaborador";
@@ -123,7 +126,7 @@ public sealed class ToolService(IAppDbContext db, InventoryAccess access, IUserD
         await ChangeAsync(id, tool => tool.SendToMaintenance(body.Observaciones, Today), ct);
 
     public async Task<Result<HerramientaFila>> ReceiveFromMaintenance(Guid id, MantenimientoHerramienta body, CancellationToken ct) =>
-        await ChangeAsync(id, tool => tool.ReceiveFromMaintenance(body.ProximoMantenimiento, Today), ct);
+        DateRules.Check(DateField.Term, body.ProximoMantenimiento, clock) is { } dateError ? dateError : await ChangeAsync(id, tool => tool.ReceiveFromMaintenance(body.ProximoMantenimiento, Today), ct);
 
     public async Task<Result<HerramientaFila>> Retire(Guid id, BajaHerramienta body, CancellationToken ct) =>
         await ChangeAsync(id, tool => tool.Retire(body.Motivo ?? "", Today), ct);

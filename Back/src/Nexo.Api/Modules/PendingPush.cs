@@ -21,7 +21,12 @@ namespace Nexo.Api.Modules;
 public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users, TimeProvider clock,
     IDataProtectionProvider protection, IConfiguration config, ILogger<PendingPush> logger)
 {
-    private const string Provider = "PendingPush";
+    internal const string Provider = "PendingPush";
+    /// <summary>Nombre del dispositivo de un superadministrador, que no pertenece a ninguna empresa.</summary>
+    private const string Platform = "platform";
+    private static string? Owner(ICurrentUser user, ITenantContext tenant) =>
+        user.IsSupportSession ? null : tenant.CompanyId?.ToString("N") ?? (user.IsPlatformAdmin ? Platform : null);
+    internal bool Configured => !string.IsNullOrWhiteSpace(config["Push:Key"]);
     private readonly IDataProtector protector = protection.CreateProtector(Provider);
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = TimeSpan.FromSeconds(10) };
@@ -50,22 +55,66 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
     {
         group.MapGet("/push", (PendingPush push, ICurrentUser user, ITenantContext tenant) =>
         {
-            if (user.IsSupportSession || tenant.CompanyId == null) return Results.Forbid();
+            if (Owner(user, tenant) == null) return Results.Forbid();
             using var key = push.SigningKey();
             return Results.Ok(new { key = key == null ? null : PublicKey(key) });
         });
         group.MapPost("/push", async (Registration input, PendingPush push, ICurrentUser current, ITenantContext tenant) =>
         {
-            if (current.IsSupportSession || tenant.CompanyId is not { } company || current.UserId is not { } id ||
+            if (Owner(current, tenant) is not { } name || current.UserId is not { } id ||
                 await push.Find(id) is not { } user) return Results.Forbid();
-            var name = company.ToString("N");
             if (input.Endpoint == null)
-                return (await push.Remove(user, name)).Succeeded ? Results.NoContent() : Results.Conflict();
+                return (await push.Remove(user, name)).Succeeded && await push.Remember(id, false) ? Results.NoContent() : Results.Conflict();
             using var key = push.SigningKey();
             if (key == null || input.Endpoint.Length > 2048 || !Uri.TryCreate(input.Endpoint, UriKind.Absolute, out var uri)
                 || !Allowed(uri)) return Results.BadRequest();
-            return (await push.Save(user, name, new Device(uri.AbsoluteUri, []))).Succeeded ? Results.NoContent() : Results.Conflict();
+            return (await push.Save(user, name, new Device(uri.AbsoluteUri, []))).Succeeded && await push.Remember(id, true) ? Results.NoContent() : Results.Conflict();
         });
+    }
+
+    internal static async Task<bool> HasDeviceAsync(UserManager<AppUser> users, AppUser user, Guid company) =>
+        await users.GetAuthenticationTokenAsync(user, Provider, company.ToString("N")) is not null;
+
+    /// <summary>El botón de la campana y Mi perfil muestran el mismo estado.</summary>
+    private async Task<bool> Remember(Guid user, bool enabled)
+    {
+        if (await AlertPreferenceEndpoints.Find(db, user, CancellationToken.None) is not { } alerts || alerts.Push == enabled) return true;
+        alerts.SetPush(enabled, clock.GetUtcNow());
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    /// <summary>Avisa en el dispositivo registrado, sin revisar pendientes (resumen del día).</summary>
+    public Task<bool> NotifyAsync(Guid company, AppUser user, CancellationToken ct) => NotifyAsync(company.ToString("N"), user, ct);
+
+    /// <summary>Lo mismo para los avisos de un superadministrador.</summary>
+    public Task<bool> NotifyPlatformAsync(AppUser user, CancellationToken ct) => NotifyAsync(Platform, user, ct);
+
+    private async Task<bool> NotifyAsync(string name, AppUser user, CancellationToken ct)
+    {
+        using var key = SigningKey();
+        if (key == null || await users.GetAuthenticationTokenAsync(user, Provider, name) is not { } value) return false;
+        try { return await Deliver(key, user, name, JsonSerializer.Deserialize<Device>(protector.Unprotect(value))!, ct); }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("No se pudo enviar Web Push ({Type})", ex.GetType().Name);
+            return false;
+        }
+    }
+
+    private async Task<bool> Deliver(ECDsa key, AppUser user, string name, Device device, CancellationToken ct)
+    {
+        var uri = new Uri(device.Endpoint);
+        if (!Allowed(uri)) return false;
+        using var request = CreateRequest(key, uri, clock.GetUtcNow());
+        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode is HttpStatusCode.Gone or HttpStatusCode.NotFound)
+        {
+            await Remove(user, name);
+            return false;
+        }
+        response.EnsureSuccessStatusCode();
+        return true;
     }
 
     private Task<AppUser?> Find(Guid id) => users.FindByIdAsync(id.ToString());
@@ -79,7 +128,7 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
         using var key = SigningKey();
         if (key == null) return;
         var tokens = await ((NexoDbContext)db).Set<IdentityUserToken<Guid>>().AsNoTracking()
-            .Where(t => t.LoginProvider == Provider).ToListAsync(ct);
+            .Where(t => t.LoginProvider == Provider && t.Name != Platform).ToListAsync(ct);
         foreach (var token in tokens)
         {
             try
@@ -100,20 +149,13 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
                     TimeOnly.ParseExact(options.End, "HH:mm", CultureInfo.InvariantCulture))) continue;
                 var list = await PendingReminders.Read(db, company, user.Id, member.Role, now, DateOnly.FromDateTime(local),
                     k => options.Channels.TryGetValue(k, out var ch) && ch.InApp, ct);
-                var active = list.Items.Select(i => i.Key).ToArray();
-                if (active.Except(device.Seen).Any())
-                {
-                    var uri = new Uri(device.Endpoint);
-                    if (!Allowed(uri)) continue;
-                    using var request = CreateRequest(key, uri, now);
-                    using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-                    if (response.StatusCode is HttpStatusCode.Gone or HttpStatusCode.NotFound)
-                    {
-                        await Remove(user, token.Name);
-                        continue;
-                    }
-                    response.EnsureSuccessStatusCode();
-                }
+                list = await SupportNotices.AddAsync(list, db, company, user.Id, member.Role, now, tz, ct);
+                var alerts = await AlertPreferenceEndpoints.Find(db, user.Id, ct);
+                if (alerts is { Push: false }) continue;
+                var topics = alerts?.ReadTopics();
+                var active = list.Items.Where(i => topics == null || AlertRules.Topic(i) is not { } topic || topics[topic].Push && AlertRules.Notable(i))
+                    .Select(i => i.Key).ToArray();
+                if (active.Except(device.Seen).Any() && !await Deliver(key, user, token.Name, device, ct)) continue;
                 if (!active.SequenceEqual(device.Seen)) await Save(user, token.Name, device with { Seen = active });
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
