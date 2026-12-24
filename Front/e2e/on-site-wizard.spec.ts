@@ -1,5 +1,5 @@
 ﻿import { expect, test } from '@playwright/test';
-import { login, users } from './support';
+import { asTyped, inDays, login, users } from './support';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -62,8 +62,17 @@ test(`agenda el servicio y permite elegir otra hora a ${viewport.width}px`, asyn
   await page.getByPlaceholder('Agregar router, conectores, cable…').fill('RJ45');
   await page.getByRole('button', { name: /Conector RJ45/ }).click();
   await page.getByRole('button', { name: /Siguiente/ }).click();
-  await page.getByRole('button', { name: /Mañana/ }).click();
+  // Un feriado o un día ocupado no tiene horas: se prueba con los días siguientes.
   const hours = page.getByRole('group', { name: 'Horas libres' });
+  const full = page.getByText('No hay horas libres este día', { exact: false });
+  for (let days = 1; days <= 20; days++) {
+    const answer = page.waitForResponse((r) => r.url().includes('fecha=' + inDays(days)));
+    await page.getByRole('textbox', { name: 'Otra fecha' }).fill(asTyped(inDays(days)));
+    await page.getByRole('textbox', { name: 'Otra fecha' }).press('Tab');
+    await answer;
+    await expect(hours.or(full)).toBeVisible();
+    if (await hours.isVisible() && await hours.getByRole('button').count() > 1) break;
+  }
   await hours.getByRole('button').first().click();
   await page.getByRole('button', { name: /Siguiente/ }).click();
   await page.route('**/api/servicio/en-sitio', route => route.fulfill({

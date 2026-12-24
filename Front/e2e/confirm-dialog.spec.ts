@@ -26,6 +26,7 @@ test('confirma la salida de recepción y mantiene el foco en la acción segura',
   }
 
   await cancel.click();
+  await expect(dialog).toBeVisible();
   await page.mouse.click(5, 5);
   await expect(dialog).toHaveCount(0);
   await expect(issue).toHaveValue('El equipo se reinicia al conectarlo.');

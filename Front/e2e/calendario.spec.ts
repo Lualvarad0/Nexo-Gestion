@@ -5,7 +5,7 @@ test.describe('Calendario', () => {
   test('muestra eventos, visitas y festivos del mes', async ({ page }) => {
     await login(page, users.owner);
     await page.goto('/app/calendario');
-    await page.getByRole('button', { name: 'Lista' }).click();
+    await page.getByRole('button', { name: 'Lista', exact: true }).click();
     await expect(page.getByRole('button', { name: /Navidad/ }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /Visita: / }).first()).toBeVisible();
   });

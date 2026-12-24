@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { login, seedPassword, users } from './support';
+import { completeVisitChecks, ensureStock, freeVisitSlot, login, seedPassword, users } from './support';
 
 /** Materiales usados en órdenes y visitas, conectados con el stock (escenarios 1 a 3 del rediseño de Inventario). */
 
@@ -33,17 +33,44 @@ async function article(request: APIRequestContext, s: Session, code: string) {
   return page.items.find((i) => i.codigo === code)!;
 }
 
-test('(2) finalizar un mantenimiento carga la receta, se ajusta una cantidad, se confirma y el stock baja con su movimiento', async ({ page, request }) => {
+/** Agenda un servicio en sitio en el primer día con horas libres y lleva al técnico hasta el lugar. */
+async function visitOnSite(request: APIRequestContext, tech: Session, type: string) {
+  const customers = (await (await request.get('/api/servicio/recepcion/clientes', tech)).json()) as { id: string }[];
+  const { day, hour } = await freeVisitSlot(request, tech.headers, tech.id, 30);
+  const created = await request.post('/api/servicio/en-sitio', { headers: tech.headers, data: {
+    clienteId: customers[0].id, direccion: 'Av. Kit 123', tipoTrabajo: type, fecha: day, hora: hour, duracionMinutos: 30, tecnicoId: tech.id,
+    descripcion: 'Trabajo de prueba E2E', valorEstimado: 25, contacto: 'Prueba', telefono: '0991234567',
+  } });
+  expect(created.ok(), await created.text()).toBe(true);
+  const { visitaId } = (await created.json()) as { visitaId: string };
+  let { rowVersion } = (await (await request.get(`/api/visitas/${visitaId}`, tech)).json()) as { rowVersion: number };
+  for (const step of ['salir', 'llegar']) {
+    const moved = await request.post(`/api/visitas/${visitaId}/${step}`, { headers: tech.headers, data: { rowVersion } });
+    expect(moved.ok(), await moved.text()).toBe(true);
+    rowVersion = ((await moved.json()) as { visita: { rowVersion: number } }).visita.rowVersion;
+  }
+  return { id: visitaId, day };
+}
+
+test('(2) finalizar un mantenimiento en sitio carga la receta, se ajusta una cantidad, se confirma y el stock baja con su movimiento', async ({ page, request }) => {
   const tech = await session(request, users.technician);
   const owner = await session(request, users.owner);
-  const order = await newOrder(request, tech, 'Mantenimiento preventivo E2E');
+  const visit = await visitOnSite(request, tech, 'Mantenimiento preventivo de laptop');
+  // La receta sale del kit del técnico: se repone para no depender de cuántas veces se corrió la prueba.
+  await ensureStock(request, ['MX4', 'ALC-ISO99', 'LIM-CONT'], 'Kit de Marco Vélez', 1);
   const before = await article(request, owner, 'MX4');
 
   await login(page, users.technician);
-  await page.goto(`/app/servicio/ordenes/${order.id}`);
+  await page.goto('/app/visitas?fecha=' + visit.day);
+  await page.locator('#visit-' + visit.id).getByRole('button', { name: 'Finalizar visita' }).click();
+  const report = page.getByRole('dialog', { name: /Finalizar visita/ });
+  const next = report.getByRole('button', { name: 'Siguiente' });
+  await report.getByLabel('Trabajo realizado').fill('Limpieza interna y cambio de pasta térmica.');
+  await next.click();
+  await completeVisitChecks(report);
+  await next.click();
+
   const materials = page.locator('nx-materiales-usados');
-  await expect(materials.getByRole('heading', { name: 'Materiales usados' })).toBeVisible();
-  await materials.getByLabel('Tipo de servicio').selectOption({ label: 'Mantenimiento preventivo de laptop' });
   await expect(materials.getByText(/Consumo sugerido de «Mantenimiento preventivo de laptop»/)).toBeVisible();
   await expect(materials.getByText('sugerido', { exact: true })).toHaveCount(3);
   await expect(materials.getByText('Margen estimado')).toHaveCount(0); // el técnico no ve costos
@@ -52,23 +79,22 @@ test('(2) finalizar un mantenimiento carga la receta, se ajusta una cantidad, se
   await materials.getByLabel('Cantidad de Pasta térmica Arctic MX-4').fill('0.3');
   if (process.env['INV_SHOTS']) await materials.screenshot({ path: process.env['INV_SHOTS'] + '/materiales.png' });
   await materials.getByRole('button', { name: 'Confirmar materiales' }).click();
-  await expect(page.getByText('Materiales confirmados: se descontaron del stock.')).toBeVisible();
   await expect(materials.getByText(/ya se descontaron del stock/)).toBeVisible();
   await expect(materials.getByRole('button', { name: 'Más' })).toHaveCount(0); // solo lectura
 
   const after = await article(request, owner, 'MX4');
   expect(after.stock).toBeCloseTo(before.stock - 0.3, 3);
-  const moves = (await (await request.get(`/api/inventario/movimientos?ordenId=${order.id}`, owner)).json()) as { tipo: string }[];
-  expect(moves.filter((m) => m.tipo === 'SupplyUse')).toHaveLength(3);
+  const moves = (await (await request.get('/api/inventario/movimientos?tipo=SupplyUse', owner)).json()) as { visitaId: string | null }[];
+  expect(moves.filter((m) => m.visitaId === visit.id)).toHaveLength(3);
 });
 
-test('(1) aprobar un presupuesto con un SSD lo reserva y baja el disponible', async ({ page, request }) => {
+test('(1) aprobar un presupuesto con un SSD lo reserva y al instalarlo baja el stock', async ({ page, request }) => {
   const tech = await session(request, users.technician);
   const owner = await session(request, users.owner);
   const order = await newOrder(request, tech, 'Cambio de disco por SSD E2E');
   const ssd = await article(request, owner, 'KNG-A400-480');
-  const saved = await request.put(`/api/servicio/ordenes/${order.id}/materiales`, { headers: tech.headers,
-    data: { tipoServicio: null, lineas: [{ articuloId: ssd.id, cantidad: 1, ubicacionId: null, sugerido: false }] } });
+  const parts = `/api/v1/service/orders/${order.id}/parts`;
+  const saved = await request.post(parts, { headers: tech.headers, data: { productId: ssd.id, quantity: 1 } });
   expect(saved.ok(), await saved.text()).toBe(true);
 
   const list = (await (await request.get(`/api/servicio/ordenes?q=${encodeURIComponent('SSD E2E')}`, tech)).json()) as { items: { id: string; rowVersion: number }[] };
@@ -86,24 +112,30 @@ test('(1) aprobar un presupuesto con un SSD lo reserva y baja el disponible', as
   const reserved = await article(request, owner, 'KNG-A400-480');
   expect(reserved.reservado).toBe(ssd.reservado + 1);
   expect(reserved.disponible).toBe(ssd.disponible - 1);
+  expect(reserved.stock).toBe(ssd.stock); // reservar no descuenta
 
   await login(page, users.owner);
   await page.goto('/app/inventario/repuestos');
   await page.getByRole('button', { name: /Reservados para órdenes/ }).click();
   await expect(page.getByRole('cell', { name: /^SSD Kingston A400 480 GB/ })).toBeVisible();
+
+  // En reparación, el técnico marca el repuesto como instalado y sale del stock.
+  await page.context().clearCookies();
+  await login(page, users.technician);
+  await page.goto(`/app/servicio/ordenes/${order.id}`);
+  const stage = page.getByRole('region', { name: 'Etapa actual' });
+  await stage.getByRole('button', { name: 'Iniciar reparación' }).click();
+  const step = stage.getByRole('checkbox', { name: /Instalar SSD Kingston A400 480 GB/ });
+  await step.click();
+  await expect(step).toBeChecked();
+  await expect(step).toBeDisabled();
+  await expect.poll(async () => (await article(request, owner, 'KNG-A400-480')).stock).toBe(ssd.stock - 1);
 });
 
 test('(3) una visita en sitio descuenta del kit del técnico', async ({ request }) => {
   const tech = await session(request, users.technician);
   const owner = await session(request, users.owner);
-  const customers = (await (await request.get('/api/servicio/recepcion/clientes', tech)).json()) as { id: string }[];
-  const day = new Date(Date.now() + (20 + Math.floor(Math.random() * 60)) * 86400000).toISOString().slice(0, 10);
-  const scheduled = await request.post('/api/visitas', { headers: owner.headers, data: {
-    clienteId: customers[0].id, direccion: 'Av. Kit 123', tipo: 'Instalacion', fecha: day, hora: '09:10', duracionMinutos: 30,
-    tecnicoId: tech.id, contacto: 'Prueba', telefono: '0990000000', descripcion: 'Instalación de punto de red E2E', saldo: 0,
-  } });
-  expect(scheduled.ok(), await scheduled.text()).toBe(true);
-  const visit = (await scheduled.json()) as { id: string };
+  const visit = await visitOnSite(request, tech, 'Instalación de red');
 
   const kitBefore = (await (await request.get('/api/inventario/kits/mio', tech)).json()) as { ubicacionId: string; lineas: { codigo: string; actual: number }[] };
   const rj45 = await article(request, owner, 'RJ45-C6');

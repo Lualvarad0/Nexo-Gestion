@@ -89,4 +89,25 @@ export function inDays(days: number): string {
   return new Date(Date.now() - 5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** Primer día con horas libres para el técnico: salta feriados y días ocupados por los datos de ejemplo u otras pruebas. */
+export async function freeVisitSlot(request: import('@playwright/test').APIRequestContext, headers: Record<string, string>, technician: string, minutes: number): Promise<{ day: string; hour: string }> {
+  for (let days = 5; days < 90; days++) {
+    const day = inDays(days);
+    const free = await request.get(`/api/visitas/disponibilidad?tecnicoId=${technician}&fecha=${day}&duracionMin=${minutes}`, { headers });
+    expect(free.ok(), await free.text()).toBe(true);
+    const hour = ((await free.json()) as { horasLibres: string[] }).horasLibres[0];
+    if (hour) return { day, hour };
+  }
+  throw new Error('El técnico no tiene horas libres en los próximos 90 días.');
+}
+
 export const asTyped = (iso: string): string => iso.split('-').reverse().join('/');
+
+/** Paso «Verificaciones y fotos» al finalizar una visita: marca todo y anota la velocidad si el tipo la pide. */
+export async function completeVisitChecks(report: import('@playwright/test').Locator): Promise<void> {
+  const checks = report.getByRole('group', { name: 'Verificaciones' }).getByRole('checkbox');
+  await expect(checks.first()).toBeVisible();
+  for (const check of await checks.all()) await check.check();
+  const speed = report.getByLabel('Velocidad medida (Mbps)');
+  if (await speed.isVisible()) await speed.fill('95');
+}
