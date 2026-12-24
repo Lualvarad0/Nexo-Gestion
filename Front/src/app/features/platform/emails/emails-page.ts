@@ -19,7 +19,7 @@ type TextField = 'senderName' | 'replyTo' | 'subject' | 'preview' | 'title' | 'b
 
 const LOOK: Record<string, [LucideIconData, string]> = {
   invitation: [LucideMailPlus.icon, 'b'], reminder: [LucideBellRing.icon, 'a'], member: [LucideUserPlus.icon, 't'], welcome: [LucidePartyPopper.icon, 'g'],
-  password: [LucideKeyRound.icon, 'v'], 'alert-email': [LucideMailCheck.icon, 'b'], support: [LucideShieldUser.icon, 'r'], suspended: [LucidePause.icon, 'a'],
+  password: [LucideKeyRound.icon, 'v'], 'alert-email': [LucideMailCheck.icon, 'b'], support: [LucideShieldUser.icon, 'r'], 'support-ended': [LucideShieldUser.icon, 'g'], suspended: [LucidePause.icon, 'a'],
   reactivated: [LucidePlay.icon, 'g'], digest: [LucideChartColumn.icon, 'v'],
 };
 
