@@ -29,7 +29,7 @@ export const waiting=(r:Row)=>at(r.ultimoSoporteEn)>=at(r.ultimoUsuarioEn);
 
 @Component({
  selector:'nx-support-board',imports:[SupportAccess,FormsModule,RouterLink,DragDropModule,Board,BoardBlockTemplate,LucideDynamicIcon],
- styleUrls:['../platform/audit/audit-base.css','../platform/audit/audit-page.css','./support-board.css'],
+ styleUrls:['../platform/audit/audit-base.css','../platform/audit/audit-page.css','../platform/audit/audit-blocks.css','./support-board.css'],
  templateUrl:'./support-board.html'
 })
 export class SupportBoard {

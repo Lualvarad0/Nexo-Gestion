@@ -8,7 +8,7 @@ import {Toaster} from '../../shared/toaster';
 @Component({
  selector:'nx-active-session',
  styleUrl:'../../layout/company/support-strip/support-strip.css',
- styles:['.strip{border-radius:12px;margin-bottom:14px;flex-wrap:wrap}.text{overflow-wrap:anywhere}.text span{display:inline;white-space:normal}.back{min-height:40px}'],
+ styles:['.strip{border-radius:12px;margin-bottom:14px;flex-wrap:wrap}.text{overflow-wrap:anywhere}.text span{display:inline;white-space:normal}.back{min-height:44px}@media(max-width:670px){.strip .back{display:block;width:100%}.strip .text{flex-basis:100%}.strip .text span{display:block}.strip{align-items:stretch}}'],
  template:`@if(active();as a){
  <section class="strip" aria-label="Sesión de soporte activa">
  <p class="text"><b>Modo soporte en {{a.companyName}}</b>
