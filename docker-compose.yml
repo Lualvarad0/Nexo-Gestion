@@ -97,6 +97,8 @@ services:
       # Fotos en Amazon S3. Sin NEXO_S3_BUCKET se quedan en la base. En el servidor se activa con: nexo.sh fotos <bucket>
       Files__Bucket: ${NEXO_S3_BUCKET:-}
       Files__Region: ${NEXO_S3_REGION:-us-east-1}
+      # Notificaciones push. Sin clave quedan apagadas. En el servidor la crea nexo.sh al iniciar.
+      Push__Key: ${NEXO_PUSH_KEY:-}
       # Solo informan en Configuración. En AWS los completa nexo.sh al arrancar.
       Server__Provider: ${NEXO_SERVER_PROVIDER:-}
       Server__Region: ${NEXO_SERVER_REGION:-}

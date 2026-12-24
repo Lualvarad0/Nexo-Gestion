@@ -98,6 +98,17 @@ identificar() {
   if [[ "$(cat "$RAIZ/app/COMMIT" 2>/dev/null)" =~ ^[0-9a-f]{40}$ ]]; then fijar NEXO_COMMIT "${BASH_REMATCH[0]:0:12}"; fi
 }
 
+# Clave con la que Nexo firma las notificaciones push (P-256 en PKCS#8). Se crea una sola vez:
+# si cambiara, los equipos que ya activaron las notificaciones dejarían de recibirlas.
+asegurar_clave_push() {
+  local clave
+  [ -z "$(leer NEXO_PUSH_KEY)" ] || return 0
+  clave=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve |
+    openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0)
+  fijar NEXO_PUSH_KEY "$clave"
+  echo "==> Notificaciones push: clave creada en $ENV_FILE"
+}
+
 # Salida de emergencia si una lista de redes permitidas deja fuera a todos los superadministradores.
 quitar_redes() {
   crear_trabajo
@@ -109,6 +120,7 @@ quitar_redes() {
 iniciar() {
   levantar_base
   identificar
+  asegurar_clave_push
   # De a uno: construir la web y la API a la vez agota la memoria de un servidor pequeño.
   app build api
   app build web
@@ -221,6 +233,10 @@ restaurar() {
     # shellcheck disable=SC2016
     app run --rm --no-deps -T --user root -v "$claves:/origen:ro" --entrypoint sh api \
       -c 'cp /origen/*.xml /keys/ && chown -R "$APP_UID" /keys' || { app start api backup; error "Los datos se cargaron, pero no las claves. Repite la orden."; }
+    # Los equipos suscritos que trae la base solo aceptan avisos firmados con la clave de su servidor.
+    local push
+    push=$(sudo sed -n "s/^NEXO_PUSH_KEY='\([A-Za-z0-9+/=]*\)'\$/\1/p" "$TRABAJO/paquete/.env" 2>/dev/null | tail -1) || push=''
+    if [ -n "$push" ]; then fijar NEXO_PUSH_KEY "$push"; fi
   fi
   arrancar_app || error "Los datos se cargaron, pero la API no responde. Revisa: nexo.sh registros api"
   echo "Listo. Los datos anteriores quedaron en $(leer BACKUP_DIR)/$previo"
