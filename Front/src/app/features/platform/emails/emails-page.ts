@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, linke
 import { rxResource } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
 import {
-  LucideBellRing, LucideChartColumn, LucideCircleCheck, LucideCircleX, LucideDynamicIcon, LucideInbox, LucideKeyRound, LucideMailCheck, LucideMailOpen, LucideMailPlus,
-  LucideMails, LucideMonitor, LucideMousePointerClick, LucidePartyPopper, LucidePause, LucidePlay, LucideRotateCcw, LucideRotateCcwClock, LucideSave, LucideSend,
+  LucideBellRing, LucideChartColumn, LucideCircleCheck, LucideCircleDollarSign, LucideCircleX, LucideDynamicIcon, LucideInbox, LucideKeyRound, LucideMailCheck, LucideMailOpen, LucideMailPlus,
+  LucideMails, LucideMonitor, LucideMousePointerClick, LucidePackage, LucidePartyPopper, LucidePause, LucidePlay, LucideRotateCcw, LucideRotateCcwClock, LucideSave, LucideSend,
   LucideServerCog, LucideShieldUser, LucideSmartphone, LucideTriangleExclamationPoint, LucideUserPlus, type LucideIconData,
 } from '@lucide/angular';
 import { firstValueFrom, switchMap, timer } from 'rxjs';
@@ -20,7 +20,7 @@ type TextField = 'senderName' | 'replyTo' | 'subject' | 'preview' | 'title' | 'b
 const LOOK: Record<string, [LucideIconData, string]> = {
   invitation: [LucideMailPlus.icon, 'b'], reminder: [LucideBellRing.icon, 'a'], member: [LucideUserPlus.icon, 't'], welcome: [LucidePartyPopper.icon, 'g'],
   password: [LucideKeyRound.icon, 'v'], 'alert-email': [LucideMailCheck.icon, 'b'], support: [LucideShieldUser.icon, 'r'], 'support-ended': [LucideShieldUser.icon, 'g'], suspended: [LucidePause.icon, 'a'],
-  reactivated: [LucidePlay.icon, 'g'], digest: [LucideChartColumn.icon, 'v'],
+  reactivated: [LucidePlay.icon, 'g'], digest: [LucideChartColumn.icon, 'v'], 'plan-changed': [LucidePackage.icon, 'v'], 'plan-price': [LucideCircleDollarSign.icon, 'a'],
 };
 
 /** Editor de los correos que Nexo envía a los clientes. */
