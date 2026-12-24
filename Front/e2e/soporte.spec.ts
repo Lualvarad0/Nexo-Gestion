@@ -30,7 +30,7 @@ function expireIn(time: string): void {
 async function openDialog(page: Page, company = 'TecnoSur') {
   await page.goto('/plataforma/empresas');
   await page.getByRole('searchbox', { name: 'Buscar empresas' }).fill(company);
-  await page.getByRole('button', { name: `Más acciones de ${company}` }).click();
+  await page.getByRole('button', { name: `Más acciones de ${company}`, exact: true }).click();
   await page.getByRole('menuitem', { name: 'Solicitar acceso de soporte' }).click();
   return page.getByRole('dialog');
 }
@@ -202,7 +202,7 @@ test('en el teléfono la franja conserva los datos y los botones', async ({ page
   await page.goto('/plataforma/empresas');
   const token = await supportToken(page);
   const companies = await (await page.request.get('/api/v1/platform/companies?search=tecnosur', { headers: { authorization: token } })).json();
-  await page.request.post(`/api/v1/platform/companies/${companies[0].id}/support-access`, {
+  await page.request.post(`/api/v1/platform/companies/${companies.find((c: { name: string }) => c.name === 'TecnoSur').id}/support-access`, {
     headers: { authorization: token }, data: { reason: 'No le llegan las órdenes a Marco Vélez', ticket: '#T-214' },
   });
   await page.goto('/app/inicio');
