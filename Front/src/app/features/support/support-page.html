@@ -157,7 +157,7 @@
           </header>
           @if (admin) {
             @if(boardView()?.company(ticket.empresaId);as c){
-            <section class="company-facts"><span><b>{{c.name}} · {{c.plan}}</b>Usuarios {{c.users}}{{c.limit?' de '+c.limit:''}} · {{ticket.modulo}} · Último uso {{(c.last|date:'dd/MM HH:mm')||'sin registro'}} · Errores 500 (24 h) {{c.errors}}</span>
+            <section class="company-facts"><span><b>{{c.name}} · {{c.plan==='Professional'?'Profesional':c.plan==='Basic'?'Básico':c.plan==='Enterprise'?'Empresarial':c.plan}}</b>Usuarios {{c.users}}{{c.limit?' de '+c.limit:''}} · {{ticket.modulo}} · Último uso {{(c.last|date:'dd/MM HH:mm')||'sin registro'}} · Errores 500 (24 h) {{c.errors}}</span>
             <button (click)="requestAccess('/app/inicio',ticket.empresaId,ticket.codigo)">Entrar como soporte</button></section>}
             <div class="admin-controls">
               <label class="field">Estado
