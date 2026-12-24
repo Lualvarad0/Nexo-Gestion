@@ -38,6 +38,7 @@ public static class SupportEndpoints
 
         var admin = app.MapGroup("/api/admin/soporte").WithTags("Administración de soporte").RequireAuthorization(NexoPolicies.PlatformAdmin);
         MapInbox(admin, true);
+        admin.MapGet("/tablero", SupportBoard.Read);
         admin.MapGet("/opciones", async (TicketService tickets, ITenantContext tenant, CancellationToken ct) =>
             tenant.CompanyId is not null ? Results.Forbid() :
                 Results.Ok(new { empresas = await tickets.Companies(ct), agentes = await tickets.Agents(ct) }));

@@ -1,0 +1,13 @@
+<header class="ttl"><span class="ico"><svg [lucideIcon]="icons.inbox"></svg></span>
+<div><h1>Soporte</h1><p>Tickets, tiempos de respuesta y accesos a empresas</p></div>
+<div class="r"><div class="seg">@for(n of [1,7,30];track n){<button [class.on]="range()===n" (click)="range.set(n)">{{n===1?'Hoy':n+' días'}}</button>}</div>
+<button class="btn" (click)="board.editing.set(!board.editing())"><svg [lucideIcon]="icons.grid"></svg>Personalizar</button></div></header>
+@if(report.error()){<button class="btn" (click)="report.reload()">Reintentar carga del tablero</button>}
+@if(data() && board.ready()){
+<nx-board [board]="board" [busy]="report.isLoading()">
+<ng-template nxBoardBlock="kpi"><div class="kp">
+@for(k of kpis();track k.label){<div class="k"><span class="h"><span [class]="'tile '+k.tone"><svg [lucideIcon]="k.icon"></svg></span>{{k.label}}</span>
+<span class="big">{{k.value}}</span><span class="s" [title]="k.hint">{{k.hint}}</span>
+<svg class="spark" viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true"><path class="area" [attr.d]="k.line+' L200,34 L0,34Z'"/><path class="line" [attr.d]="k.line"/></svg></div>}
+</div></ng-template>
+</nx-board>}

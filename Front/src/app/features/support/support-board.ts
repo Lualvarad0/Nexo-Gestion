@@ -1,0 +1,65 @@
+import {Component,inject,signal,computed,linkedSignal} from '@angular/core';
+import {HttpClient} from '@angular/common/http';
+import {rxResource} from '@angular/core/rxjs-interop';
+import {LucideDynamicIcon,LucideStar,LucideZap} from '@lucide/angular';
+import {Board,BoardBlockTemplate,BoardState} from '../../shared/board';
+import {ICONS} from '../../shared/icons';
+import {SupportApi,TicketStatus} from './support-api';
+
+interface Company {id:string;name:string;logoInitials:string;logoBackground:string;plan:string;limit:number|null;users:number;last:string|null;errors:number}
+interface Row {id:string;companyId:string;code:string;asunto:string;tipo:string;modulo:string;estado:TicketStatus;prioridad:string;asignadoAId:string|null;creadoEn:string;resueltoEn:string|null;primeraRespuestaEn:string|null;calificacion:number|null;ultimoUsuarioEn:string;ultimoSoporteEn:string|null;unread:boolean}
+interface Access {companyId:string;startedAt:string;endedAt:string|null;expiresAt:string;ticket:string|null}
+interface Report {now:string;goal:number;companies:Company[];tickets:Row[];accesses:Access[]}
+const hour=3600000,day=24*hour;
+const at=(s:string|null)=>s?Date.parse(s):0;
+const start=(t:number)=>Math.floor((t-5*hour)/day)*day+5*hour;
+const mean=(values:number[])=>values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
+export const elapsed=(ms:number)=>ms>=hour?Math.floor(ms/hour)+' h '+Math.floor(ms%hour/60000)+' min':Math.max(0,Math.floor(ms/60000))+' min';
+export const openTicket=(r:Row)=>!['Resuelto','Cerrado'].includes(r.estado);
+export const waiting=(r:Row)=>at(r.ultimoSoporteEn)>=at(r.ultimoUsuarioEn);
+
+@Component({
+ selector:'nx-support-board',imports:[Board,BoardBlockTemplate,LucideDynamicIcon],
+ styleUrls:['../platform/audit/audit-base.css','../platform/audit/audit-page.css','./support-board.css'],
+ templateUrl:'./support-board.html'
+})
+export class SupportBoard {
+ readonly icons=ICONS;
+ readonly board=new BoardState('soporte',{
+  kpi:{title:'Indicadores',width:12,widths:[12],bare:true},
+  board:{title:'Tickets por estado',width:12,widths:[12]},
+  need:{title:'Empresas que necesitan ayuda',width:4,widths:[4,6]},
+  typ:{title:'Por tipo',width:4,widths:[4,6]},
+  acc:{title:'Accesos de soporte · hoy',width:4,widths:[4,8,12]}
+ });
+ readonly http=inject(HttpClient);
+ readonly api=inject(SupportApi);
+ readonly range=signal(7);
+ readonly report=rxResource({stream:()=>this.http.get<Report>('/api/admin/soporte/tablero')});
+ readonly data=linkedSignal<Report|undefined,Report|undefined>({source:()=>this.report.hasValue()?this.report.value():undefined,computation:(v,p)=>v??p?.value});
+ readonly now=computed(()=>at(this.data()?.now??null));
+ readonly companies=computed(()=>new Map(this.data()?.companies.map(c=>[c.id,c])));
+ company(id:string){return this.companies().get(id)}
+ readonly rows=computed(()=>this.data()?.tickets??[]);
+ readonly open=computed(()=>this.rows().filter(openTicket));
+ readonly kpis=computed(()=>{
+  const now=this.now(),today=start(now),from=today-(this.range()-1)*day;
+  const rows=this.rows(),open=this.open(),access=this.data()?.accesses??[];
+  const stale=open.filter(r=>!waiting(r)&&now-at(r.ultimoUsuarioEn)>day);
+  const times=(a:number,b:number)=>mean(rows.filter(t=>at(t.primeraRespuestaEn)>=a&&at(t.primeraRespuestaEn)<b).map(t=>at(t.primeraRespuestaEn)-at(t.creadoEn)));
+  const scores=(a:number,b:number)=>rows.filter(t=>t.calificacion&&at(t.resueltoEn)>=a&&at(t.resueltoEn)<b).map(t=>t.calificacion!);
+  const grants=access.filter(g=>at(g.startedAt)>=from);
+  const mins=grants.reduce((n,g)=>n+Math.min(now,at(g.endedAt||g.expiresAt))-at(g.startedAt),0)/60000;
+  const series=(fn:(a:number,b:number)=>number)=>Array.from({length:7},(_,i)=>fn(today+(i-6)*day,Math.min(now+1,today+(i-5)*day)));
+  const activeAt=(t:Row,b:number)=>at(t.creadoEn)<b&&(!t.resueltoEn||at(t.resueltoEn)>=b);
+  const avg=times(from,now+1),ratings=scores(from,now+1);
+  const count=(s:string)=>open.filter(t=>t.estado===s).length;
+  return [
+   {tone:'b',icon:ICONS.inbox,label:'Abiertos',value:open.length,hint:'Reportados '+count('Abierto')+' · Pendientes '+count('EsperandoRespuesta')+' · En revisión '+count('EnRevision'),series:series((a,b)=>rows.filter(t=>activeAt(t,b)).length)},
+   {tone:'r',icon:ICONS.clock,label:'Sin respuesta +24 h',value:stale.length,hint:[...new Set(stale.map(t=>this.company(t.companyId)?.name))].join(' · ')||'Al día',series:series((a,b)=>rows.filter(t=>activeAt(t,b)&&at(t.ultimoUsuarioEn)<b-day&&(!waiting(t)||at(t.ultimoSoporteEn)>=b)).length)},
+   {tone:'g',icon:LucideZap.icon,label:'Primera respuesta',value:avg===null?'—':elapsed(avg),hint:'Meta '+this.data()?.goal+' h · '+(this.range()===1?'hoy':this.range()+' días'),series:series((a,b)=>times(a,b)??0)},
+   {tone:'v',icon:ICONS.shield,label:'Accesos de soporte',value:grants.length,hint:Math.floor(mins)+' min · En curso '+access.filter(g=>!g.endedAt&&at(g.expiresAt)>now).length,series:series((a,b)=>access.filter(g=>at(g.startedAt)>=a&&at(g.startedAt)<b).length)},
+   {tone:'a',icon:LucideStar.icon,label:'Satisfacción',value:ratings.length?mean(ratings)!.toFixed(1).replace('.',',')+' / 5':'—',hint:ratings.length+(ratings.length===1?' respuesta':' respuestas'),series:series((a,b)=>mean(scores(a,b))??0)}
+  ].map(k=>({...k,line:k.series.map((n,i)=>(i?'L':'M')+i*33.33+','+(31-26*n/Math.max(1,...k.series))).join(' ')}));
+ });
+}

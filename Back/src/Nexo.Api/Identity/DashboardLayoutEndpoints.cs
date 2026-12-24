@@ -16,6 +16,7 @@ internal static class DashboardLayoutEndpoints
     /// <summary>Bloques de cada tablero y anchos permitidos, en columnas de 12 (4 = S, 6 = M, 8 = L, 12 = XL).</summary>
     private static readonly Dictionary<string, Dictionary<string, int[]>> Panels = new()
     {
+        ["soporte"] = new() { ["kpi"]=[12], ["board"]=[12], ["need"]=[4,6], ["typ"]=[4,6], ["acc"]=[4,8,12] },
         ["auditoria"] = new()
         {
             ["kpi"] = [12], ["integ"] = [4, 6], ["days"] = [6, 8, 12], ["cats"] = [4, 6],

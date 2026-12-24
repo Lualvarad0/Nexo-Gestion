@@ -1,4 +1,4 @@
-@if(admin){<nx-active-session/>}
+@if(admin){<nx-active-session/><nx-support-board/>}
 <div class="support-page" [class.thread-selected]="!!id()" [class.admin]="admin"
   [style.--support-viewport-height]="viewportHeight() ? viewportHeight() + 'px' : null">
   <header class="support-heading">

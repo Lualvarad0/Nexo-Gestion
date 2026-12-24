@@ -1,7 +1,7 @@
 # Soporte del superadministrador · QA 8081
 
 - [x] SP1 Sesión activa, tiempo del servidor y cierre auditado
-- [ ] SP2 Indicadores, tendencia, meta y satisfacción
+- [x] SP2 Indicadores, tendencia, meta y satisfacción
 - [ ] SP3 Tablero de estados, filtros, búsqueda y arrastre
 - [ ] SP4 Panel de conversación, empresa y acceso
 - [ ] SP5 Empresas, tipos y accesos del día
