@@ -23,6 +23,7 @@ test('tablero, lista e historial conservan sus vistas y se adaptan al ancho', as
       await expect(page.getByRole('group', { name: 'Vista de órdenes' })).toBeHidden();
       const firstWithOrders = page.getByRole('group', { name: 'Estados de órdenes' }).getByRole('button', { name: /[1-9]\d*$/ }).first();
       await firstWithOrders.click();
+      await expect(firstWithOrders).toHaveAttribute('aria-pressed', 'true');
       await page.locator('.service-column.mobile-active').getByRole('button', { name: /Mover ST-/ }).first().click();
       const dialog = page.getByRole('dialog', { name: /Mover ST-/ });
       await expect(dialog).toBeVisible();

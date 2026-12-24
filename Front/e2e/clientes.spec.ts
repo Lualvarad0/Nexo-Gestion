@@ -24,6 +24,7 @@ test.describe('Clientes', () => {
     await expect(badge).toHaveText('✓ Válida');
     await page.locator('input[formcontrolname="mobile"]').first().fill('991234567');
     await page.getByRole('radio', { name: 'Empresa' }).click();
+    await expect(number).toHaveAttribute('maxlength', '13');
     await number.fill('0992345674001');
     await expect(badge).toHaveText('Revisar');
     await number.fill('0992345675001');
