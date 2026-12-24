@@ -17,7 +17,7 @@ Maquetas: `docs/maquetas/maqueta-plataforma.html` y `docs/maquetas/maqueta-selec
 `GET /api/plataforma/panel?rango=hoy|7d|30d|12m`, solo superadministrador. También acepta `rango=personalizado&desde=aaaa-mm-dd&hasta=aaaa-mm-dd`, entre 2020 y hoy.
 
 - Ningún número cuenta los espacios de prueba.
-- **Ingreso**: tarifa del plan × empresas activas. Nexo todavía no registra cobros, así que es un estimado. Las tarifas están en `Platform:PlanPrices` (Básico 19, Profesional 39, Empresarial 89, tomadas de la maqueta). Si falta alguna, el panel no muestra ingresos.
+- **Ingreso**: tarifa del plan × empresas activas. Nexo todavía no registra cobros, así que es un estimado. Las tarifas son los precios de «Planes y límites» (antes `Platform:PlanPrices`). Solo suman las empresas con plan pagado.
 - **Meses anteriores**: el estado y el plan de cada empresa se reconstruyen con la auditoría (alta, activación, suspensiones, cambios de plan), siempre con la tarifa actual.
 - **Minigráficos**: diez periodos iguales al elegido; el último es el que se ve. En rangos de más de tres meses son los diez últimos meses.
 - **Comparación**: contra el mismo tiempo transcurrido del periodo anterior («hoy a las 10» contra «ayer hasta las 10»).

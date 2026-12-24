@@ -105,6 +105,27 @@ public sealed class PlanLimitsTests(ActivationHost host) : IClassFixture<Activat
     }
 
     [Fact]
+    public async Task The_owner_sees_the_plan_its_usage_and_no_payment_data()
+    {
+        var (company, _, owner, _) = await host.ActivateOwnerAsync();
+        using var platform = await host.LoginAsync("andres@nexogestion.app");
+        using var technician = await host.ActivateMemberAsync(owner);
+        await Assign(platform, company, new { plan = "Professional", payment = "Courtesy", until = TestDates.InDays(90), atEnd = "NotifyMe", reason = "Empresa piloto" });
+        Assert.Equal(HttpStatusCode.Forbidden, (await technician.GetAsync("/api/v1/settings/plan", Ct)).StatusCode);
+        var text = await owner.GetStringAsync("/api/v1/settings/plan", Ct);
+        Assert.DoesNotContain("piloto", text);
+        Assert.DoesNotContain("price", text, StringComparison.OrdinalIgnoreCase);
+        var plan = JsonDocument.Parse(text).RootElement;
+        Assert.Equal("Profesional", plan.GetProperty("name").GetString());
+        Assert.Equal("Courtesy", plan.GetProperty("payment").GetString());
+        Assert.Equal(TestDates.InDays(90), plan.GetProperty("until").GetString());
+        var users = plan.GetProperty("usage").EnumerateArray().Single(u => u.GetProperty("key").GetString() == "users");
+        Assert.Equal((2, 12), (users.GetProperty("used").GetInt32(), users.GetProperty("limit").GetInt32()));
+        Assert.Equal(7, plan.GetProperty("modules").EnumerateArray().Count(m => m.GetProperty("included").GetBoolean()));
+        owner.Dispose();
+    }
+
+    [Fact]
     public async Task Branches_beyond_the_plan_are_refused()
     {
         var (company, _, owner, _) = await host.ActivateOwnerAsync();

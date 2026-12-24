@@ -168,7 +168,7 @@
         <nx-document-settings />
       } @else if(legacy[section]){
         <a class="btn btn-secondary" [routerLink]="['/app/configuracion/servicio-tecnico',legacy[section]]">Abrir ajustes actuales</a>
-      } @else { <a routerLink="/app/equipo">Ver usuarios del equipo</a> }
+      } @else { <nx-plan-settings /> }
     } @else if(!error()){<p>Cargando configuración…</p>}
     @if(error()&&!changed()){<p role="alert">{{error()}}</p><button (click)="load(true)">Reintentar</button>}
     @if(changed()){

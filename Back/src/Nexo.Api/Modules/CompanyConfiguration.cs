@@ -48,6 +48,8 @@ internal static class CompanyConfiguration
             await transaction.CommitAsync(ct);
             return Results.Ok(body);
         });
+        settings.MapGet("/plan", (IHandler<MyPlanQuery, MyPlan> h, CancellationToken ct) => h.Run(new MyPlanQuery(), ct))
+            .RequireAuthorization(NexoPolicies.CompanyAdministrator);
         var group = settings.MapGroup("/configuration").RequireAuthorization(NexoPolicies.CompanyAdministrator);
         group.MapGet("", (NexoDbContext db, ITenantContext tenant, CancellationToken ct) => Run(db, tenant, null, null, null, ct));
         group.MapPut("", (Draft body, NexoDbContext db, ITenantContext tenant, CancellationToken ct) =>

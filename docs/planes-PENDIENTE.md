@@ -7,7 +7,7 @@ Maqueta: `docs/maquetas/maqueta-planes.html` (versión por plan). Rama `planes-l
 - [x] PL3 Interruptor de cobros activos en la franja, apagado por defecto. «Cobrado este mes» y lo que entraría salen solo de planes pagados.
 - [x] PL4 Límites aplicados: módulos, usuarios con gracia, sucursales, espacio de fotos y órdenes por mes. Avisos al propietario y en «Requiere tu atención». Vencimientos con la tarea `plan-rules`, cada hora.
 - [x] PL5 Página por plan: franja, pestañas, detalle, comparación, lista con filtros, crear y editar planes, gracia configurable e historial. El aviso del panel abre la pestaña con la empresa buscada.
-- [ ] PL6 El plan en la Configuración de la empresa.
+- [x] PL6 «Plan y límites» en la Configuración de la empresa: condiciones, uso y qué incluye, sin precios ni datos de pago. «Mejorar mi plan» abre un ticket de soporte.
 - [ ] PL7 Pruebas y capturas a 1440 y 390.
 
 ## Qué se tomó de lo existente

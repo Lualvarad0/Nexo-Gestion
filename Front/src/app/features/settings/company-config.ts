@@ -13,6 +13,7 @@ import { BrandVersion } from '../../layout/shared/brand';
 import { Toaster } from '../../shared/toaster';
 import { checkDocument, inferDocument } from '../customers/identification';
 import { DocumentSettings } from './document-settings';
+import { PlanSettings } from './plan-settings';
 
 interface Office { id:string|null; name:string; address:string; phone:string; manager:string; main:boolean }
 interface Identity {
@@ -45,7 +46,7 @@ class CompanyCache {
 }
 
 @Component({
-  selector:'nx-company-config', imports:[CdkDropList,CdkDrag,CdkDragHandle,ReactiveFormsModule, RouterLink, LucideDynamicIcon, DocumentSettings],
+  selector:'nx-company-config', imports:[CdkDropList,CdkDrag,CdkDragHandle,ReactiveFormsModule, RouterLink, LucideDynamicIcon, DocumentSettings, PlanSettings],
   templateUrl:'./company-config.html', styleUrl:'./company-config.css',
   changeDetection:ChangeDetectionStrategy.OnPush,
   host:{ '(window:beforeunload)':'leaving($event)' },
@@ -62,7 +63,7 @@ export class CompanyConfig {
   readonly tabs = [
     ['empresa','Empresa',ICONS.building],['servicio-tecnico','Servicio técnico',ICONS.wrench],
     ['documentos','Documentos',ICONS.file],['mensajes','Mensajes',ICONS.mail],
-    ['recordatorios','Recordatorios',ICONS.bell],['ventas','Ventas e impuestos',ICONS.receipt],['plan','Plan y límites',ICONS.users],
+    ['recordatorios','Recordatorios',ICONS.bell],['ventas','Ventas e impuestos',ICONS.receipt],['plan','Plan y límites',ICONS.package],
   ] as const;
   readonly legacy:Record<string,string> = {documentos:'comprobante',mensajes:'whatsapp',recordatorios:'recordatorios',ventas:'pagos', 'servicio-tecnico':'ordenes'};
   readonly catalogOpen=signal(false);
