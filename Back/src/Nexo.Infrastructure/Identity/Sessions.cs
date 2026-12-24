@@ -79,16 +79,16 @@ internal sealed class SessionIssuer(
                 var accessPermissions = accessRole is { } role ? RolePermissions.Flatten(role) :
                     grant.AllowWrites ? RolePermissions.Flatten(CompanyRole.CompanyAdmin) : RolePermissions.FlattenSupport();
                 permissions = [.. accessPermissions.Where(p => (grant.AllowWrites || p.EndsWith(".View", StringComparison.Ordinal)) &&
-                    !company.DisabledModules.Contains(p.Split('.')[0]))];
+                    company.Allows(p))];
                 var accessName = grant.AsOwner ? "Propietario (acceso auditado)" : "Soporte auditado";
                 current = new CurrentWorkspace(company.Id, company.Name, company.Slug, company.LogoInitials, company.LogoBackground, accessRole,
-                    accessName, company.CardSurchargePercent, company.TimeZone, company.Currency, company.City, branchCount);
+                    accessName, company.CardSurchargePercent, company.TimeZone, company.Currency, company.City, branchCount, Features(company));
             }
             else if (memberships.FirstOrDefault(m => m.CompanyId == companyId) is { } membership)
             {
-                permissions = [.. RolePermissions.Effective(membership.Role, company.ReadTechnicalPreferences().MemberPermissionOverrides?.GetValueOrDefault(user.Id)).Where(p => !company.DisabledModules.Contains(p.Split('.')[0]))];
+                permissions = [.. RolePermissions.Effective(membership.Role, company.ReadTechnicalPreferences().MemberPermissionOverrides?.GetValueOrDefault(user.Id)).Where(company.Allows)];
                 current = new CurrentWorkspace(company.Id, company.Name, company.Slug, company.LogoInitials, company.LogoBackground,
-                    membership.Role, RoleNames.Spanish(membership.Role), company.CardSurchargePercent, company.TimeZone, company.Currency, company.City, branchCount);
+                    membership.Role, RoleNames.Spanish(membership.Role), company.CardSurchargePercent, company.TimeZone, company.Currency, company.City, branchCount, Features(company));
             }
         }
 
@@ -99,6 +99,8 @@ internal sealed class SessionIssuer(
             new SessionUser(user.Id, user.FullName, user.Email ?? "", user.Initials, user.IsPlatformAdmin, user.TwoFactorEnabled, user.ProfilePhoto),
             workspaces, current, permissions, support, countOnly);
     }
+
+    private static IReadOnlyList<PlanModule> Features(Company company) => [.. Enum.GetValues<PlanModule>().Where(f => company.Plan?.Includes(f) ?? true)];
 
     /// <summary>Comprueba que la sesión sigue pudiendo operar en su empresa (membresía activa y empresa activa, o soporte vigente).</summary>
     public async Task<Error?> CheckWorkspaceAsync(UserSession session, CancellationToken ct)

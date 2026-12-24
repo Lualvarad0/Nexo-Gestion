@@ -13,9 +13,11 @@
           <svg [lucideIcon]="icons.upload" aria-hidden="true"></svg><span>Importar</span>
         </button>
       }
-      <button type="button" class="btn btn-secondary icon-action" aria-label="Exportar" title="Exportar" [disabled]="exporting()" (click)="export()">
-        <svg [lucideIcon]="icons.download" aria-hidden="true"></svg><span>Exportar</span>
-      </button>
+      @if (canExport) {
+        <button type="button" class="btn btn-secondary icon-action" aria-label="Exportar" title="Exportar" [disabled]="exporting()" (click)="export()">
+          <svg [lucideIcon]="icons.download" aria-hidden="true"></svg><span>Exportar</span>
+        </button>
+      }
       @if (canCreate()) {
         <button type="button" class="btn directory-soft new-customer" (click)="startCreate()">
           <svg [lucideIcon]="icons.plus" aria-hidden="true"></svg>Nuevo cliente

@@ -48,6 +48,9 @@ export interface CompanySubscription {
   assignedAt: string;
 }
 
+/** Cupo de usuarios: al límite, en gracia o con la gracia terminada (ya no puede invitar). */
+export type LimitState = 'Ok' | 'AtLimit' | 'Grace' | 'GraceEnded';
+
 export interface BillingState {
   active: boolean;
   changedAt: string | null;
@@ -83,6 +86,9 @@ export interface CompanyItem {
   plan: CompanyPlan | null;
   planName: string | null;
   subscription: CompanySubscription | null;
+  limitState: LimitState;
+  graceEndsAt: string | null;
+  ownUserLimit: number | null;
   status: CompanyStatus;
   statusReason: string | null;
   ownerName: string;

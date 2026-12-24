@@ -5,7 +5,7 @@ Maqueta: `docs/maquetas/maqueta-planes.html` (versión por plan). Rama `planes-l
 - [x] PL1 Modelo de plan, semilla y migración.
 - [x] PL2 Suscripción de empresa y diálogo de asignar o cambiar plan, con motivo, Auditoría y correo al propietario.
 - [x] PL3 Interruptor de cobros activos en la franja, apagado por defecto. «Cobrado este mes» y lo que entraría salen solo de planes pagados.
-- [ ] PL4 Límites aplicados, gracia, avisos y vencimientos.
+- [x] PL4 Límites aplicados: módulos, usuarios con gracia, sucursales, espacio de fotos y órdenes por mes. Avisos al propietario y en «Requiere tu atención». Vencimientos con la tarea `plan-rules`, cada hora.
 - [ ] PL5 Página por plan.
 - [ ] PL6 El plan en la Configuración de la empresa.
 - [ ] PL7 Pruebas y capturas a 1440 y 390.

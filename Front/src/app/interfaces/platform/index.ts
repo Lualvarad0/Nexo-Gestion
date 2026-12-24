@@ -4,6 +4,7 @@ export type {
   BillingState,
   CompanyPlan,
   CompanySubscription,
+  LimitState,
   PlanEnd,
   PlanPayment,
   PlanModule,

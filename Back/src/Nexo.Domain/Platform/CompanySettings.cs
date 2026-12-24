@@ -117,7 +117,13 @@ public sealed partial class Company
     public DataSource ProductSource { get; private set; } = DataSource.Manual;
     public ServiceTicketSettings ServiceTicket { get; private set; } = new();
 
-    public bool UsesModule(Module module) => CoreModules.Contains(module) || !DisabledModules.Contains(module.ToString());
+    public bool UsesModule(Module module) => CoreModules.Contains(module) || InPlan(module) && !DisabledModules.Contains(module.ToString());
+
+    /// <summary>Si su plan da acceso al módulo. Sin plan no hay tope: la empresa todavía no puede entrar.</summary>
+    public bool InPlan(Module module) => Plan?.Includes(module) ?? true;
+
+    /// <summary>Si un permiso «Módulo.Acción» le sirve: el rol lo da, pero el módulo puede estar apagado o fuera del plan.</summary>
+    public bool Allows(string permission) => Enum.TryParse<Module>(permission.Split('.')[0], out var module) && UsesModule(module);
 
     public Result UpdateIdentity(string name, string legalName, string? taxId, string? address, string? city, string? phone, string contactEmail, DateOnly? foundedOn,
         string logoInitials, string logoBackground)
@@ -154,6 +160,8 @@ public sealed partial class Company
     public Result SetModules(IEnumerable<Module> enabled)
     {
         var on = enabled.ToHashSet();
+        // Lo que el plan no incluye no se puede elegir: conserva lo que la empresa tenía decidido para cuando cambie de plan.
+        on.UnionWith(Enum.GetValues<Module>().Where(m => !InPlan(m) && !DisabledModules.Contains(m.ToString())));
         DisabledModules = [.. Enum.GetValues<Module>().Where(m => !CoreModules.Contains(m) && !on.Contains(m)).Select(m => m.ToString())];
         return Result.Success();
     }

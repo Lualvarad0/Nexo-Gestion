@@ -79,6 +79,7 @@ export class ServiceCustomersPage {
   protected readonly sizes = SIZES;
   protected readonly metrics = METRICS;
   protected readonly skeleton = Array.from({ length: 6 }, (_, i) => i);
+  protected readonly canExport = this.auth.includes('FullExport');
   protected readonly canCreate = computed(() => this.auth.can('Service', 'Create'));
   protected readonly canEdit = computed(() => this.auth.can('Service', 'Edit'));
   protected readonly customerId = computed(() => this.params().get('cliente'));

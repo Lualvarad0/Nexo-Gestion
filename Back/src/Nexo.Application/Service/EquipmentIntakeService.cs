@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Application.Customers;
 using Nexo.Domain.Common;
 using Nexo.Domain.Customers;
@@ -308,6 +309,8 @@ public sealed class EquipmentIntakeService(IAppDbContext db, ISystemDbContext sy
         if (errors.Count > 0) return Error.Validation("intake.invalid", "Revisa los datos de la recepción.") with { Details = errors };
 
         var now = clock.GetUtcNow();
+        if (await PlanLimits.CheckOrdersAsync(db, companyId, now, ct) is { } full) return full;
+        if (await PlanLimits.CheckStorageAsync(db, companyId, photos.Sum(p => (long)p.Bytes.Length), ct) is { } noSpace) return noSpace;
         var accessories = Clean(input.Accesorios);
         var order = ServiceOrder.Receive(companyId, await NextNumber(db, companyId, ct), input.ClienteId, null, type!.Name,
             input.Marca ?? "", input.Modelo ?? "", input.Serie ?? "", string.Join(", ", accessories), input.EstadoFisico ?? "",

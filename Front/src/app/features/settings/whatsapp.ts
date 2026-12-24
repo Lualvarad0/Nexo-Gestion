@@ -1,19 +1,24 @@
 import { FormsModule } from '@angular/forms';
 import { Component, inject, signal, OnDestroy } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Api } from '../../api/core';
+import { AuthStore } from '../../core/auth/auth-store';
 
 interface State { connected: boolean; phone?: string; qr?: string }
 
 @Component({
   selector: 'nx-whatsapp',
-  standalone: true, imports: [FormsModule],
+  standalone: true, imports: [FormsModule, RouterLink],
   template: `
     <section class="card">
       <header><h2>WhatsApp</h2>
-        <strong [class.open]="state()?.connected">{{ state() ? state()?.connected ? 'Conectado' : 'Desconectado' : 'Consultando…' }}</strong>
+        <strong [class.open]="state()?.connected">{{ !included ? 'No incluido en tu plan' : state() ? state()?.connected ? 'Conectado' : 'Desconectado' : 'Consultando…' }}</strong>
       </header>
       @if (error()) { <p role="alert">{{ error() }}</p> }
-      @if (state()?.connected) {
+      @if (!included) {
+        <p>Los avisos automáticos por WhatsApp vienen en un plan mayor. Mientras tanto puedes enviar cada aviso tú con un toque, desde la orden.</p>
+        <a class="btn btn-primary" routerLink="/app/configuracion/plan">Mejorar mi plan</a>
+      } @else if (state()?.connected) {
         <p>Número conectado · +{{ state()?.phone }}</p>
         <button class="btn btn-secondary" [disabled]="busy()" (click)="load('disconnect')">Desconectar</button>
       } @else {
@@ -52,6 +57,7 @@ interface State { connected: boolean; phone?: string; qr?: string }
 })
 export class WhatsAppSettings implements OnDestroy {
   private api = inject(Api);
+  protected readonly included = inject(AuthStore).includes('WhatsApp');
   protected state = signal<State|null>(null);
   protected busy = signal(false);
   protected error = signal('');

@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthStore } from '../../../core/auth/auth-store';
 import { LucideDownload, LucideDynamicIcon, LucideRotateCcwClock } from '@lucide/angular';
 import { WorkshopApi } from '../../../api/inventory/workshop-api';
 import type { MovementRow, MovementType } from '../../../interfaces/inventory/workshop-contracts';
@@ -31,8 +32,8 @@ import { DateRangeField } from '../../../shared/date';
         @if (article()) {
           <button type="button" class="tag" data-tone="blue" style="cursor: pointer" (click)="article.set('')">{{ articleName() }} ✕</button>
         }
-        <button type="button" class="btn btn-sm btn-secondary" style="margin-left: auto" [disabled]="!rows().length" (click)="export()">
-          <svg [lucideIcon]="i.download" aria-hidden="true"></svg> Exportar a Excel</button>
+        @if (canExport) { <button type="button" class="btn btn-sm btn-secondary" style="margin-left: auto" [disabled]="!rows().length" (click)="export()">
+          <svg [lucideIcon]="i.download" aria-hidden="true"></svg> Exportar a Excel</button> }
       </div>
       @if (list.isLoading() && !list.hasValue()) {
         <div class="empty-row"><nx-loading /></div>
@@ -81,6 +82,7 @@ export class MovementsTab {
   protected readonly from = signal('');
   protected readonly to = signal('');
   protected readonly order = signal('');
+  protected readonly canExport = inject(AuthStore).includes('FullExport');
   protected readonly article = linkedSignal(() => this.articulo() ?? '');
 
   protected readonly list = rxResource({

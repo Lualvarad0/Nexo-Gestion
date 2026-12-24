@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Application.Emails;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Platform;
@@ -72,13 +73,22 @@ internal static class PlatformAttentionEndpoints
             invitation.Status == InvitationStatus.Pending && invitation.ExpiresAt > now)
             .GroupBy(invitation => invitation.CompanyId).Select(group => new { CompanyId = group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.CompanyId, group => group.Count, ct);
+        var settings = await db.PlatformSettings.AsNoTracking().SingleAsync(ct);
+        var today = DateRules.Today(clock);
         foreach (var company in companies.Where(company => company.Status == CompanyStatus.Active))
         {
-            var limit = company.ReadTechnicalPreferences().InvitationUserLimit;
-            if (limit is null or <= 0) continue;
+            if (Ending(company, today) is { } ending) items.Add(ending);
+            if (company.EffectiveUserLimit() is not ({ } limit and > 0)) continue;
             var used = activeMembers.GetValueOrDefault(company.Id) + currentInvitations.GetValueOrDefault(company.Id);
-            if ((decimal)used / limit.Value >= .85m)
-                items.Add(new("capacity", company.Name, $"{used} de {limit} espacios ocupados ({Math.Min(100, used * 100 / limit.Value)} %)",
+            var state = PlanLimits.State(company, used, settings, now);
+            if (state == LimitState.Grace)
+                items.Add(new("capacity", $"{company.Name} pasó su límite", $"{used} de {limit} usuarios · en gracia" +
+                    (PlanLimits.GraceEnds(company, settings) is { } ends ? $" hasta el {PlanLabels.Date(DateOnly.FromDateTime(ends.ToOffset(TimeSpan.FromHours(-5)).DateTime))}" : ""),
+                    "medium", "Ver plan", company.Id));
+            else if (state == LimitState.GraceEnded)
+                items.Add(new("capacity", $"{company.Name} ya no puede invitar", $"{used} de {limit} usuarios · la gracia terminó", "high", "Ver plan", company.Id));
+            else if ((decimal)used / limit >= .85m)
+                items.Add(new("capacity", company.Name, $"{used} de {limit} espacios ocupados ({Math.Min(100, used * 100 / limit)} %)",
                     "medium", "Ver plan", company.Id));
         }
 
@@ -94,5 +104,19 @@ internal static class PlatformAttentionEndpoints
             $"Último: {error.Last:dd/MM HH:mm}", "high", "Ver errores", Count: error.Count)));
 
         return items;
+    }
+
+    /// <summary>Cortesías y pruebas por terminar, con lo que pasará. Si se eligió «Avisarme», sigue aquí hasta que se decida.</summary>
+    private static PlatformAttentionItem? Ending(Company company, DateOnly today)
+    {
+        if (company.Subscription is not { Until: { } until } terms || !terms.EndsSoon(today)) return null;
+        var days = terms.DaysLeft(today)!.Value;
+        var decide = terms.AtEnd == PlanEnd.NotifyMe;
+        if (days < 0 && !decide) return null; // La regla ya se cumplió o espera a que se activen los cobros.
+        var what = terms.Payment == PlanPayment.Trial ? "prueba" : "cortesía";
+        var when = days < 0 ? $"terminó el {PlanLabels.Date(until)}" : days == 0 ? "termina hoy" : days == 1 ? "termina mañana" : $"termina en {days} días";
+        var then = decide ? days < 0 ? "sigue con todo su plan hasta que decidas" : "decide qué sigue"
+            : terms.AtEnd == PlanEnd.MoveToBasic ? "pasará a Básico" : "pasará a pagado cuando haya cobros";
+        return new("plan-ending", $"La {what} de {company.Name} {when}", $"Plan {company.Plan?.Name} · {then}", days < 0 ? "high" : "medium", "Decidir", company.Id);
     }
 }

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
+using Nexo.Application.Team;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Service;
 using Nexo.Domain.Tools;
@@ -101,12 +103,15 @@ public static class PendingReminders
         if (team && Can(Module.Team))
         {
             var tenant = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == company, ct);
-            if (tenant.EffectiveUserLimit() is int cap && cap > 0)
-            {
-                var active = await db.Memberships.CountAsync(m => m.CompanyId == company && m.Status == MembershipStatus.Active, ct);
-                items.Add(new("plan", "Plan", $"Plan al {Math.Round(active * 100m / cap)} %", $"{active} de {cap} usuarios",
-                    false, today, "/app/equipo", Decision: "plan", Version: $"{active}/{cap}"));
-            }
+            var quota = await InvitationQuota.Read(db, tenant, now, ct);
+            if (quota.Limit is int cap && cap > 0)
+                items.Add(new("plan", "Plan", quota.State switch
+                    {
+                        LimitState.Grace => "Pasaste el límite de usuarios de tu plan",
+                        LimitState.GraceEnded => "Tu plan no admite más usuarios",
+                        _ => $"Plan al {Math.Round(quota.Used * 100m / cap)} %",
+                    }, $"{quota.Used} de {cap} usuarios",
+                    false, today, "/app/configuracion/plan", Decision: "plan", Version: $"{quota.Used}/{cap}/{quota.State}"));
         }
         if ((Can(Module.Visits) || Can(Module.Service)) && enabled("visit"))
         {

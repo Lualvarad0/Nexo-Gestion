@@ -102,7 +102,7 @@ export class PlatformApi {
 }
 
 export interface PlatformAttention {
-  type: 'support' | 'invitations' | 'capacity' | 'suspended' | 'server-error';
+  type: 'support' | 'invitations' | 'capacity' | 'plan-ending' | 'suspended' | 'server-error';
   title: string;
   detail: string;
   severity: 'high' | 'medium' | 'low';

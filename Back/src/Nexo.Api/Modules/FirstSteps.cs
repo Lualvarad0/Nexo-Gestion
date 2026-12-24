@@ -46,7 +46,8 @@ internal static class FirstSteps
         var members = await db.Memberships.CountAsync(m => m.Status == MembershipStatus.Active, ct);
         var invited = await db.Invitations.CountAsync(i => i.Status == InvitationStatus.Pending && i.ExpiresAt > now, ct);
         var free = company.EffectiveUserLimit() is { } limit ? Math.Max(0, limit - members - invited) : (int?)null;
-        var service = !company.DisabledModules.Contains(nameof(Module.Service));
+        var service = company.UsesModule(Module.Service);
+        var whatsApp = company.Plan?.Includes(PlanModule.WhatsApp) ?? true;
         var started = service ? await db.ServiceOrders.AnyAsync(ct) : await db.Sales.AnyAsync(ct);
         Step[] steps =
         [
@@ -59,6 +60,7 @@ internal static class FirstSteps
             service ? new("order", "Registra tu primera orden", "Puedes crear el cliente en el mismo paso", started, 3, "Crear orden", "/app/servicio/recepcion")
                 : new("order", "Registra tu primera venta", "Puedes crear el cliente en el mismo paso", started, 3, "Crear venta", "/app/ventas/nueva"),
         ];
+        if (!whatsApp) steps = [.. steps.Where(s => s.Key != "whatsapp")];
         var completed = steps.All(s => s.Done);
         if (completed) row.Complete(now);
         if (db.ChangeTracker.HasChanges()) await db.SaveChangesAsync(ct);
@@ -82,7 +84,7 @@ internal static class FirstSteps
             new("alerts", "Elige cómo te avisamos", "En el celular, por correo o solo en Nexo", await Nexo.Api.Identity.AlertPreferenceEndpoints.Find(system, me, ct) is not null, 1,
                 "Elegir", "/app/perfil/notificaciones"),
         ];
-        bool Can(Module module) => !company.DisabledModules.Contains(module.ToString()) && user.HasPermission(module, PermissionAction.Create);
+        bool Can(Module module) => company.UsesModule(module) && user.HasPermission(module, PermissionAction.Create);
         var service = Can(Module.Service);
         switch (member.Role)
         {

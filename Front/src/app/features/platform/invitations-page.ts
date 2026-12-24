@@ -145,7 +145,7 @@ type InvitationFilter = CompanyItem['invitation'] | '';
                 </label>
                 <p class="small muted">Incluye las personas activas y las invitaciones vigentes. Deja el campo vacío para recuperar el cupo del plan.</p>
                 @if (quotaError()) { <p class="small text-err" role="alert">{{ quotaError() }}</p> }
-                <button type="button" class="btn btn-sm btn-secondary" [disabled]="quotaBusy() || quotaLimit() === (c.userLimit ?? null)" (click)="saveQuota(c)">Guardar límite</button>
+                <button type="button" class="btn btn-sm btn-secondary" [disabled]="quotaBusy() || quotaLimit() === (c.ownUserLimit ?? null)" (click)="saveQuota(c)">Guardar límite</button>
                 <a class="btn btn-sm btn-ghost" [routerLink]="['/plataforma/empresas', c.id, 'equipo']">Ver equipo</a>
               </section>
               <h4>Invitación del propietario</h4>
@@ -264,7 +264,7 @@ export class InvitationsPage {
     this.selectedId.set(id);
     requestAnimationFrame(() => document.getElementById('company-invitation-detail')?.focus());
   }
-  protected readonly quotaLimit = linkedSignal(() => this.selected()?.userLimit ?? null);
+  protected readonly quotaLimit = linkedSignal(() => this.selected()?.ownUserLimit ?? null);
   protected readonly quotaBusy = signal(false);
   protected readonly quotaError = linkedSignal({ source: () => this.selected()?.id, computation: () => '' });
   /** Formulario que se reinicia al elegir otra empresa. */

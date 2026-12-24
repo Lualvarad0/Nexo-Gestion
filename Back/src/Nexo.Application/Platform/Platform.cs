@@ -31,6 +31,11 @@ public sealed record CompanyListItem(
         _ => "archivada",
     };
     public SubscriptionItem? Subscription { get; init; }
+    /// <summary>Si está al límite de usuarios, en gracia o con la gracia terminada. Cuenta también las invitaciones vigentes.</summary>
+    public LimitState LimitState { get; init; }
+    public DateTimeOffset? GraceEndsAt { get; init; }
+    /// <summary>Cupo fijado a mano para esta empresa. Nulo: rige el del plan.</summary>
+    public int? OwnUserLimit { get; init; }
     public string? InvitationUrl { get; init; }
     public string? TaxId { get; init; }
     public string? LogoBackground { get; init; }
@@ -176,6 +181,7 @@ internal static class PlatformShared
         var reserved = await db.Invitations.Where(i => ids.Contains(i.CompanyId) && i.Status == InvitationStatus.Pending && i.ExpiresAt > now)
             .GroupBy(i => i.CompanyId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
+        var settings = await db.PlatformSettings.AsNoTracking().SingleAsync(ct);
         return [.. list.Select(c =>
         {
             invitations.TryGetValue(c.Id, out var inv);
@@ -188,7 +194,9 @@ internal static class PlatformShared
             };
             return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.PlanKey, c.Plan?.Name, c.Status, c.StatusReason, c.ContactName,
                 c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.EffectiveUserLimit(), reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.Subscription?.AssignedAt, c.City, activity.GetValueOrDefault(c.Id), c.IsTest)
-            { TaxId = c.TaxId, LogoBackground = c.LogoBackground, LogoInitials = c.LogoInitials, Subscription = SubscriptionItem.From(c.Subscription) };
+            { TaxId = c.TaxId, LogoBackground = c.LogoBackground, LogoInitials = c.LogoInitials, Subscription = SubscriptionItem.From(c.Subscription),
+                LimitState = PlanLimits.State(c, users.GetValueOrDefault(c.Id) + reserved.GetValueOrDefault(c.Id), settings, now),
+                GraceEndsAt = PlanLimits.GraceEnds(c, settings), OwnUserLimit = c.ReadTechnicalPreferences().InvitationUserLimit };
         })];
     }
 
@@ -588,7 +596,7 @@ internal sealed class SendOwnerInvitationHandler(
         if (previous.Any(i => i.Status == InvitationStatus.Accepted))
             return Error.Conflict("invitation.already_accepted", "El propietario ya aceptó la invitación.");
         var quota = await InvitationQuota.Read(db, company, now, ct);
-        if (!quota.Allows(1 - previous.Count(i => i.EffectiveStatus(now) == InvitationStatus.Pending))) return InvitationQuota.Full;
+        if (quota.Reserve(company, 1 - previous.Count(i => i.EffectiveStatus(now) == InvitationStatus.Pending), now) is { } full) return full;
         foreach (var old in previous.Where(i => i.Status is InvitationStatus.Pending or InvitationStatus.Expired))
             old.Revoke(now);
 

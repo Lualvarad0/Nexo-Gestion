@@ -49,8 +49,8 @@ public sealed class AlertMessageRecipient(ISystemDbContext db, UserManager<AppUs
         var membership = await db.Memberships.AsNoTracking().SingleOrDefaultAsync(m => m.CompanyId == companyId && m.UserId == userId && m.Status == MembershipStatus.Active, ct);
         if (preferences is null || membership is null || await users.FindByIdAsync(userId.ToString()) is not { Email: { Length: > 0 } login } user ||
             await users.IsLockedOutAsync(user)) return false;
-        var company = await db.Companies.AsNoTracking().Where(c => c.Id == companyId && c.Status == CompanyStatus.Active).Select(c => new { c.Name, c.TimeZone }).SingleOrDefaultAsync(ct);
-        if (company is null) return false;
+        var company = await db.Companies.AsNoTracking().Where(c => c.Id == companyId && c.Status == CompanyStatus.Active).SingleOrDefaultAsync(ct);
+        if (company is null || company.Plan?.Includes(PlanModule.Reminders) == false) return false;
         var now = clock.GetUtcNow();
         var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(company.TimeZone));
         if (local.Hour is < 8 or > 20 || ProfileAlertEmail.IsQuiet(ProfileNotificationEndpoints.Read(user), TimeOnly.FromDateTime(local.DateTime))) return false;

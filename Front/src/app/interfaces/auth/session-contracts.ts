@@ -1,4 +1,4 @@
-﻿import type { CompanyStatus } from '../platform';
+﻿import type { CompanyStatus, PlanModule } from '../platform';
 
 export type CompanyRole =
   | 'CompanyOwner'
@@ -62,6 +62,8 @@ export interface CurrentWorkspace {
   currency: string;
   city?: string | null;
   branchCount?: number;
+  /** Lo que incluye el plan de la empresa. */
+  features?: PlanModule[];
 }
 
 export interface SupportInfo {

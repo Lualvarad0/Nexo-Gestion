@@ -105,8 +105,11 @@ public sealed class TeamTests(NexoApiFactory factory)
         try
         {
             (await owner.PostAsJsonAsync("/api/v1/team/invitations", Invite(email), Ct)).EnsureSuccessStatusCode();
-            Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync("/api/v1/team/invitations",
-                Invite($"otro-{Guid.NewGuid():N}@ejemplo.test"), Ct)).StatusCode);
+            // Pasado el cupo quedan los dos de la gracia; tres más no caben.
+            Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync("/api/v1/team/invitations", new
+            {
+                emails = Enumerable.Range(0, 3).Select(_ => $"otro-{Guid.NewGuid():N}@ejemplo.test"), role = "FieldStaff", branchIds = new[] { branch },
+            }, Ct)).StatusCode);
             var rows = await owner.GetFromJsonAsync<JsonElement>("/api/v1/team/invitations", Ct);
             var invitation = rows.EnumerateArray().Single(i => i.GetProperty("email").GetString() == email).GetProperty("id").GetGuid();
             (await owner.PostAsync($"/api/v1/team/invitations/{invitation}/resend", null, Ct)).EnsureSuccessStatusCode();
@@ -115,7 +118,7 @@ public sealed class TeamTests(NexoApiFactory factory)
                 i.GetProperty("status").GetString() == "Pending").GetProperty("id").GetGuid();
             (await owner.PostAsync($"/api/v1/team/invitations/{pending}/revoke", null, Ct)).EnsureSuccessStatusCode();
             options = await owner.GetFromJsonAsync<JsonElement>("/api/v1/team/options", Ct);
-            Assert.Equal(1, options.GetProperty("quota").GetProperty("remaining").GetInt32());
+            Assert.Equal(3, options.GetProperty("quota").GetProperty("remaining").GetInt32());
         }
         finally
         {

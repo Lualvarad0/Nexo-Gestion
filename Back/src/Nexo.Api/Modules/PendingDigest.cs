@@ -71,7 +71,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
         if (!byEmail && !byPush && !byWhatsApp) return false;
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == companyId && c.Status == CompanyStatus.Active)
             .SingleOrDefaultAsync(ct);
-        if (company == null) return false;
+        if (company == null || company.Plan?.Includes(PlanModule.Reminders) == false) return false;
         var now = clock.GetUtcNow();
         var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(company.TimeZone));
         var time = TimeOnly.FromDateTime(local.DateTime);

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, linke
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  LucideBuildingComplex, LucideCircleDollarSign, LucideClock, LucideDynamicIcon, LucideGauge, LucideLayoutPanelTop, LucideLifeBuoy, LucideMailX, LucidePause,
+  LucideBuildingComplex, LucideCircleDollarSign, LucideClock, LucideDynamicIcon, LucideGauge, LucideHourglass, LucideLayoutPanelTop, LucideLifeBuoy, LucideMailX, LucidePause,
   LucideServerCrash, LucideTriangleAlert, LucideUsers, LucideWrench,
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
@@ -52,7 +52,7 @@ export class PlatformDashboardPage {
     users: LucideUsers.icon, orders: LucideWrench.icon, support: LucideLifeBuoy.icon,
   };
   private readonly attentionIcons: Record<PlatformAttention['type'], typeof LucideMailX.icon> = {
-    support: LucideClock.icon, invitations: LucideMailX.icon, capacity: LucideGauge.icon, suspended: LucidePause.icon, 'server-error': LucideServerCrash.icon,
+    support: LucideClock.icon, invitations: LucideMailX.icon, capacity: LucideGauge.icon, 'plan-ending': LucideHourglass.icon, suspended: LucidePause.icon, 'server-error': LucideServerCrash.icon,
   };
 
   /** Disposición por defecto: el orden de esta lista. */
@@ -176,6 +176,7 @@ export class PlatformDashboardPage {
   private attentionLink(item: PlatformAttention): string[] | null {
     if (item.type === 'invitations') return null;
     if (item.type === 'server-error' || !item.targetId) return ['/plataforma/estado'];
+    if (item.type === 'plan-ending' || item.type === 'capacity') return ['/plataforma/empresas', item.targetId, 'plan'];
     return item.type === 'support' ? ['/admin/soporte', item.targetId] : ['/plataforma/empresas', item.targetId];
   }
 

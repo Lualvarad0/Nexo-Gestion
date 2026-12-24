@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Application.Service;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
@@ -285,6 +286,7 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
         var orderId = v.ServiceOrderId;
         if (onSiteWork is not null)
         {
+            if (await PlanLimits.CheckOrdersAsync(db, v.CompanyId, clock.GetUtcNow(), ct) is { } full) return full;
             var order = ServiceOrder.ScheduleOnSite(v.CompanyId, await EquipmentIntakeService.NextNumber(db, v.CompanyId, ct),
                 v.CustomerId, user.UserId!.Value, v.AssignedUserId, onSiteWork, body.Descripcion, estimate, clock.GetUtcNow());
             v.SetOnSiteWork(workCode ?? onSiteWork, workData ?? [], reminder);
@@ -377,6 +379,8 @@ public sealed partial class FieldVisits(IAppDbContext db, ITenantContext tenant,
             return Error.Conflict("visit.finish", "Registra la llegada antes de finalizar la visita.");
         if (await db.OrderMaterials.AnyAsync(m => m.VisitId == id && !m.Confirmed, ct))
             return Error.Conflict("visit.drafts", "Confirma o retira los materiales pendientes antes de finalizar la visita.");
+        // La firma siempre se guarda: sin espacio solo se rechazan las fotos.
+        if (await PlanLimits.CheckStorageAsync(db, visit.CompanyId, files.Where(f => !f.Signature).Sum(f => (long)f.Payload.Bytes.Length), ct) is { } noSpace) return noSpace;
         var now = clock.GetUtcNow();
         var prefs = (await Company(ct)).ReadTechnicalPreferences();
         var checklists = Checks(prefs);

@@ -2,6 +2,8 @@ using ImageMagick;
 using Nexo.Application.Settings;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Api.Common;
+using Nexo.Application.Platform;
 using Nexo.Domain.Customers;
 using Nexo.Domain.Platform;
 using Nexo.Infrastructure.Identity;
@@ -114,6 +116,9 @@ internal static class CompanyConfiguration
                 main != Guid.Empty && !d.Branches.Any(x => x.Main && x.Id == main) ||
                 d.Branches.Where(x => x.Id != null).GroupBy(x => x.Id).Any(g => g.Count() > 1))
                 return Invalid("Debes conservar la sucursal principal.");
+            // Solo cuenta lo que se suma: guardar los datos con las sucursales que ya tenía siempre se puede.
+            if (d.Branches.Length > offices.Count(o => o.IsActive) &&
+                await PlanLimits.CheckBranchesAsync(db, id, d.Branches.Length - offices.Count(o => o.IsActive), ct) is { } full) return full.ToProblem();
             var contacts = new Dictionary<Guid, BranchContact>();
             foreach (var item in d.Branches)
             {

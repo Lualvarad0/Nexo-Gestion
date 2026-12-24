@@ -11,7 +11,7 @@ using Nexo.Domain.Platform;
 
 namespace Nexo.Application.Settings;
 
-public sealed record ModuleOption(Module Module, string Label, string Description, bool Enabled, bool Core);
+public sealed record ModuleOption(Module Module, string Label, string Description, bool Enabled, bool Core, bool InPlan);
 
 public sealed record ServiceTicketDto(string Title, string ImportantNotes, string? Footer, bool ShowLogo, bool ShowSignatures, bool ShowPrices, int Copies);
 
@@ -212,7 +212,7 @@ internal static class SettingsShared
     public static async Task<CompanySettingsDto> ToDtoAsync(IAppDbContext db, Company c, CancellationToken ct) =>
         new(c.Name, c.LegalName, c.TaxId, c.Address, c.City, c.Phone, c.ContactEmail, c.FoundedOn, c.LogoInitials, c.LogoBackground, LogoDataUrl(c),
             c.CardSurchargePercent,
-            [.. ModuleCatalog.All.Select(m => new ModuleOption(m.Module, m.Label, m.Description, c.UsesModule(m.Module), Company.CoreModules.Contains(m.Module)))],
+            [.. ModuleCatalog.All.Select(m => new ModuleOption(m.Module, m.Label, m.Description, c.UsesModule(m.Module), Company.CoreModules.Contains(m.Module), c.InPlan(m.Module)))],
             c.CustomerSource, c.ProductSource, Ticket(c), await db.Customers.CountAsync(ct), await db.Products.CountAsync(ct), Print(c).Technical);
 
     /// <summary>Lee un CSV sencillo: detecta «;» o «,», respeta comillas y devuelve las filas como diccionarios por encabezado normalizado.</summary>
@@ -377,7 +377,8 @@ internal sealed class SetCompanyModulesHandler(IAppDbContext db, ITenantContext 
         if (found.IsFailure) return found.Error!;
         var enabled = c.Enabled.ToHashSet();
         // Pedidos y Ventas reservan y descuentan stock: sin Inventario no tienen de dónde hacerlo.
-        if ((enabled.Contains(Module.Sales) || enabled.Contains(Module.CustomerOrders) || enabled.Contains(Module.Purchases)) && !enabled.Contains(Module.Inventory))
+        if ((enabled.Contains(Module.Sales) || enabled.Contains(Module.CustomerOrders) || enabled.Contains(Module.Purchases)) && !enabled.Contains(Module.Inventory) &&
+            found.Value.InPlan(Module.Inventory))
             return Error.Validation("company.modules_inventory", "Compras, pedidos y ventas necesitan el módulo de Inventario.");
         found.Value.SetModules(enabled);
         await db.SaveChangesAsync(ct);

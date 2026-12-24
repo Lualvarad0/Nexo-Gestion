@@ -176,7 +176,7 @@ export class TeamsPage {
 
 @Component({
   selector: 'nx-invitations-page',
-  imports: [ResponsiveTable, PageHeader, Loading, LoadError, EmptyState, StatusBadge, InviteDialog, LucideDynamicIcon, DatePipe],
+  imports: [ResponsiveTable, PageHeader, Loading, LoadError, EmptyState, StatusBadge, InviteDialog, LucideDynamicIcon, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nx-page-header title="Invitaciones" subtitle="Pendientes, aceptadas, vencidas o revocadas" [icon]="icons.mail">
@@ -189,7 +189,10 @@ export class TeamsPage {
       <div class="alert alert-warn mb-3" role="status">
         <svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>
         <div>{{ remaining === 0 ? 'No quedan cupos para invitar.' : remaining === 1 ? 'Queda 1 cupo para invitar.' : 'Quedan 2 cupos para invitar.' }}
-          Contacta al administrador de Nexo Gestión para ampliar el límite de tu empresa.
+          @let quota = options.value()!.quota;
+          @if (quota.state === 'Grace' && quota.graceEndsAt) { Pasaste el límite de tu plan: tienes hasta el {{ quota.graceEndsAt | date: 'dd/MM/yyyy' }} para sumar a alguien más. }
+          @if (quota.state === 'GraceEnded') { Nadie pierde acceso, pero tu plan no admite más personas. }
+          <a routerLink="/app/configuracion/plan">Mejorar mi plan</a>
         </div>
       </div>
     }

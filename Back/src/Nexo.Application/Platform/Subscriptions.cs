@@ -85,8 +85,8 @@ public static class PlanChanges
         : s.Until?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "Sin fecha";
 }
 
-internal sealed class AssignPlanHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IInvitationQuotaLock quotaLock, ITemplateMailer mailer, IAppLinks links)
-    : IHandler<AssignPlanCommand, CompanyListItem>
+internal sealed class AssignPlanHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IInvitationQuotaLock quotaLock, ITemplateMailer mailer, IAppLinks links,
+    ICompanyModuleCache cache) : IHandler<AssignPlanCommand, CompanyListItem>
 {
     public async Task<Result<CompanyListItem>> Handle(AssignPlanCommand c, CancellationToken ct)
     {
@@ -102,6 +102,7 @@ internal sealed class AssignPlanHandler(ISystemDbContext db, ICurrentUser user, 
         db.AuditLogs.Add(PlanChanges.Apply(company, plan, terms.Value, now, user.UserId, user.Name));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        cache.Forget(company.Id);
         await mailer.SendAsync(PlanChanges.Mail(company, links), ct);
         return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
     }

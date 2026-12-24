@@ -223,7 +223,7 @@ internal sealed class SetMemberStatusHandler(IAppDbContext db, ISystemDbContext 
             if (!m.IsActive)
             {
                 var company = await db.Companies.SingleAsync(x => x.Id == companyId, ct);
-                if (!(await InvitationQuota.Read(db, company, now, ct)).Allows(1)) return InvitationQuota.Full;
+                if ((await InvitationQuota.Read(db, company, now, ct)).Reserve(company, 1, now) is { } full) return full;
             }
             m.Reactivate();
         }
@@ -361,7 +361,7 @@ internal sealed class InviteMembersHandler(IAppDbContext db, ITenantContext tena
         var quota = await InvitationQuota.Read(db, company, now, ct);
         var newReservations = emails.Count(address => !memberEmails.Contains(address) &&
             !pending.Any(i => i.Email == address && i.EffectiveStatus(now) == InvitationStatus.Pending));
-        if (!quota.Allows(newReservations)) return InvitationQuota.Full;
+        if (quota.Reserve(company, newReservations, now) is { } full) return full;
 
         var lifetime = await mailer.LifetimeAsync(EmailTemplates.Member, ct);
         var sent = new List<(Invitation Invitation, string Token)>();
@@ -405,7 +405,7 @@ internal sealed class ResendMemberInvitationHandler(IAppDbContext db, ITenantCon
         if (!TeamShared.CanAssign(user, old.Role)) return Error.Forbidden("team.role_forbidden", "No puedes invitar con ese rol.");
         var company = await db.Companies.FirstAsync(x => x.Id == companyId, ct);
         var quota = await InvitationQuota.Read(db, company, now, ct);
-        if (!quota.Allows(old.EffectiveStatus(now) == InvitationStatus.Pending ? 0 : 1)) return InvitationQuota.Full;
+        if (quota.Reserve(company, old.EffectiveStatus(now) == InvitationStatus.Pending ? 0 : 1, now) is { } full) return full;
         old.Revoke(now);
         var (token, hash) = tokens.Generate();
         var invitation = Invitation.Create(companyId, InvitationKind.Member, old.Email, old.FullName, old.Role, old.BranchIds, hash, now, user.UserId, old.Message,

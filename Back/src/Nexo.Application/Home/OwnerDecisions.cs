@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Application.Team;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
@@ -54,12 +55,17 @@ internal sealed class OwnerDecisionsHandler(IAppDbContext db, ITenantContext ten
             decisions.AddRange(await Replenishment(companyId, query.BranchId, ct));
 
         var quota = await InvitationQuota.Read(db, company, now, ct);
-        var used = quota.ActiveUsers + quota.PendingInvitations;
+        var used = quota.Used;
         if (quota.Limit is > 0 && used * 100m / quota.Limit.Value >= 85)
         {
             var percentage = Math.Round(used * 100m / quota.Limit.Value, 0);
-            decisions.Add(new OwnerDecision("plan", companyId, "Límite de usuarios del plan",
-                $"{used} de {quota.Limit} cupos ocupados · {percentage} %"));
+            decisions.Add(quota.State switch
+            {
+                LimitState.Grace => new("plan", companyId, "Pasaste el límite de usuarios de tu plan", $"{used} de {quota.Limit} cupos" +
+                    (quota.GraceEndsAt is { } ends ? $" · hasta el {PlanLabels.Date(DateOnly.FromDateTime(ends.ToOffset(TimeSpan.FromHours(-5)).DateTime))} puedes sumar hasta {quota.Limit + quota.Extra}" : "")),
+                LimitState.GraceEnded => new("plan", companyId, "Tu plan no admite más usuarios", $"{used} de {quota.Limit} cupos · nadie pierde acceso, pero no puedes invitar a más personas"),
+                _ => new("plan", companyId, "Límite de usuarios del plan", $"{used} de {quota.Limit} cupos ocupados · {percentage} %"),
+            });
         }
         return decisions;
     }

@@ -32,7 +32,7 @@ interface TeamAccess {
   members: OperationalMember[];
   branches: { id: string; name: string }[];
   editablePermissions: string[];
-  modules: { module: string; label: string; description: string; enabled: boolean; core: boolean }[];
+  modules: { module: string; label: string; description: string; enabled: boolean; core: boolean; inPlan: boolean }[];
   invitations: { id: string; fullName: string; email: string; role: CompanyRole; expiresAt: string; branchIds: string[] }[];
   roles: { role: CompanyRole; label: string; permissions: string[] }[];
 }
@@ -63,7 +63,7 @@ type TeamAction = 'invite' | 'status' | 'assignment' | 'permissions';
           @for (item of data.modules; track item.module) {
             <article class="access-member">
               <div class="access-person"><strong>{{ item.label }}</strong><small>{{ item.description }}</small></div>
-              <span class="access-role" [attr.data-tone]="item.enabled ? 'green' : 'amber'">{{ item.core ? 'Esencial' : item.enabled ? 'Activo' : 'Desactivado' }}</span>
+              <span class="access-role" [attr.data-tone]="item.enabled ? 'green' : 'amber'">{{ item.core ? 'Esencial' : item.enabled ? 'Activo' : item.inPlan ? 'Desactivado' : 'No incluido en su plan' }}</span>
             </article>
           }
         </section>
@@ -246,7 +246,7 @@ type TeamAction = 'invite' | 'status' | 'assignment' | 'permissions';
           @for (module of config; track module.module) {
             <label>
               <span><strong>{{ module.label }}</strong><small>{{ module.description }}</small></span>
-              <span><input type="checkbox" [checked]="enabledModules().includes(module.module)" [disabled]="module.core || busy()" (change)="toggleModule(module.module)" /> {{ module.core ? 'Esencial' : 'Habilitado' }}</span>
+              <span><input type="checkbox" [checked]="enabledModules().includes(module.module)" [disabled]="module.core || !module.inPlan || busy()" (change)="toggleModule(module.module)" /> {{ module.core ? 'Esencial' : module.inPlan ? 'Habilitado' : 'No incluido en su plan' }}</span>
             </label>
           }
         </div>

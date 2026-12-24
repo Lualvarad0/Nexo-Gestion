@@ -17,8 +17,9 @@ public interface IAppLinks
     string SupportEmail { get; }
 }
 
-/// <summary>Olvida la caché de módulos de una empresa para que un cambio en Configuración se aplique de inmediato.</summary>
+/// <summary>Lo que la empresa puede usar, según su plan y sus módulos. Se olvida al cambiarlos para que se aplique de inmediato.</summary>
 public interface ICompanyModuleCache
 {
+    Task<bool> IncludesAsync(Guid companyId, Nexo.Domain.Platform.PlanModule feature, CancellationToken ct);
     void Forget(Guid companyId);
 }

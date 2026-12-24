@@ -4,6 +4,7 @@ using Nexo.Domain.Purchasing;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Domain.Common;
 using Nexo.Domain.Customers;
 using Nexo.Domain.Identity;
@@ -417,6 +418,7 @@ internal sealed class ReceiveEquipmentHandler(IAppDbContext db, ITenantContext t
             db.Customers.Add(customer);
         }
 
+        if (await PlanLimits.CheckOrdersAsync(db, companyId, clock.GetUtcNow(), ct) is { } full) return full;
         var number = await EquipmentIntakeService.NextNumber(db, companyId, ct);
         var order = ServiceOrder.Receive(companyId, number, customer.Id, c.BranchId, c.DeviceType, c.Brand, c.Model, c.SerialNumber,
             c.Accessories ?? "", c.Condition ?? "", c.ReportedIssue, me, c.TechnicianId, clock.GetUtcNow());

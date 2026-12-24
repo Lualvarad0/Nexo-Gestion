@@ -3,11 +3,14 @@ using Nexo.Domain.Service;
 using System.Net;
 using System.Text.Json.Nodes;
 using Nexo.Application.Common;
+using Nexo.Api.Common;
+using Nexo.Domain.Common;
+using Nexo.Domain.Platform;
 using Nexo.Domain.Identity;
 
 internal sealed record ConnectionInfo(bool Connected, string? Phone = null, string? Qr = null);
 
-internal sealed class Evolution(HttpClient client, IConfiguration config)
+internal sealed class Evolution(HttpClient client, IConfiguration config, ICompanyModuleCache plan)
 {
     internal static string Name(Guid id) => $"nexo-{id:N}";
     internal string Key => config["Evolution:Key"] ?? "";
@@ -40,6 +43,8 @@ internal sealed class Evolution(HttpClient client, IConfiguration config)
     public async Task<ConnectionInfo> State(Guid company, string action, CancellationToken ct)
     {
         if (Key.Length == 0) return new(false);
+        // Sin WhatsApp en el plan se comporta como desconectado: los avisos siguen por wa.me. Desvincular siempre se puede.
+        if (action != "disconnect" && !await plan.IncludesAsync(company, PlanModule.WhatsApp, ct)) return new(false);
         var name = Name(company);
         var instances = await Request(HttpMethod.Get, "instance/fetchInstances?instanceName=" + name, null, ct);
         var instance = instances?.AsArray().FirstOrDefault(i => i?["name"]?.ToString() == name);
@@ -88,12 +93,14 @@ internal sealed class Evolution(HttpClient client, IConfiguration config)
             return Results.Ok(OrderMessages.Defaults.ToDictionary(x => x.Key, x => prefs.OrderTemplates?.GetValueOrDefault(x.Key) ?? x.Value));
         }).RequireAuthorization();
 
-        api.MapPost("/whatsapp/{action}", async (string action, Evolution evo, ITenantContext tenant,
+        api.MapPost("/whatsapp/{action}", async (string action, Evolution evo, ICompanyModuleCache plan, ITenantContext tenant,
             ICurrentUser user, HttpContext context, CancellationToken ct) =>
         {
             if (tenant.CompanyId is not { } id || !Admin(user)) return Results.Forbid();
             if (action is not ("state" or "connect" or "disconnect")) return Results.NotFound();
             context.Response.Headers.CacheControl = "no-store";
+            if (action == "connect" && !await plan.IncludesAsync(id, PlanModule.WhatsApp, ct))
+                return Error.Forbidden("plan.whatsapp", "Tu plan no incluye WhatsApp automático. Mejora tu plan en Configuración para conectarlo.").ToProblem();
             try { return Results.Ok(await evo.State(id, action, ct)); }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
             { return Results.Problem("No se pudo consultar la conexión de WhatsApp.", statusCode: 503); }

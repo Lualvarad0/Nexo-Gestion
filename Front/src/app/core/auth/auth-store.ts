@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiError } from '../../api/core';
+import type { PlanModule } from '../../interfaces/platform';
 import { AuthApi } from '../../api/auth';
 import type {
   AuthResponse,
@@ -60,6 +61,11 @@ export class AuthStore {
 
   can(module: Module, action: PermissionAction = 'View'): boolean {
     return this.permissions().has(`${module}.${action}`);
+  }
+
+  /** Si el plan de la empresa incluye esa función. */
+  includes(feature: PlanModule): boolean {
+    return this.workspace()?.features?.includes(feature) ?? true;
   }
 
   async login(email: string, password: string, totpCode?: string): Promise<Session> {
