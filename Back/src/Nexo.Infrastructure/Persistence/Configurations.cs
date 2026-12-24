@@ -39,6 +39,7 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         b.Property(x => x.PlanKey).HasColumnName("plan").HasMaxLength(40);
         b.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanKey).OnDelete(DeleteBehavior.Restrict);
         b.Navigation(x => x.Plan).AutoInclude();
+        b.OwnsOne(x => x.Subscription, s => s.Property(p => p.Reason).HasMaxLength(300));
         b.Property(x => x.IsTest).HasDefaultValue(false);
         b.Property(x => x.Name).HasMaxLength(120);
         b.Property(x => x.LegalName).HasMaxLength(160);

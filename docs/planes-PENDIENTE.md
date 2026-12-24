@@ -3,7 +3,7 @@
 Maqueta: `docs/maquetas/maqueta-planes.html` (versión por plan). Rama `planes-limites`, desde `primer-ingreso`. Un commit por tarea. QA en 8081; 8080 no se toca.
 
 - [x] PL1 Modelo de plan, semilla y migración.
-- [ ] PL2 Suscripción de empresa y diálogo de asignar o cambiar plan, con motivo, Auditoría y correo al propietario.
+- [x] PL2 Suscripción de empresa y diálogo de asignar o cambiar plan, con motivo, Auditoría y correo al propietario.
 - [ ] PL3 Interruptor de cobros activos, apagado por defecto.
 - [ ] PL4 Límites aplicados, gracia, avisos y vencimientos.
 - [ ] PL5 Página por plan.

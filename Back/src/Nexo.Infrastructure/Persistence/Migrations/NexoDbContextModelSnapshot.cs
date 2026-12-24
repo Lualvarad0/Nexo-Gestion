@@ -3352,6 +3352,27 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                             Summary = "Texto original",
                             Title = "Tu día en {{empresa}}",
                             Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000011"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, actualizamos el plan de {{empresa}}. En tu Configuración ves qué incluye y cuánto estás usando.",
+                            Button = "Ver mi plan",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "plan" },
+                            Footer = "Si tienes dudas sobre tu plan, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "plan-changed",
+                            NotifyExpiry = false,
+                            Preview = "Qué incluye y hasta cuándo",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "El plan de {{empresa}} cambió",
+                            Summary = "Texto original",
+                            Title = "Tu plan ahora es {{plan}}",
+                            Version = 1
                         });
                 });
 
@@ -7316,10 +7337,60 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_companies_companies_id");
                         });
 
+                    b.OwnsOne("Nexo.Domain.Platform.Subscription", "Subscription", b1 =>
+                        {
+                            b1.Property<Guid>("CompanyId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<DateTimeOffset>("AssignedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("subscription_assigned_at");
+
+                            b1.Property<string>("AtEnd")
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)")
+                                .HasColumnName("subscription_at_end");
+
+                            b1.Property<DateTimeOffset?>("GraceStartedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("subscription_grace_started_at");
+
+                            b1.Property<string>("Payment")
+                                .IsRequired()
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)")
+                                .HasColumnName("subscription_payment");
+
+                            b1.Property<string>("Reason")
+                                .IsRequired()
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("subscription_reason");
+
+                            b1.Property<DateOnly>("Since")
+                                .HasColumnType("date")
+                                .HasColumnName("subscription_since");
+
+                            b1.Property<DateOnly?>("Until")
+                                .HasColumnType("date")
+                                .HasColumnName("subscription_until");
+
+                            b1.HasKey("CompanyId");
+
+                            b1.ToTable("companies");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CompanyId")
+                                .HasConstraintName("fk_companies_companies_id");
+                        });
+
                     b.Navigation("Plan");
 
                     b.Navigation("ServiceTicket")
                         .IsRequired();
+
+                    b.Navigation("Subscription");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.CompanyOnboarding", b =>

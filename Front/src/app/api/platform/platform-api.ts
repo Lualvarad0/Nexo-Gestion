@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Api } from '../core';
 import type { CompanyInviter } from '../../interfaces/platform/platform-contracts';
 import type {
+  AssignPlan,
   CompanyItem,
   CompanyDirectoryPage,
   CompanyStatus,
@@ -24,6 +25,10 @@ export class PlatformApi {
 
   plans() {
     return this.api.get<PlatformPlan[]>('/platform/plans');
+  }
+
+  assignPlan(id: string, body: AssignPlan) {
+    return this.api.put<CompanyItem>(`/platform/companies/${id}/subscription`, body);
   }
 
   companies(search?: string, status?: CompanyStatus | '', createdFrom?: string, includeTestSpaces = false) {

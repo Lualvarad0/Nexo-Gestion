@@ -21,7 +21,7 @@ public class EmailTemplateEngineTests
     [Fact]
     public void Every_original_text_is_valid_and_leaves_no_variable_unfilled()
     {
-        Assert.Equal(10, EmailTemplates.All.Count);
+        Assert.Equal(11, EmailTemplates.All.Count);
         foreach (var t in EmailTemplates.All)
         {
             Assert.DoesNotContain(EmailTemplateEngine.Check(t, t.Original, Values()), i => i.Level != TemplateIssue.Ok);

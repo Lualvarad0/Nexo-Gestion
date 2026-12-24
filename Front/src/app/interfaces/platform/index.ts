@@ -1,6 +1,10 @@
 export type {
   CompanyStatus,
+  AssignPlan,
   CompanyPlan,
+  CompanySubscription,
+  PlanEnd,
+  PlanPayment,
   PlanModule,
   PlatformPlan,
   InventoryMode,

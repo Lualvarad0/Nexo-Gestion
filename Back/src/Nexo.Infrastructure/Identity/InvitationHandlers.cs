@@ -164,6 +164,8 @@ internal sealed class AcceptInvitationHandler(
         var company = await db.Companies.FirstAsync(x => x.Id == invitation.CompanyId, ct);
         if (company.Status is not (CompanyStatus.Active or CompanyStatus.Pending))
             return Error.Forbidden("company.suspended", $"El espacio de {company.Name} no está activo.");
+        if (company is { Status: CompanyStatus.Pending, Subscription: null })
+            return Error.Conflict("company.without_plan", $"{company.Name} todavía no tiene un plan. Escríbenos a soporte para activarla.");
 
         var user = await users.FindByEmailAsync(invitation.Email);
         if (user is null)
@@ -206,7 +208,7 @@ internal sealed class AcceptInvitationHandler(
         var starts = invitation.Kind == InvitationKind.Owner && company.Status == CompanyStatus.Pending;
         if (starts)
         {
-            company.Activate();
+            company.Activate(DateRules.Today(clock));
             ((NexoDbContext)db).CompanyOnboardings.Add(CompanyOnboarding.Start(company.Id, now));
         }
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Company, AuditCategory.Security, company.Id, now, user.Id, user.FullName,

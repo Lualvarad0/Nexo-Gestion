@@ -32,6 +32,8 @@ public sealed partial class Company : AuditableEntity
     public string? PlanKey { get; private set; }
     /// <summary>Se carga siempre junto con la empresa.</summary>
     public Plan? Plan { get; private set; }
+    /// <summary>Cómo tiene su plan. Nula exactamente cuando no tiene plan.</summary>
+    public Subscription? Subscription { get; private set; }
     public CompanyStatus Status { get; private set; } = CompanyStatus.Pending;
     public string? StatusReason { get; private set; }
     public InventoryMode InventoryMode { get; private set; } = InventoryMode.OwnLocations;
@@ -45,7 +47,7 @@ public sealed partial class Company : AuditableEntity
     public bool IsTest { get; private set; }
 
     public static Result<Company> Create(string name, string legalName, string slug, string contactName, string contactEmail,
-        string country, string? planKey, InventoryMode inventoryMode)
+        string country, InventoryMode inventoryMode)
     {
         slug = slug.Trim().ToLowerInvariant();
         if (!SlugPattern().IsMatch(slug))
@@ -58,7 +60,6 @@ public sealed partial class Company : AuditableEntity
             ContactName = contactName.Trim(),
             ContactEmail = contactEmail.Trim().ToLowerInvariant(),
             Country = country.Trim(),
-            PlanKey = planKey,
             InventoryMode = inventoryMode,
             IsTest = IsTestIdentifier(slug, name),
             LogoInitials = Initials(name),
@@ -88,7 +89,13 @@ public sealed partial class Company : AuditableEntity
         Country = country.Trim();
     }
 
-    public void SetPlan(Plan plan) => (PlanKey, Plan) = (plan.Key, plan);
+    /// <summary>Asigna un plan con sus condiciones. Al cambiar de plan se olvida el cupo propio: rige el del plan nuevo.</summary>
+    public void AssignPlan(Plan plan, Subscription terms)
+    {
+        if (PlanKey is not null && PlanKey != plan.Key && ReadTechnicalPreferences() is { InvitationUserLimit: not null } settings)
+            SetTechnicalPreferences(settings with { InvitationUserLimit = null });
+        (PlanKey, Plan, Subscription) = (plan.Key, plan, terms);
+    }
 
     public void SetOwnerContact(string contactName, string contactEmail)
     {
@@ -121,11 +128,16 @@ public sealed partial class Company : AuditableEntity
         return Result.Success();
     }
 
-    public Result Activate()
+    public static Error WithoutPlan => Error.Conflict("company.without_plan", "Asígnale un plan antes de activarla.");
+
+    /// <param name="today">Día en Ecuador: si tiene una prueba, empieza a contar aquí.</param>
+    public Result Activate(DateOnly today)
     {
         if (Status == CompanyStatus.Archived) return Error.Conflict("company.archived", "Restaura la empresa antes de activarla.");
         if (Status == CompanyStatus.Active)
             return Error.Conflict("company.already_active", "El espacio ya está activo.");
+        if (Subscription is null) return WithoutPlan;
+        Subscription = Subscription.StartingOn(today);
         Status = CompanyStatus.Active;
         StatusReason = null;
         return Result.Success();
@@ -149,6 +161,7 @@ public sealed partial class Company : AuditableEntity
             return Error.Validation("company.reactivate_reason_required", "Escribe el motivo de la reactivación.");
         if (Status != CompanyStatus.Suspended)
             return Error.Conflict("company.not_suspended", "Solo se puede volver a activar un espacio suspendido.");
+        if (Subscription is null) return WithoutPlan;
         Status = CompanyStatus.Active;
         StatusReason = note.Trim();
         return Result.Success();

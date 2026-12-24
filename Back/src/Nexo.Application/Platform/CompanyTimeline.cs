@@ -29,7 +29,7 @@ public sealed partial class CompanyTimeline(CompanyStatus status, string? plan, 
         {
             switch (e.Action)
             {
-                case "company.plan_changed": level = planKeys.GetValueOrDefault(Before(e, "Plan") ?? PlanChange().Match(e.Description).Groups[1].Value); break;
+                case "company.plan_changed": level = PlanBefore(e, level); break;
                 case "company.suspended": state = CompanyStatus.Active; break;
                 case "company.reactivated": state = CompanyStatus.Suspended; break;
                 case "company.activated": state = CompanyStatus.Pending; break;
@@ -45,10 +45,20 @@ public sealed partial class CompanyTimeline(CompanyStatus status, string? plan, 
 
     public bool ActiveAt(DateTimeOffset moment) => At(moment)?.Status == CompanyStatus.Active;
 
-    private static string? Before(CompanyEvent e, string field)
+    /// <summary>Un cambio que solo tocó las condiciones no trae el campo «Plan»: el plan era el mismo.</summary>
+    private string? PlanBefore(CompanyEvent e, string? current)
+    {
+        if (Change(e, "Plan") is { } change) return planKeys.GetValueOrDefault(change.Before ?? "");
+        var old = PlanChange().Match(e.Description);
+        return old.Success ? planKeys.GetValueOrDefault(old.Groups[1].Value) : current;
+    }
+
+    private static string? Before(CompanyEvent e, string field) => Change(e, field)?.Before;
+
+    private static AuditChange? Change(CompanyEvent e, string field)
     {
         if (e.Changes is null) return null;
-        try { return JsonSerializer.Deserialize<List<AuditChange>>(e.Changes, JsonSerializerOptions.Web)?.FirstOrDefault(c => c.Field == field)?.Before; }
+        try { return JsonSerializer.Deserialize<List<AuditChange>>(e.Changes, JsonSerializerOptions.Web)?.FirstOrDefault(c => c.Field == field); }
         catch (JsonException) { return null; } // Formato antiguo: solo nombres internos de campos.
     }
 

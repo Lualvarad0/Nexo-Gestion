@@ -9,7 +9,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiError } from '../../api/core';
 import { AuthStore } from '../../core/auth/auth-store';
-import type { CompanyDirectoryPage, CompanyItem, CompanyPlan, CompanyStatus } from '../../interfaces/platform';
+import type { CompanyDirectoryPage, CompanyItem, CompanyStatus } from '../../interfaces/platform';
 import { BUSINESS_ACTIVITIES, type BusinessActivity } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
 import { COMPANY_STATUS, COUNTRIES } from '../../shared/labels';
@@ -20,6 +20,8 @@ import { Pager } from './pager';
 import { MobileFilters, ListSearch, accumulatePages, injectMobileList } from '../../shared/responsive';
 import { PlatformApi } from '../../api/platform';
 import { ConfirmDialogService } from '../../shared/confirm-dialog';
+import { PlanDialog } from './plans/plan-dialog';
+import { termsText } from './plans/plan-text';
 
 type Dialog =
   | { kind: 'edit'; company: CompanyItem }
@@ -30,7 +32,7 @@ type Dialog =
 
 @Component({
   selector: 'nx-companies-page',
-  imports: [MobileFilters, ListSearch, NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager, PlatformRelativeDate],
+  imports: [MobileFilters, ListSearch, NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager, PlanDialog, PlatformRelativeDate],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './companies-page.html',
   styleUrls: ['./platform.css', './platform-panels.css', './companies-page.css', './company-directory.css'],
@@ -251,6 +253,19 @@ export class CompaniesPage {
     return company.planName ?? 'Sin plan';
   }
 
+  protected readonly planDialog = signal<CompanyItem | null>(null);
+
+  protected planTerms(company: CompanyItem): string {
+    const terms = company.subscription;
+    return terms ? termsText(terms).replace(/^./, (letter) => letter.toUpperCase()) : 'Asígnale un plan para poder activarla';
+  }
+
+  protected planSaved(): void {
+    this.planDialog.set(null);
+    this.companies.reload();
+    this.changed.emit();
+  }
+
   protected initials(name: string): string {
     return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   }
@@ -279,7 +294,7 @@ export class CompaniesPage {
   protected readonly dialog = signal<Dialog | null>(null);
   protected readonly busy = signal(false);
   protected readonly formError = signal<string | null>(null);
-  protected form = { name: '', legalName: '', contactEmail: '', country: 'Ecuador', plan: '' as CompanyPlan, activity: null as BusinessActivity | null, reason: '', note: '', duration: 30, ticket: '', confirmation: '' };
+  protected form = { name: '', legalName: '', contactEmail: '', country: 'Ecuador', activity: null as BusinessActivity | null, reason: '', note: '', duration: 30, ticket: '', confirmation: '' };
 
   protected open(kind: Dialog['kind'], company: CompanyItem): void {
     this.formError.set(null);
@@ -289,7 +304,6 @@ export class CompaniesPage {
       legalName: company.legalName,
       contactEmail: company.ownerEmail,
       country: company.country,
-      plan: company.plan ?? '',
       activity: company.activity ?? null,
       reason: '',
       note: '',
@@ -330,8 +344,7 @@ export class CompaniesPage {
       await this.copyInvitation(c);
     } else if (d.kind === 'edit') {
       await this.run(
-        () => firstValueFrom(this.api.update(c.id, { name: this.form.name, legalName: this.form.legalName, contactEmail: this.form.contactEmail, country: this.form.country, plan: this.form.plan, activity: this.form.activity,
-          planReason: this.form.plan === c.plan ? null : this.form.reason.trim() || null })),
+        () => firstValueFrom(this.api.update(c.id, { name: this.form.name, legalName: this.form.legalName, contactEmail: this.form.contactEmail, country: this.form.country, activity: this.form.activity })),
         'Datos de la empresa actualizados.',
       );
     } else if (d.kind === 'archive' || d.kind === 'restore') {

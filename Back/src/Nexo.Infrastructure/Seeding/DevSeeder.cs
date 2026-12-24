@@ -367,13 +367,16 @@ public sealed partial class DevSeeder(
     private Company NewCompany(string name, string legal, string slug, string owner, string email, string country, string created,
         CompanyStatus status)
     {
-        var company = Company.Create(name, legal, slug, owner, email, country, PlanKeys.Professional, InventoryMode.OwnLocations).Value;
+        var company = Company.Create(name, legal, slug, owner, email, country, InventoryMode.OwnLocations).Value;
         company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with
         {
             FieldVisitChecklists = Nexo.Application.Visits.FieldVisits.InitialChecks()
         });
-        company.MarkCreated(At(created + " 09:00"), null);
-        if (status != CompanyStatus.Pending) company.Activate();
+        var since = At(created + " 09:00");
+        company.MarkCreated(since, null);
+        var day = DateOnly.FromDateTime(since.ToOffset(TimeSpan.FromHours(-5)).DateTime);
+        company.AssignPlan(_db.Plans.Single(p => p.Key == PlanKeys.Professional), Subscription.Paid(day, "Datos de ejemplo", since));
+        if (status != CompanyStatus.Pending) company.Activate(day);
         _db.Companies.Add(company);
         return company;
     }

@@ -245,11 +245,10 @@ public sealed class TeamTests(NexoApiFactory factory)
         Assert.Equal(1, group.GetProperty("peopleCount").GetInt32());
         Assert.Equal(2, group.GetProperty("invitations").GetArrayLength());
 
-        object Edit(string plan) => new { company.name, company.legalName, company.contactEmail, company.country, company.activity, plan };
-        using var unchanged = await platform.PutAsJsonAsync(url, Edit("Basic"), Ct);
+        using var unchanged = await platform.PutAsJsonAsync(url, new { company.name, company.legalName, company.contactEmail, company.country, company.activity }, Ct);
         unchanged.EnsureSuccessStatusCode();
         Assert.Equal(firstAssigned, (await unchanged.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("planAssignedAt").GetDateTimeOffset());
-        using var changed = await platform.PutAsJsonAsync(url, Edit("Enterprise"), Ct);
+        using var changed = await platform.PutAsJsonAsync(url + "/subscription", new { plan = "Enterprise", payment = "Trial", reason = "Quiere probarlo" }, Ct);
         changed.EnsureSuccessStatusCode();
         var current = await changed.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal("Enterprise", current.GetProperty("plan").GetString());

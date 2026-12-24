@@ -88,7 +88,7 @@ public sealed class AuditEventsTests(NexoApiFactory factory)
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
         async Task<HttpStatusCode> Send(string path, object? input) => (await client.PostAsJsonAsync($"/api/v1/platform/companies/{id}/{path}", input, Ct)).StatusCode;
 
-        (await client.PutAsJsonAsync($"/api/v1/platform/companies/{id}", new { body.name, body.legalName, body.contactEmail, body.country, plan = "Enterprise", planReason = "Creció su equipo" }, Ct)).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/v1/platform/companies/{id}/subscription", new { plan = "Enterprise", payment = "Courtesy", reason = "Creció su equipo" }, Ct)).EnsureSuccessStatusCode();
         await Send("activate", null);
         Assert.Equal(HttpStatusCode.BadRequest, await Send("suspend", new { reason = " " }));
         Assert.True((int)await Send("suspend", new { reason = "Pago vencido" }) < 300);

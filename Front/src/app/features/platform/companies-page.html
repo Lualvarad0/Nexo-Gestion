@@ -190,12 +190,13 @@
               <header class="company-heading"><h2>Plan y facturación</h2></header>
               <dl class="company-details">
                 <div><dt>Plan actual</dt><dd>{{ companyPlan(c) }}</dd></div>
+                <div><dt>Forma de pago</dt><dd>{{ planTerms(c) }}</dd></div>
                 <div><dt>Asignado el</dt><dd>{{ (c.planAssignedAt | date:'dd/MM/yyyy') ?? 'Sin registro' }}</dd></div>
                 <div><dt>Usuarios activos</dt><dd>{{ c.users }} de {{ c.userLimit ?? '∞' }}</dd></div>
                 <div><dt>Invitaciones vigentes</dt><dd>{{ c.pendingInvitations }}</dd></div>
               </dl>
               <footer class="company-actions">
-                <button class="btn btn-primary" (click)="open('edit', c)">Cambiar plan</button>
+                <button class="btn btn-primary" [disabled]="c.status === 'Archived'" (click)="planDialog.set(c)">{{ c.plan ? 'Cambiar plan' : 'Asignar plan' }}</button>
                 <a class="btn btn-secondary" [routerLink]="['/plataforma/empresas', c.id]" [queryParams]="{ seccion: 'invitaciones' }">Ajustar límite</a>
               </footer>
               <h3>Facturación</h3>
@@ -328,20 +329,6 @@
               }
             </select>
           </div>
-          <div class="field">
-            <label for="e5">Plan</label>
-            <select id="e5" class="input" [(ngModel)]="form.plan">
-              @for (p of plans(); track p.key) {
-                <option [value]="p.key">{{ p.name }}</option>
-              }
-            </select>
-          </div>
-          @if (form.plan !== d.company.plan) {
-            <div class="field">
-              <label for="e6">Motivo del cambio de plan</label>
-              <input id="e6" class="input" maxlength="500" placeholder="Queda en la auditoría" [(ngModel)]="form.reason" />
-            </div>
-          }
         </div>
         <ng-container footer>
           <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>
@@ -427,3 +414,4 @@
     </nx-modal>
   }
 }
+@if (planDialog(); as c) { <nx-plan-dialog [company]="c" (closed)="planDialog.set(null)" (saved)="planSaved()" /> }

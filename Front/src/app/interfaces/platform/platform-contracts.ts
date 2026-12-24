@@ -35,6 +35,27 @@ export interface PlatformPlan {
   nextPriceAt: string | null;
 }
 
+export type PlanPayment = 'Courtesy' | 'Trial' | 'Paid';
+export type PlanEnd = 'NotifyMe' | 'MoveToBasic' | 'MoveToPaid';
+
+/** Cómo tiene su plan la empresa. `until` es el último día incluido; nulo, sin fecha. */
+export interface CompanySubscription {
+  payment: PlanPayment;
+  since: string;
+  until: string | null;
+  atEnd: PlanEnd | null;
+  reason: string;
+  assignedAt: string;
+}
+
+export interface AssignPlan {
+  plan: CompanyPlan;
+  payment: PlanPayment;
+  until: string | null;
+  atEnd: PlanEnd | null;
+  reason: string;
+}
+
 export type InventoryMode = 'OwnLocations' | 'ThirdPartyWarehouse' | 'Mixed';
 
 export type OwnerInvitationState = 'NotSent' | 'Pending' | 'Accepted' | 'Expired' | 'Revoked';
@@ -50,6 +71,7 @@ export interface CompanyItem {
   country: string;
   plan: CompanyPlan | null;
   planName: string | null;
+  subscription: CompanySubscription | null;
   status: CompanyStatus;
   statusReason: string | null;
   ownerName: string;
@@ -144,7 +166,9 @@ export interface CreateCompany {
   operatorTaxId: string | null;
   operatorContact: string | null;
   slug: string;
-  plan: CompanyPlan;
+  plan: CompanyPlan | null;
+  payment: PlanPayment;
+  planReason: string | null;
 }
 
 export interface SlugAvailability {
@@ -154,13 +178,11 @@ export interface SlugAvailability {
 }
 
 export interface UpdateCompany {
-  planReason?: string | null;
   activity?: BusinessActivity | null;
   name: string;
   legalName: string;
   contactEmail: string;
   country: string;
-  plan: CompanyPlan;
 }
 
 export interface SendOwnerInvitation {

@@ -129,10 +129,29 @@
             <label for="s2">Plan</label>
             <select id="s2" class="input" [(ngModel)]="d.plan">
               @for (p of plans(); track p.key) {
-                <option [value]="p.key">{{ p.name }}</option>
+                <option [value]="p.key">{{ p.name }} · {{ '$' + p.monthlyPrice }} al mes</option>
               }
+              <option value="">Sin plan por ahora</option>
             </select>
+            @if (!d.plan) { <span class="small muted">No podrá entrar hasta que le asignes un plan en Planes y límites.</span> }
           </div>
+          @if (d.plan) {
+            <div class="field">
+              <label for="s3">Forma de pago</label>
+              <select id="s3" class="input" [(ngModel)]="d.payment">
+                <option value="Trial">Prueba · 14 días gratis desde que se active</option>
+                <option value="Courtesy">Cortesía · sin costo y sin fecha</option>
+              </select>
+              <span class="small muted">Puedes cambiarla después en Planes y límites.</span>
+            </div>
+            @if (d.payment === 'Courtesy') {
+              <div class="field">
+                <label for="s4">Motivo de la cortesía <span class="req">*</span></label>
+                <input id="s4" class="input" maxlength="300" placeholder="Ej.: empresa piloto" [(ngModel)]="d.planReason" [attr.aria-invalid]="!!e['planReason']" />
+                @if (e['planReason']) { <span class="field-error"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e['planReason'] }}</span> }
+              </div>
+            }
+          }
         </div>
         @if (busy()) {
           <div class="alert alert-info mt-4" role="status">
