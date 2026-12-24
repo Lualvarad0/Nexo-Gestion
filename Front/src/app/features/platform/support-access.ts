@@ -52,6 +52,7 @@ export class SupportAccess {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   protected readonly icons = ICONS;
+  readonly separateTab=input(false);
   readonly company = input.required<string>();
   readonly name = input('');
   readonly reason = input('');
@@ -76,10 +77,23 @@ export class SupportAccess {
   protected async enter(): Promise<void> {
     const reason = this.reasonText().trim();
     if (!reason) { this.error.set('El motivo es obligatorio para acceder.'); return; }
+    if(this.separateTab()){
+      const tab=window.open('','nexo-support');
+      this.busy.set(true);
+      try{
+        await this.api.startSupport(this.company(),reason,this.ticketText().trim()||null,this.ownerView(),this.auth.token());
+        if(tab)tab.location.href=this.route();
+        window.dispatchEvent(new Event('support-opened'));
+        this.closed.emit();
+      }catch{if(tab?.location.href==='about:blank')tab.close();this.status.reload();this.error.set('No se pudo iniciar el acceso. Revisa la sesión activa.')}
+      finally{this.busy.set(false)}
+      return;
+    }
     await this.open(() => this.auth.startSupport(this.company(), reason, this.ticketText().trim() || null, this.ownerView()), this.route());
   }
 
   protected resume(): Promise<void> {
+    if(this.separateTab()){window.open('/app/inicio','nexo-support')?.focus();this.closed.emit();return Promise.resolve()}
     return this.open(() => this.auth.resumeSupport(), '/app/inicio');
   }
 

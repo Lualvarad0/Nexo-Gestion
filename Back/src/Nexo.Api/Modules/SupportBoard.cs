@@ -13,7 +13,9 @@ internal static class SupportBoard
         var since = now.AddDays(-31);
         var rows = await db.Tickets.AsNoTracking().OrderByDescending(t=>t.ActualizadoEn)
             .Select(t=>new { t.Id,t.CompanyId,code=Ticket.Formatear(t.Numero),t.Asunto,t.Tipo,t.Modulo,t.Estado,t.Prioridad,t.AsignadoAId,
-                t.CreadoEn,t.ResueltoEn,t.PrimeraRespuestaEn,t.Calificacion,t.UltimoUsuarioEn,t.UltimoSoporteEn,
+                t.CreadoEn,t.ResueltoEn,t.PrimeraRespuestaEn,t.Calificacion,t.UltimoUsuarioEn,
+                ultimoSoporteEn=db.TicketMensajes.Where(m=>m.TicketId==t.Id && m.EsSoporte && !m.EsNotaInterna && m.AutorId!=null)
+                    .Max(m=>(DateTimeOffset?)m.CreadoEn),
                 unread=t.SoporteLeidoEn==null || t.SoporteLeidoEn<t.UltimoUsuarioEn }).ToListAsync(ct);
         var accesses = await db.SupportGrants.AsNoTracking().Where(g=>g.StartedAt>=since || g.ExpiresAt>now)
             .OrderByDescending(g=>g.StartedAt).Select(g=>new {g.CompanyId,g.StartedAt,g.EndedAt,g.ExpiresAt,g.Ticket}).ToListAsync(ct);

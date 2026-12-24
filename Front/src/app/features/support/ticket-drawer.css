@@ -1,0 +1,10 @@
+.sp-shade{position:fixed;inset:0;background:#100b2866;z-index:80}
+.support-page.admin.thread-selected{display:block;position:fixed;inset:0 0 0 auto;width:min(660px,100%);height:100dvh;max-height:none;z-index:81;background:white;box-shadow:-16px 0 42px #11182722;overflow:auto;padding:0}
+.admin.thread-selected .support-grid{display:block;height:100%;padding:0}
+.admin.thread-selected .ticket-chat{border:none;border-radius:0;display:flex;flex-direction:column;height:100%;max-height:none;min-height:min(650px,100dvh)}
+.admin .chat-thread{min-height:110px;flex:1;overflow:auto;background:#f7f8fc;padding:14px}
+.admin .mobile-back{display:grid}.admin .chat-heading,.admin .admin-controls,.admin .chat-footer{padding:12px 18px}
+.company-facts{background:#f5f3ff;padding:12px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#4c1d95;font-size:12px}.company-facts span{flex:1 1 220px}.company-facts b{display:block;font-size:14px}
+.company-facts button,.edit-replies{background:white;border:1px solid #ddd6fe;border-radius:10px;color:#5b21b6;padding:8px 12px;font-weight:600;font-size:12px;cursor:pointer}
+.admin .composer-tools{flex-wrap:wrap;gap:8px}.admin .composer-tools select{max-width:180px}.admin .composer{min-height:62px}.admin .input{min-width:0;max-width:100%}.admin .chat-heading h2{font-size:18px}.admin .ticket-chat>*{min-width:0}
+

@@ -3,7 +3,7 @@
 - [x] SP1 Sesión activa, tiempo del servidor y cierre auditado
 - [x] SP2 Indicadores, tendencia, meta y satisfacción
 - [x] SP3 Tablero de estados, filtros, búsqueda y arrastre
-- [ ] SP4 Panel de conversación, empresa y acceso
+- [x] SP4 Panel de conversación, empresa y acceso
 - [ ] SP5 Empresas, tipos y accesos del día
 - [ ] SP6 SignalR y contador
 - [ ] SP7 Escritorio, tableta y móvil

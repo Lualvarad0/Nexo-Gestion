@@ -97,8 +97,8 @@ export class SupportBoard {
   const avg=times(from,now+1),ratings=scores(from,now+1);
   const count=(s:string)=>open.filter(t=>t.estado===s).length;
   return [
-   {tone:'b',icon:ICONS.inbox,label:'Abiertos',value:open.length,hint:'Reportados '+count('Abierto')+' · Pendientes '+count('EsperandoRespuesta')+' · En revisión '+count('EnRevision'),series:series((a,b)=>rows.filter(t=>activeAt(t,b)).length)},
-   {tone:'r',icon:ICONS.clock,label:'Sin respuesta +24 h',value:stale.length,hint:[...new Set(stale.map(t=>this.company(t.companyId)?.name))].join(' · ')||'Al día',series:series((a,b)=>rows.filter(t=>activeAt(t,b)&&at(t.ultimoUsuarioEn)<b-day&&(!waiting(t)||at(t.ultimoSoporteEn)>=b)).length)},
+   {tone:'b',icon:ICONS.inbox,label:'Abiertos',value:open.length,hint:'Reportados '+count('Abierto')+' · Pendientes '+count('EsperandoRespuesta')+' · En revisión '+count('EnRevision'),series:series((_a,b)=>rows.filter(t=>activeAt(t,b)).length)},
+   {tone:'r',icon:ICONS.clock,label:'Sin respuesta +24 h',value:stale.length,hint:[...new Set(stale.map(t=>this.company(t.companyId)?.name))].join(' · ')||'Al día',series:series((_a,b)=>rows.filter(t=>activeAt(t,b)&&at(t.ultimoUsuarioEn)<b-day&&(!waiting(t)||at(t.ultimoSoporteEn)>=b)).length)},
    {tone:'g',icon:LucideZap.icon,label:'Primera respuesta',value:avg===null?'—':elapsed(avg),hint:'Meta '+this.data()?.goal+' h · '+(this.range()===1?'hoy':this.range()+' días'),series:series((a,b)=>times(a,b)??0)},
    {tone:'v',icon:ICONS.shield,label:'Accesos de soporte',value:grants.length,hint:Math.floor(mins)+' min · En curso '+access.filter(g=>!g.endedAt&&at(g.expiresAt)>now).length,series:series((a,b)=>access.filter(g=>at(g.startedAt)>=a&&at(g.startedAt)<b).length)},
    {tone:'a',icon:LucideStar.icon,label:'Satisfacción',value:ratings.length?mean(ratings)!.toFixed(1).replace('.',',')+' / 5':'—',hint:ratings.length+(ratings.length===1?' respuesta':' respuestas'),series:series((a,b)=>mean(scores(a,b))??0)}
