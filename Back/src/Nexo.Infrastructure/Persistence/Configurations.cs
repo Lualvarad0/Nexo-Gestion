@@ -360,6 +360,45 @@ internal sealed class CompanyOnboardingConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class EmailTemplateVersionConfiguration : IEntityTypeConfiguration<EmailTemplateVersion>
+{
+    public void Configure(EntityTypeBuilder<EmailTemplateVersion> b)
+    {
+        b.ToTable("email_template_versions");
+        b.HasIndex(x => new { x.Key, x.Version }).IsUnique();
+        b.Property(x => x.Key).HasMaxLength(40);
+        b.Property(x => x.SenderName).HasMaxLength(80);
+        b.Property(x => x.ReplyTo).HasMaxLength(254);
+        b.Property(x => x.Subject).HasMaxLength(200);
+        b.Property(x => x.Preview).HasMaxLength(250);
+        b.Property(x => x.Title).HasMaxLength(200);
+        b.Property(x => x.Body).HasMaxLength(4000);
+        b.Property(x => x.Button).HasMaxLength(60);
+        b.Property(x => x.Footer).HasMaxLength(600);
+        b.Property(x => x.AuthorName).HasMaxLength(200);
+        b.Property(x => x.Summary).HasMaxLength(300);
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.SetNull);
+        b.HasData(Nexo.Application.Emails.EmailTemplates.All.Select((t, i) => new
+        {
+            Id = new Guid($"e3a11000-0000-4000-8000-{i + 1:D12}"), t.Key, Version = 1, t.Original.SenderName, t.Original.ReplyTo, t.Original.Subject,
+            t.Original.Preview, t.Original.Title, t.Original.Body, t.Original.Button, Details = t.Original.Details.ToArray(), t.Original.LifetimeDays,
+            t.Original.RemindAfterThreeDays, t.Original.RemindBeforeExpiry, t.Original.NotifyExpiry, t.Original.Footer,
+            AuthorName = "Nexo Gestión", Summary = "Texto original", CreatedAt = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero),
+        }));
+    }
+}
+
+internal sealed class EmailDeliveryConfiguration : IEntityTypeConfiguration<EmailDelivery>
+{
+    public void Configure(EntityTypeBuilder<EmailDelivery> b)
+    {
+        b.ToTable("email_deliveries");
+        b.HasIndex(x => new { x.Key, x.SentAt });
+        b.Property(x => x.Key).HasMaxLength(40);
+        b.HasOne<Invitation>().WithMany().HasForeignKey(x => x.InvitationId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class UserAlertPreferencesConfiguration : IEntityTypeConfiguration<UserAlertPreferences>
 {
     public void Configure(EntityTypeBuilder<UserAlertPreferences> b)

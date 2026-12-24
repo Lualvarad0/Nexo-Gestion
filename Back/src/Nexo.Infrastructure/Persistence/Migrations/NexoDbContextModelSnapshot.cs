@@ -2961,6 +2961,386 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("company_onboarding", (string)null);
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Platform.EmailDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClickedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("clicked_at");
+
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<Guid?>("InvitationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invitation_id");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_deliveries");
+
+                    b.HasIndex("InvitationId")
+                        .HasDatabaseName("ix_email_deliveries_invitation_id");
+
+                    b.HasIndex("Key", "SentAt")
+                        .HasDatabaseName("ix_email_deliveries_key_sent_at");
+
+                    b.ToTable("email_deliveries", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.EmailTemplateVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("author_name");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("body");
+
+                    b.Property<string>("Button")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("button");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.PrimitiveCollection<string[]>("Details")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("details");
+
+                    b.Property<string>("Footer")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("footer");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<int?>("LifetimeDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("lifetime_days");
+
+                    b.Property<bool>("NotifyExpiry")
+                        .HasColumnType("boolean")
+                        .HasColumnName("notify_expiry");
+
+                    b.Property<string>("Preview")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("preview");
+
+                    b.Property<bool>("RemindAfterThreeDays")
+                        .HasColumnType("boolean")
+                        .HasColumnName("remind_after_three_days");
+
+                    b.Property<bool>("RemindBeforeExpiry")
+                        .HasColumnType("boolean")
+                        .HasColumnName("remind_before_expiry");
+
+                    b.Property<string>("ReplyTo")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("reply_to");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("sender_name");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_template_versions");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_email_template_versions_author_id");
+
+                    b.HasIndex("Key", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_template_versions_key_version");
+
+                    b.ToTable("email_template_versions", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000001"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "{{invita}} creó tu cuenta de {{rol}} en Nexo Gestión, donde vas a llevar clientes, ventas, servicio técnico e inventario en un solo lugar.\n\nActiva tu cuenta para elegir tu contraseña. Te toma unos 3 minutos.",
+                            Button = "Activar mi cuenta",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "correo", "plan", "vence" },
+                            Footer = "Si no esperabas este correo, ignóralo: nadie podrá entrar sin el enlace.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "invitation",
+                            LifetimeDays = 7,
+                            NotifyExpiry = true,
+                            Preview = "Activa tu cuenta y elige tu contraseña en 3 minutos",
+                            RemindAfterThreeDays = true,
+                            RemindBeforeExpiry = true,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Te invitaron a {{empresa}} en Nexo Gestión",
+                            Summary = "Texto original",
+                            Title = "Hola {{nombre}}, tu espacio de {{empresa}} está listo",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000002"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, te recordamos que tu espacio de {{empresa}} ya está listo. Actívalo antes del {{vence}}.",
+                            Button = "Activar ahora",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "correo", "plan", "vence" },
+                            Footer = "Si no esperabas este correo, ignóralo: nadie podrá entrar sin el enlace.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "reminder",
+                            NotifyExpiry = false,
+                            Preview = "El enlace vence el {{vence}}",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "{{nombre}}, tu cuenta de {{empresa}} te espera",
+                            Summary = "Texto original",
+                            Title = "Aún no activas tu cuenta",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000003"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, {{invita}} te dio acceso como {{rol}}. Crea tu contraseña para empezar.",
+                            Button = "Unirme al equipo",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "correo", "vence" },
+                            Footer = "Si no esperabas este correo, ignóralo: nadie podrá entrar sin el enlace.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "member",
+                            LifetimeDays = 7,
+                            NotifyExpiry = false,
+                            Preview = "Únete al equipo en Nexo Gestión",
+                            RemindAfterThreeDays = true,
+                            RemindBeforeExpiry = true,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "{{invita}} te invitó a {{empresa}}",
+                            Summary = "Texto original",
+                            Title = "Te sumaron al equipo de {{empresa}}",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000004"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Te dejamos una lista de primeros pasos en tu inicio: invita a tu equipo, revisa tus documentos y registra tu primera orden.",
+                            Button = "Ir a mi inicio",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "correo", "plan" },
+                            Footer = "Recibes este correo porque activaste tu cuenta. Si no fuiste tú, respóndenos.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "welcome",
+                            NotifyExpiry = false,
+                            Preview = "Tus primeros pasos para dejar todo a punto",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "¡Bienvenido a Nexo Gestión, {{nombre}}!",
+                            Summary = "Texto original",
+                            Title = "Ya estás dentro de {{empresa}}",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000005"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, recibimos una solicitud para restablecer tu contraseña. Si no fuiste tú, ignora este correo.",
+                            Button = "Elegir nueva contraseña",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "correo", "vence" },
+                            Footer = "Si no esperabas este correo, ignóralo: nadie podrá entrar sin el enlace.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "password",
+                            NotifyExpiry = false,
+                            Preview = "El enlace es válido por 1 hora",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Restablece tu contraseña de Nexo Gestión",
+                            Summary = "Texto original",
+                            Title = "¿Olvidaste tu contraseña?",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000006"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "{{nombre}} quiere recibir aquí los avisos de {{empresa}}. Confirma para activarlos.",
+                            Button = "Confirmar correo",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "vence" },
+                            Footer = "Si no conoces a esta persona, ignóralo: no enviaremos nada más a esta dirección.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "alert-email",
+                            NotifyExpiry = false,
+                            Preview = "Un clic y listo",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Confirma tu correo para recibir avisos",
+                            Summary = "Texto original",
+                            Title = "Confirma este correo",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000007"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, {{invita}} entró a {{empresa}} en modo {{acceso}} para atender tu solicitud.",
+                            Button = "Ver detalle",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa" },
+                            Footer = "Si no pediste ayuda a soporte, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "support",
+                            NotifyExpiry = false,
+                            Preview = "Motivo y duración del acceso",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Soporte entró a {{empresa}}",
+                            Summary = "Texto original",
+                            Title = "Soporte revisó tu cuenta",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000008"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, tu espacio de {{empresa}} está suspendido. Tus datos se conservan. Escríbenos para reactivarlo.",
+                            Button = "Hablar con soporte",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "plan" },
+                            Footer = "Si crees que es un error, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "suspended",
+                            NotifyExpiry = false,
+                            Preview = "Cómo reactivarlo",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Tu espacio de {{empresa}} está suspendido",
+                            Summary = "Texto original",
+                            Title = "Suspendimos tu espacio",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000009"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, reactivamos {{empresa}}. Todo quedó como lo dejaste.",
+                            Button = "Entrar",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "plan" },
+                            Footer = "Si tienes dudas, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "reactivated",
+                            NotifyExpiry = false,
+                            Preview = "Todo quedó como lo dejaste",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "{{empresa}} ya está activa otra vez",
+                            Summary = "Texto original",
+                            Title = "¡Bienvenido de vuelta!",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000010"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, este es tu resumen del día.",
+                            Button = "Ver el detalle",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new string[0],
+                            Footer = "Para dejar de recibirlo, cámbialo en Mi perfil → Notificaciones.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "digest",
+                            NotifyExpiry = false,
+                            Preview = "Ventas, órdenes y pendientes",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Así le fue hoy a {{empresa}}",
+                            Summary = "Texto original",
+                            Title = "Tu día en {{empresa}}",
+                            Version = 1
+                        });
+                });
+
             modelBuilder.Entity("Nexo.Domain.Platform.Location", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6795,6 +7175,24 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_company_onboarding_companies_company_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.EmailDelivery", b =>
+                {
+                    b.HasOne("Nexo.Domain.Identity.Invitation", null)
+                        .WithMany()
+                        .HasForeignKey("InvitationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_email_deliveries_invitations_invitation_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.EmailTemplateVersion", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_email_template_versions_asp_net_users_author_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.Location", b =>
