@@ -24,6 +24,7 @@ Uso: bash nexo.sh <orden>
   restaurar <arch>   Reemplaza los datos por los de un respaldo (.dump) o un paquete de empaquetar (.tar.gz).
   cambiar-dominio <d> Cambia la dirección pública. La anterior queda redirigiendo a la nueva.
   quitar-redes       Quita la lista de redes permitidas, si dejó fuera a los superadministradores.
+  fotos [bucket] [region]  Guarda las fotos en ese bucket de Amazon S3, incluidas las que ya hay. Sin bucket, muestra cuántas faltan.
   mudar-bd           Pasa la base a otro PostgreSQL y conecta Nexo a ella.
 EOF
 }
@@ -225,6 +226,51 @@ restaurar() {
   echo "Listo. Los datos anteriores quedaron en $(leer BACKUP_DIR)/$previo"
 }
 
+# Activa S3 solo si una prueba real de guardar, leer y borrar funciona. Las credenciales las da el rol de IAM del servidor.
+fotos() {
+  local bucket="${1:-}" region="${2:-}" actual salida
+  actual=$(leer NEXO_S3_BUCKET)
+  if [ -z "$bucket" ]; then
+    [ -n "$actual" ] || { echo "Las fotos se guardan en la base. Para pasarlas a S3: nexo.sh fotos <bucket>"; return; }
+    estado_fotos "$actual"
+    return
+  fi
+  [[ "$bucket" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]] || error "El nombre del bucket no es válido: $bucket"
+  region=${region:-$(leer NEXO_SERVER_REGION)}; region=${region:-us-east-1}
+  [[ "$region" =~ ^[a-z0-9-]+$ ]] || error "La región no es válida: $region"
+  # Las fotos ya guardadas solo se buscan en el bucket configurado.
+  if [ -n "$actual" ] && [ "$actual" != "$bucket" ]; then error "Nexo ya guarda fotos en $actual. Cópialas primero al bucket nuevo y cambia NEXO_S3_BUCKET en .env."; fi
+  local pase rol=''
+  if pase=$(curl -fsS -m 2 -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' 2>/dev/null); then
+    rol=$(curl -fsS -m 2 -H "X-aws-ec2-metadata-token: $pase" http://169.254.169.254/latest/meta-data/iam/security-credentials/ 2>/dev/null) || rol=''
+    [ -n "$rol" ] || error "El servidor todavía no tiene un rol de IAM (paso 4 de docs/fotos-s3.md). No cambió nada."
+    echo "Rol del servidor: $rol"
+  fi
+  echo "==> Probando el bucket $bucket ($region)"
+  salida=$(app run --rm --no-deps -T -e "Files__Bucket=$bucket" -e "Files__Region=$region" api --probar-fotos 2>&1) || true
+  if ! grep -q '^FOTOS-OK' <<<"$salida"; then
+    grep '^FOTOS-ERROR' <<<"$salida" || tail -5 <<<"$salida"
+    error "Nexo no pudo usar el bucket. Revisa «Si la prueba falla» en docs/fotos-s3.md. No cambió nada."
+  fi
+  fijar NEXO_S3_BUCKET "$bucket"; fijar NEXO_S3_REGION "$region"
+  arrancar_app || error "La API no respondió. Revisa: nexo.sh registros api"
+  echo "Listo. Las fotos nuevas van a S3 y las anteriores se están pasando. Para ver cuántas faltan: nexo.sh fotos"
+}
+
+estado_fotos() {
+  crear_trabajo
+  cargar_conexion
+  echo "Bucket: $1"
+  sql <<'SQL'
+SELECT 'En S3: ' || sum(s3) || E'\nPor pasar: ' || sum(base) FROM (
+  SELECT count(storage_key) s3, count(content) base FROM service_intake_images
+  UNION ALL SELECT count(storage_key), count(content) FROM visit_attachments
+  UNION ALL SELECT count(storage_key), count(contenido) FROM support_attachments
+  UNION ALL SELECT count(photo_key), count(photo) FROM products
+  UNION ALL SELECT count(profile_photo_key), count(profile_photo) FROM users) t;
+SQL
+}
+
 # Cambia una variable de .env conservando las demás.
 fijar() {
   local tmp
@@ -343,6 +389,7 @@ case "${1:-}" in
   quitar-redes) quitar_redes ;;
   restaurar) restaurar "${2:-}" ;;
   cambiar-dominio) cambiar_dominio "${2:-}" ;;
+  fotos) fotos "${2:-}" "${3:-}" ;;
   mudar-bd) mudar_bd ;;
   *) ayuda ;;
 esac

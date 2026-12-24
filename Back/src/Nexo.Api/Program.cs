@@ -261,6 +261,26 @@ if (args.Contains("--preview-digest"))
     return;
 }
 
+// La usa nexo.sh antes de activar S3: guarda, lee y borra un archivo de prueba, sin tocar la base.
+if (args.Contains("--probar-fotos"))
+{
+    var store = app.Services.GetRequiredService<Nexo.Application.Common.IFileStore>();
+    var key = $"prueba/{Guid.NewGuid():N}";
+    try
+    {
+        await store.WriteAsync(key, [42], "application/octet-stream", CancellationToken.None);
+        if (await store.ReadAsync(key, CancellationToken.None) is not [42]) throw new Nexo.Application.Common.FileStoreException("S3 devolvió otro contenido.");
+        await store.CheckAsync(CancellationToken.None);
+        await store.DeleteAsync(key);
+        Console.WriteLine("FOTOS-OK");
+    }
+    catch (Nexo.Application.Common.FileStoreException e)
+    {
+        Console.WriteLine("FOTOS-ERROR " + e.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
 var bootstrapOnly = args.Contains("--bootstrap-only");
 if (bootstrapOnly)
 {
@@ -289,6 +309,8 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
         "platform.health", job=>job.Sample(CancellationToken.None),"*/5 * * * *", new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Api.Modules.PlatformSettings.PlatformAlerts>(
         Nexo.Api.Modules.PlatformSettings.PlatformAlerts.Id, job => job.RunAsync(CancellationToken.None), "2-59/5 * * * *", new RecurringJobOptions());
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<MoveFilesJob>(
+        MoveFilesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingPush>(
         "company.pending-push", job => job.RunAsync(CancellationToken.None), "*/5 * * * *");
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingDigest>(

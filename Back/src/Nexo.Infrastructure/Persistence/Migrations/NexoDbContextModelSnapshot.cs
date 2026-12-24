@@ -416,6 +416,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("photo");
 
+                    b.Property<string>("PhotoKey")
+                        .HasColumnType("text")
+                        .HasColumnName("photo_key");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -5546,7 +5550,6 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnName("company_id");
 
                     b.Property<byte[]>("Content")
-                        .IsRequired()
                         .HasColumnType("bytea")
                         .HasColumnName("content");
 
@@ -5577,6 +5580,11 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<int>("Sort")
                         .HasColumnType("integer")
                         .HasColumnName("sort");
+
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("storage_key");
 
                     b.HasKey("Id")
                         .HasName("pk_service_intake_images");
@@ -6223,7 +6231,6 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnName("company_id");
 
                     b.Property<byte[]>("Contenido")
-                        .IsRequired()
                         .HasColumnType("bytea")
                         .HasColumnName("contenido");
 
@@ -6236,6 +6243,11 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasMaxLength(180)
                         .HasColumnType("character varying(180)")
                         .HasColumnName("nombre_archivo");
+
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("storage_key");
 
                     b.Property<int>("TamanoBytes")
                         .HasColumnType("integer")
@@ -6858,6 +6870,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("by_user_id");
 
+                    b.Property<int>("Bytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("bytes");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -6879,6 +6895,11 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<string>("Mime")
                         .HasColumnType("text")
                         .HasColumnName("mime");
+
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("storage_key");
 
                     b.Property<Guid?>("VisitId")
                         .HasColumnType("uuid")
@@ -7090,6 +7111,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.Property<string>("ProfilePhoto")
                         .HasColumnType("text")
                         .HasColumnName("profile_photo");
+
+                    b.Property<string>("ProfilePhotoKey")
+                        .HasColumnType("text")
+                        .HasColumnName("profile_photo_key");
 
                     b.Property<string>("ProfileSignature")
                         .HasColumnType("text")

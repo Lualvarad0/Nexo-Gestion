@@ -87,6 +87,7 @@ internal sealed class ServiceIntakeImageConfiguration : IEntityTypeConfiguration
         b.HasIndex(x => new { x.OrderId, x.Sort }).IsUnique();
         b.Property(x => x.Label).HasMaxLength(40);
         b.Property(x => x.Mime).HasMaxLength(32);
+        b.Property(x => x.StorageKey).HasMaxLength(200);
     }
 }
 

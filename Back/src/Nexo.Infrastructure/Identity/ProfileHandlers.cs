@@ -12,7 +12,7 @@ internal static class ProfileShared
     public static Error NoSession => Error.Unauthorized("auth.no_session", "Tu sesión ya no está vigente.");
 
     public static async Task<ProfileDto> BuildAsync(ISystemDbContext db, UserManager<AppUser> users, AppUser user, ICurrentUser current,
-        ITenantContext tenant, TimeProvider clock, CancellationToken ct)
+        ITenantContext tenant, TimeProvider clock, IFileStore store, CancellationToken ct)
     {
         var memberships = await db.Memberships.Where(m => m.UserId == user.Id && m.Status == MembershipStatus.Active).ToListAsync(ct);
         var companyIds = memberships.Select(m => m.CompanyId).ToList();
@@ -29,22 +29,22 @@ internal static class ProfileShared
                 companies.GetValueOrDefault(m.CompanyId, "Empresa"), RoleNames.Spanish(m.Role),
                 [.. m.BranchIds.Select(b => branches.GetValueOrDefault(b, "Sucursal"))], m.CompanyId == tenant.CompanyId))],
             [.. sessions.Select(s => new ProfileSession(s.Id, DeviceName.Short(s.UserAgent), s.IpAddress, s.CreatedAt, s.LastRefreshedAt, s.Id == current.SessionId))],
-            user.BirthDate, user.ProfilePhoto, user.ProfileSignature, user.WhatsAppVerifiedAt.HasValue);
+            user.BirthDate, await store.PhotoAsync(user.ProfilePhoto, user.ProfilePhotoKey, ct), user.ProfileSignature, user.WhatsAppVerifiedAt.HasValue);
     }
 }
 
-internal sealed class GetProfileHandler(ISystemDbContext db, UserManager<AppUser> users, ICurrentUser current, ITenantContext tenant, TimeProvider clock)
+internal sealed class GetProfileHandler(ISystemDbContext db, UserManager<AppUser> users, ICurrentUser current, ITenantContext tenant, TimeProvider clock, IFileStore store)
     : IHandler<GetProfileQuery, ProfileDto>
 {
     public async Task<Result<ProfileDto>> Handle(GetProfileQuery q, CancellationToken ct)
     {
         var user = current.UserId is { } id ? await users.FindByIdAsync(id.ToString()) : null;
         if (user is null) return ProfileShared.NoSession;
-        return await ProfileShared.BuildAsync(db, users, user, current, tenant, clock, ct);
+        return await ProfileShared.BuildAsync(db, users, user, current, tenant, clock, store, ct);
     }
 }
 
-internal sealed class UpdateProfileHandler(ISystemDbContext db, UserManager<AppUser> users, ICurrentUser current, ITenantContext tenant, TimeProvider clock)
+internal sealed class UpdateProfileHandler(ISystemDbContext db, UserManager<AppUser> users, ICurrentUser current, ITenantContext tenant, TimeProvider clock, IFileStore store)
     : IHandler<UpdateProfileCommand, ProfileDto>
 {
     public async Task<Result<ProfileDto>> Handle(UpdateProfileCommand c, CancellationToken ct)
@@ -58,7 +58,7 @@ internal sealed class UpdateProfileHandler(ISystemDbContext db, UserManager<AppU
         user.BirthDate = c.BirthDate;
         var saved = await users.UpdateAsync(user);
         if (!saved.Succeeded) return Error.Validation("profile.invalid", string.Join(" ", saved.Errors.Select(e => e.Description)));
-        return await ProfileShared.BuildAsync(db, users, user, current, tenant, clock, ct);
+        return await ProfileShared.BuildAsync(db, users, user, current, tenant, clock, store, ct);
     }
 
     private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();

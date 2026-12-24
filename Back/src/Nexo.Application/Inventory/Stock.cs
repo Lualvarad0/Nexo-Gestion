@@ -234,7 +234,7 @@ internal sealed class ListMovementsHandler(IAppDbContext db, ITenantContext tena
     }
 }
 
-internal sealed class ProductStockHandler(IAppDbContext db, ITenantContext tenant, IUserDirectory users)
+internal sealed class ProductStockHandler(IAppDbContext db, ITenantContext tenant, IUserDirectory users, IFileStore store)
     : IHandler<ProductStockQuery, ProductStockDetail>
 {
     public async Task<Result<ProductStockDetail>> Handle(ProductStockQuery q, CancellationToken ct)
@@ -249,7 +249,7 @@ internal sealed class ProductStockHandler(IAppDbContext db, ITenantContext tenan
         var total = rows.Sum(r => r.Quantity);
         var movements = await InventoryReads.MovementsAsync(db, users, db.StockMovements.Where(m => m.ProductId == p.Id), 100, ct);
         return new ProductStockDetail(p.Id, p.Code, p.Name, p.Category, p.Supplier, p.Cost, p.CashPrice, p.EffectiveCardPrice(surcharge),
-            p.CardPrice is not null, p.TracksSerial, p.MinStock, total, StockStatus.Of(total, p.MinStock), rows, serials, movements) { Photo = p.Photo };
+            p.CardPrice is not null, p.TracksSerial, p.MinStock, total, StockStatus.Of(total, p.MinStock), rows, serials, movements) { Photo = await store.PhotoAsync(p.Photo, p.PhotoKey, ct) };
     }
 }
 

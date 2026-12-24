@@ -5,11 +5,19 @@ using Npgsql;
 
 namespace Nexo.Api.Common;
 
-/// <summary>Convierte choques de concurrencia y duplicados de la base de datos en 409 con mensaje en español.</summary>
+/// <summary>Responde 503 si S3 no entrega un archivo. Convierte choques de concurrencia y duplicados de la base de datos en 409 con mensaje en español.</summary>
 internal sealed class ConflictExceptionHandler(IProblemDetailsService problems) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is Nexo.Application.Common.FileStoreException)
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            var unavailable = new ProblemDetails { Status = 503, Title = "Fotos no disponibles", Detail = "No pudimos abrir las fotos en este momento. Intenta de nuevo en unos minutos." };
+            unavailable.Extensions["code"] = "files.unavailable";
+            return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = unavailable, Exception = exception });
+        }
+
         var detail = exception switch
         {
             DbUpdateConcurrencyException => "Otra persona modificó estos datos al mismo tiempo. Actualiza la pantalla e intenta de nuevo.",

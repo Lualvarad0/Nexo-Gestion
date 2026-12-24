@@ -93,14 +93,14 @@ internal sealed class ListProductsHandler(IAppDbContext db, ITenantContext tenan
     }
 }
 
-internal sealed class GetProductHandler(IAppDbContext db, ITenantContext tenant) : IHandler<GetProductQuery, ProductDto>
+internal sealed class GetProductHandler(IAppDbContext db, ITenantContext tenant, IFileStore store) : IHandler<GetProductQuery, ProductDto>
 {
     public async Task<Result<ProductDto>> Handle(GetProductQuery q, CancellationToken ct)
     {
         if (tenant.CompanyId is not { } companyId) return Guard.NoCompany;
         var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == q.Id, ct);
         if (product is null) return ProductMapping.NotFound;
-        return product.ToDto(await db.CardSurchargeAsync(companyId, ct)) with { Photo = product.Photo };
+        return product.ToDto(await db.CardSurchargeAsync(companyId, ct)) with { Photo = await store.PhotoAsync(product.Photo, product.PhotoKey, ct) };
     }
 }
 
@@ -135,7 +135,7 @@ internal sealed class SaveProductValidator : AbstractValidator<SaveProductComman
     }
 }
 
-internal sealed class SaveProductHandler(IAppDbContext db, ITenantContext tenant) : IHandler<SaveProductCommand, ProductDto>
+internal sealed class SaveProductHandler(IAppDbContext db, ITenantContext tenant, IFileStore store) : IHandler<SaveProductCommand, ProductDto>
 {
     public async Task<Result<ProductDto>> Handle(SaveProductCommand c, CancellationToken ct)
     {
@@ -159,9 +159,11 @@ internal sealed class SaveProductHandler(IAppDbContext db, ITenantContext tenant
             db.Products.Add(product);
         }
 
+        var replaced = c.Photo is null ? null : product.PhotoKey;
         if (c.Photo is not null) product.SetPhoto(c.Photo.Length == 0 ? null : c.Photo);
         await db.SaveChangesAsync(ct);
-        return product.ToDto(await db.CardSurchargeAsync(companyId, ct)) with { Photo = product.Photo };
+        await store.DeleteAsync(replaced);
+        return product.ToDto(await db.CardSurchargeAsync(companyId, ct)) with { Photo = await store.PhotoAsync(product.Photo, product.PhotoKey, ct) };
     }
 }
 

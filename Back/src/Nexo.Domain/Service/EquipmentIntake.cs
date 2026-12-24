@@ -120,7 +120,7 @@ public sealed class ServiceEquipmentSecret : Entity, ITenantEntity
     }
 }
 
-/// <summary>Archivo privado almacenado por empresa. Los DTO de órdenes no contienen los bytes.</summary>
+/// <summary>Archivo privado almacenado por empresa: en <see cref="Content"/> hasta que pasa a S3 y queda <see cref="StorageKey"/>. Los DTO de órdenes no contienen los bytes.</summary>
 public sealed class ServiceIntakeImage : Entity, ITenantEntity
 {
     private ServiceIntakeImage() { }
@@ -132,7 +132,8 @@ public sealed class ServiceIntakeImage : Entity, ITenantEntity
     public int Bytes { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public string Mime { get; private set; } = "";
-    public byte[] Content { get; private set; } = [];
+    public byte[]? Content { get; private set; }
+    public string? StorageKey { get; private set; }
 
     public static ServiceIntakeImage Create(ServiceOrder order, string label, int sort, bool signature,
         byte[] content, string mime, DateTimeOffset now) =>

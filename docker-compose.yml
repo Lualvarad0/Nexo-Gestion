@@ -94,6 +94,9 @@ services:
       # Dominios aceptados sin consultar DNS al validar correos (solo pruebas, p. ej. ejemplo.test). Vacío en producción.
       EmailVerification__TrustedDomains: ${EMAIL_TRUSTED_DOMAINS:-}
       Https__Redirect: ${HTTPS_REDIRECT:-false}
+      # Fotos en Amazon S3. Sin NEXO_S3_BUCKET se quedan en la base. En el servidor se activa con: nexo.sh fotos <bucket>
+      Files__Bucket: ${NEXO_S3_BUCKET:-}
+      Files__Region: ${NEXO_S3_REGION:-us-east-1}
       # Solo informan en Configuración. En AWS los completa nexo.sh al arrancar.
       Server__Provider: ${NEXO_SERVER_PROVIDER:-}
       Server__Region: ${NEXO_SERVER_REGION:-}

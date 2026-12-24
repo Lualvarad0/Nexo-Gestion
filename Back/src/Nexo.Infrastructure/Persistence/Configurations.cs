@@ -858,6 +858,7 @@ internal sealed class VisitAttachmentConfiguration : IEntityTypeConfiguration<Vi
     public void Configure(EntityTypeBuilder<VisitAttachment> b)
     {
         b.ToTable("visit_attachments");
+        b.Property(x => x.StorageKey).HasMaxLength(200);
         b.Property(x => x.FileName).HasMaxLength(200);
     }
 }

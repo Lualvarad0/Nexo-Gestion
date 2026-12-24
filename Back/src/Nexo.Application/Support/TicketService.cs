@@ -37,7 +37,7 @@ public interface IAgentesSoporte
 }
 
 public sealed class TicketService(IAppDbContext tenantDb, ISystemDbContext systemDb, ITenantContext tenant,
-    ICurrentUser user, IUserDirectory users, IAgentesSoporte agents, TimeProvider clock)
+    ICurrentUser user, IUserDirectory users, IAgentesSoporte agents, TimeProvider clock, IFileStore store)
 {
     private const int PageSize = 25;
     private const int ThreadSize = 40;
@@ -210,9 +210,9 @@ public sealed class TicketService(IAppDbContext tenantDb, ISystemDbContext syste
         var file = await (from a in db.TicketAdjuntos
                           join m in db.TicketMensajes on a.MensajeId equals m.Id
                           where a.Id == fileId && m.TicketId == ticketId && (admin || !m.EsNotaInterna)
-                          select new ArchivoTicket(a.NombreArchivo, a.TipoMime, a.Contenido)).SingleOrDefaultAsync(ct);
-        if (file is null) return Missing;
-        return file;
+                          select new { a.NombreArchivo, a.TipoMime, a.Contenido, a.StorageKey }).SingleOrDefaultAsync(ct);
+        if (file is null || await store.LoadAsync(file.Contenido, file.StorageKey, ct) is not { } content) return Missing;
+        return new ArchivoTicket(file.NombreArchivo, file.TipoMime, content);
     }
 
     public async Task<Result<DestinoTicket>> Create(NuevoTicket input, CancellationToken ct)

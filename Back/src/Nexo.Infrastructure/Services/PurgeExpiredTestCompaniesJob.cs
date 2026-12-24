@@ -15,6 +15,7 @@ public sealed class PurgeExpiredTestCompaniesJob(
     ISystemDbContext systemDb,
     TimeProvider clock,
     Nexo.Application.Platform.IPlatformSettings settings,
+    IFileStore store,
     ILogger<PurgeExpiredTestCompaniesJob> logger)
 {
     public const string Id = "platform-purge-expired-test-companies";
@@ -56,6 +57,7 @@ public sealed class PurgeExpiredTestCompaniesJob(
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        foreach (var company in candidates) await store.DeleteCompanyAsync(company.Id);
     }
 
     private static IReadOnlyList<TenantTable> CompanyDataDeleteOrder(NexoDbContext db)

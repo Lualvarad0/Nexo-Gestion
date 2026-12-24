@@ -26,7 +26,7 @@ public interface IIntakeSharing
     (Guid Company, Guid Order)? Unprotect(string token);
 }
 
-public sealed class IntakeReceipts(IAppDbContext db, ISystemDbContext system, ITenantContext tenant)
+public sealed class IntakeReceipts(IAppDbContext db, ISystemDbContext system, ITenantContext tenant, IFileStore store)
 {
     internal const string ReceiverSignatureLabel = "Firma de recepción";
     private static readonly Error Missing = Error.NotFound("intake.receipt_missing", "No encontramos ese comprobante.");
@@ -36,7 +36,7 @@ public sealed class IntakeReceipts(IAppDbContext db, ISystemDbContext system, IT
 
     public Task<Result<IntakeReceiptData>> Shared(Guid company, Guid id, CancellationToken ct) => Get(system, company, id, ct);
 
-    private static async Task<Result<IntakeReceiptData>> Get(IAppDbContext context, Guid company, Guid id, CancellationToken ct)
+    private async Task<Result<IntakeReceiptData>> Get(IAppDbContext context, Guid company, Guid id, CancellationToken ct)
     {
         var data = await (from r in context.ServiceIntakes.AsNoTracking()
             join o in context.ServiceOrders.AsNoTracking() on r.OrderId equals o.Id
@@ -49,9 +49,11 @@ public sealed class IntakeReceipts(IAppDbContext db, ISystemDbContext system, IT
         if (data is null) return Missing;
         var signatures = await context.ServiceIntakeImages.AsNoTracking()
             .Where(img => img.CompanyId == company && img.OrderId == id && img.IsSignature)
-            .Select(img => new { img.Label, img.Content }).ToListAsync(ct);
-        var signature = signatures.SingleOrDefault(row => row.Label != ReceiverSignatureLabel)?.Content;
-        var receiver = signatures.SingleOrDefault(row => row.Label == ReceiverSignatureLabel)?.Content;
+            .Select(img => new { img.Label, img.Content, img.StorageKey }).ToListAsync(ct);
+        var signature = signatures.SingleOrDefault(row => row.Label != ReceiverSignatureLabel) is { } client
+            ? await store.LoadAsync(client.Content, client.StorageKey, ct) : null;
+        var receiver = signatures.SingleOrDefault(row => row.Label == ReceiverSignatureLabel) is { } own
+            ? await store.LoadAsync(own.Content, own.StorageKey, ct) : null;
         var intake = data.Receipt;
         var order = data.Order;
         var companyInfo = data.Company;

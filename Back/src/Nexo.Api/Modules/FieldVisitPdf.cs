@@ -114,11 +114,11 @@ internal static class FieldVisitPdf
                 y -= 15;
             }
         }
-        foreach (var row in doc.Files.Where(f => !f.IsSignature && f.Content != null).Chunk(4))
+        foreach (var row in doc.Files.Where(f => !f.IsSignature).Chunk(4))
         {
             if (y < 185) Page();
             Text("Fotos de la visita", 13);
-            for (int i = 0; i < row.Length; i++) Picture(row[i].Content!, 42 + i * 129, y + 6, 122, 82);
+            for (int i = 0; i < row.Length; i++) Picture(row[i].Content, 42 + i * 129, y + 6, 122, 82);
             y -= 84;
         }
         if (y < 246) Page();

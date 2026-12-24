@@ -12,7 +12,7 @@ namespace Nexo.Infrastructure.Identity;
 
 /// <summary>Crea sesiones, emite tokens y arma la información de sesión que consume el cliente.</summary>
 internal sealed class SessionIssuer(
-    ISystemDbContext db, ISecureTokens tokens, AccessTokenFactory accessTokens, TimeProvider clock, IOptions<JwtOptions> options, IOptionsSnapshot<SupportOptions> supportOptions, IPlatformSettings settings)
+    ISystemDbContext db, ISecureTokens tokens, AccessTokenFactory accessTokens, TimeProvider clock, IOptions<JwtOptions> options, IOptionsSnapshot<SupportOptions> supportOptions, IPlatformSettings settings, IFileStore store)
 {
     public async Task<AuthResult> StartAsync(AppUser user, Guid? companyId, SupportAccessGrant? grant, ClientInfo client,
         CancellationToken ct, bool passwordEntered = false)
@@ -99,7 +99,8 @@ internal sealed class SessionIssuer(
         var countOnly = session.CompanyId is { } id && session.SupportGrantId is null &&
             await db.InventoryCounts.AnyAsync(c => c.CompanyId == id && c.CounterUserId == user.Id && c.ScheduledFor == localDay && c.Status != Nexo.Domain.Inventory.CountStatus.Cancelled, ct);
         return new SessionDto(
-            new SessionUser(user.Id, user.FullName, user.Email ?? "", user.Initials, user.IsPlatformAdmin, user.TwoFactorEnabled, user.ProfilePhoto),
+            new SessionUser(user.Id, user.FullName, user.Email ?? "", user.Initials, user.IsPlatformAdmin, user.TwoFactorEnabled,
+                await store.PhotoAsync(user.ProfilePhoto, user.ProfilePhotoKey, ct)),
             workspaces, current, permissions, support, countOnly, await RulesAsync(user, session, current?.Role == CompanyRole.CompanyOwner, ct));
     }
 
