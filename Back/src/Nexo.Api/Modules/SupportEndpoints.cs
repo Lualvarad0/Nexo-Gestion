@@ -199,9 +199,9 @@ public sealed class SupportEvents(IHubContext<SupportHub> hub, Nexo.Api.Identity
     public async Task Publish(DestinoTicket target, string name, bool admin, bool internalNote = false)
     {
         var rooms = internalNote
-            ? new[] { SupportHub.Room(target.Id, true) }
-            : new[] { SupportHub.Room(target.Id, true), SupportHub.Room(target.Id, false),
-                admin ? SupportHub.UserInbox(target.EmpresaId, target.UsuarioId) : SupportHub.AdminInbox };
+            ? new[] { SupportHub.Room(target.Id, true), SupportHub.AdminInbox }
+            : new[] { SupportHub.Room(target.Id, true), SupportHub.Room(target.Id, false), SupportHub.AdminInbox,
+                SupportHub.UserInbox(target.EmpresaId, target.UsuarioId) };
         await hub.Clients.Groups(rooms).SendAsync(name, target.Id);
         if (admin && !internalNote && name == "EstadoCambiado")
             await email.Send(target.EmpresaId,target.UsuarioId,"support","Tu ticket se actualizó",

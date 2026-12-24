@@ -5,6 +5,9 @@ import {RouterLink} from '@angular/router';
 import {AuthStore} from '../../core/auth/auth-store';
 import {Toaster} from '../../shared/toaster';
 import {Component,inject,signal,computed,linkedSignal} from '@angular/core';
+import {SupportLive} from './support-live';
+import {timer} from 'rxjs';
+import {toSignal} from '@angular/core/rxjs-interop';
 import {HttpClient} from '@angular/common/http';
 import {rxResource} from '@angular/core/rxjs-interop';
 import {LucideDynamicIcon,LucideStar,LucideZap} from '@lucide/angular';
@@ -74,7 +77,7 @@ export class SupportBoard {
    const t:Row=e.item.data,estado=e.container.data;
    if(this.changing()||t.estado===estado||!e.isPointerOverContainer)return;
    this.changing.set(t.id);
-   this.api.patch(t.id,{estado}).subscribe({next:()=>{this.changing.set('');this.report.reload();this.toast.show('Estado actualizado')},
+   this.api.patch(t.id,{estado}).subscribe({next:()=>{this.changing.set('');this.live.invalidate();this.toast.show('Estado actualizado')},
     error:()=>{this.changing.set('');this.report.reload();this.toast.show('No se pudo cambiar el estado','err')}});
  }
  readonly entering=signal<Company|null>(null);
@@ -97,7 +100,9 @@ export class SupportBoard {
    });
  });
  readonly range=signal(7);
- readonly report=rxResource({stream:()=>this.http.get<Report>('/api/admin/soporte/tablero')});
+ readonly live=inject(SupportLive);
+ readonly beat=toSignal(timer(60000,60000),{initialValue:0});
+ readonly report=rxResource({params:()=>({revision:this.live.version(),beat:this.beat()}),stream:()=>this.http.get<Report>('/api/admin/soporte/tablero')});
  readonly data=linkedSignal<Report|undefined,Report|undefined>({source:()=>this.report.hasValue()?this.report.value():undefined,computation:(v,p)=>v??p?.value});
  readonly now=computed(()=>at(this.data()?.now??null));
  readonly companies=computed(()=>new Map(this.data()?.companies.map(c=>[c.id,c])));
