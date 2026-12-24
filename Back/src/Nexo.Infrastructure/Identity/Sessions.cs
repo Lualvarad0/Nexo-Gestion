@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Nexo.Application.Common;
 using Nexo.Application.Identity;
+using Nexo.Application.Platform;
+using Nexo.Infrastructure.Services;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Platform;
@@ -10,15 +12,16 @@ namespace Nexo.Infrastructure.Identity;
 
 /// <summary>Crea sesiones, emite tokens y arma la información de sesión que consume el cliente.</summary>
 internal sealed class SessionIssuer(
-    ISystemDbContext db, ISecureTokens tokens, AccessTokenFactory accessTokens, TimeProvider clock, IOptions<JwtOptions> options, IOptionsSnapshot<SupportOptions> supportOptions)
+    ISystemDbContext db, ISecureTokens tokens, AccessTokenFactory accessTokens, TimeProvider clock, IOptions<JwtOptions> options, IOptionsSnapshot<SupportOptions> supportOptions, IPlatformSettings settings)
 {
     public async Task<AuthResult> StartAsync(AppUser user, Guid? companyId, SupportAccessGrant? grant, ClientInfo client,
-        CancellationToken ct)
+        CancellationToken ct, bool passwordEntered = false)
     {
         var now = clock.GetUtcNow();
         var (refresh, hash) = tokens.Generate();
         var lifetime = grant is not null ? grant.ExpiresAt - now : TimeSpan.FromDays(options.Value.RefreshTokenDays);
         var session = UserSession.Start(user.Id, companyId, hash, now, lifetime, client.UserAgent, client.IpAddress, grant?.Id);
+        if (passwordEntered) session.ConfirmPassword(now);
         db.Sessions.Add(session);
 
         CompanyRole? role = null;
@@ -97,7 +100,17 @@ internal sealed class SessionIssuer(
             await db.InventoryCounts.AnyAsync(c => c.CompanyId == id && c.CounterUserId == user.Id && c.ScheduledFor == localDay && c.Status != Nexo.Domain.Inventory.CountStatus.Cancelled, ct);
         return new SessionDto(
             new SessionUser(user.Id, user.FullName, user.Email ?? "", user.Initials, user.IsPlatformAdmin, user.TwoFactorEnabled, user.ProfilePhoto),
-            workspaces, current, permissions, support, countOnly);
+            workspaces, current, permissions, support, countOnly, await RulesAsync(user, session, current?.Role == CompanyRole.CompanyOwner, ct));
+    }
+
+    private async Task<SessionRules> RulesAsync(AppUser user, UserSession session, bool owner, CancellationToken ct)
+    {
+        var from = user.TwoFactorEnabled ? null : PlatformAccessRules.TwoFactorFrom(settings, user.IsPlatformAdmin, owner && session.SupportGrantId is null);
+        var security = settings.Read<SecuritySettings>();
+        int? idle = !settings.IsSaved<SecuritySettings>() || session.SupportGrantId is not null ? null : session.CompanyId is null ? security.IdleMinutes : security.CompanyIdleMinutes;
+        var preferences = user.IsPlatformAdmin
+            ? await PersonalSettings.ReadAsync<PlatformPreferences>((Persistence.NexoDbContext)db, user.Id, ct) : null;
+        return new(from is { } date && DateRules.Today(clock) >= date, from, idle, preferences);
     }
 
     private static IReadOnlyList<PlanModule> Features(Company company) => [.. Enum.GetValues<PlanModule>().Where(f => company.Plan?.Includes(f) ?? true)];

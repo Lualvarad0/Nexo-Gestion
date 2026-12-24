@@ -574,6 +574,8 @@ export class ProfilePage {
       if (inner.left < outer.left) strip.scrollLeft += inner.left - outer.left;
       else if (inner.right > outer.right) strip.scrollLeft += inner.right - outer.right;
     });
+    // Quien debe activar la verificación en dos pasos llega directo a donde se activa.
+    if (this.auth.session()?.rules?.mustEnableTwoFactor) this.tab.set('seguridad');
     const section = toSignal(this.route.paramMap);
     effect(() => {
       const id = section()?.get('seccion');
@@ -782,6 +784,8 @@ export class ProfilePage {
       this.setup.set(null);
       this.code = '';
       this.toaster.show('Verificación en dos pasos activada.');
+      // La sesión deja de estar limitada a Mi perfil.
+      if (this.auth.session()?.rules?.mustEnableTwoFactor) await this.auth.refresh();
       this.profile.reload();
     } catch (e) {
       this.twoFactorError.set(apiMessage(e));

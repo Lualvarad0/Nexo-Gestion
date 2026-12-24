@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
+
 using Nexo.Api.Common;
 using Nexo.Application.Common;
 using Nexo.Application.Emails;
@@ -30,14 +30,14 @@ internal static class EmailTemplateEndpoints
         var g = platform.MapGroup("/email-templates");
         g.MapGet("", List);
         g.MapGet("/{key}/versions", Versions);
-        g.MapPost("/{key}/preview", (string key, PreviewInput input, TimeProvider clock, IAppLinks links) =>
+        g.MapPost("/{key}/preview", (string key, PreviewInput input, TimeProvider clock, IAppLinks links, IPlatformSettings settings) =>
         {
             if (Read(key, input.Content) is not var (definition, content)) return NotFound();
             var mail = Sample(definition, content, input.Sample, "", clock.GetUtcNow(), links);
             var message = EmailTemplateEngine.Compose(definition, content, mail, input.Highlight);
             return Results.Ok(new
             {
-                From = message.FromName, Subject = TemplateLayout.Inline(message.Subject), Preview = TemplateLayout.Inline(message.Preheader), Html = EmailTemplate.Html(message),
+                From = message.FromName, Subject = TemplateLayout.Inline(message.Subject), Preview = TemplateLayout.Inline(message.Preheader), Html = EmailTemplate.Html(message, platform: PlatformBrand.From(settings)),
                 SubjectLength = EmailTemplateEngine.Length(definition, content.Subject, mail.Values),
                 PreviewLength = EmailTemplateEngine.Length(definition, content.Preview, mail.Values),
                 Issues = EmailTemplateEngine.Check(definition, content, mail.Values),
@@ -78,7 +78,7 @@ internal static class EmailTemplateEndpoints
         await db.SaveChangesAsync(ct);
     }
 
-    private static async Task<IResult> List(NexoSystem system, IOptions<EmailOptions> options, IWebHostEnvironment env, CancellationToken ct)
+    private static async Task<IResult> List(NexoSystem system, MailServer server, IWebHostEnvironment env, CancellationToken ct)
     {
         var db = system.Db;
         var versions = await db.EmailTemplates.AsNoTracking()
@@ -94,7 +94,7 @@ internal static class EmailTemplateEndpoints
                                where d.SentAt >= since && i.Status == InvitationStatus.Accepted
                                group d.InvitationId by d.Key into g
                                select new { g.Key, Count = g.Distinct().Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
-        var o = options.Value;
+        var o = server.Current;
         var test = o.Mode == EmailMode.Log || HealthRules.TestMail(true, o.Host);
         var me = system.User.UserId is { } id ? await db.Users.Where(u => u.Id == id).Select(u => u.Email).FirstOrDefaultAsync(ct) : null;
         return Results.Ok(new
@@ -256,8 +256,9 @@ internal static class EmailTemplateEndpoints
 }
 
 /// <summary>Lo que comparten las acciones del superadministrador sobre datos de la plataforma.</summary>
-internal sealed class NexoSystem(ISystemDbContext db, ICurrentUser user, TimeProvider clock)
+internal sealed class NexoSystem(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IAppLinks links)
 {
+    public IAppLinks Links => links;
     public NexoDbContext Db { get; } = (NexoDbContext)db;
     public ICurrentUser User => user;
     public TimeProvider Clock => clock;

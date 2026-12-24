@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { PlatformBrand } from '../../core/platform-brand';
 import { ICONS } from '../../shared/icons';
 
 export type ActivationStep = 'cuenta' | 'empresa' | 'avisos';
@@ -22,9 +23,9 @@ const STEPS: Record<ActivationStep, { title: string; text: string }> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './activation-shell.css',
   template: `
-    <div class="act">
+    <div class="act" [style]="brand.style()">
       <aside class="brand">
-        <div class="mark"><span aria-hidden="true">N</span>Nexo Gestión</div>
+        <div class="mark">@if (brand.value().logo; as logo) { <img [src]="logo" width="28" height="28" alt="" /> } @else { <span aria-hidden="true">N</span> }{{ brand.value().name }}</div>
         @if (step(); as current) {
           <h2>Bienvenido a {{ company() }}</h2>
           <p>{{ count() }} pasos y empiezas a {{ owner() ? 'registrar órdenes, clientes y ventas' : 'trabajar con tu equipo' }}.</p>
@@ -53,6 +54,7 @@ const STEPS: Record<ActivationStep, { title: string; text: string }> = {
 })
 export class ActivationShell {
   protected readonly icons = ICONS;
+  protected readonly brand = inject(PlatformBrand);
   readonly step = input<ActivationStep | null>(null);
   readonly owner = input(false);
   readonly company = input('');

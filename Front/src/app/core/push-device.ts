@@ -9,7 +9,7 @@ export class PushDevice {
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
   private readonly revision = signal(0);
-  private readonly id = computed(() => 'nexo.push.' + this.auth.workspace()?.id + '.' + this.auth.user()?.id);
+  private readonly id = computed(() => 'nexo.push.' + (this.auth.workspace()?.id ?? (this.auth.isPlatformAdmin() ? 'platform' : undefined)) + '.' + this.auth.user()?.id);
 
   readonly available = typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
   readonly busy = signal(false);

@@ -112,6 +112,9 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public DbSet<EmailTemplateVersion> EmailTemplates => Set<EmailTemplateVersion>();
     public DbSet<EmailDelivery> EmailDeliveries => Set<EmailDelivery>();
     public DbSet<BackupDownload> BackupDownloads => Set<BackupDownload>();
+    public DbSet<PlatformSection> PlatformSections => Set<PlatformSection>();
+    public DbSet<PlatformAlert> PlatformAlerts => Set<PlatformAlert>();
+    public DbSet<PlatformUserSetting> PlatformUserSettings => Set<PlatformUserSetting>();
     public DbSet<AuditSeal> AuditSeals => Set<AuditSeal>();
     public DbSet<AuditCheck> AuditChecks => Set<AuditCheck>();
 

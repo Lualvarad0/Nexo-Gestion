@@ -1677,6 +1677,10 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_refreshed_at");
 
+                    b.Property<DateTimeOffset?>("PasswordConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("password_confirmed_at");
+
                     b.Property<string>("PreviousRefreshTokenHash")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -3723,6 +3727,117 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("detail");
+
+                    b.Property<bool>("EmailPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_pending");
+
+                    b.Property<bool>("InApp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_app");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("path");
+
+                    b.Property<bool>("PushPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("push_pending");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("topic");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_platform_alerts");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_platform_alerts_user_id_created_at");
+
+                    b.HasIndex("UserId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_platform_alerts_user_id_key");
+
+                    b.ToTable("platform_alerts", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformSection", b =>
+                {
+                    b.Property<string>("Section")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("section");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<string>("Secret")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("secret");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Section")
+                        .HasName("pk_platform_sections");
+
+                    b.ToTable("platform_sections", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Platform.PlatformSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -3761,6 +3876,37 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                             GraceDays = 15,
                             GraceUsers = 2
                         });
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformUserSetting", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Section")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("section");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("UserId", "Section")
+                        .HasName("pk_platform_user_settings");
+
+                    b.ToTable("platform_user_settings", (string)null);
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.ServerError", b =>
@@ -7564,6 +7710,26 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_locations_branches_branch_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformAlert", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_platform_alerts_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformUserSetting", b =>
+                {
+                    b.HasOne("Nexo.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_platform_user_settings_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("Nexo.Domain.Purchasing.PurchaseOrder", b =>

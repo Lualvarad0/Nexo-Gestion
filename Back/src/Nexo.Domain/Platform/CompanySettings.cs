@@ -110,6 +110,9 @@ public sealed partial class Company
 
     public void SetTimeZone(string zone) => TimeZone = zone;
 
+    /// <summary>Valores con los que nace una empresa, tomados de la configuración de la plataforma.</summary>
+    public void SetRegion(string zone, string currency) => (TimeZone, Currency) = (zone, currency);
+
     public void SetTechnicalPreferences(TechnicalPreferences preferences) =>
         TechnicalPreferencesJson = JsonSerializer.Serialize(preferences);
 

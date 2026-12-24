@@ -22,6 +22,8 @@ public sealed class UserSession : Entity
     public string? RevokedReason { get; private set; }
     public string? UserAgent { get; private set; }
     public string? IpAddress { get; private set; }
+    /// <summary>Última vez que se escribió la contraseña en esta sesión. Las acciones críticas la vuelven a pedir.</summary>
+    public DateTimeOffset? PasswordConfirmedAt { get; private set; }
 
     public static UserSession Start(Guid userId, Guid? companyId, string refreshTokenHash, DateTimeOffset now, TimeSpan lifetime,
         string? userAgent, string? ipAddress, Guid? supportGrantId = null) => new()
@@ -45,6 +47,8 @@ public sealed class UserSession : Entity
         RefreshTokenHash = newRefreshTokenHash;
         LastRefreshedAt = now;
     }
+
+    public void ConfirmPassword(DateTimeOffset now) => PasswordConfirmedAt = now;
 
     public void SwitchCompany(Guid companyId) => CompanyId = companyId;
 

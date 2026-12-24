@@ -405,6 +405,51 @@ internal sealed class BackupDownloadConfiguration : IEntityTypeConfiguration<Bac
     }
 }
 
+internal sealed class PlatformSectionConfiguration : IEntityTypeConfiguration<PlatformSection>
+{
+    public void Configure(EntityTypeBuilder<PlatformSection> b)
+    {
+        b.ToTable("platform_sections");
+        b.HasKey(x => x.Section);
+        b.Property(x => x.Section).HasMaxLength(40);
+        b.Property(x => x.Data).HasColumnType("jsonb");
+        b.Property(x => x.Secret).HasMaxLength(4000);
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.Property(x => x.UpdatedBy).HasMaxLength(200);
+    }
+}
+
+internal sealed class PlatformAlertConfiguration : IEntityTypeConfiguration<PlatformAlert>
+{
+    public void Configure(EntityTypeBuilder<PlatformAlert> b)
+    {
+        b.ToTable("platform_alerts");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Topic).HasMaxLength(40);
+        b.Property(x => x.Key).HasMaxLength(200);
+        b.Property(x => x.Title).HasMaxLength(200);
+        b.Property(x => x.Detail).HasMaxLength(500);
+        b.Property(x => x.Path).HasMaxLength(200);
+        b.HasIndex(x => new { x.UserId, x.Key }).IsUnique();
+        b.HasIndex(x => new { x.UserId, x.CreatedAt });
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PlatformUserSettingConfiguration : IEntityTypeConfiguration<PlatformUserSetting>
+{
+    public void Configure(EntityTypeBuilder<PlatformUserSetting> b)
+    {
+        b.ToTable("platform_user_settings");
+        b.HasKey(x => new { x.UserId, x.Section });
+        b.Property(x => x.Section).HasMaxLength(40);
+        b.Property(x => x.Data).HasColumnType("jsonb");
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class EmailTemplateVersionConfiguration : IEntityTypeConfiguration<EmailTemplateVersion>
 {
     public void Configure(EntityTypeBuilder<EmailTemplateVersion> b)

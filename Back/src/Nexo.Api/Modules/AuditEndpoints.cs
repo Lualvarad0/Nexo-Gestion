@@ -1,4 +1,5 @@
 using Nexo.Api.Common;
+using Nexo.Api.Identity;
 using Nexo.Application.Common;
 using Nexo.Application.Platform;
 using Nexo.Infrastructure.Identity;
@@ -9,12 +10,12 @@ internal static class AuditEndpoints
 {
     /// <summary>Filtros de la lista y de la exportación. Fechas en hora de Ecuador, ambas incluidas.</summary>
     private sealed record Filters(string? Texto, DateOnly? Desde, DateOnly? Hasta, string? Persona, Guid? Empresa, string? Categoria,
-        bool? Sensibles, bool? OcultarAutomaticas)
+        bool? Sensibles, bool? OcultarAutomaticas, bool? OcultarPruebas)
     {
         public Nexo.Domain.Common.Error? Invalid(TimeProvider clock) =>
             DateRules.Check(DateField.Report, Desde, clock) ?? DateRules.Check(DateField.Report, Hasta, clock);
 
-        public AuditFilter Read() => new(Texto is { Length: > 200 } ? Texto[..200] : Texto, Desde, Hasta, Persona, Empresa, Categoria, Sensibles ?? false, OcultarAutomaticas ?? false);
+        public AuditFilter Read() => new(Texto is { Length: > 200 } ? Texto[..200] : Texto, Desde, Hasta, Persona, Empresa, Categoria, Sensibles ?? false, OcultarAutomaticas ?? false, OcultarPruebas ?? false);
     }
 
     public static void MapPlatformAudit(this WebApplication app)
@@ -34,7 +35,7 @@ internal static class AuditEndpoints
             var file = await board.ExportAsync(filters.Read(), ct);
             return file.IsFailure ? file.Error!.ToProblem()
                 : Results.File(file.Value, "text/csv; charset=utf-8", $"auditoria-{clock.GetUtcNow().ToOffset(TimeSpan.FromHours(-5)):yyyy-MM-dd-HHmm}.csv");
-        });
+        }).RequireRecentPassword();
         audit.MapPost("/verificar", async (IAuditIntegrity integrity, IAuditBoard board, CancellationToken ct) =>
         {
             await integrity.VerifyAsync(ct);

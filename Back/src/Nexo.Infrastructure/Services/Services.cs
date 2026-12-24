@@ -18,11 +18,11 @@ public sealed class AppOptions
     public string SupportEmail { get; set; } = "soporte@nexogestion.app";
 }
 
-internal sealed class AppLinks(IOptions<AppOptions> options) : IAppLinks
+internal sealed class AppLinks(IOptions<AppOptions> options, Nexo.Application.Platform.IPlatformSettings settings) : IAppLinks
 {
     public string Invitation(string token) => Page($"/activar/{Uri.EscapeDataString(token)}");
     public string Page(string path) => options.Value.PublicUrl.TrimEnd('/') + path;
-    public string SupportEmail => options.Value.SupportEmail;
+    public string SupportEmail => settings.Read<Nexo.Application.Platform.GeneralSettings>().SupportEmail is { Length: > 0 } saved ? saved : options.Value.SupportEmail;
 }
 
 internal sealed class UserDirectory(ISystemDbContext db) : IUserDirectory

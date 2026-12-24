@@ -7,8 +7,16 @@ import { Toaster } from '../../shared/toaster';
 
 const returnNavigation = Symbol('returnNavigation');
 
+const PLATFORM_HOMES = { panel: '/plataforma/panel', empresas: '/plataforma/empresas', soporte: '/admin/soporte', estado: '/plataforma/estado' };
+
+/** Donde se activa la verificación en dos pasos cuando ya es obligatoria. */
+function twoFactorPath(auth: AuthStore): string | null {
+  if (!auth.session()?.rules?.mustEnableTwoFactor) return null;
+  return auth.isPlatformAdmin() ? '/plataforma/perfil' : auth.workspace() ? '/app/perfil/seguridad' : null;
+}
+
 function initialPath(auth: AuthStore, chooseWorkspace = false): string {
-  if (auth.isPlatformAdmin()) return '/plataforma/panel';
+  if (auth.isPlatformAdmin()) return twoFactorPath(auth) ?? PLATFORM_HOMES[auth.session()?.rules?.preferences?.home ?? 'panel'] ?? '/plataforma/panel';
   if (auth.session()?.countOnly) return '/conteo-asignado';
   if (
     !auth.workspace() ||
@@ -97,6 +105,8 @@ export const authGuard: CanActivateFn = async (_, state) => {
   const router = inject(Router);
   if (await ensureSession(auth, /^\/app(?:[/?#]|$)/.test(state.url))) {
     if (auth.session()?.countOnly && state.url.split(/[?#]/)[0] !== '/conteo-asignado') return router.parseUrl('/conteo-asignado');
+    const secure = twoFactorPath(auth);
+    if (secure && !/\/perfil(?:\/|$)/.test(state.url.split(/[?#]/)[0])) return router.parseUrl(secure);
     return true;
   }
   const volver = router.currentNavigation()?.trigger === 'popstate' ? undefined : state.url;

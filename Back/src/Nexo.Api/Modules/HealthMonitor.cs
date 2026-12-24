@@ -13,7 +13,7 @@ public record PartialCheck(string Label, string State, string Value);
 public static class HealthRules
 {
     public static bool TestMail(bool production,string host) => production &&
-        (host.Trim().TrimEnd('.').ToLowerInvariant() is "mailpit" or "localhost" or "::1" or "127.0.0.1");
+        Nexo.Application.Platform.MailRules.TestServer(host);
     public static string Disk(double gb) => gb < 3 ? "Caído" : gb < 10 ? "Aviso" : "Operativo";
     public static string Database(bool pending,int invalid) => pending || invalid>0 ? "Aviso":"Operativo";
     public static string Evolution(bool configured) => configured?"Operativo":"Aviso";
@@ -80,8 +80,8 @@ internal sealed class HealthMonitor(IConfiguration config, IHostEnvironment env,
                 add("Migraciones",$"{applied} de {total}",HealthRules.Database(db.Database.GetMigrations().Except(migrations).Any(),0));
             }),
             Run("smtp",true,async (add,ct)=>{
-                var mail=config.GetSection(EmailOptions.Section).Get<EmailOptions>();
-                if(mail?.Mode!=EmailMode.Smtp||string.IsNullOrWhiteSpace(mail.Host)){add("Correo","SMTP sin configurar","Aviso");return;}
+                var mail=provider.GetRequiredService<MailServer>().Current;
+                if(mail.Mode!=EmailMode.Smtp||string.IsNullOrWhiteSpace(mail.Host)){add("Correo","SMTP sin configurar","Aviso");return;}
                 if(HealthRules.TestMail(env.IsProduction(),mail.Host))add("Configuración","Servidor de pruebas en Producción","Aviso");
                 using var smtp=new MailKit.Net.Smtp.SmtpClient();
                 await smtp.ConnectAsync(mail.Host,mail.Port,MailKit.Security.SecureSocketOptions.Auto,ct);

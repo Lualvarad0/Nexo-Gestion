@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
@@ -7,12 +8,14 @@ import { ApiError } from '../../api/core';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ICONS } from '../../shared/icons';
 import { Modal } from '../../shared/modal';
+import { SettingsApi } from './settings/settings-data';
 
 /** Entrada al modo soporte. Si ya hay una sesión abierta, ofrece volver a ella en lugar de abrir otra. */
 @Component({
   selector: 'nx-support-access',
   imports: [FormsModule, LucideDynamicIcon, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `.reasons{display:flex;flex-wrap:wrap;gap:6px}.reasons button{min-height:30px;border:1px solid var(--color-line);border-radius:20px;background:var(--color-surface);padding:3px 12px;font-size:12px;cursor:pointer}.reasons button:hover{border-color:var(--color-brand)}`,
   template: `
     @if (status.value()?.open; as open) {
       <nx-modal title="Ya tienes una sesión de soporte abierta" [subtitle]="open.companyName" (closed)="closed.emit()">
@@ -27,11 +30,16 @@ import { Modal } from '../../shared/modal';
       <nx-modal title="Entrar como soporte" [subtitle]="name()" (closed)="closed.emit()">
         <div class="alert alert-info">
           <svg [lucideIcon]="icons.lock" aria-hidden="true"></svg>
-          <div>Entras en modo <b>solo lectura</b> durante <b>{{ minutes() }} minutos</b>. Queda registrado en Auditoría y el propietario recibe un aviso. Tu sesión de superadministrador sigue abierta.</div>
+          <div>Entras en modo <b>solo lectura</b> durante <b>{{ length() }}</b>. Queda registrado en Auditoría{{ notifies() ? ' y el propietario recibe un aviso' : '' }}. Tu sesión de superadministrador sigue abierta.</div>
         </div>
         <div class="form-grid">
           <div class="field full">
             <label for="support-reason">Motivo <span class="req">*</span></label>
+            @if (reasons().length) {
+              <div class="reasons" role="group" aria-label="Sugerencias">
+                @for (r of reasons(); track r) { <button type="button" (click)="reasonText.set(r)">{{ r }}</button> }
+              </div>
+            }
             <textarea id="support-reason" class="input" maxlength="500" placeholder="Ej.: no se descuenta stock al facturar" [(ngModel)]="reasonText" [attr.aria-invalid]="!!error()"></textarea>
             @if (error(); as e) { <span class="field-error" role="alert"><svg [lucideIcon]="icons.error" aria-hidden="true"></svg>{{ e }}</span> }
           </div>
@@ -50,6 +58,7 @@ import { Modal } from '../../shared/modal';
 export class SupportAccess {
   private readonly api = inject(AuthApi);
   private readonly auth = inject(AuthStore);
+  private readonly settings = inject(SettingsApi);
   private readonly router = inject(Router);
   protected readonly icons = ICONS;
   readonly separateTab=input(false);
@@ -64,6 +73,11 @@ export class SupportAccess {
 
   protected readonly status = resource({ loader: () => this.api.supportStatus() });
   protected readonly minutes = computed(() => (this.status.hasValue() ? this.status.value().durationMinutes : 60));
+  protected readonly length = computed(() => (this.minutes() % 60 ? `${this.minutes()} minutos` : this.minutes() === 60 ? '1 hora' : `${this.minutes() / 60} horas`));
+  /** Lo que se define en Configuración › Modo soporte. Si no carga, se entra igual. */
+  private readonly rules = rxResource({ stream: () => this.settings.values('support') });
+  protected readonly reasons = computed(() => (this.rules.hasValue() ? (this.rules.value().data['reasons'] as string[]) : []));
+  protected readonly notifies = computed(() => !this.rules.hasValue() || this.rules.value().data['notifyOwner'] !== false);
   protected readonly reasonText = linkedSignal(this.reason);
   protected readonly ticketText = linkedSignal(this.ticket);
   protected readonly ownerView = linkedSignal(this.asOwner);

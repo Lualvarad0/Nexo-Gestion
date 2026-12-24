@@ -5,6 +5,7 @@ import {
   LucideRows2, LucideRows3, LucideSearch, LucideUserRound,
 } from '@lucide/angular';
 import { debounceTime, firstValueFrom } from 'rxjs';
+import { AuthStore } from '../../../core/auth/auth-store';
 import { Toaster } from '../../../shared/toaster';
 import { AUDIT_CATEGORIES, AuditApi, dayKey, dayTitle, daysAgo, iconOf, lookOf, resultTone, timeOf, type AuditFilters, type AuditItem } from './audit-data';
 import { AuditDetail } from './audit-detail';
@@ -35,7 +36,7 @@ export class AuditHistory {
   readonly hideAutomatic = signal(false);
   readonly from = signal('');
   readonly to = signal('');
-  protected readonly compact = signal(false);
+  protected readonly compact = signal(inject(AuthStore).session()?.rules?.preferences?.compact ?? false);
   protected readonly opened = signal<string | null>(null);
 
   protected readonly icons = {
@@ -52,6 +53,7 @@ export class AuditHistory {
   protected readonly tone = resultTone;
   protected readonly time = timeOf;
 
+  private readonly auth = inject(AuthStore);
   private readonly text = toSignal(toObservable(this.search).pipe(debounceTime(300)), { initialValue: '' });
 
   /** Filtros vigentes. La exportación usa estos mismos. */
@@ -60,6 +62,7 @@ export class AuditHistory {
     return {
       texto: this.text().trim() || undefined, desde: this.from() || (days && !this.to() ? daysAgo(days - 1) : undefined), hasta: this.to() || undefined, persona: this.person() || undefined, empresa: this.company() || undefined,
       categoria: category === 'todas' || category === 'sensibles' ? undefined : category, sensibles: category === 'sensibles', ocultarAutomaticas: this.hideAutomatic(),
+      ocultarPruebas: !this.company() && !!this.auth.session()?.rules?.preferences?.hideTestSpaces,
     };
   });
 

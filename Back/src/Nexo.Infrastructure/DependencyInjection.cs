@@ -63,7 +63,7 @@ public static class DependencyInjection
                 o.Password.RequireUppercase = true;
                 o.Password.RequireNonAlphanumeric = false;
                 o.Lockout.AllowedForNewUsers = true;
-                o.Lockout.MaxFailedAccessAttempts = 7;
+                o.Lockout.MaxFailedAccessAttempts = Nexo.Application.Platform.SecuritySettings.UnsavedAttempts;
                 o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddErrorDescriber<SpanishIdentityErrorDescriber>()
@@ -79,12 +79,24 @@ public static class DependencyInjection
         services.AddScoped<SessionIssuer>();
         services.AddScoped<SessionValidator>();
         services.AddScoped<SupportSessions>();
+        // Lo guardado en Configuración › Modo soporte manda sobre el archivo de configuración.
         services.AddOptions<Nexo.Application.Identity.SupportOptions>().Bind(configuration.GetSection(Nexo.Application.Identity.SupportOptions.Section))
+            .PostConfigure<Nexo.Application.Platform.IPlatformSettings>((options, settings) =>
+            {
+                if (!settings.IsSaved<Nexo.Application.Platform.SupportSettings>()) return;
+                var saved = settings.Read<Nexo.Application.Platform.SupportSettings>();
+                (options.DurationMinutes, options.MaximumMinutes, options.NotifyOwner) = (saved.DefaultMinutes, saved.MaximumHours * 60, saved.NotifyOwner);
+            })
             .Validate(o => o.DurationMinutes > 0 && o.ExtensionMinutes > 0 && o.MaximumMinutes >= o.DurationMinutes, "La duración del modo soporte no es válida.").ValidateOnStart();
         services.AddSingleton<ISecureTokens, SecureTokens>();
         services.AddScoped<IAppLinks, AppLinks>();
         services.AddSingleton<Nexo.Application.Identity.IActivationLinkRequests, ActivationLinkRequests>();
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
+        services.AddSingleton<PlatformSettingsStore>();
+        services.AddSingleton<Nexo.Application.Platform.IPlatformSettings>(sp => sp.GetRequiredService<PlatformSettingsStore>());
+        services.AddSingleton<MailServer>();
+        services.AddScoped<PasswordConfirmation>();
+        services.AddSingleton<NewDeviceNotice>();
         services.AddScoped<IEmailSender, EmailSender>();
         services.AddSingleton<Nexo.Application.Emails.ITemplateMailer, TemplateMailer>();
         services.Configure<EmailVerificationOptions>(configuration.GetSection(EmailVerificationOptions.Section));

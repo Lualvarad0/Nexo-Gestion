@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { ApiError } from '../../api/core';
 import { AuthStore } from '../../core/auth/auth-store';
+import { PlatformBrand } from '../../core/platform-brand';
 import { postLoginDestination } from '../../core/auth/guards';
 import { BrandMark } from '../../layout/shared/brand';
 import { ICONS } from '../../shared/icons';
@@ -20,6 +21,7 @@ export class LoginPage {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   protected readonly icons = ICONS;
+  protected readonly brand = inject(PlatformBrand);
 
   readonly empresa = input<string>();
   protected readonly noLogo = signal(false);
@@ -52,6 +54,9 @@ export class LoginPage {
             ? e.message
             : 'Correo o contraseña incorrectos',
         );
+      } else if (e.status === 403) {
+        // Por ejemplo, una red que no está permitida.
+        this.error.set(e.message);
       } else {
         this.error.set('No pudimos conectar con Nexo. Intenta en unos minutos');
       }

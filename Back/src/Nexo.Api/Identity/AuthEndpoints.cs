@@ -22,6 +22,8 @@ public static class AuthEndpoints
     /// <param name="Support">Verdadero: solo la sesión de soporte. Falso: solo la principal. Nulo: la de soporte si la hay.</param>
     public sealed record RefreshRequest(string? RefreshToken, bool? Support = null);
 
+    public sealed record ConfirmPasswordRequest(string? Password);
+
     public static RouteGroupBuilder MapAuth(this RouteGroupBuilder api)
     {
         var auth = api.MapGroup("/auth").WithTags("Autenticación");
@@ -89,6 +91,10 @@ public static class AuthEndpoints
         auth.MapPost("/support/extend", async (HttpContext http, IHandler<ExtendSupportAccessCommand, AuthResult> handler, CancellationToken ct) =>
             Respond(await handler.Handle(new ExtendSupportAccessCommand(), ct), http))
             .RequireAuthorization();
+
+        auth.MapPost("/confirm-password", async (ConfirmPasswordRequest body, Nexo.Infrastructure.Identity.PasswordConfirmation confirmation, CancellationToken ct) =>
+            await confirmation.CheckAsync(body.Password, ct) is { } error ? error.ToProblem() : TypedResults.NoContent())
+            .RequireAuthorization().RequireRateLimiting(LoginRateLimit);
 
         auth.MapGet("/2fa/setup", (IHandler<TwoFactorSetupQuery, TwoFactorSetup> handler, CancellationToken ct) =>
             handler.Run(new TwoFactorSetupQuery(), ct)).RequireAuthorization();

@@ -50,7 +50,7 @@ public sealed class PendingDigest(ISystemDbContext db, IServiceScopeFactory scop
 }
 
 public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppUser> users, ITemplateMailer mailer,
-    TimeProvider clock, IConfiguration config, PendingPush push, AlertMessageRecipient alertMessages)
+    TimeProvider clock, IConfiguration config, PendingPush push, AlertMessageRecipient alertMessages, Nexo.Infrastructure.Services.MailServer server)
 {
     private const string Action = PendingDigest.Action;
 
@@ -79,7 +79,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
             TimeOnly.ParseExact(options.End, "HH:mm", CultureInfo.InvariantCulture))) return false;
         var today = DateOnly.FromDateTime(local.DateTime);
         var key = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (preview && config["Email:Host"] != "mailpit") return false;
+        if (preview && server.Current.Host != "mailpit") return false;
         if (!preview && await db.AuditLogs.AnyAsync(a => a.CompanyId == companyId && a.UserId == userId && a.Action == Action && a.EntityId == key, ct))
             return false;
 

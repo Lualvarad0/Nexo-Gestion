@@ -1,6 +1,7 @@
 using System.Text;
 using Nexo.Application.Common;
 using Nexo.Application.Emails;
+using Nexo.Application.Platform;
 
 namespace Nexo.Infrastructure.Services;
 
@@ -12,7 +13,7 @@ public static class TemplateLayout
 {
     private const string Font = "Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
-    public static string Html(EmailMessage m)
+    public static string Html(EmailMessage m, PlatformBrand brand, string? logo)
     {
         static string E(string? value) => EmailTemplate.Encode(Plain(value));
         static string M(string? value) => Inline(value);
@@ -27,10 +28,10 @@ public static class TemplateLayout
             <tr><td align="center" style="padding:20px 10px">
             <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px;background:#ffffff;border:1px solid #e6e9f0;border-radius:14px;border-collapse:separate;overflow:hidden">
-            <tr><td bgcolor="#14204a" style="padding:22px 28px;background:#14204a;background-image:linear-gradient(120deg,#14204a,#1e2d63 60%,#2563eb);border-radius:13px 13px 0 0">
+            <tr><td bgcolor="#14204a" style="padding:22px 28px;background:#14204a;background-image:linear-gradient(120deg,#14204a,#1e2d63 60%,{{brand.Color}});border-radius:13px 13px 0 0">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-                <td width="34" height="34" align="center" valign="middle" bgcolor="#ffffff" style="width:34px;height:34px;background:#ffffff;border-radius:9px;font-family:{{Font}};font-size:16px;font-weight:700;color:#14204a">N</td>
-                <td valign="middle" style="padding-left:10px;font-family:{{Font}};font-size:15px;font-weight:700;color:#ffffff">Nexo Gestión</td>
+                <td width="34" height="34" align="center" valign="middle" bgcolor="#ffffff" style="width:34px;height:34px;background:#ffffff;border-radius:9px;font-family:{{Font}};font-size:16px;font-weight:700;color:#14204a">{{EmailTemplate.Mark(brand, logo)}}</td>
+                <td valign="middle" style="padding-left:10px;font-family:{{Font}};font-size:15px;font-weight:700;color:#ffffff">{{E(brand.Name)}}</td>
               </tr></table>
             </td></tr>
             <tr><td style="padding:26px 28px;font-family:{{Font}}">
@@ -46,7 +47,7 @@ public static class TemplateLayout
                 """);
         sb.Append($"""
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0"><tr>
-              <td align="center" bgcolor="#2563eb" style="background:#2563eb;border-radius:10px"><a href="{E(m.Tracking?.ButtonUrl ?? m.ActionUrl)}" style="display:block;padding:13px;font-family:{Font};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none">{E(m.ActionText)}</a></td>
+              <td align="center" bgcolor="{brand.Color}" style="background:{brand.Color};border-radius:10px"><a href="{E(m.Tracking?.ButtonUrl ?? m.ActionUrl)}" style="display:block;padding:13px;font-family:{Font};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none">{E(m.ActionText)}</a></td>
             </tr></table>
             """);
         if (m.Details.Count > 0) sb.Append("""
@@ -57,9 +58,9 @@ public static class TemplateLayout
             sb.Append($"""<tr><td valign="top" style="padding:3px 12px 3px 0;font-family:{Font};font-size:13px;line-height:1.45;color:#5d6680;white-space:nowrap">{E(detail.Label)}</td><td valign="top" style="padding:3px 0;font-family:{Font};font-size:13px;line-height:1.45;font-weight:700;color:#141a2b;word-break:break-word">{E(detail.Value)}</td></tr>""");
         if (m.Details.Count > 0) sb.Append("</table></td></tr></table>");
         sb.Append($"""
-            <p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#5d6680">¿El botón no funciona? Copia este enlace en tu navegador:<br><a href="{E(m.ActionUrl)}" style="color:#2563eb;text-decoration:none;word-break:break-all">{E(m.ActionUrl)}</a></p>
+            <p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#5d6680">¿El botón no funciona? Copia este enlace en tu navegador:<br><a href="{E(m.ActionUrl)}" style="color:{brand.Color};text-decoration:none;word-break:break-all">{E(m.ActionUrl)}</a></p>
             </td></tr>
-            <tr><td style="padding:16px 28px;border-top:1px solid #e6e9f0;font-family:{Font};font-size:12px;line-height:1.5;color:#5d6680">{M(m.Footnote)}</td></tr>
+            <tr><td style="padding:16px 28px;border-top:1px solid #e6e9f0;font-family:{Font};font-size:12px;line-height:1.5;color:#5d6680">{M(m.Footnote)}{(brand.Footer is null ? "" : $"<br>{E(brand.Footer)}")}</td></tr>
             </table>{(m.Tracking is null ? "" : $"""<img src="{E(m.Tracking.PixelUrl)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">""")}
             <!--[if mso]></td></tr></table><![endif]-->
             </td></tr></table></body></html>
@@ -67,7 +68,7 @@ public static class TemplateLayout
         return sb.ToString();
     }
 
-    public static string Text(EmailMessage m)
+    public static string Text(EmailMessage m, PlatformBrand brand)
     {
         var sb = new StringBuilder();
         sb.AppendLine(Plain(m.Heading)).AppendLine();
@@ -76,6 +77,7 @@ public static class TemplateLayout
         sb.AppendLine($"{m.ActionText}:").AppendLine(m.ActionUrl).AppendLine();
         foreach (var detail in m.Details) sb.AppendLine($"{detail.Label}: {detail.Value}");
         sb.AppendLine().AppendLine(Plain(m.Footnote));
+        if (brand.Footer is not null) sb.AppendLine(brand.Footer);
         return sb.ToString();
     }
 

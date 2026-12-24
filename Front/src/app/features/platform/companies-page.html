@@ -37,7 +37,7 @@
         </ng-template>
       }
       <label class="directory-toggle"><input type="checkbox" role="switch" [checked]="hideTestSpaces()"
-        (change)="filter({ incluirPruebas: hideTestSpaces() ? 'true' : null })" /> Ocultar pruebas</label>
+        (change)="filter({ incluirPruebas: hideTestSpaces() ? 'true' : 'false' })" /> Ocultar pruebas</label>
       <div class="directory-view" role="group" aria-label="Vista">
         <button type="button" aria-label="Tarjetas" [attr.aria-pressed]="!listView()" (click)="filter({ vista: null })">
           <svg [lucideIcon]="icons.grid" aria-hidden="true"></svg>

@@ -393,7 +393,7 @@ internal sealed class CreateCompanyValidator : AbstractValidator<CreateCompanyCo
     }
 }
 
-internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock)
+internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IPlatformSettings settings)
     : IHandler<CreateCompanyCommand, CompanyListItem>
 {
     public async Task<Result<CompanyListItem>> Handle(CreateCompanyCommand c, CancellationToken ct)
@@ -415,6 +415,8 @@ internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser use
             if (terms.IsFailure) return terms.Error!;
             company.AssignPlan(plan, terms.Value);
         }
+        var general = settings.Read<GeneralSettings>();
+        company.SetRegion(general.TimeZone, general.Currency);
         db.Companies.Add(company);
 
         // Sede inicial con su bodega. Si la opera otra entidad, se registra como responsable de la operación.

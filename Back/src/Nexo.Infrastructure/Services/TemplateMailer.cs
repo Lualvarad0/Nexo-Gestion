@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+
 using Nexo.Application.Common;
 using Nexo.Application.Emails;
 using Nexo.Domain.Platform;
@@ -10,7 +10,7 @@ using Nexo.Infrastructure.Persistence;
 namespace Nexo.Infrastructure.Services;
 
 /// <summary>Usa su propio contexto de datos para no guardar cambios a medias de quien pide el envío.</summary>
-internal sealed partial class TemplateMailer(IServiceScopeFactory scopes, IOptions<EmailOptions> options, TimeProvider clock, ILogger<TemplateMailer> logger)
+internal sealed partial class TemplateMailer(IServiceScopeFactory scopes, MailServer server, TimeProvider clock, ILogger<TemplateMailer> logger)
     : ITemplateMailer
 {
     public async Task<EmailTemplateVersion> CurrentAsync(string key, CancellationToken cancellationToken)
@@ -40,7 +40,7 @@ internal sealed partial class TemplateMailer(IServiceScopeFactory scopes, IOptio
                 PropagateFailure = true,
             };
             await scope.ServiceProvider.GetRequiredService<IEmailSender>().SendAsync(message, cancellationToken);
-            if (options.Value.Mode == EmailMode.Log) return;
+            if (server.Current.Mode == EmailMode.Log) return;
             delivery.Deliver(clock.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken);
         }

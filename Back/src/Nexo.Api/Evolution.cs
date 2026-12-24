@@ -10,10 +10,14 @@ using Nexo.Domain.Identity;
 
 internal sealed record ConnectionInfo(bool Connected, string? Phone = null, string? Qr = null);
 
-internal sealed class Evolution(HttpClient client, IConfiguration config, ICompanyModuleCache plan)
+internal sealed class Evolution(HttpClient client, IConfiguration config, ICompanyModuleCache plan, Nexo.Application.Platform.IPlatformSettings settings)
 {
+    /// <summary>La dirección guardada desde Nexo o, si no hay, la del servidor. Se fija antes de la primera petición de esta instancia.</summary>
+    private readonly HttpClient client = At(client, settings.Read<Nexo.Application.Platform.IntegrationSettings>().EvolutionUrl);
+    private static HttpClient At(HttpClient client, string url) { client.BaseAddress = new Uri(url); return client; }
+
     internal static string Name(Guid id) => $"nexo-{id:N}";
-    internal string Key => config["Evolution:Key"] ?? "";
+    internal string Key => settings.Secret<Nexo.Application.Platform.IntegrationSettings>() ?? config["Evolution:Key"] ?? "";
 
     internal async Task<JsonNode?> Request(HttpMethod method, string path, object? body, CancellationToken ct)
     {

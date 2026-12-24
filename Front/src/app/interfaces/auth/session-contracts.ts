@@ -96,7 +96,17 @@ export interface SupportStatus {
   durationMinutes: number;
 }
 
+/** Reglas de la plataforma que aplica el navegador. */
+export interface SessionRules {
+  mustEnableTwoFactor: boolean;
+  /** Fecha desde la que será obligatoria, si todavía no la tienes. */
+  twoFactorFrom: string | null;
+  idleMinutes: number | null;
+  preferences: { home: 'panel' | 'empresas' | 'soporte' | 'estado'; hideTestSpaces: boolean; compact: boolean } | null;
+}
+
 export interface Session {
+  rules?: SessionRules;
   countOnly?: boolean;
   user: SessionUser;
   workspaces: Workspace[];

@@ -8,6 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiError } from '../../api/core';
+import { AuthStore } from '../../core/auth/auth-store';
 import type { CompanyDirectoryPage, CompanyItem, CompanyStatus } from '../../interfaces/platform';
 import { BUSINESS_ACTIVITIES, type BusinessActivity } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
@@ -41,6 +42,7 @@ export class CompaniesPage {
   private readonly api = inject(PlatformApi);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -83,7 +85,10 @@ export class CompaniesPage {
       options: [['actividad', 'Más activas primero'], ['nombre', 'Nombre A–Z'], ['recientes', 'Más recientes']] },
   ]);
   protected readonly listView = computed(() => this.query().get('vista') === 'lista');
-  protected readonly hideTestSpaces = computed(() => this.query().get('incluirPruebas') !== 'true');
+  protected readonly hideTestSpaces = computed(() => {
+    const chosen = this.query().get('incluirPruebas');
+    return chosen ? chosen !== 'true' : this.auth.session()?.rules?.preferences?.hideTestSpaces ?? true;
+  });
   protected readonly page = computed(() => Math.max(0, Number.parseInt(this.query().get('pagina') ?? '0', 10) || 0));
   protected readonly pageSize = 24;
   protected readonly companies = rxResource({

@@ -127,6 +127,7 @@ builder.Services.AddScoped<VisitMessenger>();
 builder.Services.AddScoped<VisitReminderJob>();
 builder.Services.AddScoped<PendingPush>();
 builder.Services.AddScoped<PendingDigest>();
+builder.Services.AddScoped<Nexo.Api.Modules.PlatformSettings.PlatformAlerts>();
 builder.Services.AddScoped<PendingDigestRecipient>();
 builder.Services.AddScoped<AlertMessages>();
 builder.Services.AddScoped<AlertMessageRecipient>();
@@ -178,6 +179,7 @@ app.Use(async (context, next) =>
 app.UseSerilogRequestLogging();
 app.UseCors();
 app.UseAuthentication();
+app.UseMiddleware<Nexo.Api.Identity.PlatformSecurityAccess>();
 app.UseMiddleware<Nexo.Api.Identity.SupportReadOnlyAccess>();
 app.UseMiddleware<Nexo.Api.Modules.InventoryCountAccess>();
 app.UseAuthorization();
@@ -248,7 +250,7 @@ app.MapOwnerHome();
 // Previsualización local sin alterar la marca de envío diario ni inicializar datos.
 if (args.Contains("--preview-digest"))
 {
-    if (!app.Environment.IsDevelopment() || app.Configuration["Email:Host"] != "mailpit" ||
+    if (!app.Environment.IsDevelopment() || app.Services.GetRequiredService<Nexo.Infrastructure.Services.MailServer>().Current.Host != "mailpit" ||
         app.Configuration["App:PublicUrl"] != "http://localhost:8081" || !Console.IsInputRedirected)
         throw new InvalidOperationException("Solo disponible en QA con Mailpit.");
     await using var scope = app.Services.CreateAsyncScope();
@@ -285,13 +287,15 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
     }
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<HealthHistory>(
         "platform.health", job=>job.Sample(CancellationToken.None),"*/5 * * * *", new RecurringJobOptions());
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Api.Modules.PlatformSettings.PlatformAlerts>(
+        Nexo.Api.Modules.PlatformSettings.PlatformAlerts.Id, job => job.RunAsync(CancellationToken.None), "2-59/5 * * * *", new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingPush>(
         "company.pending-push", job => job.RunAsync(CancellationToken.None), "*/5 * * * *");
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingDigest>(
         "company.pending-digest", job => job.RunAsync(CancellationToken.None), "0 * * * *", new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AlertMessages>(
         AlertMessages.Id, job => job.RunAsync(CancellationToken.None), "10 * * * *", new RecurringJobOptions());
-    if (app.Environment.IsDevelopment() && app.Configuration["Email:Host"] == "mailpit")
+    if (app.Environment.IsDevelopment() && app.Services.GetRequiredService<Nexo.Infrastructure.Services.MailServer>().Current.Host == "mailpit")
         app.Services.GetRequiredService<IBackgroundJobClient>().Enqueue<PendingDigest>(job => job.RunAsync(CancellationToken.None));
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<VisitReminderJob>(
         "visits.reminders", job => job.RunAsync(CancellationToken.None), "0 9-18 * * *",

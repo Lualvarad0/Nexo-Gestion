@@ -45,6 +45,8 @@ public sealed class SupportOptions
     public int ExtensionMinutes { get; set; } = 15;
     /// <summary>Tope desde que empezó, contando las ampliaciones.</summary>
     public int MaximumMinutes { get; set; } = 240;
+    /// <summary>Correo al propietario al abrir y al cerrar.</summary>
+    public bool NotifyOwner { get; set; } = true;
 }
 
 public sealed record StartSupportAccessCommand(string Reason, string? Ticket, bool AsOwner = false)
@@ -94,7 +96,10 @@ public sealed record SupportInfo(Guid GrantId, string Reason, string? Ticket, Da
 
 public sealed record SessionDto(
     SessionUser User, IReadOnlyList<WorkspaceDto> Workspaces, CurrentWorkspace? Workspace, IReadOnlyList<string> Permissions,
-    SupportInfo? Support, bool CountOnly = false);
+    SupportInfo? Support, bool CountOnly = false, SessionRules? Rules = null);
+
+/// <summary>Reglas de la plataforma que aplica el navegador: verificación en dos pasos pendiente, cierre por inactividad y preferencias.</summary>
+public sealed record SessionRules(bool MustEnableTwoFactor, DateOnly? TwoFactorFrom, int? IdleMinutes, Platform.PlatformPreferences? Preferences);
 
 /// <summary>
 /// Resultado de autenticación. <see cref="RefreshToken"/> es nulo cuando el refresh token no cambió (reintento dentro del

@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { ApiError } from '../../api/core';
 import type { PlanModule } from '../../interfaces/platform';
 import { AuthApi } from '../../api/auth';
@@ -18,6 +18,7 @@ import type {
 @Injectable({ providedIn: 'root' })
 export class AuthStore {
   private readonly api = inject(AuthApi);
+  private readonly injector = inject(Injector);
   private refreshing: Promise<boolean> | null = null;
 
   private readonly _session = signal<Session | null>(null);
@@ -87,7 +88,15 @@ export class AuthStore {
   }
 
   async startSupport(companyId: string, reason: string, ticket: string | null, asOwner = false): Promise<Session> {
-    return this.updateSession(this.api.startSupport(companyId, reason, ticket, asOwner, this.accessToken));
+    const start = () => this.updateSession(this.api.startSupport(companyId, reason, ticket, asOwner, this.accessToken));
+    try {
+      return await start();
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'auth.confirm_password') throw error;
+      const { PasswordConfirm } = await import('./password-confirm');
+      if (!(await this.injector.get(PasswordConfirm).ask())) throw error;
+      return start();
+    }
   }
 
   async resumeSupport(): Promise<Session> {

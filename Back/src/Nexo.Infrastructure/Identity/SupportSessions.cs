@@ -16,7 +16,7 @@ namespace Nexo.Infrastructure.Identity;
 
 /// <summary>Vida de los accesos de soporte: abrir, cerrar una sola vez y vencer, siempre con su registro y el aviso al propietario.</summary>
 public sealed class SupportSessions(ISystemDbContext systemDb, UserManager<AppUser> users, ITemplateMailer mailer, IAppLinks links,
-    TimeProvider clock)
+    TimeProvider clock, IOptionsSnapshot<SupportOptions> options)
 {
     public const string Id = "platform-support-expiry";
     private readonly NexoDbContext db = (NexoDbContext)systemDb;
@@ -112,6 +112,7 @@ public sealed class SupportSessions(ISystemDbContext systemDb, UserManager<AppUs
 
     private async Task NotifyOwnerAsync(string template, SupportAccessGrant grant, Company company, string person, string length, EmailDetail extra, CancellationToken ct)
     {
+        if (!options.Value.NotifyOwner) return;
         var owner = await OwnerAsync(company.Id, ct);
         await mailer.SendAsync(CompanyEmail.Create(template, company, owner?.Email ?? company.ContactEmail, owner?.FullName ?? company.ContactName,
             links.Page("/app/soporte"), [new("Motivo", grant.Reason), new("Duración", length), extra, new("Ticket", grant.Ticket ?? "—")],

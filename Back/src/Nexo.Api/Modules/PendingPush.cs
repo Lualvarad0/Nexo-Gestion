@@ -21,7 +21,12 @@ namespace Nexo.Api.Modules;
 public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users, TimeProvider clock,
     IDataProtectionProvider protection, IConfiguration config, ILogger<PendingPush> logger)
 {
-    private const string Provider = "PendingPush";
+    internal const string Provider = "PendingPush";
+    /// <summary>Nombre del dispositivo de un superadministrador, que no pertenece a ninguna empresa.</summary>
+    private const string Platform = "platform";
+    private static string? Owner(ICurrentUser user, ITenantContext tenant) =>
+        user.IsSupportSession ? null : tenant.CompanyId?.ToString("N") ?? (user.IsPlatformAdmin ? Platform : null);
+    internal bool Configured => !string.IsNullOrWhiteSpace(config["Push:Key"]);
     private readonly IDataProtector protector = protection.CreateProtector(Provider);
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = TimeSpan.FromSeconds(10) };
@@ -50,15 +55,14 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
     {
         group.MapGet("/push", (PendingPush push, ICurrentUser user, ITenantContext tenant) =>
         {
-            if (user.IsSupportSession || tenant.CompanyId == null) return Results.Forbid();
+            if (Owner(user, tenant) == null) return Results.Forbid();
             using var key = push.SigningKey();
             return Results.Ok(new { key = key == null ? null : PublicKey(key) });
         });
         group.MapPost("/push", async (Registration input, PendingPush push, ICurrentUser current, ITenantContext tenant) =>
         {
-            if (current.IsSupportSession || tenant.CompanyId is not { } company || current.UserId is not { } id ||
+            if (Owner(current, tenant) is not { } name || current.UserId is not { } id ||
                 await push.Find(id) is not { } user) return Results.Forbid();
-            var name = company.ToString("N");
             if (input.Endpoint == null)
                 return (await push.Remove(user, name)).Succeeded && await push.Remember(id, false) ? Results.NoContent() : Results.Conflict();
             using var key = push.SigningKey();
@@ -81,10 +85,14 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
     }
 
     /// <summary>Avisa en el dispositivo registrado, sin revisar pendientes (resumen del día).</summary>
-    public async Task<bool> NotifyAsync(Guid company, AppUser user, CancellationToken ct)
+    public Task<bool> NotifyAsync(Guid company, AppUser user, CancellationToken ct) => NotifyAsync(company.ToString("N"), user, ct);
+
+    /// <summary>Lo mismo para los avisos de un superadministrador.</summary>
+    public Task<bool> NotifyPlatformAsync(AppUser user, CancellationToken ct) => NotifyAsync(Platform, user, ct);
+
+    private async Task<bool> NotifyAsync(string name, AppUser user, CancellationToken ct)
     {
         using var key = SigningKey();
-        var name = company.ToString("N");
         if (key == null || await users.GetAuthenticationTokenAsync(user, Provider, name) is not { } value) return false;
         try { return await Deliver(key, user, name, JsonSerializer.Deserialize<Device>(protector.Unprotect(value))!, ct); }
         catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -120,7 +128,7 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
         using var key = SigningKey();
         if (key == null) return;
         var tokens = await ((NexoDbContext)db).Set<IdentityUserToken<Guid>>().AsNoTracking()
-            .Where(t => t.LoginProvider == Provider).ToListAsync(ct);
+            .Where(t => t.LoginProvider == Provider && t.Name != Platform).ToListAsync(ct);
         foreach (var token in tokens)
         {
             try

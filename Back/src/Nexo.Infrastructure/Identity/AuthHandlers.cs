@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
 using Nexo.Application.Emails;
 using Nexo.Application.Identity;
+using Nexo.Application.Platform;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Platform;
@@ -24,7 +25,7 @@ internal static class AuthErrors
     public static Error NoSession => Error.Unauthorized("auth.no_session", "Ingresa para continuar.");
 }
 
-internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext db, SessionIssuer sessions, TimeProvider clock)
+internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext db, SessionIssuer sessions, TimeProvider clock, IPlatformSettings settings, NewDeviceNotice newDevice)
     : IHandler<LoginCommand, AuthResult>
 {
     private static readonly Lazy<string> DummyHash = new(() =>
@@ -32,6 +33,7 @@ internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext 
 
     public async Task<Result<AuthResult>> Handle(LoginCommand c, CancellationToken ct)
     {
+        LockoutRules.Apply(users, settings);
         var user = await users.FindByEmailAsync(c.Email.Trim());
         if (user is null || user.IsDisabled || user.PasswordHash is null)
         {
@@ -64,8 +66,9 @@ internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext 
 
         if (user.IsPlatformAdmin)
         {
+            if (!PlatformAccessRules.NetworkAllowed(settings, c.Client.IpAddress)) return await RejectAsync(c, user, PlatformAccessRules.NetworkError, ct);
             await AcceptedAsync(user, null, c.Client, ct);
-            return await sessions.StartAsync(user, null, null, c.Client, ct);
+            return await sessions.StartAsync(user, null, null, c.Client, ct, passwordEntered: true);
         }
 
         var memberships = await db.Memberships.Where(m => m.UserId == user.Id && m.Status == MembershipStatus.Active)
@@ -85,7 +88,7 @@ internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext 
                         ?? active.FirstOrDefault(m => m.CompanyId == user.LastCompanyId)?.CompanyId
                         ?? active[0].CompanyId;
         await AcceptedAsync(user, companyId, c.Client, ct);
-        return await sessions.StartAsync(user, companyId, null, c.Client, ct);
+        return await sessions.StartAsync(user, companyId, null, c.Client, ct, passwordEntered: true);
     }
 
     /// <summary>Queda en el contexto y se guarda junto con la sesión nueva.</summary>
@@ -99,9 +102,12 @@ internal sealed class LoginHandler(UserManager<AppUser> users, ISystemDbContext 
         if (string.IsNullOrWhiteSpace(client.UserAgent)) return;
         var known = await db.Sessions.Where(s => s.UserId == user.Id && s.UserAgent != null && s.UserAgent != "").Select(s => s.UserAgent).Distinct().ToListAsync(ct);
         if (known.Count > 0 && known.All(agent => DeviceName.Short(agent) != device))
+        {
+            newDevice.Send(user, device, client.IpAddress, now);
             db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.Security, companyId, now, user.Id, user.FullName,
                 "device.new", $"{user.FullName} entró desde un dispositivo nuevo: {device}.", "User", user.Id.ToString(),
                 detail: new AuditDetail { Object = device, Changes = [new("Dispositivo", DeviceName.Short(known[^1]), device)] }));
+        }
     }
 
     /// <summary>Deja constancia cuando el último fallo bloqueó la cuenta. Se guarda junto con ese intento.</summary>
@@ -149,6 +155,7 @@ internal static class LoginAudit
         "auth.totp_invalid" => "Código de verificación incorrecto",
         "company.suspended" => "Su empresa está suspendida",
         "membership.none" => "No tiene acceso a ninguna empresa activa",
+        "auth.network_not_allowed" => "Entró desde una red que no está permitida",
         _ => "No se pudo iniciar sesión",
     };
 
@@ -161,7 +168,7 @@ internal static class LoginAudit
 }
 
 internal sealed class RefreshHandler(
-    ISystemDbContext db, UserManager<AppUser> users, ISecureTokens tokens, SessionIssuer sessions, SupportSessions support, TimeProvider clock)
+    ISystemDbContext db, UserManager<AppUser> users, ISecureTokens tokens, SessionIssuer sessions, SupportSessions support, TimeProvider clock, IPlatformSettings settings)
     : IHandler<RefreshCommand, AuthResult>
 {
     /// <summary>Margen para reintentos concurrentes (varias pestañas): se entrega un access token sin volver a rotar.</summary>
@@ -192,6 +199,12 @@ internal sealed class RefreshHandler(
         }
 
         if (!session.IsActive(now)) return session.SupportGrantId is { } ended ? await support.FinishedAsync(ended, ct) : AuthErrors.SessionExpired;
+        if (PlatformAccessRules.IdleTooLong(settings, session, now))
+        {
+            session.Revoke(now, "idle");
+            await db.SaveChangesAsync(ct);
+            return Error.Unauthorized("auth.idle", "Cerramos tu sesión por inactividad. Ingresa nuevamente.");
+        }
         if (await sessions.CheckWorkspaceAsync(session, ct) is { } error)
         {
             session.Revoke(now, "workspace_unavailable");

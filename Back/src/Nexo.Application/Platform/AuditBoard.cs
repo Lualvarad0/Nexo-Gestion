@@ -6,7 +6,7 @@ namespace Nexo.Application.Platform;
 // Contratos del tablero de auditoría del superadministrador (/api/plataforma/auditoria).
 
 public sealed record AuditFilter(string? Text = null, DateOnly? From = null, DateOnly? To = null, string? Person = null, Guid? CompanyId = null,
-    string? Category = null, bool OnlySensitive = false, bool HideAutomatic = false);
+    string? Category = null, bool OnlySensitive = false, bool HideAutomatic = false, bool HideTests = false);
 
 /// <summary>Un registro contado como frase: «Persona» + verbo + objeto. Los intentos fallidos seguidos llegan como uno solo.</summary>
 public sealed record AuditItem(Guid Id, DateTimeOffset At, string Person, string Verb, string? Object, string Action, string Category,

@@ -85,6 +85,7 @@ internal sealed class AuditBoard(ISystemDbContext systemDb, ICurrentUser user, S
         if (filter.To is { } to) { var end = StartOf(to.AddDays(1)); query = query.Where(a => a.OccurredAt < end); }
         if (filter.CompanyId is { } company) query = query.Where(a => a.CompanyId == company);
         if (filter.HideAutomatic) query = query.Where(a => a.Automatic != true);
+        if (filter.HideTests) query = query.Where(a => a.CompanyId == null || !_db.Companies.Any(c => c.Id == a.CompanyId && c.IsTest));
         if (filter.Person?.Trim() is { Length: > 0 } person)
             query = Guid.TryParse(person, out var userId) ? query.Where(a => a.UserId == userId) : query.Where(a => a.UserId == null && a.UserName == person);
         if (filter.Text?.Trim() is { Length: > 0 } text)
