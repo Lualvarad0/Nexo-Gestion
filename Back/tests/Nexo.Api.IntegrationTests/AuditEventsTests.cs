@@ -6,7 +6,7 @@ using Npgsql;
 namespace Nexo.Api.IntegrationTests;
 
 [Collection(SupportSessionTests.OneAtATime)]
-public sealed class AuditEventsTests(NexoApiFactory factory)
+public sealed class AuditEventsTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class InventoryTests(NexoApiFactory factory)
+public sealed class InventoryTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
@@ -106,7 +106,7 @@ public sealed class InventoryTests(NexoApiFactory factory)
     }
 
     [Fact]
-    public async Task Service_parts_are_taken_from_stock()
+    public async Task Service_parts_are_taken_from_stock_when_installed()
     {
         var (manager, _) = await factory.LoginAsync("hmendoza@tecnosur.ec");
         var (products, _) = await OptionsAsync(manager);
@@ -118,13 +118,31 @@ public sealed class InventoryTests(NexoApiFactory factory)
         var orderId = orders[0].GetProperty("id").GetGuid();
         var added = await tech.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/parts", new { productId = ram, quantity = 1 }, Ct);
         Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
+        async Task<int> TotalAsync() =>
+            (await manager.GetFromJsonAsync<JsonElement>($"/api/v1/inventory/products/{ram}", Ct)).GetProperty("total").GetInt32();
+        async Task<Guid> PendingAsync() => (await tech.GetFromJsonAsync<JsonElement>($"/api/v1/service/orders/{orderId}", Ct)).GetProperty("parts")
+            .EnumerateArray().Single(p => !p.GetProperty("confirmed").GetBoolean() && !p.GetProperty("labor").GetBoolean()).GetProperty("id").GetGuid();
+        async Task AdvanceAsync(HttpClient client, object body) => Assert.Equal(HttpStatusCode.NoContent,
+            (await client.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/advance", body, Ct)).StatusCode);
+        Task<HttpResponseMessage> InstallAsync(Guid line) =>
+            tech.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/parts", new { quantity = 0, step = line }, Ct);
+        Assert.Equal(before, await TotalAsync()); // presupuestar no descuenta
 
+        await AdvanceAsync(tech, new { status = "Diagnosing" });
+        (await tech.PutAsJsonAsync($"/api/v1/service/orders/{orderId}/work", new { diagnosis = "Memoria dañada", workPerformed = "", serviceCost = 0 }, Ct)).EnsureSuccessStatusCode();
+        await AdvanceAsync(tech, new { status = "PendingApproval" });
+        await AdvanceAsync(tech, new { status = "Repairing", approve = true });
+        Assert.Equal(HttpStatusCode.NoContent, (await InstallAsync(await PendingAsync())).StatusCode);
         var after = await manager.GetFromJsonAsync<JsonElement>($"/api/v1/inventory/products/{ram}", Ct);
         Assert.Equal(before - 1, after.GetProperty("total").GetInt32());
-        Assert.Equal("ServiceUse", after.GetProperty("movements")[0].GetProperty("type").GetString());
+        Assert.Contains("ServiceUse", after.GetProperty("movements").EnumerateArray().Select(m => m.GetProperty("type").GetString()));
 
-        var tooMany = await tech.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/parts", new { productId = ram, quantity = 500 }, Ct);
-        Assert.Equal(HttpStatusCode.Conflict, tooMany.StatusCode);
+        // Más unidades de las que hay: se pueden cotizar, pero no instalar.
+        var tooMany = await manager.PostAsJsonAsync($"/api/v1/service/orders/{orderId}/parts", new { productId = ram, quantity = 500 }, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, tooMany.StatusCode);
+        await AdvanceAsync(manager, new { status = "Repairing", approve = true });
+        Assert.Equal(HttpStatusCode.Conflict, (await InstallAsync(await PendingAsync())).StatusCode);
+        Assert.Equal(before - 1, await TotalAsync());
     }
 
     [Fact]
@@ -146,7 +164,8 @@ public sealed class InventoryTests(NexoApiFactory factory)
     public async Task Scheduled_count_restricts_the_assignee_and_requires_independent_approval()
     {
         var (owner, _) = await factory.LoginAsync("hmendoza@tecnosur.ec");
-        var (counter, auth) = await factory.LoginAsync("mvelez@tecnosur.ec");
+        // El conteo programado limita a la persona el resto del día: se asigna a quien no participa en otras pruebas.
+        var (counter, auth) = await factory.LoginAsync("abajana@tecnosur.ec");
         var (_, locations) = await OptionsAsync(owner);
         var location = Id(locations, "name", "Bodega Central");
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Guayaquil").DateTime);

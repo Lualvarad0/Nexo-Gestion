@@ -13,7 +13,7 @@ namespace Nexo.Api.IntegrationTests;
 /// misma colección porque cada superadministrador solo puede tener uno.
 /// </summary>
 [Collection(OneAtATime)]
-public sealed class SupportSessionTests(NexoApiFactory factory)
+public sealed class SupportSessionTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     public const string OneAtATime = "Accesos de soporte";
     private const string Admin = "sofia.ortega@nexogestion.app";

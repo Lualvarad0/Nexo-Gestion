@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class VisitTests(NexoApiFactory factory)
+public sealed class VisitTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 

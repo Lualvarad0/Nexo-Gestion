@@ -8,7 +8,7 @@ using Npgsql;
 namespace Nexo.Api.IntegrationTests;
 
 /// <summary>CP10: el aviso de descarga usa un token de un solo uso que solo existe en claro en el servidor y en la PC.</summary>
-public sealed class BackupNoticeTests(NexoApiFactory factory)
+public sealed class BackupNoticeTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

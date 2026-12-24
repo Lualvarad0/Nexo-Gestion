@@ -7,7 +7,7 @@ using Nexo.Application.Visits;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class PendingRemindersTests(NexoApiFactory factory)
+public sealed class PendingRemindersTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private sealed class Clock : TimeProvider
     {

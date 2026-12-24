@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class PlatformPanelTests(NexoApiFactory factory)
+public sealed class PlatformPanelTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private const string Url = "/api/plataforma/panel";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -12,8 +12,24 @@ using Nexo.Infrastructure.Services;
 namespace Nexo.Api.IntegrationTests;
 
 /// <summary>API con el correo capturado: el enlace de invitación solo viaja por ahí, así que es la única forma de obtenerlo.</summary>
-public sealed class ActivationHost(NexoApiFactory factory) : IDisposable
+public sealed class ActivationHost : IAsyncLifetime, IDisposable
 {
+    private readonly NexoApiFactory factory;
+    private readonly bool _own;
+
+    public ActivationHost() : this(new NexoApiFactory()) => _own = true;
+
+    /// <summary>Usa una API que otro ya inició y que ese otro cierra.</summary>
+    internal ActivationHost(NexoApiFactory shared) => factory = shared;
+
+    public ValueTask InitializeAsync() => _own ? factory.InitializeAsync() : ValueTask.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        if (_own) await factory.DisposeAsync();
+    }
+
     public const string Password = "Clave-Nueva-2026";
 
     public CapturedEmail Mail { get; } = new();

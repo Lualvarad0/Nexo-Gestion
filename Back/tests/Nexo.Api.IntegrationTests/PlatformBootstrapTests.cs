@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class PlatformBootstrapTests(NexoApiFactory factory)
+public sealed class PlatformBootstrapTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     [Theory]
     [InlineData(false)]

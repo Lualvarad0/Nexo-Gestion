@@ -9,7 +9,7 @@ using Nexo.Domain.Service;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class EquipmentIntakeTests(NexoApiFactory factory)
+public sealed class EquipmentIntakeTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {

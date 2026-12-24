@@ -9,7 +9,7 @@ using Nexo.Api.Identity;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class ProfilePhoneTests(NexoApiFactory factory)
+public sealed class ProfilePhoneTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     [Fact]
     public async Task Phone_changes_only_after_matching_code_and_expired_codes_do_not_work()

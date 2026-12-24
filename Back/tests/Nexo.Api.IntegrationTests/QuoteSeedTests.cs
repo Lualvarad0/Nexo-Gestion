@@ -7,7 +7,7 @@ using Nexo.Infrastructure.Seeding;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class QuoteSeedTests(NexoApiFactory factory)
+public sealed class QuoteSeedTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     [Fact]
     public async Task Production_keeps_empty_quote_even_with_seed_enabled()

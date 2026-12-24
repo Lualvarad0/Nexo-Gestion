@@ -6,7 +6,7 @@ using Xunit;
 namespace Nexo.Api.IntegrationTests;
 
 [Collection("Cobros")]
-public sealed class PlansTests(NexoApiFactory factory)
+public sealed class PlansTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

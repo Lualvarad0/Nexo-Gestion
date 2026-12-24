@@ -6,7 +6,7 @@ using Npgsql;
 namespace Nexo.Api.IntegrationTests;
 
 [Collection(SupportSessionTests.OneAtATime)]
-public sealed class AuthAndPermissionTests(NexoApiFactory factory)
+public sealed class AuthAndPermissionTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 

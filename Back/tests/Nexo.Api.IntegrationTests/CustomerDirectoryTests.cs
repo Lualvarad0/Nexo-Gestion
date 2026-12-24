@@ -7,7 +7,7 @@ using Nexo.Application.Customers;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class CustomerDirectoryTests(NexoApiFactory factory)
+public sealed class CustomerDirectoryTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

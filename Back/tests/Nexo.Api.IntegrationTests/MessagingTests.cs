@@ -10,7 +10,7 @@ using Nexo.Infrastructure.Persistence;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class MessagingTests(NexoApiFactory factory)
+public sealed class MessagingTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     [Fact]
     public async Task Concurrent_submission_and_retry_queue_only_one_quote()

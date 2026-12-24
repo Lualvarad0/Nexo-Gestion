@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Nexo.Api.IntegrationTests;
 
-public sealed class DashboardLayoutTests(NexoApiFactory factory)
+public sealed class DashboardLayoutTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private const string Url = "/api/perfil/tableros/auditoria";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -7,7 +7,7 @@ using Npgsql;
 namespace Nexo.Api.IntegrationTests;
 
 [Collection(SupportSessionTests.OneAtATime)]
-public sealed class AuditBoardTests(NexoApiFactory factory)
+public sealed class AuditBoardTests(NexoApiFactory factory) : IClassFixture<NexoApiFactory>
 {
     private const string Root = "/api/plataforma/auditoria";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
