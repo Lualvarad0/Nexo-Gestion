@@ -24,6 +24,7 @@ internal static class SettingsEndpoints
         var g = platform.MapGroup("/settings");
         g.MapBackupState();
         MailEndpoints.Map(g);
+        IntegrationEndpoints.Map(g);
         g.MapGet("/values/{section}", async (string section, NexoSystem system, PlatformSettingsStore store, MailServer mail, IConfiguration config, CancellationToken ct) =>
             Find(section) is { } rules ? Results.Ok(await ViewAsync(rules, system, store, mail, config, ct)) : NotFound());
         g.MapPut("/values/{section}", Save);
@@ -113,6 +114,7 @@ internal static class SettingsEndpoints
             return Stale(null);
         }
         store.Reload();
+        if (section == IntegrationSettings.Section) await IntegrationEndpoints.RefreshWebhooksAsync(http.RequestServices);
         return Results.Ok(await ViewAsync(rules, system, store, mail, config, ct));
     }
 
@@ -129,6 +131,7 @@ internal static class SettingsEndpoints
                 [.. rules.Changes(before.Data, rules.Defaults(mail)), new(secretName, before.HasSecret ? AuditSecrets.Hidden : null, AuditSecrets.Hidden)]);
             await system.Db.SaveChangesAsync(ct);
             store.Reload();
+            if (section == IntegrationSettings.Section) await IntegrationEndpoints.RefreshWebhooksAsync(http.RequestServices);
         }
         return Results.Ok(await ViewAsync(rules, system, store, mail, config, ct));
     }
