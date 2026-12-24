@@ -113,6 +113,8 @@ Cada día, desde las 2:00 de Ecuador, se guarda un respaldo en `~/nexo/backups` 
 .\deploy\servidor\descargar-respaldo.ps1 -Servidor <IP> -Llave <clave privada>
 ```
 
+Al terminar, el script avisa a Nexo con un token de un solo uso que crea el servidor, y Configuración > Copias y retención muestra la fecha. Pasados 7 días sin descargar, lo recuerda.
+
 Queda en `backups/servidor` y trae la base, las claves y `.env`. Guárdalo en un lugar privado. Sin las claves (`keys`) no se pueden leer los datos cifrados, como las contraseñas de equipos recibidos.
 
 **Si pierdes el servidor, o te vas a otro proveedor:** crea uno con Ubuntu, apunta el dominio a la IP nueva, repite el paso 3, sube el `.tar.gz` con `scp` y ejecuta `restaurar <archivo>.tar.gz`. La sesión de WhatsApp no va en el respaldo: hay que volver a escanear el código QR.

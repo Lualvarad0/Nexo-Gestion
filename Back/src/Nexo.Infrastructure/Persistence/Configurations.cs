@@ -393,6 +393,18 @@ internal sealed class CompanyOnboardingConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class BackupDownloadConfiguration : IEntityTypeConfiguration<BackupDownload>
+{
+    public void Configure(EntityTypeBuilder<BackupDownload> b)
+    {
+        b.ToTable("backup_downloads");
+        b.Property(x => x.TokenHash).HasMaxLength(64);
+        b.Property(x => x.FileName).HasMaxLength(120);
+        b.HasIndex(x => x.TokenHash).IsUnique();
+        b.HasIndex(x => x.CompletedAt);
+    }
+}
+
 internal sealed class EmailTemplateVersionConfiguration : IEntityTypeConfiguration<EmailTemplateVersion>
 {
     public void Configure(EntityTypeBuilder<EmailTemplateVersion> b)

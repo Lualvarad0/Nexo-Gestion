@@ -88,6 +88,9 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = builder.Configuration.GetValue("RateLimiting:ActivationPerMinute", 10),
             Window = TimeSpan.FromMinutes(1),
         }));
+    o.AddPolicy(Nexo.Api.Modules.PlatformSettings.BackupEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:BackupNoticePerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
     // Enlaces públicos (presupuesto, seguimiento y comprobante compartido): el token viaja en el enlace, así que se limita por IP.
     o.AddPolicy(EquipmentIntakeEndpoints.PublicLinkRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",

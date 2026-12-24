@@ -55,6 +55,7 @@ internal static class AuditPhrases
         ["system.deployed"] = "aplicó el despliegue de la",
         ["backup.created"] = "hizo la",
         ["backup.failed"] = "no pudo hacer la",
+        ["backup.downloaded"] = "descargó a su PC el",
         ["audit.verified"] = "verificó la",
         ["audit.exported"] = "exportó",
         ["email_template.saved"] = "editó la plantilla",

@@ -20,6 +20,7 @@ Uso: bash nexo.sh <orden>
   crear-admin        Crea el primer superadministrador.
   respaldar          Hace un respaldo de la base ahora.
   empaquetar         Junta el último respaldo, las claves y .env en un archivo para guardarlo fuera del servidor.
+  autorizar-aviso <arch> Crea el token de un solo uso con el que descargar-respaldo.ps1 avisa a Nexo que terminó.
   restaurar <arch>   Reemplaza los datos por los de un respaldo (.dump) o un paquete de empaquetar (.tar.gz).
   cambiar-dominio <d> Cambia la dirección pública. La anterior queda redirigiendo a la nueva.
   mudar-bd           Pasa la base a otro PostgreSQL y conecta Nexo a ella.
@@ -128,6 +129,22 @@ empaquetar() {
   sudo chown "$(id -un)" "$destino"
   chmod 600 "$destino"
   echo "$destino"
+}
+
+# Imprime «<dirección> <token>». En la base solo queda el hash del token, que vence en 6 horas y sirve una vez.
+autorizar_aviso() {
+  local archivo="${1:-}" token hash
+  [[ "$archivo" =~ ^nexo-[A-Za-z0-9._-]{1,110}$ ]] || error "Uso: nexo.sh autorizar-aviso nexo-completo-AAAA-MM-DD.tar.gz"
+  crear_trabajo
+  cargar_conexion
+  token=$(openssl rand -hex 32)
+  hash=$(printf %s "$token" | sha256sum | cut -d' ' -f1)
+  sql -v hash="$hash" -v archivo="$archivo" >/dev/null <<'SQL' || error "La base no aceptó el aviso."
+DELETE FROM backup_downloads WHERE completed_at IS NULL AND expires_at < now();
+INSERT INTO backup_downloads (id, token_hash, file_name, created_at, expires_at)
+VALUES (gen_random_uuid(), :'hash', :'archivo', now(), now() + interval '6 hours');
+SQL
+  echo "https://$(leer PUBLIC_HOST) $token"
 }
 
 # Convierte /trabajo/nexo.dump en SQL y lo aplica en una sola transacción: o entra todo o no cambia nada.
@@ -299,6 +316,7 @@ case "${1:-}" in
   crear-admin) crear_admin ;;
   respaldar) respaldar ;;
   empaquetar) empaquetar ;;
+  autorizar-aviso) autorizar_aviso "${2:-}" ;;
   restaurar) restaurar "${2:-}" ;;
   cambiar-dominio) cambiar_dominio "${2:-}" ;;
   mudar-bd) mudar_bd ;;

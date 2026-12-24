@@ -2634,6 +2634,49 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                     b.ToTable("order_payments", (string)null);
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Platform.BackupDownload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_backup_downloads");
+
+                    b.HasIndex("CompletedAt")
+                        .HasDatabaseName("ix_backup_downloads_completed_at");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_backup_downloads_token_hash");
+
+                    b.ToTable("backup_downloads", (string)null);
+                });
+
             modelBuilder.Entity("Nexo.Domain.Platform.Branch", b =>
                 {
                     b.Property<Guid>("Id")

@@ -1,4 +1,5 @@
 using Nexo.Api.Common;
+using Nexo.Api.Modules.PlatformSettings;
 using Nexo.Api.Identity;
 using Nexo.Application.Catalog;
 using Nexo.Application.Common;
@@ -142,6 +143,8 @@ public static class PlatformEndpoints
         g.MapEmailTemplates();
         g.MapPlans();
         api.MapEmailTracking();
+        g.MapGroup("/settings").MapBackupState();
+        api.MapBackupNotice();
 
         g.MapGet("/summary", (string? periodo, IHandler<GetPlatformSummaryQuery, PlatformSummary> h, CancellationToken ct) =>
             h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));
