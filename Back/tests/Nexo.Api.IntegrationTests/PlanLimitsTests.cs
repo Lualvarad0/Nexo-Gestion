@@ -53,7 +53,8 @@ public sealed class PlanLimitsTests(ActivationHost host) : IClassFixture<Activat
         using var again = await host.LoginAsync(email, ActivationHost.Password);
         var session = await again.GetFromJsonAsync<JsonElement>("/api/v1/auth/session", Ct);
         var permissions = session.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!.Split('.')[0]).ToHashSet();
-        Assert.DoesNotContain("Inventory", permissions);
+        Assert.DoesNotContain("Tools", permissions);
+        Assert.Contains("Inventory", permissions);
         Assert.DoesNotContain("Visits", permissions);
         Assert.Contains("Service", permissions);
         Assert.DoesNotContain("WhatsApp", session.GetProperty("workspace").GetProperty("features").EnumerateArray().Select(f => f.GetString()));

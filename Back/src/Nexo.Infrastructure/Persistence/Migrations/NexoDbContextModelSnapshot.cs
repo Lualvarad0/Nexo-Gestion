@@ -3610,7 +3610,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                             Color = "#257de0",
                             MaxBranches = 1,
                             MaxUsers = 4,
-                            Modules = new[] { "Sales", "Service", "Reminders" },
+                            Modules = new[] { "Sales", "Service", "Inventory", "Reminders" },
                             MonthlyPrice = 19m,
                             Name = "Básico",
                             Position = 1,

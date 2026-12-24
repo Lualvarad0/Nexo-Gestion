@@ -117,7 +117,7 @@ public sealed partial class Plan
     public static IReadOnlyList<(string Key, PlanContent Content)> Defaults { get; } =
     [
         (PlanKeys.Basic, new("Básico", "Para empezar a ordenarse", "#257de0", 19, 190, 4, 1, 5, null, 24,
-            [PlanModule.Sales, PlanModule.Service, PlanModule.Reminders])),
+            [PlanModule.Sales, PlanModule.Service, PlanModule.Inventory, PlanModule.Reminders])), // La maqueta no traía Inventario, pero vender necesita stock.
         (PlanKeys.Professional, new("Profesional", "Equipos que crecen", "#7c3aed", 39, 390, 12, 3, 20, null, 8,
             [PlanModule.Sales, PlanModule.Service, PlanModule.Inventory, PlanModule.Tools, PlanModule.Visits, PlanModule.WhatsApp, PlanModule.Reminders])),
         (PlanKeys.Enterprise, new("Empresarial", "Varias sucursales", "#00b894", 89, 890, null, null, 100, null, 4, Enum.GetValues<PlanModule>())),

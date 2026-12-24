@@ -54,7 +54,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                 columns: new[] { "key", "color", "max_branches", "max_users", "modules", "monthly_price", "name", "next_monthly_price", "next_price_at", "next_yearly_price", "orders_per_month", "position", "storage_gb", "support_hours", "tagline", "yearly_price" },
                 values: new object[,]
                 {
-                    { "Basic", "#257de0", 1, 4, new[] { "Sales", "Service", "Reminders" }, 19m, "Básico", null, null, null, null, 1, 5, 24, "Para empezar a ordenarse", 190m },
+                    { "Basic", "#257de0", 1, 4, new[] { "Sales", "Service", "Inventory", "Reminders" }, 19m, "Básico", null, null, null, null, 1, 5, 24, "Para empezar a ordenarse", 190m },
                     { "Enterprise", "#00b894", null, null, new[] { "Sales", "Service", "Inventory", "Tools", "Visits", "WhatsApp", "Reminders", "BranchPermissions", "FullExport" }, 89m, "Empresarial", null, null, null, null, 3, 100, 4, "Varias sucursales", 890m },
                     { "Professional", "#7c3aed", 3, 12, new[] { "Sales", "Service", "Inventory", "Tools", "Visits", "WhatsApp", "Reminders" }, 39m, "Profesional", null, null, null, null, 2, 20, 8, "Equipos que crecen", 390m }
                 });

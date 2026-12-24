@@ -19,3 +19,6 @@ K7 de `configuracion-PENDIENTE.md` seguía sin hacer: no había nada propio que 
 - La Auditoría (`company.plan_changed`), de donde sale también el historial del plan.
 - Las plantillas de correo editables y el envío de avisos a la empresa.
 - El panel: el ingreso estimado ahora usa los precios de la página de planes. `Platform:PlanPrices` desaparece, hay una sola fuente.
+
+## Diferencias con la maqueta
+- **Básico incluye Inventario.** En la maqueta no lo trae, pero hoy para vender hace falta un producto con stock. Para volver a la maqueta: Planes y límites → Básico → Editar → desmarcar «Inventario y bodegas». Los datos se conservan.
