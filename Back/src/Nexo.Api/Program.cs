@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FluentValidation;
 using Hangfire;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.HttpOverrides;
 using Nexo.Api.Common;
 using Nexo.Api.Identity;
@@ -24,6 +25,8 @@ builder.Services.AddScoped<Nexo.Application.Support.IAgentesSoporte, SupportAgen
 builder.Services.AddScoped<SupportEvents>();
 builder.Services.AddScoped<Nexo.Api.Identity.ProfileAlertEmail>();
 builder.Services.AddSignalR();
+builder.Services.AddScoped<HealthMonitor>();
+builder.Services.AddScoped<HealthHistory>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<Nexo.Api.Identity.IProfilePhoneSender, Nexo.Api.Identity.DisabledPhoneSender>();
 builder.Services.AddScoped<Nexo.Application.Service.EquipmentIntakeService>();
@@ -189,6 +192,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHealthChecks("/health");
+app.MapGet("/health/live", () => Results.NoContent());
+app.MapPost("/api/plataforma/estado/tareas/{id}", (string id,HealthHistory history,Nexo.Application.Common.ICurrentUser actor,CancellationToken ct)=>history.Trigger(id,actor,ct))
+    .RequireAuthorization(Nexo.Infrastructure.Identity.NexoPolicies.PlatformAdmin);
+app.MapGet("/api/plataforma/estado", (HealthHistory monitor,CancellationToken ct)=>monitor.Report(ct))
+    .RequireAuthorization(Nexo.Infrastructure.Identity.NexoPolicies.PlatformAdmin);
 
 var api = app.MapGroup("/api/v1");
 api.MapAuth();
@@ -250,6 +258,15 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<Nexo.Application.Support.CloseResolvedTicketsJob>(
         Nexo.Application.Support.CloseResolvedTicketsJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(6),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    using(var scope=app.Services.CreateScope())
+    {
+        var healthDatabase=scope.ServiceProvider.GetRequiredService<NexoDbContext>().Database;
+        if(healthDatabase.IsNpgsql() && await healthDatabase.SqlQueryRaw<bool>(
+            """select to_regclass('public.system_health_snapshots') is not null as "Value" """).SingleAsync())
+            await scope.ServiceProvider.GetRequiredService<HealthHistory>().Deployment(CancellationToken.None);
+    }
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<HealthHistory>(
+        "platform.health", job=>job.Sample(CancellationToken.None),"*/5 * * * *", new RecurringJobOptions());
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingPush>(
         "company.pending-push", job => job.RunAsync(CancellationToken.None), "*/5 * * * *");
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PendingDigest>(

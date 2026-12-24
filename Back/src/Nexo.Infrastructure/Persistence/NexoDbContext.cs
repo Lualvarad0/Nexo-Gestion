@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -37,6 +37,8 @@ public static class QueryFilters
 /// autenticación, trabajos y datos de ejemplo.</item>
 /// </list>
 /// </summary>
+public sealed record SystemHealthSnapshot(string Service, string State, long Ms, DateTimeOffset At, string Build);
+
 public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemDbContext
 {
     private readonly ITenantContext? _tenant;
@@ -116,6 +118,11 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<SystemHealthSnapshot>(b =>
+        {
+            b.ToTable("system_health_snapshots");
+            b.HasKey(x => new { x.At, x.Service });
+        });
         builder.Entity<OrderNotice>(b =>
         {
             b.ToTable("order_notices");

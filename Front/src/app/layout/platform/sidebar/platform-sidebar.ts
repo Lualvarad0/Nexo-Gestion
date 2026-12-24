@@ -1,4 +1,6 @@
-﻿import { RouterLink, RouterLinkActive } from '@angular/router';
+import { HealthFeed } from '../../../features/platform/health-feed';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { BrandMark } from '../../shared/brand';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
@@ -22,8 +24,10 @@ export class PlatformSidebar {
   private readonly api = inject(PlatformApi);
   protected readonly dashboard = rxResource({ stream: () => this.api.dashboard() });
 
+  private readonly health = toSignal(inject(HealthFeed).stream);
   protected badge(item: (typeof PLATFORM_NAV_GROUPS)[number]['items'][number]): number {
     const data = this.dashboard.value();
+    if(item.path==='estado') return this.health()?.services.filter(x=>x.state!=='Operativo').length ?? 0;
     switch (item.badge) {
       case 'pendingCompanies': return data?.pending ?? 0;
       case 'expiredInvitations': return data?.expiredInvitations.length ?? 0;

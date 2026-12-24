@@ -1,18 +1,18 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+
 import { EMPTY, fromEvent, merge, of, switchMap, map, timer } from 'rxjs';
 import { DOCUMENT } from '@angular/common';
 import { PlatformApi } from '../../api/platform';
 
 @Component({
   selector: 'nx-platform-status-strip',
-  imports: [RouterLink],
+  
   styleUrl: './platform-status-strip.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pt-system" aria-label="Estado del sistema">
-      <div class="pt-system-head"><strong>Estado del sistema</strong><a routerLink="/plataforma/estado">Ver estado del sistema <span aria-hidden="true">→</span></a></div>
+      <div class="pt-system-head"><strong>Estado del sistema</strong></div>
       @if (status.isLoading()) {
         <p class="muted mb-0">Consultando los servicios…</p>
       } @else if (status.error()) {

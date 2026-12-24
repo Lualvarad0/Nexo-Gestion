@@ -1,0 +1,59 @@
+<header class="ttl"><span class="ico"><svg [lucideIcon]="icons.grid"></svg></span><div class="tw"><h1>Estado del sistema</h1>
+<p><span class="live">En vivo</span> · Cada 30 s · {{report()?.now | date:'HH:mm:ss'}}</p></div>
+<div class="r"><div class="seg">@for(n of [1,7,30,90];track n){<button [class.on]="period()===n" (click)="period.set(n)">{{n===1?'24 h':n+' d'}}</button>}</div>
+<button class="btn" (click)="copy()"><svg [lucideIcon]="icons.clipboard"></svg>{{copied()||'Copiar diagnóstico'}}</button>
+<button class="btn p" [disabled]="feed.busy()" (click)="feed.refresh.next()"><svg [lucideIcon]="icons.refresh"></svg>{{feed.busy()?'Comprobando…':'Comprobar ahora'}}</button></div></header>
+@if(feed.failed()){<p role="alert">No se pudo actualizar el estado. Reintentaremos automáticamente.</p>}
+@if(report();as r){
+<section class="vd" [class.good]="!issues().length" [class.bad]="count('Caído')">
+<span class="big"><svg [lucideIcon]="issues().length?icons.error:icons.check"></svg></span>
+<div><h2>{{count('Caído')===1?'Un servicio está caído':count('Caído')?'Hay servicios caídos':issues().length?'El sistema funciona con avisos':'Todos los servicios funcionan'}}</h2>
+<p>{{issues().length?'Revisa las comprobaciones que necesitan atención.':'Las comprobaciones se completaron correctamente.'}}</p>
+<div class="acts">@for(s of issues();track s.id){<button class="btn am s" (click)="selected.set(s.id)">Revisar {{s.name}}</button>}</div></div>
+<div class="cnts">@for(t of ['Operativo','Aviso','Caído'];track t;let i=$index){<div [class]="'cn '+['g','a','r'][i]"><b>{{count(t)}}</b><span>{{['Operativos','Con aviso','Caídos'][i]}}</span></div>}</div>
+</section>
+<section class="mx">@for(m of metrics();track m.name){
+<div class="m"><div class="h">{{m.name}}</div><div class="n">{{m.value??'—'}} <small>{{m.value!=null?m.unit:''}}</small></div>
+<div class="s">{{m.hint}}</div>
+@if(m.values.length>1){<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline [attr.points]="points(m.values)" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>}</div>
+}</section>
+<div class="sec"><h2>Servicios</h2><span class="cnt">{{visible()?.length}} de {{r.services.length}}</span>
+<div class="rt fl">@for(f of ['Todos','Con aviso','Internos','Externos'];track f){<button [class.on]="filter()===f" [attr.aria-pressed]="filter()===f" (click)="filter.set(f)">{{f}}</button>}</div></div>
+<section class="svg-g">@for(s of visible();track s.id){
+<button class="sv" [class.w]="s.state==='Aviso'" [class.r]="s.state==='Caído'" (click)="selected.set(s.id)">
+<div class="t"><span class="si"><svg [lucideIcon]="symbols[s.id]"></svg></span><div><b>{{s.name}}</b><div class="sub">{{s.external?'Externo':'Interno'}}</div></div>
+<span class="pill" [class.g]="s.state==='Operativo'" [class.a]="s.state==='Aviso'" [class.r]="s.state==='Caído'">{{s.state}}</span></div>
+<div class="kv"><div><span>Respuesta</span><b>{{s.ms}} ms</b></div>@for(c of s.checks.slice(-2);track c.label){<div><span>{{c.label}}</span><b>{{c.value}}</b></div>}</div>
+@if(s.state!=='Operativo'){<div class="msg a">{{s.id==='evolution' && s.state==='Caído'?'WhatsApp no responde · Usa el respaldo wa.me':note(s)}}</div>}
+<div class="up30">@for(day of s.days;track $index){<i [class.a]="day==='Aviso'" [class.r]="day==='Caído'" [class.n]="!day" [title]="day??'Sin datos'"></i>}</div>
+<div class="upl"><span>Últimos 30 días</span><b>{{s.availability===null?'Sin muestras':s.availability+' %'}}</b></div></button>
+} @empty {<p>Sin servicios en este filtro.</p>}</section>
+<div class="duo">
+<section class="card"><div class="ch"><h2>Tareas programadas</h2><a class="rt" href="#hangfire" (click)="$event.preventDefault();selected.set('jobs')">Panel de Hangfire ↗</a></div>
+@if(r.jobs;as jobs){
+<div class="jhd"><span>Tarea</span><span>Última</span><span>Próxima</span><span></span></div>
+<ul class="jobs">@for(j of jobs.tasks;track j.id){
+<li><div class="jn"><b>{{j.name}}</b><span>{{j.cron}}</span></div>
+<div class="jc">{{(j.lastExecution|date:'dd/MM HH:mm')??'—'}}<br>{{j.ms!==null?j.ms+' ms':j.lastJobState==='Failed'?'Falló':'—'}}</div>
+<div class="jx"><span class="lbm">Próxima: </span>{{(j.nextExecution|date:'dd/MM HH:mm')??'—'}}</div>
+<button class="btn s" [disabled]="pending()" (click)="run(j.id,j.name)">Ejecutar ahora</button></li>}</ul>
+}@else{<p>No se pudo consultar Hangfire.</p>}<div role="status">{{notice()}}</div></section>
+<section class="card"><div class="ch"><h2>Incidentes y cambios</h2></div>
+<ul class="tl">@for(e of r.events;track $index){<li><span class="ai"><svg [lucideIcon]="icons.history"></svg></span><div class="tx">{{e.title}}<span>{{e.status}} {{e.closed?'· Resuelto '+(e.closed|date:'dd/MM HH:mm'):e.status==='Despliegue'?'':'· Abierto'}}</span></div><span class="when">{{e.at|date:'dd/MM HH:mm'}}</span></li>}@empty{<li>Sin registros recientes</li>}</ul></section></div>
+<section class="card"><div class="ch"><h2>Versión e infraestructura</h2></div>
+<div class="inf">@for(i of infra();track i.label){<div><span>{{i.label}}</span><b>{{i.value}}</b></div>}</div>
+<div class="cts"><b>Servicios de contenedores · conexión desde la API</b>
+@for(s of r.services;track s.id){@if(['api','db','smtp','evolution'].includes(s.id)){<span class="ct" [class.off]="s.state!=='Operativo'"><i class="d"></i>{{s.name}} · {{s.state}}</span>}}</div></section>
+@if(detail();as s){
+<div class="scrim on" (click)="selected.set('')"></div>
+<aside class="drw on" role="dialog" aria-modal="true" aria-labelledby="service" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+<div class="dh"><span class="si"><svg [lucideIcon]="symbols[s.id]"></svg></span><div><h3 id="service">{{s.name}}</h3>{{s.state}} · {{s.ms}} ms</div><button class="x" aria-label="Cerrar" (click)="selected.set('')">×</button></div>
+<div class="db"><h4>Comprobaciones</h4><ul class="chk">@for(c of s.checks;track c.label){<li><svg [lucideIcon]="c.state==='Operativo'?icons.check:icons.error" [style.color]="c.state==='Operativo'?'green':'darkorange'" [attr.aria-label]="c.state"></svg>{{c.label}}<span class="v">{{c.value}}</span></li>}</ul>
+@if(s.id==='jobs' && r.jobs;as j){<h4 id="hangfire">Panel de Hangfire</h4>
+<p>{{j.servers}} servidores · {{j.enqueued}} en cola · {{j.processing}} en curso</p><p>{{j.succeeded}} completadas · {{j.failed}} fallidas</p>}
+<h4>Tiempo de respuesta</h4><div class="lat">@if(s.latency.length>1){<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline [attr.points]="points(s.latency)" stroke="#7c3aed" vector-effect="non-scaling-stroke" stroke-width="2" fill="none"/></svg>}@else{Esperando más muestras}
+<div class="ax">{{s.latency.length===1?'Última medición':'Últimas '+s.latency.length+' mediciones'}} · ms</div></div>
+<h4>Disponibilidad · 30 días</h4>{{s.availability===null?'Sin muestras':s.availability+' %'}}
+<p class="hint">Última comprobación {{r.now|date:'dd/MM/yyyy HH:mm:ss'}} · {{s.external?'Servicio externo':'Servicio interno'}}</p></div>
+<div class="df"><button class="btn p" [disabled]="feed.busy()" (click)="feed.refresh.next()">Comprobar ahora</button></div></aside>}
+}

@@ -1,4 +1,4 @@
-# Nexo Gestión: PostgreSQL 18 + API (.NET 10) + web (Angular servido por nginx).
+﻿# Nexo Gestión: PostgreSQL 18 + API (.NET 10) + web (Angular servido por nginx).
 # Los secretos se leen de .env (copia .env.example; .env no se versiona).
 name: nexo-gestion
 
@@ -58,6 +58,8 @@ services:
     build:
       context: .
       dockerfile: Back/Dockerfile
+      args:
+        NEXO_COMMIT: ${NEXO_COMMIT:-sin-identificar}
     depends_on:
       evolution:
         condition: service_started
