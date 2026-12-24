@@ -8,6 +8,7 @@ import { login, users, waitForEmail } from './support';
  */
 const DB = process.env['E2E_DB_CONTAINER'];
 const SHOTS = process.env['E2E_SHOTS'];
+if (SHOTS) test.use({ deviceScaleFactor: 2 });
 const strip = (page: Page) => page.getByRole('region', { name: 'Modo soporte' });
 const seconds = async (page: Page) => {
   const parts = (await strip(page).getByRole('timer').innerText()).trim().split(':').map(Number);

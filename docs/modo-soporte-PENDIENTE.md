@@ -9,7 +9,7 @@ Maqueta: `docs/maquetas/maqueta-modo-soporte.html`. Se reutiliza el acceso de so
 - [x] S5 Vencimiento
 - [x] S6 Solo lectura y una sola sesión abierta
 - [x] S7 Auditoría y aviso al propietario
-- [ ] S8 Pruebas y capturas
+- [x] S8 Pruebas y capturas
 
 ## S1 · Diagnóstico
 
@@ -61,7 +61,7 @@ Desde un ticket, la bandeja pide un acceso de 15 minutos y la API solo acepta 30
 - S5: al vencer, la app regresa sola a Plataforma con el aviso. Si la sesión de superadministrador también venció, pide entrar una vez.
 - S6: el servidor responde 403 a las escrituras hechas con el token de soporte, salvo ampliar y cerrar. Los botones que guardan dicen «Modo solo lectura». Solo puede haber un acceso abierto por superadministrador.
 - S7: entrar, ampliar, salir y vencer quedan en Auditoría con motivo y duración. El propietario recibe un correo y un aviso en la app cuando soporte entra y cuando sale.
-- S8: `Front/e2e/soporte.spec.ts` cubre los ocho recorridos.
+- S8: `Front/e2e/soporte.spec.ts` cubre los recorridos pedidos y pasa completa en 8081 (24/12/2026). Capturas en `docs/capturas/soporte/`.
 
 ## Decisiones
 
@@ -72,3 +72,5 @@ Desde un ticket, la bandeja pide un acceso de 15 minutos y la API solo acepta 30
 - Los botones se reconocen por su texto (Guardar, Registrar, Crear, Enviar…). Un botón con otro nombre puede verse activo, pero el servidor rechaza el cambio.
 - Migración: `20261224030014_SeparateSupportSessions` (dos columnas, un índice único, cierre de accesos antiguos abiertos y la plantilla de correo `support-ended`).
 - La rama `soporte-combinado` une este trabajo con el tablero de `soporte-tablero`.
+- En 8081 está `soporte-combinado`. La copia previa de la base es `.git/respaldos/nexo-8081-antes-modo-soporte.dump` y las imágenes anteriores tienen la etiqueta `antes-soporte-combinado`.
+- Cinco pruebas de la API fallan igual antes de este cambio: una de `FieldVisitsTests`, tres de `InventarioTests` y una de `InventoryTests`.
