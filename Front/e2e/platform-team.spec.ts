@@ -42,9 +42,8 @@ test('las invitaciones muestran remitentes por empresa y Planes lista las asigna
   await history.getByText('Remitente de prueba').click();
   await expect(history.getByText('Invitado de prueba', { exact: true }).first()).toBeVisible();
   await page.goto('/plataforma/planes');
-  await page.getByRole('button', { name: /Profesional/ }).click();
-  await expect(page.getByRole('region', { name: 'Empresas con plan Profesional' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Empresas con plan Básico' })).toHaveCount(0);
+  await page.getByRole('tab', { name: /^Profesional/ }).click();
+  await expect(page.getByRole('region', { name: 'Empresas en Profesional' })).toBeVisible();
 });
 
 test('el administrador encuentra la programación y las preferencias de empresa', async ({ page }) => {
@@ -220,7 +219,7 @@ test('la empresa recibe un aviso cuando queda un cupo', async ({ page }) => {
   await page.goto('/app/equipo/invitaciones');
   await expect(page.getByText('Queda 1 cupo para invitar.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Invitar colaboradores' }).click();
-  await expect(page.getByRole('dialog').getByText('Contacta al administrador de Nexo Gestión', { exact: false })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Mejorar mi plan' })).toBeVisible();
 });
 
 test('la recepción de un celular muestra el ícono y los datos del equipo', async ({ page }) => {

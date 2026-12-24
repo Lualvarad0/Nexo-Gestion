@@ -1,5 +1,5 @@
 :host{--line:#e6e9f0;--ink:#141a2b;--mut:#5d6680;--v1:#f4f0ff;--v3:#7c3aed;--v4:#4c1d95;--a1:#fff6e9;--a2:#fde2b8;--a4:#7a3d00}
-svg[lucideIcon]{width:18px;height:18px;flex:none}
+svg{width:18px;height:18px;flex:none}
 .cmp{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;background:#f7f8fb;border-radius:12px;padding:12px;font-size:12px;color:var(--mut)}
 .cmp span{display:block}.cmp b{display:block;font-size:15px;color:var(--ink)}
 .f{display:flex;flex-direction:column;gap:6px;margin-top:14px;font-size:13px;font-weight:500;color:var(--ink);min-width:0}
