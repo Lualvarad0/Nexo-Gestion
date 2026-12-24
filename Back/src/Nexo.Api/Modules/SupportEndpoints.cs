@@ -203,6 +203,9 @@ public sealed class SupportEvents(IHubContext<SupportHub> hub, Nexo.Api.Identity
             : new[] { SupportHub.Room(target.Id, true), SupportHub.Room(target.Id, false),
                 admin ? SupportHub.UserInbox(target.EmpresaId, target.UsuarioId) : SupportHub.AdminInbox };
         await hub.Clients.Groups(rooms).SendAsync(name, target.Id);
+        if (admin && !internalNote && name == "EstadoCambiado")
+            await email.Send(target.EmpresaId,target.UsuarioId,"support","Tu ticket se actualizó",
+                "Cambió el estado, la prioridad o el responsable. Consulta el detalle en Nexo Gestión.",$"/app/soporte/{target.Id}");
         if (admin && !internalNote && name == "MensajeNuevo")
             await email.Send(target.EmpresaId, target.UsuarioId, "support", "Soporte respondió tu ticket",
                 "Tienes una respuesta nueva. Abre el ticket en Nexo Gestión para leerla.", $"/app/soporte/{target.Id}");

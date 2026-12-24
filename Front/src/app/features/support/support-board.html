@@ -10,4 +10,22 @@
 <span class="big">{{k.value}}</span><span class="s" [title]="k.hint">{{k.hint}}</span>
 <svg class="spark" viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true"><path class="area" [attr.d]="k.line+' L200,34 L0,34Z'"/><path class="line" [attr.d]="k.line"/></svg></div>}
 </div></ng-template>
+<ng-template nxBoardBlock="board">
+<section id="tickets">
+<div class="tools"><h2>Tickets por estado</h2><input type="search" placeholder="Buscar ticket o empresa" aria-label="Buscar ticket o empresa" [(ngModel)]="search">
+@for(f of filters;track f){<button [class.on]="filter()===f" (click)="filter.set(f);type.set('')">{{f}}</button>}
+@if(type()){<button class="on" (click)="type.set('')">{{type()}} ×</button>}</div>
+<div class="lanes" cdkDropListGroup>
+@for(l of lanes();track l.id;let i=$index){
+<div class="colm" cdkDropList [cdkDropListData]="l.id" (cdkDropListDropped)="move($event)" [style.--dot]="['#2563eb','#d97706','#7c3aed','#059669'][i]">
+<div class="ch3"><i></i>{{l.title}}{{i===3&&!all()?' · hoy':''}}<em>{{l.rows.length}}</em></div>
+@for(t of l.rows;track t.id){
+<a class="tk" [routerLink]="['/admin/soporte',t.id]" cdkDrag [cdkDragData]="t" [cdkDragDisabled]="t.estado==='Cerrado'||!!changing()" [cdkDragStartDelay]="{touch:300,mouse:0}">
+<span class="lineup"><span class="logo" [style.background]="company(t.companyId)?.logoBackground">{{company(t.companyId)?.logoInitials}}</span>
+<b>{{company(t.companyId)?.name}}</b><small>{{age(t)}}</small>@if(t.unread){<i aria-label="Sin leer"></i>}</span>
+<strong>{{t.asunto}}</strong><span class="tags"><span [class.hi]="t.prioridad==='Alta'">{{t.prioridad}}</span> {{t.modulo}} · {{t.code}}</span>
+<span class="lineup"><span [class.late]="late(t)">{{response(t)}}</span><small class="avatar" [title]="agent(t)||'Sin asignar'">{{agent(t)?.slice(0,1)||'?'}}</small></span>
+</a>}@empty{<span class="none">Sin tickets</span>}
+@if(i===3){<button class="more" (click)="all.set(!all())">{{all()?'Solo hoy':'Ver todos los resueltos'}}</button>}
+</div>}</div></section></ng-template>
 </nx-board>}

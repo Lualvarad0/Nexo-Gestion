@@ -1,3 +1,8 @@
+import {DragDropModule,CdkDragDrop} from '@angular/cdk/drag-drop';
+import {FormsModule} from '@angular/forms';
+import {RouterLink} from '@angular/router';
+import {AuthStore} from '../../core/auth/auth-store';
+import {Toaster} from '../../shared/toaster';
 import {Component,inject,signal,computed,linkedSignal} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {rxResource} from '@angular/core/rxjs-interop';
@@ -19,7 +24,7 @@ export const openTicket=(r:Row)=>!['Resuelto','Cerrado'].includes(r.estado);
 export const waiting=(r:Row)=>at(r.ultimoSoporteEn)>=at(r.ultimoUsuarioEn);
 
 @Component({
- selector:'nx-support-board',imports:[Board,BoardBlockTemplate,LucideDynamicIcon],
+ selector:'nx-support-board',imports:[FormsModule,RouterLink,DragDropModule,Board,BoardBlockTemplate,LucideDynamicIcon],
  styleUrls:['../platform/audit/audit-base.css','../platform/audit/audit-page.css','./support-board.css'],
  templateUrl:'./support-board.html'
 })
@@ -34,6 +39,43 @@ export class SupportBoard {
  });
  readonly http=inject(HttpClient);
  readonly api=inject(SupportApi);
+ readonly auth=inject(AuthStore);
+ private toast=inject(Toaster);
+ readonly options=rxResource({stream:()=>this.api.options()});
+ readonly search=signal('');
+ readonly filter=signal('Todos');
+ readonly type=signal('');
+ readonly all=signal(false);
+ readonly changing=signal('');
+ readonly states:TicketStatus[]=['Abierto','EsperandoRespuesta','EnRevision','Resuelto'];
+ readonly titles=['Reportado','Pendiente de solución','En revisión por el desarrollador','Resuelto'];
+ readonly filters=['Todos','Míos','Sin asignar','Atrasados','Errores'];
+ readonly visible=computed(()=>this.rows().filter(t=>{
+   const q=this.search().trim().toLowerCase();
+   if(q&&![t.asunto,t.code,t.modulo,this.company(t.companyId)?.name].join(' ').toLowerCase().includes(q))return false;
+   if(this.type()&&this.type()!==t.tipo)return false;
+   switch(this.filter()){
+    case 'Míos':return t.asignadoAId===this.auth.user()?.id;
+    case 'Sin asignar':return !t.asignadoAId;
+    case 'Atrasados':return this.late(t);
+    case 'Errores':return t.tipo==='Error';
+    default:return true;
+   }
+ }));
+ readonly lanes=computed(()=>this.states.map((id,i)=>({id,title:this.titles[i],rows:this.visible().filter(t=>i===3?
+   !openTicket(t)&&(this.all()||at(t.resueltoEn)>=start(this.now())):t.estado===id)})));
+ agent(t:Row){return this.options.value()?.agentes.find(a=>a.id===t.asignadoAId)?.nombre}
+ age(t:Row){const ms=this.now()-at(t.creadoEn);return ms>=day?Math.floor(ms/day)+' d':elapsed(ms)}
+ left(t:Row){return (this.data()?.goal??8)*hour-(this.now()-at(t.ultimoUsuarioEn))}
+ late(t:Row){return openTicket(t)&&!waiting(t)&&this.left(t)<0}
+ response(t:Row){return !openTicket(t)?'Resuelto':waiting(t)?'Esperando al cliente':(this.late(t)?'Atrasado ':'Responder en ')+elapsed(Math.abs(this.left(t)))}
+ move(e:CdkDragDrop<TicketStatus>){
+   const t:Row=e.item.data,estado=e.container.data;
+   if(this.changing()||t.estado===estado||!e.isPointerOverContainer)return;
+   this.changing.set(t.id);
+   this.api.patch(t.id,{estado}).subscribe({next:()=>{this.changing.set('');this.report.reload();this.toast.show('Estado actualizado')},
+    error:()=>{this.changing.set('');this.report.reload();this.toast.show('No se pudo cambiar el estado','err')}});
+ }
  readonly range=signal(7);
  readonly report=rxResource({stream:()=>this.http.get<Report>('/api/admin/soporte/tablero')});
  readonly data=linkedSignal<Report|undefined,Report|undefined>({source:()=>this.report.hasValue()?this.report.value():undefined,computation:(v,p)=>v??p?.value});
