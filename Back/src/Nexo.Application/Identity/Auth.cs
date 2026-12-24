@@ -44,6 +44,9 @@ public sealed record StartSupportAccessCommand(string Reason, int DurationMinute
     public ClientInfo Client { get; init; } = ClientInfo.Unknown;
 }
 
+/// <summary>Suma tiempo al acceso de soporte abierto en esta sesión.</summary>
+public sealed record ExtendSupportAccessCommand(string Reason, int DurationMinutes);
+
 public sealed record EndSupportAccessCommand
 {
     public ClientInfo Client { get; init; } = ClientInfo.Unknown;
@@ -125,6 +128,16 @@ internal sealed class StartSupportAccessValidator : AbstractValidator<StartSuppo
         RuleFor(x => x.DurationMinutes).Must(m => m is 30 or 60 or 120)
             .WithMessage("La duración debe ser de 30 minutos, 1 hora o 2 horas.");
         RuleFor(x => x.Ticket).MaximumLength(40);
+    }
+}
+
+internal sealed class ExtendSupportAccessValidator : AbstractValidator<ExtendSupportAccessCommand>
+{
+    public ExtendSupportAccessValidator()
+    {
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Escribe el motivo para ampliar el acceso.").MaximumLength(500);
+        RuleFor(x => x.DurationMinutes).Must(m => m is 30 or 60 or 120)
+            .WithMessage("La duración debe ser de 30 minutos, 1 hora o 2 horas.");
     }
 }
 

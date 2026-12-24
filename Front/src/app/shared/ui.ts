@@ -49,7 +49,8 @@ export class PageHeader {
   selector: 'nx-empty',
   imports: [LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block px-5 py-10 text-center text-ink-2' },
+  // Sin atributo title: el navegador lo mostraría como una ventanita al pasar el mouse.
+  host: { class: 'block px-5 py-10 text-center text-ink-2', '[attr.title]': 'null' },
   template: `
     <div class="mx-auto mb-2.5 grid size-12 place-items-center rounded-xl bg-muted text-ink-3">
       <svg [lucideIcon]="icon()" class="size-5" aria-hidden="true"></svg>

@@ -48,6 +48,9 @@ public sealed class UserSession : Entity
 
     public void SwitchCompany(Guid companyId) => CompanyId = companyId;
 
+    /// <summary>La sesión de soporte vence junto con el acceso que la originó.</summary>
+    public void ExtendUntil(DateTimeOffset expiresAt) => ExpiresAt = expiresAt;
+
     public void Revoke(DateTimeOffset now, string reason)
     {
         if (RevokedAt is not null) return;
@@ -73,6 +76,8 @@ public sealed class SupportAccessGrant : Entity
 
     public static readonly TimeSpan[] AllowedDurations = [TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(2)];
 
+    public static readonly TimeSpan MaximumLength = TimeSpan.FromHours(4);
+
     public static Result<SupportAccessGrant> Start(Guid companyId, Guid platformUserId, string reason, string? ticket,
         TimeSpan duration, DateTimeOffset now, bool asOwner = false, bool allowWrites = false)
     {
@@ -94,6 +99,18 @@ public sealed class SupportAccessGrant : Entity
     }
 
     public bool IsActive(DateTimeOffset now) => EndedAt is null && now < ExpiresAt;
+
+    /// <summary>Suma tiempo a un acceso abierto, hasta un máximo de cuatro horas desde que empezó.</summary>
+    public Result Extend(TimeSpan duration, DateTimeOffset now)
+    {
+        if (!IsActive(now)) return Error.Conflict("support.ended", "El acceso de soporte ya terminó.");
+        if (!AllowedDurations.Contains(duration))
+            return Error.Validation("support.duration_invalid", "La duración debe ser de 30 minutos, 1 hora o 2 horas.");
+        if (ExpiresAt + duration > StartedAt + MaximumLength)
+            return Error.Conflict("support.maximum", "Un acceso de soporte dura como máximo 4 horas. Cierra este y abre otro.");
+        ExpiresAt += duration;
+        return Result.Success();
+    }
 
     public void End(DateTimeOffset now) => EndedAt ??= now;
 }

@@ -11,25 +11,6 @@ internal static class ProfileShared
 {
     public static Error NoSession => Error.Unauthorized("auth.no_session", "Tu sesión ya no está vigente.");
 
-    /// <summary>Nombre corto del navegador y del sistema a partir del User-Agent, por ejemplo «Chrome en Windows».</summary>
-    public static string Device(string? agent)
-    {
-        if (string.IsNullOrWhiteSpace(agent)) return "Dispositivo desconocido";
-        var browser = agent.Contains("Edg/") ? "Edge"
-            : agent.Contains("OPR/") ? "Opera"
-            : agent.Contains("Firefox/") ? "Firefox"
-            : agent.Contains("Chrome/") ? "Chrome"
-            : agent.Contains("Safari/") ? "Safari"
-            : "Navegador";
-        var os = agent.Contains("Android") ? "Android"
-            : agent.Contains("iPhone") || agent.Contains("iPad") ? "iOS"
-            : agent.Contains("Windows") ? "Windows"
-            : agent.Contains("Mac OS") ? "macOS"
-            : agent.Contains("Linux") ? "Linux"
-            : "otro sistema";
-        return $"{browser} en {os}";
-    }
-
     public static async Task<ProfileDto> BuildAsync(ISystemDbContext db, UserManager<AppUser> users, AppUser user, ICurrentUser current,
         ITenantContext tenant, TimeProvider clock, CancellationToken ct)
     {
@@ -47,7 +28,7 @@ internal static class ProfileShared
             [.. memberships.OrderBy(m => companies.GetValueOrDefault(m.CompanyId)).Select(m => new ProfileMembership(m.CompanyId,
                 companies.GetValueOrDefault(m.CompanyId, "Empresa"), RoleNames.Spanish(m.Role),
                 [.. m.BranchIds.Select(b => branches.GetValueOrDefault(b, "Sucursal"))], m.CompanyId == tenant.CompanyId))],
-            [.. sessions.Select(s => new ProfileSession(s.Id, Device(s.UserAgent), s.IpAddress, s.CreatedAt, s.LastRefreshedAt, s.Id == current.SessionId))],
+            [.. sessions.Select(s => new ProfileSession(s.Id, DeviceName.Short(s.UserAgent), s.IpAddress, s.CreatedAt, s.LastRefreshedAt, s.Id == current.SessionId))],
             user.BirthDate, user.ProfilePhoto, user.ProfileSignature, user.WhatsAppVerifiedAt.HasValue);
     }
 }

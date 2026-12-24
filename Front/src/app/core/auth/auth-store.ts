@@ -85,6 +85,10 @@ export class AuthStore {
     );
   }
 
+  async extendSupport(reason: string, durationMinutes: number): Promise<Session> {
+    return this.updateSession(this.api.extendSupport(reason, durationMinutes, this.accessToken));
+  }
+
   async endSupport(): Promise<Session> {
     return this.updateSession(this.api.endSupport(this.accessToken));
   }

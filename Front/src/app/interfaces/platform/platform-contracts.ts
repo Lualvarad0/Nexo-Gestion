@@ -18,7 +18,7 @@ export type InventoryMode = 'OwnLocations' | 'ThirdPartyWarehouse' | 'Mixed';
 export type OwnerInvitationState = 'NotSent' | 'Pending' | 'Accepted' | 'Expired' | 'Revoked';
 
 export type AuditCategory =
-  'Administrative' | 'SupportAccess' | 'Suspension' | 'Reactivation' | 'DataChange' | 'Security';
+  'Administrative' | 'SupportAccess' | 'Suspension' | 'Reactivation' | 'DataChange' | 'Security' | 'System';
 
 export interface CompanyItem {
   id: string;
@@ -143,6 +143,7 @@ export interface SlugAvailability {
 }
 
 export interface UpdateCompany {
+  planReason?: string | null;
   activity?: BusinessActivity | null;
   name: string;
   legalName: string;

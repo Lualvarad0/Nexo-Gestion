@@ -82,8 +82,13 @@ internal static class TeamShared
 {
     public static Error NotMember => Error.NotFound("team.member_not_found", "No encontramos a esa persona en la empresa.");
 
-    public static void Audit(IAppDbContext db, ICurrentUser user, DateTimeOffset now, AuditCategory category, Guid companyId, string action, string description) =>
-        db.AuditLogs.Add(AuditLog.Create(AuditScope.Company, category, companyId, now, user.UserId, user.Name, action, description, "Membership"));
+    public static void Audit(IAppDbContext db, ICurrentUser user, DateTimeOffset now, AuditCategory category, Guid companyId, string action, string description,
+        AuditDetail? detail = null, Guid? member = null) =>
+        db.AuditLogs.Add(AuditLog.Create(AuditScope.Company, category, companyId, now, user.UserId, user.Name, action, description, "Membership",
+            member?.ToString(), detail: detail));
+
+    public static async Task<string> NameAsync(IUserDirectory users, Guid userId, CancellationToken ct) =>
+        (await users.GetAsync([userId], ct)).TryGetValue(userId, out var person) ? person.FullName : "un colaborador";
 
     /// <summary>Quién puede asignar un rol: nadie asigna «Propietario»; «Administrador» solo lo asigna el propietario o un administrador.</summary>
     public static bool CanAssign(ICurrentUser user, CompanyRole role) =>
@@ -149,7 +154,7 @@ internal sealed class TeamOptionsHandler(IAppDbContext db, ITenantContext tenant
     }
 }
 
-internal sealed class ChangeMemberRoleHandler(IAppDbContext db, ISystemDbContext sys, ICurrentUser user, TimeProvider clock) : IHandler<ChangeMemberRoleCommand, Done>
+internal sealed class ChangeMemberRoleHandler(IAppDbContext db, ISystemDbContext sys, ICurrentUser user, TimeProvider clock, IUserDirectory users) : IHandler<ChangeMemberRoleCommand, Done>
 {
     public async Task<Result<Done>> Handle(ChangeMemberRoleCommand c, CancellationToken ct)
     {
@@ -160,7 +165,11 @@ internal sealed class ChangeMemberRoleHandler(IAppDbContext db, ISystemDbContext
         var previous = m.Role;
         m.ChangeRole(c.Role);
         TeamShared.Audit(db, user, clock.GetUtcNow(), AuditCategory.Security, m.CompanyId, "member.role_changed",
-            $"Cambió el rol de un colaborador de {RoleNames.Spanish(previous)} a {RoleNames.Spanish(c.Role)}");
+            $"Cambió el rol de un colaborador de {RoleNames.Spanish(previous)} a {RoleNames.Spanish(c.Role)}", new AuditDetail
+            {
+                Object = await TeamShared.NameAsync(users, m.UserId, ct),
+                Changes = [new("Rol", RoleNames.Spanish(previous), RoleNames.Spanish(c.Role))],
+            }, m.UserId);
         // Las sesiones abiertas guardan el rol en el token: se cierran para que el cambio aplique de inmediato.
         foreach (var s in await sys.Sessions.Where(s => s.UserId == m.UserId && s.CompanyId == m.CompanyId && s.RevokedAt == null).ToListAsync(ct))
             s.Revoke(clock.GetUtcNow(), "Cambio de rol");
@@ -198,7 +207,7 @@ internal sealed class UpdateMemberAssignmentHandler(IAppDbContext db, ICurrentUs
     }
 }
 
-internal sealed class SetMemberStatusHandler(IAppDbContext db, ISystemDbContext sys, ICurrentUser user, TimeProvider clock, ITenantContext tenant, IInvitationQuotaLock quotaLock) : IHandler<SetMemberStatusCommand, Done>
+internal sealed class SetMemberStatusHandler(IAppDbContext db, ISystemDbContext sys, ICurrentUser user, TimeProvider clock, ITenantContext tenant, IInvitationQuotaLock quotaLock, IUserDirectory users) : IHandler<SetMemberStatusCommand, Done>
 {
     public async Task<Result<Done>> Handle(SetMemberStatusCommand c, CancellationToken ct)
     {
@@ -224,7 +233,11 @@ internal sealed class SetMemberStatusHandler(IAppDbContext db, ISystemDbContext 
                 s.Revoke(now, "Usuario desactivado");
         }
         TeamShared.Audit(db, user, now, AuditCategory.Security, m.CompanyId, c.Active ? "member.reactivated" : "member.deactivated",
-            c.Active ? "Reactivó a un colaborador" : "Desactivó a un colaborador");
+            c.Active ? "Reactivó a un colaborador" : "Desactivó a un colaborador", new AuditDetail
+            {
+                Object = await TeamShared.NameAsync(users, m.UserId, ct),
+                Changes = [new("Acceso", c.Active ? "Inactivo" : "Activo", c.Active ? "Activo" : "Inactivo")],
+            }, m.UserId);
         await db.SaveChangesAsync(ct);
         await sys.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);

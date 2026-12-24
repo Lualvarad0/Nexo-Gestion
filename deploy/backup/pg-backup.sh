@@ -12,16 +12,27 @@ mkdir -p "$DIR"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 
+# Deja constancia en la auditoría. Si no se puede (por ejemplo, la base aún no se migró), el respaldo sigue siendo válido.
+audit() {
+  psql -q -v ON_ERROR_STOP=1 -v action="$1" -v text="$2" -v object="$3" -v result="$4" -v sensitive="$5" >/dev/null 2>&1 <<'SQL' || log "Aviso: el respaldo no se pudo anotar en la auditoría."
+INSERT INTO audit_logs (id, scope, category, occurred_at, user_name, action, description, object_name, result, sensitive, automatic)
+VALUES (gen_random_uuid(), 'Platform', 'System', now(), 'Script de respaldo', :'action', :'text', :'object', :'result', :'sensitive'::boolean, true);
+SQL
+}
+
 backup() {
   day=$(date +%F)
   target="$DIR/nexo-$day.dump"
   tmp="$DIR/.nexo-$day.dump.partial"
   if pg_dump --format=custom --no-owner --file="$tmp"; then
     mv -f "$tmp" "$target"
-    log "Respaldo creado: $(basename "$target") ($(du -h "$target" | cut -f1))"
+    size=$(du -h "$target" | cut -f1)
+    log "Respaldo creado: $(basename "$target") ($size)"
+    audit backup.created "Creó la copia de seguridad $(basename "$target") ($size)" "copia de seguridad del $day" Correcto false
   else
     rm -f "$tmp"
     log "ERROR: pg_dump falló; se reintentará en 10 minutos." >&2
+    audit backup.failed "La copia de seguridad del $day falló" "copia de seguridad del $day" Falló true
     return 1
   fi
   # Rotación: los nombres llevan la fecha, así que el orden alfabético inverso deja primero los más recientes.

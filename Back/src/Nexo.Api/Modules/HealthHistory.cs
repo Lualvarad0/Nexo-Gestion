@@ -30,6 +30,11 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
         if(previous?.Build==Build)return;
         Rows.Add(new("release","Operativo",0,clock.GetUtcNow(),Build));
         await db.SaveChangesAsync(ct);
+        var platform=provider.GetRequiredService<ISystemDbContext>();
+        platform.AuditLogs.Add(AuditLog.Create(AuditScope.Platform,AuditCategory.System,null,clock.GetUtcNow(),null,"Script de despliegue",
+            "system.deployed","Desplegó la versión "+Build,"Release",detail:new AuditDetail{Object="versión "+Build,Automatic=true,
+                Changes=[new("Versión",previous?.Build,Build)]}));
+        await platform.SaveChangesAsync(ct);
     }
 
     [DisableConcurrentExecution(60)]
@@ -59,7 +64,8 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
         ["platform.health"]="Salud del sistema",["company.pending-push"]="Avisos a dispositivos",
         ["company.pending-digest"]="Resumen diario",["visits.reminders"]="Recordatorios de visitas",
         ["expire-invitations"]="Vencimiento de invitaciones",["close-resolved-tickets"]="Cierre de tickets",
-        ["platform-purge-expired-test-companies"]="Limpieza de empresas de prueba"
+        ["platform-purge-expired-test-companies"]="Limpieza de empresas de prueba",
+        ["platform-audit-integrity"]="Verificación de la auditoría"
     };
     private object? Jobs()
     {
@@ -82,8 +88,8 @@ internal sealed class HealthHistory(NexoDbContext db,HealthMonitor monitor,TimeP
         if(!Titles.TryGetValue(id,out var title))return Results.NotFound();
         if(provider.GetService<IRecurringJobManager>() is not {} manager)return Results.StatusCode(503);
         var platform=provider.GetRequiredService<ISystemDbContext>();
-        platform.AuditLogs.Add(AuditLog.Create(AuditScope.Platform,AuditCategory.Administrative,null,clock.GetUtcNow(),
-            actor.UserId,actor.Name,"health.trigger","Solicitó ejecutar "+title,"RecurringJob",id));
+        platform.AuditLogs.Add(AuditLog.Create(AuditScope.Platform,AuditCategory.System,null,clock.GetUtcNow(),
+            actor.UserId,actor.Name,"health.trigger","Solicitó ejecutar "+title,"RecurringJob",id,detail:new AuditDetail{Object=title}));
         await platform.SaveChangesAsync(ct);
         manager.Trigger(id);
         return Results.Accepted();

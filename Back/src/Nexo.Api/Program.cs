@@ -71,6 +71,7 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = context =>
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (rejected, ct) => await LoginBlockAudit.RecordAsync(rejected.HttpContext, ct);
     o.AddPolicy(AuthEndpoints.LoginRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconocido",
         _ => new FixedWindowRateLimiterOptions
@@ -204,6 +205,7 @@ api.MapProfile();
 app.MapGroup("/api/perfil").WithTags("Mi perfil").RequireAuthorization().MapProfileExtras();
 api.MapPlatform();
 app.MapCompanyDirectory();
+app.MapPlatformAudit();
 api.MapCatalog();
 api.MapService();
 Evolution.Map(api);
@@ -281,6 +283,9 @@ if (app.Configuration.GetValue("Hangfire:Enabled", true))
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PurgeExpiredTestCompaniesJob>(
         PurgeExpiredTestCompaniesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(5),
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AuditIntegrity>(
+        AuditIntegrity.Id, job => job.RunAsync(CancellationToken.None), Cron.Daily(3),
         new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil") });
 }
 

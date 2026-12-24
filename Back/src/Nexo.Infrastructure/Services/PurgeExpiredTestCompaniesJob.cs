@@ -33,10 +33,7 @@ public sealed class PurgeExpiredTestCompaniesJob(
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         foreach (var company in candidates)
         {
-            // Conserva el rastro de auditoría del purgado sin una FK hacia la empresa que se eliminará.
-            await _db.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE audit_logs SET company_id = NULL WHERE company_id = {company.Id}", cancellationToken);
-
+            // La auditoría no se toca: es inalterable y no tiene una FK hacia la empresa que se eliminará.
             foreach (var table in deleteOrder)
             {
                 var qualified = sql.DelimitIdentifier(table.Name, table.Schema);
@@ -49,10 +46,10 @@ public sealed class PurgeExpiredTestCompaniesJob(
             if (removed != 1)
                 throw new InvalidOperationException($"No se pudo eliminar el espacio de prueba {company.Slug}.");
 
-            _db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.Administrative, null,
+            _db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.System, null,
                 clock.GetUtcNow(), null, "Sistema", "company.test_space.purged",
                 $"Eliminó automáticamente el espacio de prueba {company.Name} ({company.Slug}), creado el {company.CreatedAt:O}.",
-                "Company", company.Id.ToString()));
+                "Company", company.Id.ToString(), detail: new AuditDetail { Object = company.Name, Automatic = true }));
             logger.LogInformation("Se eliminó el espacio de prueba vencido {CompanySlug} ({CompanyId}).", company.Slug, company.Id);
         }
 

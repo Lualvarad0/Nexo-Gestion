@@ -336,6 +336,12 @@
               }
             </select>
           </div>
+          @if (form.plan !== d.company.plan) {
+            <div class="field">
+              <label for="e6">Motivo del cambio de plan</label>
+              <input id="e6" class="input" maxlength="500" placeholder="Queda en la auditoría" [(ngModel)]="form.reason" />
+            </div>
+          }
         </div>
         <ng-container footer>
           <button class="btn btn-secondary" (click)="dialog.set(null)">Cancelar</button>

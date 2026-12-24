@@ -73,6 +73,7 @@ export const AUDIT_CATEGORY: Record<AuditCategory, StatusLook> = {
   Reactivation: { label: 'Reactivación', tone: 'ok', icon: ICONS.refresh },
   DataChange: { label: 'Cambio de datos', tone: 'neutral', icon: ICONS.edit },
   Security: { label: 'Seguridad', tone: 'brand', icon: ICONS.shield },
+  System: { label: 'Sistema', tone: 'neutral', icon: ICONS.refresh },
 };
 
 export const PLAN_LABEL: Record<CompanyPlan, string> = { Basic: 'Básico', Professional: 'Profesional', Enterprise: 'Empresarial' };

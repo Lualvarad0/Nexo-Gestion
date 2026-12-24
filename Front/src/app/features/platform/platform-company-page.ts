@@ -12,7 +12,7 @@ import { ICONS } from '../../shared/icons';
 import { COMPANY_STATUS, PLAN_LABEL } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
-import { AuditPage } from './audit-page';
+import { AuditHistory } from './audit/audit-history';
 import { CompanyControlSummary } from './company-control-summary';
 import { CompaniesPage } from './companies-page';
 import { InvitationsPage } from './invitations-page';
@@ -38,7 +38,7 @@ interface CompanySummary {
 
 @Component({
   selector: 'nx-platform-company',
-  imports: [AuditPage, CompaniesPage, InvitationsPage, LoadError, Loading, PlatformTeamPage, RouterLink, StatusBadge,
+  imports: [AuditHistory, CompaniesPage, InvitationsPage, LoadError, Loading, PlatformTeamPage, RouterLink, StatusBadge,
     DatePipe, DecimalPipe, FormsModule, LucideDynamicIcon, Modal, PlatformRelativeDate, CompanyControlSummary],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-company-page.html',

@@ -6,7 +6,7 @@ import { CompanySidebar } from '../sidebar/company-sidebar';
 import { CompanyHeader } from '../header/company-header';
 import { CompanySectionTabs } from '../section-tabs/company-section-tabs';
 import { SidebarService } from '../sidebar/sidebar.service';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, Injector, linkedSignal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, Injector, linkedSignal, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map, timer } from 'rxjs';
@@ -108,6 +108,23 @@ export class CompanyShell {
     if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]')) return;
     event.preventDefault();
     this.sidebar.toggle();
+  }
+
+  protected readonly extending = signal(false);
+  protected readonly busy = signal(false);
+
+  protected async extendSupport(reason: string, minutes: number): Promise<void> {
+    if (reason.trim().length < 8) { this.toaster.show('Escribe un motivo de al menos 8 caracteres.', 'err'); return; }
+    this.busy.set(true);
+    try {
+      await this.auth.extendSupport(reason.trim(), minutes);
+      this.extending.set(false);
+      this.toaster.show('Acceso de soporte ampliado y registrado.');
+    } catch (error) {
+      this.toaster.show((error as Error).message, 'err');
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async endSupport(): Promise<void> {

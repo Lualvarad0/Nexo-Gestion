@@ -38,6 +38,10 @@ export class AuthApi {
     );
   }
 
+  extendSupport(reason: string, durationMinutes: number, token: string | null) {
+    return this.call('/api/v1/auth/support/extend', { reason, durationMinutes }, token);
+  }
+
   endSupport(token: string | null) {
     return this.call('/api/v1/auth/support/end', {}, token);
   }

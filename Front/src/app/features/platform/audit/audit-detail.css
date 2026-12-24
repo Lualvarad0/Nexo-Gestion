@@ -1,0 +1,26 @@
+.scrim{position:fixed;inset:0;background:#0d102066;z-index:60;animation:in .2s}
+.drw{position:fixed;top:0;right:0;bottom:0;width:500px;max-width:100%;background:#fff;z-index:61;box-shadow:-10px 0 40px #0003;display:flex;flex-direction:column;animation:slide .22s}
+@keyframes in{from{opacity:0}}
+@keyframes slide{from{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.scrim,.drw{animation:none}}
+header{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-bottom:1px solid var(--line)}
+header .tile{width:38px;height:38px;border-radius:10px;font-size:20px}
+h3{margin:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}header p{margin:3px 0 0;font-size:12px;color:var(--mut)}
+.x{margin-left:auto;flex:none;width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--mut);font-size:18px}
+.db{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:16px}
+h4{margin:0 0 6px;font-size:12px;color:var(--mut);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.hint{margin:0;font-size:12px;color:var(--mut);background:#fafbfd;border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+.hint svg{display:inline-block;vertical-align:-2px}
+.reason{color:var(--ink);font-size:13px}
+dl{margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);border:1px solid var(--line);border-radius:10px;font-size:13px}
+dl>*{padding:7px 12px;border-top:1px solid #f0f2f6}
+dl>:nth-child(-n+2){border-top:0}
+dt{color:var(--mut);display:flex;gap:6px;align-items:center}dd{margin:0;overflow-wrap:anywhere}
+code{font-size:12px;background:#f1f3f7;border-radius:5px;padding:1px 5px}
+.diff{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px;text-align:left}
+.diff :is(th,td){padding:7px 10px;border-top:1px solid #f0f2f6;overflow-wrap:anywhere;vertical-align:top}
+.diff th{border-top:0;background:#fafbfd;font-size:11px;font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.diff .old{background:#fff5f6;color:var(--r4);text-decoration:line-through}
+.diff .new{background:#f1fbf6;color:var(--g4)}
+footer{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px;border-top:1px solid var(--line);align-items:center}
+footer .link{margin-left:auto;font-size:13px}
