@@ -59,7 +59,10 @@ public sealed class UserSession : Entity
     }
 }
 
-/// <summary>Acceso excepcional del superadministrador a un espacio: exige motivo, tiene vencimiento y queda auditado.</summary>
+/// <summary>
+/// Acceso excepcional del superadministrador a un espacio: exige motivo, siempre es de solo lectura, tiene vencimiento y queda
+/// auditado. Cada superadministrador tiene como máximo uno abierto.
+/// </summary>
 public sealed class SupportAccessGrant : Entity
 {
     private SupportAccessGrant() { }
@@ -69,29 +72,29 @@ public sealed class SupportAccessGrant : Entity
     public string Reason { get; private set; } = "";
     public string? Ticket { get; private set; }
     public bool AsOwner { get; private set; }
+    /// <summary>Solo es verdadero en accesos antiguos. Los nuevos nunca permiten escribir.</summary>
     public bool AllowWrites { get; private set; }
     public DateTimeOffset StartedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
+    /// <summary>Si venció solo, es igual a <see cref="ExpiresAt"/>.</summary>
     public DateTimeOffset? EndedAt { get; private set; }
-
-    public static readonly TimeSpan[] AllowedDurations = [TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(2)];
-
-    public static readonly TimeSpan MaximumLength = TimeSpan.FromHours(4);
+    public int ExtendedMinutes { get; private set; }
+    /// <summary>Consultas a datos de la empresa hechas durante el acceso.</summary>
+    public int Reads { get; private set; }
 
     public static Result<SupportAccessGrant> Start(Guid companyId, Guid platformUserId, string reason, string? ticket,
-        TimeSpan duration, DateTimeOffset now, bool asOwner = false, bool allowWrites = false)
+        TimeSpan duration, DateTimeOffset now, bool asOwner = false)
     {
         if (string.IsNullOrWhiteSpace(reason))
             return Error.Validation("support.reason_required", "El motivo es obligatorio para acceder.");
-        if (!AllowedDurations.Contains(duration))
-            return Error.Validation("support.duration_invalid", "La duración debe ser de 30 minutos, 1 hora o 2 horas.");
+        if (duration <= TimeSpan.Zero)
+            return Error.Validation("support.duration_invalid", "La duración del acceso no es válida.");
         return new SupportAccessGrant
         {
             CompanyId = companyId,
             PlatformUserId = platformUserId,
             Reason = reason.Trim(),
             AsOwner = asOwner,
-            AllowWrites = allowWrites,
             Ticket = string.IsNullOrWhiteSpace(ticket) ? null : ticket.Trim(),
             StartedAt = now,
             ExpiresAt = now + duration,
@@ -100,15 +103,14 @@ public sealed class SupportAccessGrant : Entity
 
     public bool IsActive(DateTimeOffset now) => EndedAt is null && now < ExpiresAt;
 
-    /// <summary>Suma tiempo a un acceso abierto, hasta un máximo de cuatro horas desde que empezó.</summary>
-    public Result Extend(TimeSpan duration, DateTimeOffset now)
+    /// <summary>Suma tiempo a un acceso abierto sin pasar del máximo desde que empezó.</summary>
+    public Result Extend(TimeSpan duration, TimeSpan maximum, DateTimeOffset now)
     {
         if (!IsActive(now)) return Error.Conflict("support.ended", "El acceso de soporte ya terminó.");
-        if (!AllowedDurations.Contains(duration))
-            return Error.Validation("support.duration_invalid", "La duración debe ser de 30 minutos, 1 hora o 2 horas.");
-        if (ExpiresAt + duration > StartedAt + MaximumLength)
-            return Error.Conflict("support.maximum", "Un acceso de soporte dura como máximo 4 horas. Cierra este y abre otro.");
+        if (ExpiresAt + duration > StartedAt + maximum)
+            return Error.Conflict("support.maximum", $"Un acceso de soporte dura como máximo {maximum.TotalMinutes:0} minutos. Cierra este y abre otro.");
         ExpiresAt += duration;
+        ExtendedMinutes += (int)duration.TotalMinutes;
         return Result.Success();
     }
 

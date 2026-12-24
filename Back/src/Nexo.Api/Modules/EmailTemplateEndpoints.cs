@@ -234,6 +234,7 @@ internal static class EmailTemplateEndpoints
         {
             EmailTemplates.Member => [new("Rol", andrea ? "Ventas" : "Técnico"), new("Sucursal", "Matriz")],
             EmailTemplates.Support => [new("Motivo", reason), new("Duración", "30 min"), new("Acceso", "Soporte, solo lectura"), new("Ticket", "—")],
+            EmailTemplates.SupportEnded => [new("Motivo", reason), new("Duración", "27 min"), new("Cierre", "Lo cerró soporte"), new("Ticket", "—")],
             EmailTemplates.Suspended => [new("Motivo", reason)],
             EmailTemplates.PlanPrice => [new("Precio actual", "$39 al mes o $390 al año, más IVA"), new("Precio nuevo", "$45 al mes o $450 al año, más IVA"),
                 new("Rige desde", PlanLabels.Date(DateOnly.FromDateTime(now.AddDays(Plan.PriceNoticeDays).DateTime)))],

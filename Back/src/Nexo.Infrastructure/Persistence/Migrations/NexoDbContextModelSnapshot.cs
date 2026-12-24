@@ -1522,9 +1522,17 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<int>("ExtendedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("extended_minutes");
+
                     b.Property<Guid>("PlatformUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("platform_user_id");
+
+                    b.Property<int>("Reads")
+                        .HasColumnType("integer")
+                        .HasColumnName("reads");
 
                     b.Property<string>("Reason")
                         .IsRequired()
@@ -1548,7 +1556,9 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_support_access_grants_company_id");
 
                     b.HasIndex("PlatformUserId")
-                        .HasDatabaseName("ix_support_access_grants_platform_user_id");
+                        .IsUnique()
+                        .HasDatabaseName("ix_support_access_grants_platform_user_id")
+                        .HasFilter("ended_at IS NULL");
 
                     b.ToTable("support_access_grants", (string)null);
                 });
@@ -3351,6 +3361,27 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                             Subject = "Así le fue hoy a {{empresa}}",
                             Summary = "Texto original",
                             Title = "Tu día en {{empresa}}",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000011"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, terminó el acceso de {{invita}} a {{empresa}}. Fue en modo {{acceso}} y quedó registrado en la auditoría.",
+                            Button = "Ver detalle",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa" },
+                            Footer = "Si no pediste ayuda a soporte, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "support-ended",
+                            NotifyExpiry = false,
+                            Preview = "Cuánto duró el acceso",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "Soporte salió de {{empresa}}",
+                            Summary = "Texto original",
+                            Title = "Soporte salió de tu espacio",
                             Version = 1
                         },
                         new

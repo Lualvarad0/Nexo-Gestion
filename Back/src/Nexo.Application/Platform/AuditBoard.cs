@@ -37,7 +37,7 @@ public sealed record AuditSecurity(int Failed, int BlockedAddresses, int NewDevi
     IReadOnlyList<AuditAddress> Addresses, IReadOnlyList<AuditDevice> Devices);
 
 public sealed record AuditSupportSession(Guid Id, Guid CompanyId, string CompanyName, string? CompanyInitials, string? CompanyColor, string Person,
-    string Reason, string? Ticket, bool ReadOnly, DateTimeOffset StartedAt, DateTimeOffset ExpiresAt, DateTimeOffset? EndedAt, string State, int Minutes);
+    string Reason, string? Ticket, bool ReadOnly, DateTimeOffset StartedAt, DateTimeOffset ExpiresAt, DateTimeOffset? EndedAt, string State, int Minutes, int ExtendedMinutes);
 
 public sealed record AuditIntegrityInfo(bool? Intact, string? Problem, DateTimeOffset? CheckedAt, long Total, DateTimeOffset? OldestAt, IReadOnlyList<int> Series);
 

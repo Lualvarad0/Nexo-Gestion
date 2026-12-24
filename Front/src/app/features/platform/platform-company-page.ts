@@ -6,7 +6,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { AuthStore } from '../../core/auth/auth-store';
 import { BUSINESS_ACTIVITIES, type CompanyItem } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
 import { COMPANY_STATUS } from '../../shared/labels';
@@ -16,6 +15,7 @@ import { AuditHistory } from './audit/audit-history';
 import { CompanyControlSummary } from './company-control-summary';
 import { CompaniesPage } from './companies-page';
 import { InvitationsPage } from './invitations-page';
+import { SupportAccess } from './support-access';
 import { PlatformRelativeDate } from './platform-relative-date';
 import { PlatformTeamPage } from './platform-team-page';
 
@@ -38,7 +38,7 @@ interface CompanySummary {
 
 @Component({
   selector: 'nx-platform-company',
-  imports: [AuditHistory, CompaniesPage, InvitationsPage, LoadError, Loading, PlatformTeamPage, RouterLink, StatusBadge,
+  imports: [SupportAccess, AuditHistory, CompaniesPage, InvitationsPage, LoadError, Loading, PlatformTeamPage, RouterLink, StatusBadge,
     DatePipe, DecimalPipe, FormsModule, LucideDynamicIcon, Modal, PlatformRelativeDate, CompanyControlSummary],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-company-page.html',
@@ -49,7 +49,6 @@ export class PlatformCompanyPage {
   private readonly http = inject(HttpClient);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
   private readonly toaster = inject(Toaster);
-  private readonly auth = inject(AuthStore);
   readonly company = input.required<string>();
   readonly tab = input('');
   protected readonly data = rxResource({
@@ -77,7 +76,8 @@ export class PlatformCompanyPage {
   protected readonly action = signal<'notice' | 'support' | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected form = { subject: '', message: '', reason: '', duration: 30, asOwner: false, readOnly: true };
+  protected readonly asOwner = signal(false);
+  protected form = { subject: '', message: '', reason: '' };
 
   protected status(company: CompanyItem) {
     const labels = { Active: 'Activa', Pending: 'Por activar', Suspended: 'Suspendida', Archived: 'Archivada' };
@@ -116,30 +116,23 @@ export class PlatformCompanyPage {
   }
 
   protected open(action: 'notice' | 'support', asOwner = false): void {
-    this.form = { subject: '', message: '', reason: '', duration: 30, asOwner, readOnly: true };
+    this.form = { subject: '', message: '', reason: '' };
+    this.asOwner.set(asOwner);
     this.error.set('');
     this.action.set(action);
   }
 
   protected async submit(): Promise<void> {
-    const action = this.action();
     const reason = this.form.reason.trim();
-    if (!action || this.busy() || reason.length < 8) return;
+    if (this.busy() || reason.length < 8) return;
     this.busy.set(true);
     this.error.set('');
     try {
-      if (action === 'support') {
-        await this.auth.startSupport(this.company(), reason, Number(this.form.duration), null, {
-          asOwner: this.form.asOwner, readOnly: this.form.readOnly,
-        });
-        await this.router.navigateByUrl('/app/inicio');
-      } else {
-        const result = await firstValueFrom(this.http.post<{ sent: number }>('/api/plataforma/empresas/avisos', {
-          companyIds: [this.company()], subject: this.form.subject.trim(), message: this.form.message.trim(), reason,
-        }));
-        if (!result.sent) throw new Error('No se pudo enviar el aviso al propietario.');
-        this.toaster.show('Aviso enviado.');
-      }
+      const result = await firstValueFrom(this.http.post<{ sent: number }>('/api/plataforma/empresas/avisos', {
+        companyIds: [this.company()], subject: this.form.subject.trim(), message: this.form.message.trim(), reason,
+      }));
+      if (!result.sent) throw new Error('No se pudo enviar el aviso al propietario.');
+      this.toaster.show('Aviso enviado.');
       this.action.set(null);
     } catch (error) {
       this.error.set((error as Error).message);

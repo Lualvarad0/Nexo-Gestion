@@ -80,14 +80,14 @@ export const upcomingReturnGuard: CanActivateFn = async (route) => {
 export const notFoundReturnGuard: CanActivateFn = () =>
   returnFallback(inject(Router), inject(AuthStore)) ?? true;
 
-async function ensureSession(auth: AuthStore): Promise<boolean> {
-  if (auth.status() === 'unknown' || auth.tokenExpired()) await auth.refresh();
+async function ensureSession(auth: AuthStore, company = false): Promise<boolean> {
+  if (auth.status() === 'unknown' || auth.tokenExpired()) await auth.refresh(company);
   return auth.status() === 'authenticated';
 }
 
 export const ownerHomeGuard: CanMatchFn = async () => {
   const auth = inject(AuthStore);
-  if (!(await ensureSession(auth))) return false;
+  if (!(await ensureSession(auth, true))) return false;
   const role = auth.workspace()?.role;
   return role === 'CompanyOwner' || role === 'CompanyAdmin';
 };
@@ -95,7 +95,7 @@ export const ownerHomeGuard: CanMatchFn = async () => {
 export const authGuard: CanActivateFn = async (_, state) => {
   const auth = inject(AuthStore);
   const router = inject(Router);
-  if (await ensureSession(auth)) {
+  if (await ensureSession(auth, /^\/app(?:[/?#]|$)/.test(state.url))) {
     if (auth.session()?.countOnly && state.url.split(/[?#]/)[0] !== '/conteo-asignado') return router.parseUrl('/conteo-asignado');
     return true;
   }
@@ -127,8 +127,10 @@ export const workspaceGuard: CanActivateFn = async () => {
   const auth = inject(AuthStore);
   const router = inject(Router);
   // Los guardas de una ruta corren en paralelo: espera a que la sesión se haya recuperado.
-  if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  if (!(await ensureSession(auth, true))) return router.createUrlTree(['/ingresar']);
   if (auth.workspace()) return true;
+  // «Adelante» del navegador después de volver a Plataforma: el acceso de soporte puede seguir abierto.
+  if (auth.isPlatformAdmin() && (await auth.useOpenSupport())) return true;
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
 };
 
@@ -153,7 +155,7 @@ export const serviceCustomersGuard: CanActivateFn = () => {
 
 export const settingsMatch: CanMatchFn = async () => {
   const auth = inject(AuthStore), router = inject(Router), toast = inject(Toaster);
-  if (!(await ensureSession(auth))) return router.parseUrl('/ingresar');
+  if (!(await ensureSession(auth, true))) return router.parseUrl('/ingresar');
   if (canManageTechnicalSettings(auth)) return true;
   toast.show('403 · Solo el propietario o un administrador puede configurar la empresa.', 'err');
   return router.parseUrl('/app/sin-acceso');
@@ -167,10 +169,17 @@ export const technicalSettingsGuard: CanActivateFn = () => {
   return new RedirectCommand(router.parseUrl(auth.can('Home') ? '/app/inicio' : '/app/sin-acceso'), { replaceUrl: true });
 };
 
+/** «Atrás» desde la empresa: Plataforma usa siempre la sesión de superadministrador, nunca la de soporte. */
+let switching: Promise<boolean> | null = null;
+function toPlatform(auth: AuthStore): Promise<boolean> {
+  return (switching ??= auth.usePlatform().finally(() => (switching = null)));
+}
+
 export const platformGuard: CanActivateFn = async () => {
   const auth = inject(AuthStore);
   const router = inject(Router);
   if (!(await ensureSession(auth))) return router.createUrlTree(['/ingresar']);
+  if (auth.support() && !(await toPlatform(auth))) return router.createUrlTree(['/ingresar'], { queryParams: { volver: '/plataforma/panel' } });
   if (auth.isPlatformAdmin()) return true;
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
 };
@@ -180,6 +189,7 @@ export const platformCanMatchGuard: CanMatchFn = async () => {
   const auth = inject(AuthStore);
   const router = inject(Router);
   if (!(await ensureSession(auth))) return router.parseUrl('/ingresar');
+  if (auth.support() && !(await toPlatform(auth))) return router.createUrlTree(['/ingresar'], { queryParams: { volver: '/plataforma/panel' } });
   if (auth.isPlatformAdmin()) return true;
   return returnFallback(router, auth) ?? router.parseUrl(initialPath(auth));
 };

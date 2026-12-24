@@ -161,7 +161,7 @@ internal static class LoginAudit
 }
 
 internal sealed class RefreshHandler(
-    ISystemDbContext db, UserManager<AppUser> users, ISecureTokens tokens, SessionIssuer sessions, TimeProvider clock)
+    ISystemDbContext db, UserManager<AppUser> users, ISecureTokens tokens, SessionIssuer sessions, SupportSessions support, TimeProvider clock)
     : IHandler<RefreshCommand, AuthResult>
 {
     /// <summary>Margen para reintentos concurrentes (varias pestañas): se entrega un access token sin volver a rotar.</summary>
@@ -178,6 +178,7 @@ internal sealed class RefreshHandler(
         {
             var rotated = await db.Sessions.FirstOrDefaultAsync(s => s.PreviousRefreshTokenHash == hash, ct);
             if (rotated is null) return AuthErrors.SessionExpired;
+            if (rotated.SupportGrantId is { } rotatedGrant && !rotated.IsActive(now)) return await support.FinishedAsync(rotatedGrant, ct);
             if (rotated.IsActive(now) && now - rotated.LastRefreshedAt <= RotationGrace)
                 return await ContinueAsync(rotated, null, ct);
 
@@ -190,12 +191,12 @@ internal sealed class RefreshHandler(
             return AuthErrors.SessionExpired;
         }
 
-        if (!session.IsActive(now)) return AuthErrors.SessionExpired;
+        if (!session.IsActive(now)) return session.SupportGrantId is { } ended ? await support.FinishedAsync(ended, ct) : AuthErrors.SessionExpired;
         if (await sessions.CheckWorkspaceAsync(session, ct) is { } error)
         {
             session.Revoke(now, "workspace_unavailable");
             await db.SaveChangesAsync(ct);
-            return error;
+            return session.SupportGrantId is { } closed ? await support.FinishedAsync(closed, ct) : error;
         }
 
         var (refresh, newHash) = tokens.Generate();
@@ -212,7 +213,7 @@ internal sealed class RefreshHandler(
     }
 }
 
-internal sealed class LogoutHandler(ISystemDbContext db, ICurrentUser current, ISecureTokens tokens, TimeProvider clock)
+internal sealed class LogoutHandler(ISystemDbContext db, ICurrentUser current, ISecureTokens tokens, SupportSessions support, TimeProvider clock)
     : IHandler<LogoutCommand, Done>
 {
     public async Task<Result<Done>> Handle(LogoutCommand c, CancellationToken ct)
@@ -228,10 +229,12 @@ internal sealed class LogoutHandler(ISystemDbContext db, ICurrentUser current, I
         {
             var now = clock.GetUtcNow();
             session.Revoke(now, "logout");
-            // Cerrar sesión dentro de una empresa también termina el acceso de soporte.
-            if (session.SupportGrantId is { } grantId && await db.SupportGrants.FirstOrDefaultAsync(g => g.Id == grantId, ct) is { } grant && grant.IsActive(now))
-                await SupportAudit.EndAsync(db, grant, current.UserId ?? session.UserId, current.Name, now, "Cerró su sesión", ct);
             await db.SaveChangesAsync(ct);
+            // Salir de Plataforma no deja abierto el acceso a una empresa. Al revés, cerrar el soporte no toca la sesión de Plataforma.
+            var grant = session.SupportGrantId is { } grantId ? await db.SupportGrants.AsNoTracking().FirstOrDefaultAsync(g => g.Id == grantId, ct)
+                : session.CompanyId is null ? await support.OpenAsync(session.UserId, ct) : null;
+            if (grant is not null && grant.IsActive(now))
+                await support.EndAsync(grant, grant.PlatformUserId, null, session.SupportGrantId is null ? "Cerró su sesión de Plataforma" : "Cerró su sesión", ct);
         }
         return new Done();
     }
@@ -276,137 +279,6 @@ internal sealed class GetSessionHandler(ISystemDbContext db, ICurrentUser curren
         var user = session is null ? null : await users.FindByIdAsync(session.UserId.ToString());
         if (session is null || user is null) return AuthErrors.SessionExpired;
         return await sessions.DescribeAsync(user, session, ct);
-    }
-}
-
-internal sealed class StartSupportAccessHandler(
-    ISystemDbContext db, ICurrentUser current, UserManager<AppUser> users, SessionIssuer sessions, ITemplateMailer mailer, IAppLinks links, TimeProvider clock)
-    : IHandler<StartSupportAccessCommand, AuthResult>
-{
-    public async Task<Result<AuthResult>> Handle(StartSupportAccessCommand c, CancellationToken ct)
-    {
-        var user = current.UserId is { } id ? await users.FindByIdAsync(id.ToString()) : null;
-        if (user is null || !user.IsPlatformAdmin || current.IsSupportSession)
-            return Error.Forbidden("platform.forbidden", "Solo la administración de la plataforma puede solicitar acceso de soporte.");
-        var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.CompanyId, ct);
-        if (company is null) return Error.NotFound("company.not_found", "No encontramos la empresa.");
-        if (company.Status == CompanyStatus.Archived) return Error.Conflict("company.archived", "Primero restaura la empresa.");
-        if (company.Status == CompanyStatus.Pending)
-            return Error.Conflict("company.pending", "El espacio aún no tiene datos: está pendiente de activación.");
-
-        var ownerId = await db.Memberships.Where(m => m.CompanyId == company.Id && m.Role == CompanyRole.CompanyOwner &&
-            m.Status == MembershipStatus.Active).OrderBy(m => m.CreatedAt).Select(m => (Guid?)m.UserId).FirstOrDefaultAsync(ct);
-        var owner = ownerId is { } ownerUserId ? await users.FindByIdAsync(ownerUserId.ToString()) : null;
-        if (c.AsOwner && (company.Status != CompanyStatus.Active || owner is null))
-            return Error.Conflict("support.owner_unavailable", "La empresa debe tener un propietario activo para usar este acceso.");
-
-        var now = clock.GetUtcNow();
-        var started = SupportAccessGrant.Start(company.Id, user.Id, c.Reason, c.Ticket, TimeSpan.FromMinutes(c.DurationMinutes),
-            now, c.AsOwner, !c.ReadOnly);
-        if (started.IsFailure) return started.Error!;
-        var grant = started.Value;
-        db.SupportGrants.Add(grant);
-
-        var duration = c.DurationMinutes == 30 ? "30 min" : c.DurationMinutes == 60 ? "1 hora" : "2 horas";
-        var mode = grant.AsOwner ? "Propietario" : "Soporte";
-        var permission = grant.AllowWrites ? "con edición" : "solo lectura";
-        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.SupportAccess, company.Id, now, user.Id, user.FullName,
-            "support.started", $"Acceso como {mode} a {company.Slug} ({duration}, {permission}) · Motivo: {grant.Reason}" +
-                               (grant.Ticket is null ? "" : $", ticket {grant.Ticket}"), "SupportAccessGrant", grant.Id.ToString(),
-            detail: new AuditDetail
-            {
-                Object = company.Name, Reason = grant.Reason + (grant.Ticket is null ? "" : $" · Ticket {grant.Ticket}"), Result = "Abierto",
-                Changes = [new("Duración", null, duration), new("Acceso", null, $"{mode}, {permission}"), new("Vence", null, SupportAudit.Hour(grant.ExpiresAt))],
-            }));
-        if (current.SessionId is { } sid && await db.Sessions.FirstOrDefaultAsync(s => s.Id == sid, ct) is { } platformSession)
-            platformSession.Revoke(now, "support_started");
-        await db.SaveChangesAsync(ct);
-
-        await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.Support, company, owner?.Email ?? company.ContactEmail, owner?.FullName ?? company.ContactName,
-            links.Page("/app/soporte"),
-            [new("Motivo", grant.Reason), new("Duración", duration), new("Acceso", $"{mode}, {permission}"), new("Ticket", grant.Ticket ?? "—")],
-            ("invita", user.FullName), ("acceso", permission), ("motivo", grant.Reason)), ct);
-        return await sessions.StartAsync(user, company.Id, grant, c.Client, ct);
-    }
-}
-
-internal sealed class EndSupportAccessHandler(
-    ISystemDbContext db, ICurrentUser current, UserManager<AppUser> users, SessionIssuer sessions, TimeProvider clock)
-    : IHandler<EndSupportAccessCommand, AuthResult>
-{
-    public async Task<Result<AuthResult>> Handle(EndSupportAccessCommand c, CancellationToken ct)
-    {
-        if (current.SessionId is not { } sid) return AuthErrors.NoSession;
-        var session = await db.Sessions.FirstOrDefaultAsync(s => s.Id == sid, ct);
-        if (session?.SupportGrantId is not { } grantId) return Error.Conflict("support.none", "No hay un acceso de soporte activo.");
-        var user = await users.FindByIdAsync(session.UserId.ToString());
-        if (user is null) return AuthErrors.SessionExpired;
-
-        var now = clock.GetUtcNow();
-        var grant = await db.SupportGrants.FirstAsync(g => g.Id == grantId, ct);
-        session.Revoke(now, "support_ended");
-        await SupportAudit.EndAsync(db, grant, user.Id, user.FullName, now, null, ct);
-        await db.SaveChangesAsync(ct);
-        return await sessions.StartAsync(user, null, null, c.Client, ct);
-    }
-}
-
-internal static class SupportAudit
-{
-    public static string Hour(DateTimeOffset at) => at.ToOffset(TimeSpan.FromHours(-5)).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-
-    public static string Length(TimeSpan time)
-    {
-        var minutes = Math.Max(1, (int)Math.Round(time.TotalMinutes));
-        return minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60} min";
-    }
-
-    public static async Task EndAsync(ISystemDbContext db, SupportAccessGrant grant, Guid userId, string userName, DateTimeOffset now, string? note, CancellationToken ct)
-    {
-        grant.End(now);
-        var company = await db.Companies.Where(x => x.Id == grant.CompanyId).Select(x => new { x.Slug, x.Name }).FirstAsync(ct);
-        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.SupportAccess, grant.CompanyId, now, userId, userName,
-            "support.ended", $"Finalizó acceso como {(grant.AsOwner ? "Propietario" : "Soporte")} a {company.Slug}", "SupportAccessGrant", grant.Id.ToString(),
-            detail: new AuditDetail
-            {
-                Object = company.Name, Reason = grant.Reason, Result = "Cerrado",
-                Changes = [new("Duración", null, Length(now - grant.StartedAt)), .. note is null ? Array.Empty<AuditChange>() : [new AuditChange("Cierre", null, note)]],
-            }));
-    }
-}
-
-internal sealed class ExtendSupportAccessHandler(
-    ISystemDbContext db, ICurrentUser current, UserManager<AppUser> users, SessionIssuer sessions, ISecureTokens tokens, TimeProvider clock)
-    : IHandler<ExtendSupportAccessCommand, AuthResult>
-{
-    public async Task<Result<AuthResult>> Handle(ExtendSupportAccessCommand c, CancellationToken ct)
-    {
-        if (current.SessionId is not { } sid) return AuthErrors.NoSession;
-        var session = await db.Sessions.FirstOrDefaultAsync(s => s.Id == sid, ct);
-        if (session?.SupportGrantId is not { } grantId) return Error.Conflict("support.none", "No hay un acceso de soporte activo.");
-        var user = await users.FindByIdAsync(session.UserId.ToString());
-        if (user is null) return AuthErrors.SessionExpired;
-
-        var now = clock.GetUtcNow();
-        var grant = await db.SupportGrants.FirstAsync(g => g.Id == grantId, ct);
-        var before = grant.ExpiresAt;
-        var extended = grant.Extend(TimeSpan.FromMinutes(c.DurationMinutes), now);
-        if (extended.IsFailure) return extended.Error!;
-        session.ExtendUntil(grant.ExpiresAt);
-        // Se entrega un refresh token nuevo para que la cookie dure lo mismo que el acceso.
-        var (refresh, hash) = tokens.Generate();
-        session.Rotate(hash, now);
-        var company = await db.Companies.Where(x => x.Id == grant.CompanyId).Select(x => new { x.Slug, x.Name }).FirstAsync(ct);
-        var length = SupportAudit.Length(TimeSpan.FromMinutes(c.DurationMinutes));
-        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.SupportAccess, grant.CompanyId, now, user.Id, user.FullName,
-            "support.extended", $"Amplió {length} el acceso a {company.Slug} · Motivo: {c.Reason.Trim()}", "SupportAccessGrant", grant.Id.ToString(),
-            detail: new AuditDetail
-            {
-                Object = company.Name, Reason = c.Reason, Result = $"Ampliado {length}",
-                Changes = [new("Vence", SupportAudit.Hour(before), SupportAudit.Hour(grant.ExpiresAt))],
-            }));
-        await db.SaveChangesAsync(ct);
-        return await sessions.ContinueAsync(user, session, refresh, ct);
     }
 }
 

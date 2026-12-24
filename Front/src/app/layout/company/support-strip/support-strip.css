@@ -1,0 +1,36 @@
+:host { display: block; position: sticky; top: 0; z-index: 45; }
+.strip { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 16px; color: #fff; font-size: 13px;
+  background: linear-gradient(90deg, #3b1d8f, #5b21b6 55%, #7c3aed); }
+svg { width: 16px; height: 16px; flex: none; }
+.tile { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: rgb(255 255 255 / 16%); }
+.text { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text span { color: #ddd6fe; }
+.text i { font-style: normal; }
+.pill, .timer { display: inline-flex; align-items: center; gap: 5px; flex: none; white-space: nowrap; }
+.pill { padding: 3px 9px; border-radius: 999px; background: rgb(255 255 255 / 16%); font-size: 12px; }
+.timer { font-weight: 600; font-variant-numeric: tabular-nums; }
+.timer.low { color: #fde68a; }
+button.more, button.back { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 32px; padding: 4px 11px; border-radius: 8px; font-size: 13px; font-weight: 500; }
+button.more { border: 1px solid rgb(255 255 255 / 40%); color: #fff; }
+button.more:hover { background: rgb(255 255 255 / 14%); }
+button.back { background: #fff; color: #4c1d95; }
+button.back:hover { background: #ede9fe; }
+.strip button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.strip button:disabled { opacity: .6; }
+.frame { position: fixed; inset: 0; z-index: 46; border: 3px solid #7c3aed; pointer-events: none; }
+.summary { display: grid; gap: 6px; margin: 0; padding-left: 18px; list-style: disc; }
+.confirm { background: #6d28d9; color: #fff; }
+.confirm:hover { background: #5b21b6; }
+@media (width < 900px) {
+  .strip { flex-wrap: wrap; gap: 8px; padding: 9px 12px; }
+  .text { flex: 1 1 calc(100% - 44px); white-space: normal; line-height: 1.35; overflow-wrap: anywhere; }
+  .text span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .text i { display: none; }
+  .timer { margin-right: auto; }
+  button.more, button.back { min-height: 36px; }
+}
+@media (width < 460px) {
+  .pill svg, .timer svg, .back svg, .more svg { display: none; }
+  .pill { padding-inline: 7px; font-size: 11px; }
+  button.more, button.back { padding-inline: 8px; font-size: 12px; }
+}

@@ -5,6 +5,7 @@ using Npgsql;
 
 namespace Nexo.Api.IntegrationTests;
 
+[Collection(SupportSessionTests.OneAtATime)]
 public sealed class AuthAndPermissionTests(NexoApiFactory factory)
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
@@ -162,14 +163,15 @@ public sealed class AuthAndPermissionTests(NexoApiFactory factory)
         var climatecId = companies[0].GetProperty("id").GetGuid();
 
         var noReason = await client.PostAsJsonAsync($"/api/v1/platform/companies/{climatecId}/support-access",
-            new { reason = "", durationMinutes = 30 }, Ct);
+            new { reason = "" }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
 
         var started = await client.PostAsJsonAsync($"/api/v1/platform/companies/{climatecId}/support-access",
-            new { reason = "Revisión de ticket #4900", durationMinutes = 30, ticket = "#4900" }, Ct);
+            new { reason = "Revisión de ticket #4900", ticket = "#4900" }, Ct);
         started.EnsureSuccessStatusCode();
         var support = (await started.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, Ct))!;
         Assert.NotNull(support.Session.Support);
+        var platform = client.DefaultRequestHeaders.Authorization;
         client.DefaultRequestHeaders.Authorization = new("Bearer", support.AccessToken);
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/catalog/products", Ct)).StatusCode);
@@ -182,8 +184,7 @@ public sealed class AuthAndPermissionTests(NexoApiFactory factory)
 
         var ended = await client.PostAsync("/api/v1/auth/support/end", null, Ct);
         ended.EnsureSuccessStatusCode();
-        var platform = (await ended.Content.ReadFromJsonAsync<AuthResponse>(NexoApiFactory.Json, Ct))!;
-        client.DefaultRequestHeaders.Authorization = new("Bearer", platform.AccessToken);
+        client.DefaultRequestHeaders.Authorization = platform;
         var audit = await client.GetFromJsonAsync<JsonElement>($"/api/v1/platform/audit?category=SupportAccess&companyId={climatecId}", Ct);
         Assert.Equal(2, audit.GetArrayLength());
     }

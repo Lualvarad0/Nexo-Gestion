@@ -141,6 +141,7 @@ public sealed class PendingPush(ISystemDbContext db, UserManager<AppUser> users,
                     TimeOnly.ParseExact(options.End, "HH:mm", CultureInfo.InvariantCulture))) continue;
                 var list = await PendingReminders.Read(db, company, user.Id, member.Role, now, DateOnly.FromDateTime(local),
                     k => options.Channels.TryGetValue(k, out var ch) && ch.InApp, ct);
+                list = await SupportNotices.AddAsync(list, db, company, user.Id, member.Role, now, tz, ct);
                 var alerts = await AlertPreferenceEndpoints.Find(db, user.Id, ct);
                 if (alerts is { Push: false }) continue;
                 var topics = alerts?.ReadTopics();

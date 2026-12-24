@@ -33,6 +33,7 @@ public static class EmailTemplates
     public const string Suspended = "suspended";
     public const string Reactivated = "reactivated";
     public const string Digest = "digest";
+    public const string SupportEnded = "support-ended";
     public const string PlanChanged = "plan-changed";
     public const string PlanPrice = "plan-price";
 
@@ -94,6 +95,11 @@ public static class EmailTemplates
             Text("Así le fue hoy a {{empresa}}", "Ventas, órdenes y pendientes", "Tu día en {{empresa}}",
                 "Hola {{nombre}}, este es tu resumen del día.", "Ver el detalle",
                 Footer("Para dejar de recibirlo, cámbialo en Mi perfil → Notificaciones."))),
+        // Va al final: el identificador de la versión original depende de la posición.
+        new(SupportEnded, "Plataforma", "Aviso de salida de soporte", "Al propietario, cuando soporte sale o vence su acceso", ["nombre", "empresa", "correo", "invita", "acceso", "motivo", "enlace"],
+            Text("Soporte salió de {{empresa}}", "Cuánto duró el acceso", "Soporte salió de tu espacio",
+                "Hola {{nombre}}, terminó el acceso de {{invita}} a {{empresa}}. Fue en modo {{acceso}} y quedó registrado en la auditoría.", "Ver detalle",
+                Footer("Si no pediste ayuda a soporte, responde a este correo."), "empresa")),
         new(PlanChanged, "Plataforma", "Cambio de plan", "Al asignar o cambiar el plan de una empresa", ["nombre", "empresa", "correo", "plan", "enlace"],
             Text("El plan de {{empresa}} cambió", "Qué incluye y hasta cuándo", "Tu plan ahora es {{plan}}",
                 "Hola {{nombre}}, actualizamos el plan de {{empresa}}. En tu Configuración ves qué incluye y cuánto estás usando.", "Ver mi plan",

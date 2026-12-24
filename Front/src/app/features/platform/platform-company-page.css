@@ -47,6 +47,5 @@
   .detail-stats > div:nth-child(-n+4) { border-bottom: 1px solid var(--color-line); }
 }
 
-.detail-read-only { display: flex; align-items: center; gap: 8px; margin-block: 10px; }
 
 .detail-hero strong.near { color: #b45309; } .detail-hero strong.over { color: #dc2626; }

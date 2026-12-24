@@ -15,7 +15,7 @@
     <span class="ai"><svg [lucideIcon]="icons.support" aria-hidden="true"></svg></span>
     <div class="tx"><b>Sesión de soporte abierta en {{ s.companyName }}</b>
       <p>{{ s.person }} entró a las {{ time(s.startedAt) }} · motivo: «{{ s.reason }}»{{ s.ticket ? ' · ticket ' + s.ticket : '' }} · modo {{ s.readOnly ? 'solo lectura' : 'con edición' }}</p></div>
-    <div class="r"><span class="tmr">{{ s.elapsed }}</span><span class="of">de {{ s.limit }} min</span>
+    <div class="r"><span class="tmr">{{ s.elapsed }}</span><span class="of">de {{ s.limit }} min{{ s.extendedMinutes ? ' (+' + s.extendedMinutes + ')' : '' }}</span>
       <button class="btn s out" type="button" [disabled]="busy() === 'close'" (click)="close(s)"><svg [lucideIcon]="icons.logout" aria-hidden="true"></svg>Cerrar sesión</button></div>
   </section>
 }
@@ -121,7 +121,7 @@
             @for (s of sessions(); track s.id) {
               <div class="gr"><div class="who"><span class="lo" [style.background]="s.companyColor">{{ s.companyInitials ?? initials(s.companyName) }}</span><span class="tx"><b>{{ s.companyName }}</b><span>{{ s.reason }}{{ s.ticket ? ' · ' + s.ticket : '' }}</span></span></div>
                 <div class="lane"><span class="stay" [class.open]="s.state === 'abierta'" [style.left.%]="s.left" [style.width.%]="s.width" [title]="s.companyName + ' · ' + s.span"></span></div>
-                <div class="du"><b>{{ s.minutes }} min</b>{{ s.state === 'abierta' ? 'en curso' : s.state }}</div><span class="span">{{ s.span }}</span></div>
+                <div class="du"><b>{{ s.minutes }} min</b>{{ s.state === 'abierta' ? 'en curso' : s.state }}{{ s.extendedMinutes ? ' · +' + s.extendedMinutes : '' }}</div><span class="span">{{ s.span }}</span></div>
             }
           </div>
         } @else { <p class="mut">Hoy nadie ha entrado como soporte.</p> }

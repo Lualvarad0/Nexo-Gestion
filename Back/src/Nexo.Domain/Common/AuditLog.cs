@@ -50,7 +50,7 @@ public sealed class AuditLog : Entity
         "company.reactivated", "company.suspended", "device.new", "login.blocked", "login.failed", "member.deactivated",
         "member.operational_role_changed", "member.permission_exceptions_changed", "member.platform_access_changed",
         "member.platform_password_reset", "member.reactivated", "member.role_changed", "session.refresh_reuse",
-        "support.ended", "support.extended", "support.started",
+        "support.ended", "support.expired", "support.extended", "support.started",
     };
 
     private AuditLog() { }

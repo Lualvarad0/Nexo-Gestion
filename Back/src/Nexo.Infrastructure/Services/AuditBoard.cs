@@ -14,7 +14,7 @@ using Nexo.Infrastructure.Persistence;
 namespace Nexo.Infrastructure.Services;
 
 /// <summary>Lecturas del tablero de auditoría. Solo ve acciones de plataforma y de seguridad: los datos operativos de cada empresa no salen aquí.</summary>
-internal sealed class AuditBoard(ISystemDbContext systemDb, ICurrentUser user, TimeProvider clock) : IAuditBoard
+internal sealed class AuditBoard(ISystemDbContext systemDb, ICurrentUser user, SupportSessions support, TimeProvider clock) : IAuditBoard
 {
     private const int PageSize = 50;
     private const int ExportLimit = 50_000;
@@ -250,7 +250,7 @@ internal sealed class AuditBoard(ISystemDbContext systemDb, ICurrentUser user, T
             var open = g.IsActive(now);
             return new AuditSupportSession(g.Id, g.CompanyId, company?.Name ?? "Empresa eliminada", company?.LogoInitials, company?.LogoBackground,
                 people.GetValueOrDefault(g.PlatformUserId, "Superadministrador"), AuditSecrets.Mask(g.Reason), g.Ticket, !g.AllowWrites, g.StartedAt,
-                g.ExpiresAt, open ? null : End(g, now), open ? "abierta" : g.EndedAt is { } ended && ended < g.ExpiresAt ? "cerrada" : "vencida", Minutes(g, now));
+                g.ExpiresAt, open ? null : End(g, now), open ? "abierta" : g.EndedAt is { } ended && ended < g.ExpiresAt ? "cerrada" : "vencida", Minutes(g, now), g.ExtendedMinutes);
         })];
     }
 
@@ -298,14 +298,9 @@ internal sealed class AuditBoard(ISystemDbContext systemDb, ICurrentUser user, T
 
     public async Task<Result<Done>> CloseSupportAsync(Guid grantId, CancellationToken ct)
     {
-        var now = clock.GetUtcNow();
-        var grant = await _db.SupportGrants.FirstOrDefaultAsync(g => g.Id == grantId, ct);
+        var grant = await _db.SupportGrants.AsNoTracking().FirstOrDefaultAsync(g => g.Id == grantId, ct);
         if (grant is null) return Error.NotFound("support.none", "No encontramos ese acceso de soporte.");
-        if (!grant.IsActive(now)) return Error.Conflict("support.ended", "El acceso de soporte ya terminó.");
-        foreach (var session in await _db.Sessions.Where(s => s.SupportGrantId == grantId && s.RevokedAt == null).ToListAsync(ct))
-            session.Revoke(now, "support_closed");
-        await SupportAudit.EndAsync(systemDb, grant, user.UserId ?? grant.PlatformUserId, user.Name, now, "Desde el tablero de auditoría", ct);
-        await _db.SaveChangesAsync(ct);
-        return new Done();
+        return grant.IsActive(clock.GetUtcNow()) && await support.EndAsync(grant, user.UserId ?? grant.PlatformUserId, user.Name, "Desde el tablero de auditoría", ct)
+            ? new Done() : Error.Conflict("support.ended", "El acceso de soporte ya terminó.");
     }
 }

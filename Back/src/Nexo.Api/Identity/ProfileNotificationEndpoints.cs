@@ -22,7 +22,7 @@ internal static class ProfileNotificationEndpoints
     {
         Nexo.Api.Modules.PendingPush.Map(group);
         group.MapGet("/pendientes", async (UserManager<AppUser> users, ICurrentUser current,
-            IAppDbContext db, ITenantContext tenant, TimeProvider clock, CancellationToken ct) =>
+            IAppDbContext db, ISystemDbContext system, ITenantContext tenant, TimeProvider clock, CancellationToken ct) =>
         {
             if (current.IsSupportSession || current.Role is not { } role || tenant.CompanyId is not { } company ||
                 await Find(users, current) is not { } user) return Results.Forbid();
@@ -32,11 +32,12 @@ internal static class ProfileNotificationEndpoints
             var now = clock.GetUtcNow();
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
             var channels = Read(user).Channels;
-            return Results.Ok(await PendingReminders.Read(db, company, user.Id, role, now, today,
-                key => channels.TryGetValue(key, out var channel) && channel.InApp, ct));
+            var list = await PendingReminders.Read(db, company, user.Id, role, now, today,
+                key => channels.TryGetValue(key, out var channel) && channel.InApp, ct);
+            return Results.Ok(await SupportNotices.AddAsync(list, system, company, user.Id, role, now, TimeZoneInfo.FindSystemTimeZoneById(zone), ct));
         });
         group.MapPost("/pendientes/{key}/{actionName}", async (string key, string actionName,
-            UserManager<AppUser> users, ICurrentUser current, IAppDbContext db, ITenantContext tenant,
+            UserManager<AppUser> users, ICurrentUser current, IAppDbContext db, ISystemDbContext system, ITenantContext tenant,
             TimeProvider clock, CancellationToken ct) =>
         {
             if (current.IsSupportSession || current.Role is not { } role || tenant.CompanyId is not { } company ||
@@ -50,6 +51,7 @@ internal static class ProfileNotificationEndpoints
             var channels = Read(user).Channels;
             var list = await PendingReminders.Read(db, company, user.Id, role, now, today,
                 k => channels.TryGetValue(k, out var channel) && channel.InApp, ct);
+            list = await SupportNotices.AddAsync(list, system, company, user.Id, role, now, TimeZoneInfo.FindSystemTimeZoneById(zone), ct);
             var item = list.Items.SingleOrDefault(i => i.Key == key);
             if (item == null) return Results.NotFound();
             var seen = actionName == "visto";

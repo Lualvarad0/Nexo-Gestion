@@ -1,0 +1,30 @@
+@if (auth.support(); as support) {
+  @let company = auth.workspace()?.name;
+  <section class="strip" aria-label="Modo soporte">
+    <span class="tile"><svg [lucideIcon]="icons.shield" aria-hidden="true"></svg></span>
+    <p class="text"><b>Modo soporte en {{ company }}</b>
+      <span><i> · </i>{{ auth.user()?.fullName }} (superadministrador{{ support.asOwner ? ', como propietario' : '' }}) · motivo: «{{ support.reason }}»{{ support.ticket ? ' · ' + support.ticket : '' }}</span></p>
+    <span class="pill"><svg [lucideIcon]="icons.eye" aria-hidden="true"></svg>Solo lectura</span>
+    <span class="timer" [class.low]="low()" role="timer" aria-label="Tiempo restante"><svg [lucideIcon]="icons.clock" aria-hidden="true"></svg>{{ clock() }}</span>
+    <button type="button" class="more" [disabled]="session.busy()" (click)="session.extend()"><svg [lucideIcon]="icons.more" aria-hidden="true"></svg>+{{ support.extensionMinutes }} min</button>
+    <button type="button" class="back" [disabled]="session.busy()" (click)="session.leaving.set(true)"><svg [lucideIcon]="icons.logout" aria-hidden="true"></svg>Volver a Plataforma</button>
+  </section>
+  <span class="sr-only" role="status">{{ low() ? 'La sesión de soporte termina en menos de 5 minutos' : '' }}</span>
+  <div class="frame" aria-hidden="true"></div>
+  @if (session.leaving()) {
+    <nx-modal [title]="'¿Salir de ' + company + '?'" subtitle="Se cierra la sesión de soporte y vuelves a tu panel de superadministrador."
+      (closed)="!session.busy() && session.leaving.set(false)">
+      <ul class="summary">
+        <li>Duración: {{ duration() }}</li>
+        @if (activity(); as a) {
+          <li>Acciones registradas: {{ a.reads }} {{ a.reads === 1 ? 'consulta' : 'consultas' }} · {{ a.changes }} {{ a.changes === 1 ? 'cambio' : 'cambios' }}</li>
+        }
+        <li>Queda en Auditoría y el propietario recibe un aviso</li>
+      </ul>
+      <ng-container footer>
+        <button type="button" class="btn btn-secondary" [disabled]="session.busy()" (click)="session.leaving.set(false)">Seguir en soporte</button>
+        <button type="button" class="btn confirm" [disabled]="session.busy()" (click)="session.leave()">Volver a Plataforma</button>
+      </ng-container>
+    </nx-modal>
+  }
+}

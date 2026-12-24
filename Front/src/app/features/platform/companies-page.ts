@@ -8,7 +8,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiError } from '../../api/core';
-import { AuthStore } from '../../core/auth/auth-store';
 import type { CompanyDirectoryPage, CompanyItem, CompanyStatus } from '../../interfaces/platform';
 import { BUSINESS_ACTIVITIES, type BusinessActivity } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
@@ -16,6 +15,7 @@ import { COMPANY_STATUS, COUNTRIES } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { PlatformRelativeDate } from './platform-relative-date';
+import { SupportAccess } from './support-access';
 import { Pager } from './pager';
 import { MobileFilters, ListSearch, accumulatePages, injectMobileList } from '../../shared/responsive';
 import { PlatformApi } from '../../api/platform';
@@ -32,7 +32,7 @@ type Dialog =
 
 @Component({
   selector: 'nx-companies-page',
-  imports: [MobileFilters, ListSearch, NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager, PlanDialog, PlatformRelativeDate],
+  imports: [SupportAccess, MobileFilters, ListSearch, NgTemplateOutlet, StatusBadge, EmptyState, Loading, LoadError, Modal, FormsModule, RouterLink, LucideDynamicIcon, DatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, Pager, PlanDialog, PlatformRelativeDate],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './companies-page.html',
   styleUrls: ['./platform.css', './platform-panels.css', './companies-page.css', './company-directory.css'],
@@ -41,7 +41,6 @@ export class CompaniesPage {
   private readonly api = inject(PlatformApi);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
-  private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -294,7 +293,7 @@ export class CompaniesPage {
   protected readonly dialog = signal<Dialog | null>(null);
   protected readonly busy = signal(false);
   protected readonly formError = signal<string | null>(null);
-  protected form = { name: '', legalName: '', contactEmail: '', country: 'Ecuador', activity: null as BusinessActivity | null, reason: '', note: '', duration: 30, ticket: '', confirmation: '' };
+  protected form = { name: '', legalName: '', contactEmail: '', country: 'Ecuador', activity: null as BusinessActivity | null, reason: '', note: '', confirmation: '' };
 
   protected open(kind: Dialog['kind'], company: CompanyItem): void {
     this.formError.set(null);
@@ -307,8 +306,6 @@ export class CompaniesPage {
       activity: company.activity ?? null,
       reason: '',
       note: '',
-      duration: 30,
-      ticket: '',
       confirmation: '',
     };
     this.dialog.set({ kind, company });
@@ -356,18 +353,6 @@ export class CompaniesPage {
     } else if (d.kind === 'reactivate') {
       if (this.form.note.trim().length < 8) return this.formError.set('Escribe el motivo de la reactivación.');
       await this.run(() => firstValueFrom(this.api.reactivate(c.id, this.form.note.trim())), `${c.name} está activo nuevamente.`);
-    } else {
-      if (!this.form.reason.trim()) return this.formError.set('El motivo es obligatorio para acceder.');
-      this.busy.set(true);
-      try {
-        await this.auth.startSupport(c.id, this.form.reason, Number(this.form.duration), this.form.ticket || null);
-        await this.router.navigateByUrl('/app/inicio');
-        this.toaster.show('Acceso de soporte iniciado y registrado.', 'info');
-      } catch (e) {
-        this.formError.set((e as ApiError).message);
-      } finally {
-        this.busy.set(false);
-      }
     }
   }
 

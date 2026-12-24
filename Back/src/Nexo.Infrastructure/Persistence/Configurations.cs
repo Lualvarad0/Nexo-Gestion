@@ -473,6 +473,7 @@ internal sealed class SupportAccessGrantConfiguration : IEntityTypeConfiguration
         b.ToTable("support_access_grants");
         b.Property(x => x.Reason).HasMaxLength(500);
         b.Property(x => x.Ticket).HasMaxLength(40);
+        b.HasIndex(x => x.PlatformUserId).IsUnique().HasFilter("ended_at IS NULL");
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.PlatformUserId).OnDelete(DeleteBehavior.Restrict);
     }

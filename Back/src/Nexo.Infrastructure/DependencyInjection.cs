@@ -78,6 +78,9 @@ public static class DependencyInjection
         services.AddScoped<AccessTokenFactory>();
         services.AddScoped<SessionIssuer>();
         services.AddScoped<SessionValidator>();
+        services.AddScoped<SupportSessions>();
+        services.AddOptions<Nexo.Application.Identity.SupportOptions>().Bind(configuration.GetSection(Nexo.Application.Identity.SupportOptions.Section))
+            .Validate(o => o.DurationMinutes > 0 && o.ExtensionMinutes > 0 && o.MaximumMinutes >= o.DurationMinutes, "La duración del modo soporte no es válida.").ValidateOnStart();
         services.AddSingleton<ISecureTokens, SecureTokens>();
         services.AddScoped<IAppLinks, AppLinks>();
         services.AddSingleton<Nexo.Application.Identity.IActivationLinkRequests, ActivationLinkRequests>();

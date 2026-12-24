@@ -1,4 +1,4 @@
-﻿using Nexo.Domain.Common;
+using Nexo.Domain.Common;
 
 namespace Nexo.Domain.Support;
 
@@ -64,7 +64,9 @@ public sealed class Ticket : Entity, ITenantEntity
 
     public bool PuedeCambiarA(EstadoTicket estado) => estado == Estado || (Estado, estado) switch
     {
-        (EstadoTicket.Abierto, EstadoTicket.EnRevision) => true,
+        (EstadoTicket.Abierto, EstadoTicket.EnRevision or EstadoTicket.EsperandoRespuesta or EstadoTicket.Resuelto) => true,
+        (EstadoTicket.EnRevision or EstadoTicket.EsperandoRespuesta, EstadoTicket.Abierto) => true,
+        (EstadoTicket.Resuelto, EstadoTicket.Abierto or EstadoTicket.EsperandoRespuesta or EstadoTicket.EnRevision) => true,
         (EstadoTicket.EnRevision, EstadoTicket.EsperandoRespuesta or EstadoTicket.Resuelto) => true,
         (EstadoTicket.EsperandoRespuesta, EstadoTicket.EnRevision or EstadoTicket.Resuelto) => true,
         (EstadoTicket.Resuelto, EstadoTicket.Cerrado) => true,
@@ -79,7 +81,7 @@ public sealed class Ticket : Entity, ITenantEntity
         Estado = estado;
         if (estado == EstadoTicket.Resuelto) ResueltoEn = ahora;
         if (estado == EstadoTicket.Cerrado) CerradoEn = ahora;
-        if (estado == EstadoTicket.EnRevision)
+        if (estado is EstadoTicket.EnRevision or EstadoTicket.Abierto or EstadoTicket.EsperandoRespuesta)
         {
             ResueltoEn = null;
             CerradoEn = null;
