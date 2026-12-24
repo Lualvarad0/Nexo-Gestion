@@ -88,6 +88,9 @@ Todas las órdenes van en el servidor, con `bash ~/nexo/app/deploy/servidor/nexo
 | `respaldar` | Respaldo inmediato |
 | `restaurar <archivo>` | Volver a un respaldo. Antes guarda una copia de los datos actuales |
 | `mudar-bd` | Cambiar la base de sitio |
+| `quitar-redes` | Volver a dejar entrar a los superadministradores desde cualquier red, si la lista de redes permitidas te dejó fuera |
+
+Estas mismas órdenes están en **Configuración > Servidor (AWS)**, con un botón para copiarlas. Nexo no ejecuta ninguna desde la web.
 
 Para publicar una versión nueva, haz commit y repite `subir.ps1`. La base y `.env` se conservan. La versión anterior del código queda en `~/nexo/app.anterior`; volver a ella solo es seguro si la nueva no trajo migraciones.
 
@@ -103,7 +106,12 @@ Comprueba el DNS, pide el certificado y cambia los enlaces de los correos. Si al
 
 ### Correo
 
-Sin configurar SMTP, los correos quedan en una bandeja de prueba y **no llegan a nadie**. Para verla: `ssh -L 8025:127.0.0.1:8025 -i <clave> ubuntu@<IP>` y abre http://localhost:8025. Para enviar de verdad, completa `EMAIL_*` en `~/nexo/.env` y ejecuta `iniciar`. AWS bloquea la salida por el puerto 25; usa el 587 con `EMAIL_SECURITY=StartTls`.
+Sin configurar SMTP, los correos quedan en una bandeja de prueba y **no llegan a nadie**. Para verla: `ssh -L 8025:127.0.0.1:8025 -i <clave> ubuntu@<IP>` y abre http://localhost:8025. Para enviar de verdad, hay dos caminos:
+
+- **Configuración > Correo saliente**, en Nexo: eliges el proveedor, pruebas la conexión y guardas. Se aplica sin reiniciar y manda sobre `.env`.
+- `EMAIL_*` en `~/nexo/.env` y luego `iniciar`. Es lo que se usa mientras no se guarde nada en Nexo, y queda como respaldo. **Volver a los valores del servidor** regresa a ellos.
+
+La clave guardada en Nexo va cifrada con las claves del servidor (`keys`): si restauras una base sin ellas, hay que volver a escribirla. AWS bloquea la salida por el puerto 25; usa el 587 con `EMAIL_SECURITY=StartTls`.
 
 ## 5. Respaldos
 
