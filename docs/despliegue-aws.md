@@ -114,6 +114,12 @@ Sin configurar SMTP, los correos quedan en una bandeja de prueba y **no llegan a
 
 La clave guardada en Nexo va cifrada con las claves del servidor (`keys`): si restauras una base sin ellas, hay que volver a escribirla. AWS bloquea la salida por el puerto 25; usa el 587 con `EMAIL_SECURITY=StartTls`.
 
+### Notificaciones push
+
+No hay que configurar nada: `iniciar` (que `subir.ps1` ejecuta en cada versión) crea la clave `NEXO_PUSH_KEY` en `~/nexo/.env` si todavía no existe, y después la conserva. No la borres ni la cambies: los equipos que ya activaron las notificaciones dejarían de recibirlas.
+
+Cada persona las activa en su navegador, desde la campana. El permiso va ligado a la dirección de Nexo: si vas a cambiarla, hazlo antes, o habrá que activarlas de nuevo en la dirección nueva.
+
 ## 5. Respaldos
 
 Cada día, desde las 2:00 de Ecuador, se guarda un respaldo en `~/nexo/backups` y se conservan 7. Están en el mismo servidor, así que se pierden si se borra la instancia o se cierra la cuenta. **Una vez por semana**, descarga una copia a la PC:
