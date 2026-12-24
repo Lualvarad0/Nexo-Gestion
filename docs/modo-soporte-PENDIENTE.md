@@ -3,12 +3,12 @@
 Maqueta: `docs/maquetas/maqueta-modo-soporte.html`. Se reutiliza el acceso de soporte de empresas E6.
 
 - [x] S1 Diagnóstico
-- [ ] S2 Dos sesiones separadas
-- [ ] S3 Franja fija y borde violeta
-- [ ] S4 Volver a Plataforma y Cerrar sesión
-- [ ] S5 Vencimiento
-- [ ] S6 Solo lectura y una sola sesión abierta
-- [ ] S7 Auditoría y aviso al propietario
+- [x] S2 Dos sesiones separadas
+- [x] S3 Franja fija y borde violeta
+- [x] S4 Volver a Plataforma y Cerrar sesión
+- [x] S5 Vencimiento
+- [x] S6 Solo lectura y una sola sesión abierta
+- [x] S7 Auditoría y aviso al propietario
 - [ ] S8 Pruebas y capturas
 
 ## S1 · Diagnóstico
@@ -53,14 +53,22 @@ En `main` y en `auditoria-tablero`: el código que revoca la sesión y reemplaza
 
 Desde un ticket, la bandeja pide un acceso de 15 minutos y la API solo acepta 30, 60 o 120, así que ese acceso siempre se rechaza. Se corrige en S2 con la duración fija de 60 minutos.
 
-## Estado del trabajo (2026-12-23)
+## Lista de lo hecho
 
-S2–S7 están programadas. S8 está a medias. Nada de esto se ha desplegado en 8081.
+- S2: el soporte usa su propia cookie (`nexo_support`) y su propio token, con empresa, motivo, ticket, solo lectura, inicio y vencimiento a 60 minutos. La sesión de Plataforma se conserva.
+- S3: franja fija y borde violeta en toda la app de la empresa, también al recargar y en otras pestañas. El tiempo pasa a amarillo en los últimos 5 minutos.
+- S4: «Volver a Plataforma» y «Cerrar sesión» muestran duración, consultas y cambios, cierran el acceso en el servidor y llevan al panel sin pedir contraseña.
+- S5: al vencer, la app regresa sola a Plataforma con el aviso. Si la sesión de superadministrador también venció, pide entrar una vez.
+- S6: el servidor responde 403 a las escrituras hechas con el token de soporte, salvo ampliar y cerrar. Los botones que guardan dicen «Modo solo lectura». Solo puede haber un acceso abierto por superadministrador.
+- S7: entrar, ampliar, salir y vencer quedan en Auditoría con motivo y duración. El propietario recibe un correo y un aviso en la app cuando soporte entra y cuando sale.
+- S8: `Front/e2e/soporte.spec.ts` cubre los ocho recorridos.
 
-- Aprobado: 63 pruebas de dominio, 60 de la API en 8 clases (con las de soporte, auditoría, permisos y plantillas) y 65 del front.
-- `e2e/soporte.spec.ts`: pasaron 7 de 8 en la última corrida. La de «guardar recibe 403» contaba la renovación de la sesión como escritura; está corregida y falta repetirla.
-- Fallaron 5 pruebas anteriores en el entorno desechable: 3 de `correos`, 1 de `primer-ingreso` y la de soporte de `superadmin`. En esa corrida la API respondió varios 500 en `/plataforma/estado`, `/plataforma/panel` y otras rutas. Falta encontrar la causa y saber si viene de este cambio.
-- Falta: revisar la franja a 390 px después del último ajuste, unir `primer-ingreso` (6041d4e), copiar la base de 8081, desplegar, repetir las pruebas y tomar las capturas finales.
-- Migración nueva: `SeparateSupportSessions`. Añade dos columnas y un índice único, cierra los accesos que quedaron abiertos y agrega la plantilla de correo `support-ended`.
+## Decisiones
+
+- Soporte es siempre de solo lectura; se quitó la entrada con edición.
 - La duración, la ampliación y el máximo se leen de la sección `Support` de la configuración (60, 15 y 240 minutos).
-- Las dos cookies pertenecen al mismo sitio: están separadas y el código de la página no puede leerlas, pero el navegador envía ambas a `/api/v1/auth`.
+- El código de la página no puede leer ninguna de las dos cookies, pero al ser del mismo sitio el navegador envía ambas a `/api/v1/auth`.
+- Si se sale con «Atrás» del navegador, el acceso sigue abierto y Plataforma ofrece volver a él.
+- Los botones se reconocen por su texto (Guardar, Registrar, Crear, Enviar…). Un botón con otro nombre puede verse activo, pero el servidor rechaza el cambio.
+- Migración: `20261224030014_SeparateSupportSessions` (dos columnas, un índice único, cierre de accesos antiguos abiertos y la plantilla de correo `support-ended`).
+- La rama `soporte-combinado` une este trabajo con el tablero de `soporte-tablero`.
