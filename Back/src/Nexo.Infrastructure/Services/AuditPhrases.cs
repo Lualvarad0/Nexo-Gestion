@@ -52,6 +52,9 @@ internal static class AuditPhrases
         ["backup.failed"] = "no pudo hacer la",
         ["audit.verified"] = "verificó la",
         ["audit.exported"] = "exportó",
+        ["email_template.saved"] = "editó la plantilla",
+        ["email_template.restored"] = "restauró la plantilla",
+        ["email_template.tested"] = "se envió una prueba de",
     };
 
     private static readonly HashSet<string> WithoutObject = ["login.succeeded", "session.refresh_reuse"];

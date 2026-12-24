@@ -69,6 +69,7 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = context =>
     if (status >= 500) context.ProblemDetails.Detail = SpanishProblemTitles.Detail(500);
 });
 
+builder.Services.AddScoped<NexoSystem>();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

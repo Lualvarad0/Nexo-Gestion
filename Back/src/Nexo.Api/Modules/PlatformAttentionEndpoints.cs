@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Platform;
 using Nexo.Domain.Support;
@@ -13,9 +14,9 @@ internal sealed record PlatformAttentionItem(string Type, string Title, string D
 internal static class PlatformAttentionEndpoints
 {
     public static void MapPlatformAttention(this RouteGroupBuilder platform) =>
-        platform.MapGet("/attention", async (ISystemDbContext db, TimeProvider clock, CancellationToken ct) => Results.Ok(await ReadAsync(db, clock, ct)));
+        platform.MapGet("/attention", async (ISystemDbContext db, ITemplateMailer mailer, TimeProvider clock, CancellationToken ct) => Results.Ok(await ReadAsync(db, mailer, clock, ct)));
 
-    public static async Task<IReadOnlyList<PlatformAttentionItem>> ReadAsync(ISystemDbContext db, TimeProvider clock, CancellationToken ct)
+    public static async Task<IReadOnlyList<PlatformAttentionItem>> ReadAsync(ISystemDbContext db, ITemplateMailer mailer, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var cutoff = now.AddHours(-24);
@@ -40,7 +41,8 @@ internal static class PlatformAttentionEndpoints
                                    (invitation.Status == InvitationStatus.Expired || invitation.Status == InvitationStatus.Pending && invitation.ExpiresAt <= now)
                              select new { invitation.CompanyId, Company = company.Name, Owner = invitation.FullName, invitation.Email })
             .ToListAsync(ct);
-        if (expired.Count > 0)
+        // «Al vencer, avisarme a mí» en la plantilla de la invitación.
+        if (expired.Count > 0 && (await mailer.CurrentAsync(EmailTemplates.Invitation, ct)).NotifyExpiry)
         {
             var names = string.Join(", ", expired.Select(invitation => $"{invitation.Company} ({invitation.Owner})").Distinct().Take(12));
             items.Add(new("invitations", expired.Count == 1 ? "1 invitación de propietario vencida" : $"{expired.Count} invitaciones de propietario vencidas", names,

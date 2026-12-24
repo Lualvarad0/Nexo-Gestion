@@ -20,11 +20,11 @@ internal static class PlatformPanelEndpoints
 
     public static void MapPlatformPanel(this WebApplication app) =>
         app.MapGet("/api/plataforma/panel", async (string? rango, DateOnly? desde, DateOnly? hasta, IHandler<GetPlatformPanelQuery, PlatformPanel> handler,
-            ISystemDbContext db, TimeProvider clock, CancellationToken ct) =>
+            ISystemDbContext db, Nexo.Application.Emails.ITemplateMailer mailer, TimeProvider clock, CancellationToken ct) =>
         {
             var panel = await handler.Handle(new GetPlatformPanelQuery(rango, desde, hasta), ct);
             if (panel.IsFailure) return panel.Error!.ToProblem();
-            return Results.Ok(new PanelResponse(panel.Value, await PlatformAttentionEndpoints.ReadAsync(db, clock, ct), await SystemAsync((NexoDbContext)db, clock, ct)));
+            return Results.Ok(new PanelResponse(panel.Value, await PlatformAttentionEndpoints.ReadAsync(db, mailer, clock, ct), await SystemAsync((NexoDbContext)db, clock, ct)));
         }).WithTags("Plataforma").RequireAuthorization(NexoPolicies.PlatformAdmin);
 
     /// <summary>Resume la última muestra guardada por «Estado del sistema», sin volver a consultar los servicios.</summary>

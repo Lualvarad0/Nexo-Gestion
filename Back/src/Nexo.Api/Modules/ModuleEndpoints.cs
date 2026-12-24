@@ -139,6 +139,8 @@ public static class PlatformEndpoints
         g.MapPlatformTeam();
         g.MapPlatformSystem();
         g.MapPlatformAttention();
+        g.MapEmailTemplates();
+        api.MapEmailTracking();
 
         g.MapGet("/summary", (string? periodo, IHandler<GetPlatformSummaryQuery, PlatformSummary> h, CancellationToken ct) =>
             h.Run(new GetPlatformSummaryQuery(periodo ?? "7d"), ct));
