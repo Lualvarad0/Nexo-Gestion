@@ -1,20 +1,21 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 
 namespace Nexo.Infrastructure.Services;
 
 /// <summary>
-/// Diseño del correo de invitación. Usa tablas, colores sólidos con respaldo y estilos en línea porque Gmail descarta las
+/// Diseño de los correos con plantilla. Usa tablas, colores sólidos con respaldo y estilos en línea porque Gmail descarta las
 /// hojas de estilo y Outlook ignora degradados, márgenes y flex.
 /// </summary>
-internal static partial class InvitationTemplate
+public static class TemplateLayout
 {
     private const string Font = "Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
     public static string Html(EmailMessage m)
     {
-        static string E(string? value) => EmailTemplate.Encode(value);
+        static string E(string? value) => EmailTemplate.Encode(Plain(value));
+        static string M(string? value) => Inline(value);
         var sb = new StringBuilder();
         sb.Append($$"""
             <!doctype html>
@@ -33,10 +34,10 @@ internal static partial class InvitationTemplate
               </tr></table>
             </td></tr>
             <tr><td style="padding:26px 28px;font-family:{{Font}}">
-              <h1 style="margin:0 0 10px;font-size:22px;line-height:1.25;color:#141a2b">{{E(m.Heading)}}</h1>
+              <h1 style="margin:0 0 10px;font-size:22px;line-height:1.25;color:#141a2b">{{M(m.Heading)}}</h1>
             """);
         foreach (var paragraph in m.Paragraphs)
-            sb.Append($"""<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#3c4458">{Bold().Replace(E(paragraph), "<b>$1</b>")}</p>""");
+            sb.Append($"""<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#3c4458">{M(paragraph)}</p>""");
         if (m.Note is not null)
             sb.Append($"""
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>
@@ -45,20 +46,21 @@ internal static partial class InvitationTemplate
                 """);
         sb.Append($"""
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0"><tr>
-              <td align="center" bgcolor="#2563eb" style="background:#2563eb;border-radius:10px"><a href="{E(m.ActionUrl)}" style="display:block;padding:13px;font-family:{Font};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none">{E(m.ActionText)}</a></td>
+              <td align="center" bgcolor="#2563eb" style="background:#2563eb;border-radius:10px"><a href="{E(m.Tracking?.ButtonUrl ?? m.ActionUrl)}" style="display:block;padding:13px;font-family:{Font};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none">{E(m.ActionText)}</a></td>
             </tr></table>
+            """);
+        if (m.Details.Count > 0) sb.Append("""
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f8fb" style="background:#f7f8fb;border-radius:10px;border-collapse:separate"><tr><td style="padding:9px 14px">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
             """);
         foreach (var detail in m.Details)
             sb.Append($"""<tr><td valign="top" style="padding:3px 12px 3px 0;font-family:{Font};font-size:13px;line-height:1.45;color:#5d6680;white-space:nowrap">{E(detail.Label)}</td><td valign="top" style="padding:3px 0;font-family:{Font};font-size:13px;line-height:1.45;font-weight:700;color:#141a2b;word-break:break-word">{E(detail.Value)}</td></tr>""");
+        if (m.Details.Count > 0) sb.Append("</table></td></tr></table>");
         sb.Append($"""
-              </table>
-            </td></tr></table>
             <p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#5d6680">¿El botón no funciona? Copia este enlace en tu navegador:<br><a href="{E(m.ActionUrl)}" style="color:#2563eb;text-decoration:none;word-break:break-all">{E(m.ActionUrl)}</a></p>
             </td></tr>
-            <tr><td style="padding:16px 28px;border-top:1px solid #e6e9f0;font-family:{Font};font-size:12px;line-height:1.5;color:#5d6680">{E(m.Footnote)}<br>Nexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador</td></tr>
-            </table>
+            <tr><td style="padding:16px 28px;border-top:1px solid #e6e9f0;font-family:{Font};font-size:12px;line-height:1.5;color:#5d6680">{M(m.Footnote)}</td></tr>
+            </table>{(m.Tracking is null ? "" : $"""<img src="{E(m.Tracking.PixelUrl)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">""")}
             <!--[if mso]></td></tr></table><![endif]-->
             </td></tr></table></body></html>
             """);
@@ -68,16 +70,25 @@ internal static partial class InvitationTemplate
     public static string Text(EmailMessage m)
     {
         var sb = new StringBuilder();
-        sb.AppendLine(m.Heading).AppendLine();
-        foreach (var paragraph in m.Paragraphs) sb.AppendLine(Bold().Replace(paragraph, "$1")).AppendLine();
+        sb.AppendLine(Plain(m.Heading)).AppendLine();
+        foreach (var paragraph in m.Paragraphs) sb.AppendLine(Plain(paragraph)).AppendLine();
         if (m.Note is not null) sb.AppendLine(m.Note).AppendLine();
         sb.AppendLine($"{m.ActionText}:").AppendLine(m.ActionUrl).AppendLine();
         foreach (var detail in m.Details) sb.AppendLine($"{detail.Label}: {detail.Value}");
-        sb.AppendLine().AppendLine(m.Footnote);
-        sb.AppendLine("Nexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador");
+        sb.AppendLine().AppendLine(Plain(m.Footnote));
         return sb.ToString();
     }
 
-    [GeneratedRegex(@"\*\*([^*]+)\*\*")]
-    private static partial Regex Bold();
+    /// <summary>Texto del correo como HTML. Se escapa primero y después se resalta: las marcas las pone el motor, nunca un dato.</summary>
+    public static string Inline(string? value)
+    {
+        static string Encoded(char mark) => EmailTemplate.Encode(mark.ToString());
+        return EmailTemplate.Encode(value).Replace(Encoded('\n'), "<br>", StringComparison.Ordinal)
+            .Replace(Encoded(EmailTemplateEngine.Mark), """<mark style="background:#fff3c4;color:inherit;border-radius:3px;padding:0 2px">""", StringComparison.Ordinal)
+            .Replace(Encoded(EmailTemplateEngine.Missing), """<mark style="background:#ffe1e6;color:#be123c;border-radius:3px;padding:0 2px">""", StringComparison.Ordinal)
+            .Replace(Encoded(EmailTemplateEngine.EndMark), "</mark>", StringComparison.Ordinal);
+    }
+
+    private static string Plain(string? value) => (value ?? "").Replace(EmailTemplateEngine.Mark.ToString(), "", StringComparison.Ordinal)
+        .Replace(EmailTemplateEngine.Missing.ToString(), "", StringComparison.Ordinal).Replace(EmailTemplateEngine.EndMark.ToString(), "", StringComparison.Ordinal);
 }

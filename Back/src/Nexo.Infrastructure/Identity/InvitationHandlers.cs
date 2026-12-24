@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Application.Identity;
 using Nexo.Application.Team;
 using Nexo.Domain.Common;
@@ -145,7 +146,8 @@ internal sealed partial class ActivationLinkRequests(IServiceScopeFactory scopes
 }
 
 internal sealed class AcceptInvitationHandler(
-    ISystemDbContext db, ISecureTokens tokens, UserManager<AppUser> users, SessionIssuer sessions, TimeProvider clock, IInvitationQuotaLock quotaLock)
+    ISystemDbContext db, ISecureTokens tokens, UserManager<AppUser> users, SessionIssuer sessions, TimeProvider clock, IInvitationQuotaLock quotaLock,
+    ITemplateMailer mailer, IAppLinks links)
     : IHandler<AcceptInvitationCommand, AuthResult>
 {
     public async Task<Result<AuthResult>> Handle(AcceptInvitationCommand c, CancellationToken ct)
@@ -199,7 +201,8 @@ internal sealed class AcceptInvitationHandler(
             membership.Reactivate();
         }
 
-        if (invitation.Kind == InvitationKind.Owner && company.Status == CompanyStatus.Pending)
+        var starts = invitation.Kind == InvitationKind.Owner && company.Status == CompanyStatus.Pending;
+        if (starts)
         {
             company.Activate();
             ((NexoDbContext)db).CompanyOnboardings.Add(CompanyOnboarding.Start(company.Id, now));
@@ -212,6 +215,8 @@ internal sealed class AcceptInvitationHandler(
 
         if (company.Status != CompanyStatus.Active)
             return Error.Forbidden("company.suspended", $"El espacio de {company.Name} no está activo.");
+        if (starts)
+            await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.Welcome, company, invitation.Email, user.FullName, links.Page("/app/inicio"), null, ("rol", "Propietario")), ct);
         return await sessions.StartAsync(user, company.Id, null, c.Client, ct);
     }
 }

@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Application.Identity;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
@@ -279,7 +280,7 @@ internal sealed class GetSessionHandler(ISystemDbContext db, ICurrentUser curren
 }
 
 internal sealed class StartSupportAccessHandler(
-    ISystemDbContext db, ICurrentUser current, UserManager<AppUser> users, SessionIssuer sessions, IEmailSender email, TimeProvider clock)
+    ISystemDbContext db, ICurrentUser current, UserManager<AppUser> users, SessionIssuer sessions, ITemplateMailer mailer, IAppLinks links, TimeProvider clock)
     : IHandler<StartSupportAccessCommand, AuthResult>
 {
     public async Task<Result<AuthResult>> Handle(StartSupportAccessCommand c, CancellationToken ct)
@@ -321,17 +322,10 @@ internal sealed class StartSupportAccessHandler(
             platformSession.Revoke(now, "support_started");
         await db.SaveChangesAsync(ct);
 
-        await email.SendAsync(new EmailMessage(owner?.Email ?? company.ContactEmail, $"Acceso de soporte a {company.Name}",
-            "Soporte de Nexo Gestión ingresó a tu espacio",
-            [$"{user.FullName}, de la administración de Nexo Gestión, inició un acceso como {mode} ({permission}) a {company.Name}.",
-             "El acceso vence automáticamente y queda registrado en el historial."])
-        {
-            Preheader = $"Motivo: {grant.Reason}",
-            Greeting = $"Hola, {owner?.FullName ?? company.ContactName}:",
-            Details = [new EmailDetail("Motivo", grant.Reason), new EmailDetail("Duración", duration),
-                new EmailDetail("Ticket", grant.Ticket ?? "—")],
-            Footnote = "Si no solicitaste soporte, responde a este correo.",
-        }, ct);
+        await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.Support, company, owner?.Email ?? company.ContactEmail, owner?.FullName ?? company.ContactName,
+            links.Page("/app/soporte"),
+            [new("Motivo", grant.Reason), new("Duración", duration), new("Acceso", $"{mode}, {permission}"), new("Ticket", grant.Ticket ?? "—")],
+            ("invita", user.FullName), ("acceso", permission), ("motivo", grant.Reason)), ct);
         return await sessions.StartAsync(user, company.Id, grant, c.Client, ct);
     }
 }

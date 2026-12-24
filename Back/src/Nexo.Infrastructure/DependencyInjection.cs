@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddSingleton<Nexo.Application.Identity.IActivationLinkRequests, ActivationLinkRequests>();
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
         services.AddScoped<IEmailSender, EmailSender>();
+        services.AddSingleton<Nexo.Application.Emails.ITemplateMailer, TemplateMailer>();
         services.Configure<EmailVerificationOptions>(configuration.GetSection(EmailVerificationOptions.Section));
         services.AddSingleton<IEmailDomainVerifier, DnsEmailDomainVerifier>();
         services.AddScoped<IUserDirectory, UserDirectory>();

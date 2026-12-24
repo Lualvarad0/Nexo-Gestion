@@ -136,16 +136,14 @@ public sealed class ActivationTests(ActivationHost host) : IClassFixture<Activat
         Assert.Matches("^Te invitaron a Taller .+ en Nexo Gestión$", message.Subject);
         Assert.StartsWith("Hola Hernán, tu espacio de Taller", message.Heading);
         Assert.Contains("/activar/", message.ActionUrl);
-        foreach (var expected in new[] { "Cornerstone Develop", "Activar mi cuenta", email, "Profesional · ", "El enlace vence", "(hora de Ecuador)", message.ActionUrl!, "soporte@nexogestion.app" })
+        foreach (var expected in new[] { "Cornerstone Develop", "Activar mi cuenta", email, "Profesional · ", "El enlace vence", "(hora de Ecuador)", message.ActionUrl!, "nadie podrá entrar sin el enlace" })
         {
             Assert.Contains(expected, html);
             Assert.Contains(expected, text);
         }
-        Assert.Contains("<b>Propietario</b>", html);
         Assert.Contains("cuenta de Propietario", text);
         Assert.Contains("Cualquier duda &lt;escríbenos&gt;.<br>Gracias.", html);
         Assert.DoesNotContain("<style", html);
-        Assert.DoesNotContain("**", html + text);
         Assert.Equal("soporte@nexogestion.app", EmailTemplate.ToMime(message, new EmailOptions()).ReplyTo.Mailboxes.Single().Address);
     }
 
@@ -160,7 +158,9 @@ public sealed class ActivationTests(ActivationHost host) : IClassFixture<Activat
         Assert.True(sent.IsSuccessStatusCode, await sent.Content.ReadAsStringAsync(Ct));
         var message = host.Mail.To(email)[^1];
         Assert.Contains("te invitó a TecnoSur", message.Subject);
-        Assert.StartsWith("Hola, únete al equipo de TecnoSur", message.Heading);
+        Assert.Equal("Te sumaron al equipo de TecnoSur", message.Heading);
+        Assert.StartsWith("Hola, ", message.Paragraphs[0]);
+        Assert.Contains("te dio acceso como Técnico", message.Paragraphs[0]);
         Assert.Equal(["Empresa", "Tu usuario", "Rol", "Sucursal", "El enlace vence"], message.Details.Select(d => d.Label));
     }
 

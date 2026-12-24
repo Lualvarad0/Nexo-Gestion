@@ -3,6 +3,7 @@ using System.Globalization;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
 using Nexo.Domain.Platform;
@@ -485,7 +486,7 @@ internal sealed class UpdateCompanyHandler(ISystemDbContext db, ICurrentUser use
     }
 }
 
-internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, IEmailSender email)
+internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, ITemplateMailer mailer, IAppLinks links)
     : IHandler<SuspendCompanyCommand, Done>
 {
     public async Task<Result<Done>> Handle(SuspendCompanyCommand c, CancellationToken ct)
@@ -509,21 +510,14 @@ internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser us
             });
         await db.SaveChangesAsync(ct);
 
-        await email.SendAsync(new EmailMessage(company.ContactEmail, $"Tu espacio {company.Name} fue suspendido",
-            "Tu espacio de trabajo está suspendido",
-            [$"El espacio de {company.Name} en Nexo Gestión fue suspendido y por ahora nadie de tu equipo puede ingresar.",
-             "Tus datos se conservan completos. Cuando regularices la cuenta volverás a tener acceso con los mismos usuarios y permisos."])
-        {
-            Preheader = $"Motivo: {company.StatusReason}",
-            Greeting = $"Hola, {company.ContactName}:",
-            Details = [new EmailDetail("Motivo", company.StatusReason ?? ""), new EmailDetail("Espacio", company.Slug)],
-            Footnote = "Si crees que es un error, responde a este correo y te ayudamos.",
-        }, ct);
+        await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.Suspended, company, company.ContactEmail, company.ContactName,
+            $"mailto:{links.SupportEmail}?subject={Uri.EscapeDataString($"Reactivar {company.Name}")}",
+            [new("Motivo", company.StatusReason ?? ""), new("Espacio", company.Slug)], ("motivo", company.StatusReason)), ct);
         return new Done();
     }
 }
 
-internal sealed class ReactivateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock) : IHandler<ReactivateCompanyCommand, Done>
+internal sealed class ReactivateCompanyHandler(ISystemDbContext db, ICurrentUser user, TimeProvider clock, ITemplateMailer mailer, IAppLinks links) : IHandler<ReactivateCompanyCommand, Done>
 {
     public async Task<Result<Done>> Handle(ReactivateCompanyCommand c, CancellationToken ct)
     {
@@ -538,6 +532,7 @@ internal sealed class ReactivateCompanyHandler(ISystemDbContext db, ICurrentUser
                 Changes = [new("Estado", CompanyLabels.Status(CompanyStatus.Suspended), CompanyLabels.Status(company.Status))],
             });
         await db.SaveChangesAsync(ct);
+        await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.Reactivated, company, company.ContactEmail, company.ContactName, links.Page("/ingresar")), ct);
         return new Done();
     }
 }
@@ -576,7 +571,7 @@ internal sealed class SendOwnerInvitationValidator : AbstractValidator<SendOwner
 
 /// <summary>Envía o reenvía la invitación del propietario. Cualquier enlace anterior deja de funcionar.</summary>
 internal sealed class SendOwnerInvitationHandler(
-    ISystemDbContext db, ICurrentUser user, TimeProvider clock, ISecureTokens tokens, IAppLinks links, IEmailSender email, IInvitationQuotaLock quotaLock)
+    ISystemDbContext db, ICurrentUser user, TimeProvider clock, ISecureTokens tokens, IAppLinks links, ITemplateMailer mailer, IInvitationQuotaLock quotaLock)
     : IHandler<SendOwnerInvitationCommand, CompanyListItem>
 {
     public async Task<Result<CompanyListItem>> Handle(SendOwnerInvitationCommand c, CancellationToken ct)
@@ -600,7 +595,8 @@ internal sealed class SendOwnerInvitationHandler(
             old.Revoke(now);
 
         var (token, hash) = tokens.Generate();
-        var invitation = Invitation.Create(company.Id, InvitationKind.Owner, c.Email, c.FullName, c.Role, [], hash, now, user.UserId, c.Message);
+        var invitation = Invitation.Create(company.Id, InvitationKind.Owner, c.Email, c.FullName, c.Role, [], hash, now, user.UserId, c.Message,
+            await mailer.LifetimeAsync(EmailTemplates.Invitation, ct));
         db.Invitations.Add(invitation);
         company.SetOwnerContact(c.FullName, c.Email);
         db.Audit(user, now, AuditCategory.Administrative, company.Id,
@@ -621,7 +617,7 @@ internal sealed class SendOwnerInvitationHandler(
             var item = (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
             return item with { InvitationUrl = links.Invitation(token) };
         }
-        await email.SendAsync(Identity.InvitationEmail.Owner(company, invitation, token, links), ct);
+        await mailer.SendAsync(Identity.InvitationEmail.Owner(company, invitation, token, links), ct);
 
         return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
     }

@@ -127,7 +127,7 @@ public sealed class AlertPreferencesTests(ActivationHost host) : IClassFixture<A
             clock.Now = clock.Now.AddHours(3).AddMinutes(5);    // 18:05
             Assert.True(await Digest());
             Assert.False(await Digest());
-            Assert.Single(host.Mail.To(mailbox), m => m.Subject.StartsWith("Resumen diario", StringComparison.Ordinal));
+            Assert.Single(host.Mail.To(mailbox), m => m.Subject == "Así le fue hoy a TecnoSur");
         }
         finally
         {

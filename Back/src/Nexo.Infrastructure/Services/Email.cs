@@ -47,7 +47,7 @@ public static class EmailTemplate
 
     public static string Html(EmailMessage m, string? logoContentId = null)
     {
-        if (m.Layout == EmailLayout.Invitation) return InvitationTemplate.Html(m);
+        if (m.Layout == EmailLayout.Template) return TemplateLayout.Html(m);
         static string E(string? value) => Encode(value);
         var sb = new StringBuilder();
         sb.Append($$"""
@@ -118,7 +118,7 @@ public static class EmailTemplate
 
     public static string Text(EmailMessage m)
     {
-        if (m.Layout == EmailLayout.Invitation) return InvitationTemplate.Text(m);
+        if (m.Layout == EmailLayout.Template) return TemplateLayout.Text(m);
         var sb = new StringBuilder();
         if (m.Brand is { } b) sb.AppendLine(b.CompanyName).AppendLine();
         sb.AppendLine(m.Heading).AppendLine();
@@ -136,7 +136,7 @@ public static class EmailTemplate
     public static MimeMessage ToMime(EmailMessage m, EmailOptions options)
     {
         var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(options.FromName, options.FromAddress));
+        message.From.Add(new MailboxAddress(m.FromName ?? options.FromName, options.FromAddress));
         message.To.Add(MailboxAddress.Parse(m.To));
         if (m.ReplyTo is not null) message.ReplyTo.Add(MailboxAddress.Parse(m.ReplyTo));
         message.Subject = m.Subject;

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Api.Identity;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Application.Visits;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
@@ -48,7 +49,7 @@ public sealed class PendingDigest(ISystemDbContext db, IServiceScopeFactory scop
 
 }
 
-public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppUser> users, IEmailSender sender,
+public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppUser> users, ITemplateMailer mailer,
     TimeProvider clock, IConfiguration config, PendingPush push, AlertMessageRecipient alertMessages)
 {
     private const string Action = PendingDigest.Action;
@@ -69,7 +70,7 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
         var byWhatsApp = alerts is { WhatsApp: true } && topic!.Email;
         if (!byEmail && !byPush && !byWhatsApp) return false;
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == companyId && c.Status == CompanyStatus.Active)
-            .Select(c => new { c.Name, c.TimeZone }).SingleOrDefaultAsync(ct);
+            .SingleOrDefaultAsync(ct);
         if (company == null) return false;
         var now = clock.GetUtcNow();
         var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(company.TimeZone));
@@ -87,15 +88,18 @@ public sealed class PendingDigestRecipient(ISystemDbContext db, UserManager<AppU
         var count = list.Total == 1 ? "1 pendiente" : $"{list.Total} pendientes";
         var late = list.Late == 1 ? "1 vencido" : $"{list.Late} vencidos";
         var title = list.Team ? "Pendientes de la empresa" : "Mis pendientes";
-        if (byEmail) await sender.SendAsync(new EmailMessage(alerts?.AlertEmail ?? user.Email, $"Resumen diario · {company.Name} · {today:dd/MM/yyyy}" + (preview ? " · Vista previa QA" : ""),
-            title, [$"{company.Name} · {today:dd/MM/yyyy}", $"{count} · {late}"])
+        if (byEmail)
         {
-            PropagateFailure = true,
-            Greeting = $"Hola, {user.FullName}",
-            Details = list.Items.Take(10).Select(i => new EmailDetail(i.Code, $"{i.Title} · {i.Reason}")).ToArray(),
-            Note = list.Total > 10 ? "Se muestran los primeros 10. Abre la campana en Nexo para consultar el resto." : null,
-            ActionUrl = config["App:PublicUrl"]!.TrimEnd('/') + "/app/inicio", ActionText = "Abrir Nexo"
-        }, ct);
+            List<EmailDetail> rows = [new("Fecha", $"{today:dd/MM/yyyy}" + (preview ? " · Vista previa QA" : "")), new(title, $"{count} · {late}"),
+                .. list.Items.Take(10).Select(i => new EmailDetail(i.Code, $"{i.Title} · {i.Reason}"))];
+            await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.Digest, company, alerts?.AlertEmail ?? user.Email, user.FullName,
+                config["App:PublicUrl"]!.TrimEnd('/') + "/app/inicio", rows,
+                ("fecha", $"{today:dd/MM/yyyy}"), ("pendientes", count), ("vencidos", late)) with
+            {
+                PropagateFailure = true,
+                Note = list.Total > 10 ? "Se muestran los primeros 10. Abre la campana en Nexo para consultar el resto." : null,
+            }, ct);
+        }
         if (preview) return true;
         if (byPush) await push.NotifyAsync(companyId, user, ct); // Un fallo aquí no debe repetir el correo ya enviado.
         if (byWhatsApp) await alertMessages.WhatsAppAsync(companyId, user, $"*{company.Name}*\n{title}: {count} · {late}\n{config["App:PublicUrl"]!.TrimEnd('/')}/app/inicio", ct);

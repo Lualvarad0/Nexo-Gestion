@@ -4,6 +4,7 @@ using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
 using Nexo.Application.Platform;
 using Nexo.Application.Identity;
 using Nexo.Domain.Common;
@@ -126,7 +127,7 @@ internal static class PlatformTeamEndpoints
     private sealed record PasswordInput(string? Password, string? Reason);
 
     private static async Task<IResult> Invite(Guid company, InviteInput input, ISystemDbContext db, ICurrentUser actor,
-        UserManager<AppUser> users, TimeProvider clock, ISecureTokens tokens, IAppLinks links, IEmailSender email, IInvitationQuotaLock quotaLock, CancellationToken ct)
+        UserManager<AppUser> users, TimeProvider clock, ISecureTokens tokens, IAppLinks links, ITemplateMailer mailer, IInvitationQuotaLock quotaLock, CancellationToken ct)
     {
         if (actor.IsSupportSession || actor.UserId is null) return Results.Forbid();
         var name = input.Name?.Trim();
@@ -151,14 +152,15 @@ internal static class PlatformTeamEndpoints
             return Results.Problem(statusCode: 409, detail: InvitationQuota.Full.Message);
         foreach (var old in pending) old.Revoke(now);
         var (token, hash) = tokens.Generate();
-        var invitation = Invitation.Create(company, InvitationKind.Member, address, name, input.Role, branches, hash, now, actor.UserId, null);
+        var invitation = Invitation.Create(company, InvitationKind.Member, address, name, input.Role, branches, hash, now, actor.UserId, null,
+            await mailer.LifetimeAsync(EmailTemplates.Member, ct));
         db.Invitations.Add(invitation);
         Record(db, company, actor, now, "member.platform_invited", $"Invitó a {address} como {RoleNames.Spanish(input.Role)}.", invitation.Id,
             new AuditDetail { Object = address, Changes = [new("Rol", null, RoleNames.Spanish(input.Role))] }, AuditCategory.Administrative);
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
         var branchNames = await db.Branches.Where(b => b.CompanyId == company && branches.Contains(b.Id)).Select(b => b.Name).ToListAsync(ct);
-        await email.SendAsync(InvitationEmail.Member(workspace, invitation, token, links, InvitationEmail.Developer, branchNames)
+        await mailer.SendAsync(InvitationEmail.Member(workspace, invitation, token, links, InvitationEmail.Developer, branchNames)
             with { PropagateFailure = true }, ct);
         return Results.NoContent();
     }

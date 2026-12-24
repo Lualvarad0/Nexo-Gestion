@@ -74,12 +74,12 @@ public sealed class FirstStepsTests(ActivationHost host) : IClassFixture<Activat
         await RemindAsync(sentAt.AddDays(3));
         await RemindAsync(sentAt.AddDays(4));
         Assert.Equal(2, Mails());
-        Assert.Contains("te está esperando", host.Mail.To(email)[^1].Subject);
+        Assert.StartsWith("Hernán, tu cuenta de ", host.Mail.To(email)[^1].Subject);
         var third = host.Mail.Token(email);
         await RemindAsync(sentAt.AddDays(6).AddHours(1));
         await RemindAsync(sentAt.AddDays(6).AddHours(2));
         Assert.Equal(3, Mails());
-        Assert.Contains("vence pronto", host.Mail.To(email)[^1].Subject);
+        Assert.StartsWith("El enlace vence el ", host.Mail.To(email)[^1].Preheader);
 
         // Los tres enlaces abren la misma invitación y al activarla dejan de servir juntos.
         var last = host.Mail.Token(email);

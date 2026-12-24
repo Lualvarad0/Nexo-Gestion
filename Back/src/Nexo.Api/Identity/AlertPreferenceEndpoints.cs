@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Nexo.Api.Common;
 using Nexo.Api.Modules;
 using Nexo.Application.Common;
+using Nexo.Application.Emails;
+using Nexo.Application.Identity;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
 using Nexo.Infrastructure.Identity;
@@ -31,12 +33,12 @@ internal static class AlertPreferenceEndpoints
         });
         profile.MapPut("/avisos", Save);
         profile.MapPost("/avisos/reenviar", async (UserManager<AppUser> users, ICurrentUser current, ITenantContext tenant, ISystemDbContext db, ISecureTokens tokens,
-            IAppLinks links, IEmailSender sender, TimeProvider clock, CancellationToken ct) =>
+            IAppLinks links, ITemplateMailer mailer, TimeProvider clock, CancellationToken ct) =>
         {
             if (await Person(users, current, tenant) is not { } person) return Results.Forbid();
             if (await Find(db, person.User.Id, ct) is not { PendingEmail: { } pending } row) return Results.NoContent();
             if (!row.CanRequestEmail(clock.GetUtcNow())) return Wait();
-            await RequestAsync(row, pending, person.User, db, tokens, links, sender, clock, ct);
+            await RequestAsync(row, pending, person.User, person.Company, db, tokens, links, mailer, clock, ct);
             return Results.NoContent();
         }).RequireRateLimiting(AuthEndpoints.ActivationRateLimit);
     }
@@ -58,7 +60,7 @@ internal static class AlertPreferenceEndpoints
     internal static Task<UserAlertPreferences?> Find(ISystemDbContext db, Guid user, CancellationToken ct) => Rows(db).FirstOrDefaultAsync(p => p.UserId == user, ct);
 
     private static async Task<IResult> Save(Form form, UserManager<AppUser> users, ICurrentUser current, ITenantContext tenant, ISystemDbContext db, Evolution evolution,
-        IEmailDomainVerifier domains, ISecureTokens tokens, IAppLinks links, IEmailSender sender, TimeProvider clock, CancellationToken ct)
+        IEmailDomainVerifier domains, ISecureTokens tokens, IAppLinks links, ITemplateMailer mailer, TimeProvider clock, CancellationToken ct)
     {
         if (await Person(users, current, tenant) is not { } person) return Results.Forbid();
         var (user, role, company) = person;
@@ -89,23 +91,21 @@ internal static class AlertPreferenceEndpoints
         row.Change(form.Push, form.Email, form.WhatsApp, topics, now);
         if (usesLogin) row.UseLoginEmail();
         else if (email == row.AlertEmail) row.ClearPending();
-        if (request) await RequestAsync(row, email, user, db, tokens, links, sender, clock, ct);
+        if (request) await RequestAsync(row, email, user, company, db, tokens, links, mailer, clock, ct);
         else await db.SaveChangesAsync(ct);
         return Results.Ok(Read(user, role, row, connected, form.Push));
     }
 
-    private static async Task RequestAsync(UserAlertPreferences row, string email, AppUser user, ISystemDbContext db, ISecureTokens tokens, IAppLinks links,
-        IEmailSender sender, TimeProvider clock, CancellationToken ct)
+    private static async Task RequestAsync(UserAlertPreferences row, string email, AppUser user, Guid companyId, ISystemDbContext db, ISecureTokens tokens, IAppLinks links,
+        ITemplateMailer mailer, TimeProvider clock, CancellationToken ct)
     {
         var (token, hash) = tokens.Generate();
         row.RequestEmail(email, hash, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
-        await sender.SendAsync(new EmailMessage(email, "Confirma este correo para recibir avisos de Nexo Gestión", "Confirma tu correo para los avisos",
-            [$"{user.FullName} pidió recibir aquí los avisos de Nexo Gestión.", "Hasta que lo confirmes no enviaremos nada más a esta dirección."])
-        {
-            ActionText = "Confirmar este correo", ActionUrl = links.Page("/confirmar-correo/" + Uri.EscapeDataString(token)),
-            Note = "El enlace vence en 48 horas. Si no conoces a esta persona, ignora este mensaje.",
-        }, ct);
+        var company = await db.Companies.AsNoTracking().SingleAsync(c => c.Id == companyId, ct);
+        await mailer.SendAsync(CompanyEmail.Create(EmailTemplates.AlertEmail, company, email, user.FullName,
+            links.Page("/confirmar-correo/" + Uri.EscapeDataString(token)), null,
+            ("vence", InvitationEmail.When(clock.GetUtcNow() + UserAlertPreferences.ConfirmationTtl))), ct);
     }
 
     private static IResult Wait() => Error.Validation("alerts.wait", "Acabamos de enviar un enlace. Espera un minuto antes de pedir otro.").ToProblem();
