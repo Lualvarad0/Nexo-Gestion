@@ -302,6 +302,51 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.Property(x => x.EntityType).HasMaxLength(80);
         b.Property(x => x.EntityId).HasMaxLength(64);
         b.Property(x => x.Changes).HasColumnType("jsonb");
+        b.Property(x => x.ObjectName).HasMaxLength(200);
+        b.Property(x => x.Reason).HasMaxLength(500);
+        b.Property(x => x.Result).HasMaxLength(60).HasDefaultValue(AuditLog.Ok);
+        b.Property(x => x.IpAddress).HasMaxLength(64);
+        b.Property(x => x.Device).HasMaxLength(160);
+        b.Property(x => x.Automatic).IsRequired();
+        b.HasIndex(x => x.GroupId).HasFilter("group_id IS NOT NULL");
+        b.HasIndex(x => new { x.Action, x.IpAddress, x.OccurredAt });
+    }
+}
+
+internal sealed class AuditSealConfiguration : IEntityTypeConfiguration<AuditSeal>
+{
+    public void Configure(EntityTypeBuilder<AuditSeal> b)
+    {
+        b.ToTable("audit_seals");
+        b.HasKey(x => x.Seq);
+        b.Property(x => x.Seq).ValueGeneratedNever();
+        b.HasIndex(x => x.AuditId).IsUnique();
+        b.Property(x => x.PreviousHash).HasMaxLength(64);
+        b.Property(x => x.Hash).HasMaxLength(64);
+    }
+}
+
+internal sealed class AuditCheckConfiguration : IEntityTypeConfiguration<AuditCheck>
+{
+    public void Configure(EntityTypeBuilder<AuditCheck> b)
+    {
+        b.ToTable("audit_checks");
+        b.Property(x => x.UserName).HasMaxLength(120);
+        b.Property(x => x.AnchorHash).HasMaxLength(64);
+        b.Property(x => x.HeadHash).HasMaxLength(64);
+        b.Property(x => x.Problem).HasMaxLength(300);
+    }
+}
+
+internal sealed class UserDashboardLayoutConfiguration : IEntityTypeConfiguration<UserDashboardLayout>
+{
+    public void Configure(EntityTypeBuilder<UserDashboardLayout> b)
+    {
+        b.ToTable("user_dashboard_layouts");
+        b.HasKey(x => new { x.UserId, x.Panel });
+        b.Property(x => x.Panel).HasMaxLength(40);
+        b.Property(x => x.Layout).HasColumnType("jsonb");
+        b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

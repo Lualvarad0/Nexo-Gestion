@@ -14,7 +14,7 @@ internal sealed class SupportReadOnlyAccess(RequestDelegate next)
         if (context.User.FindFirstValue(NexoClaims.SupportGrant) is not null &&
             context.User.FindFirstValue(NexoClaims.SupportReadOnly) != "false" &&
             !HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method) &&
-            path != "/api/v1/auth/support/end" && path != "/api/v1/auth/logout" && path != "/api/v1/auth/refresh")
+            path != "/api/v1/auth/support/end" && path != "/api/v1/auth/support/extend" && path != "/api/v1/auth/logout" && path != "/api/v1/auth/refresh")
         {
             await Error.Forbidden("support.read_only", "Esta sesión es de solo lectura.").ToProblem().ExecuteAsync(context);
             return;

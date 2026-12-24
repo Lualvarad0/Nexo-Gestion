@@ -26,5 +26,6 @@ public static class ProfileEndpoints
         group.MapProfileMedia();
         group.MapProfileNotifications();
         group.MapProfilePhone();
+        group.MapDashboardLayouts();
     }
 }

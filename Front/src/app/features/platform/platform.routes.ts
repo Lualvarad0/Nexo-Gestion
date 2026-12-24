@@ -58,8 +58,8 @@ export const PLATFORM_ROUTES: Routes = [
   },
   {
     path: 'historial',
-    title: 'Historial y auditoría · Nexo Gestión',
-    loadComponent: () => import('./audit-page').then((m) => m.AuditPage),
+    title: 'Auditoría · Nexo Gestión',
+    loadComponent: () => import('./audit/audit-page').then((m) => m.AuditPage),
   },
   {
     path: 'perfil',

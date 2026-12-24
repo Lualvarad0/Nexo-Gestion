@@ -143,10 +143,12 @@ public sealed partial class Company : AuditableEntity
 
     public Result Reactivate(string? note)
     {
+        if (string.IsNullOrWhiteSpace(note))
+            return Error.Validation("company.reactivate_reason_required", "Escribe el motivo de la reactivación.");
         if (Status != CompanyStatus.Suspended)
             return Error.Conflict("company.not_suspended", "Solo se puede volver a activar un espacio suspendido.");
         Status = CompanyStatus.Active;
-        StatusReason = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        StatusReason = note.Trim();
         return Result.Success();
     }
 

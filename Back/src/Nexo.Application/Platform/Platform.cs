@@ -82,7 +82,8 @@ public sealed record CreateCompanyCommand(
     string Name, string LegalName, string ContactName, string ContactEmail, string Country, InventoryMode InventoryMode,
     string? OperatorName, string? OperatorTaxId, string? OperatorContact, string Slug, CompanyPlan Plan, BusinessActivity? Activity = null);
 
-public sealed record UpdateCompanyCommand(string Name, string LegalName, string ContactEmail, string Country, CompanyPlan Plan, BusinessActivity? Activity = null)
+public sealed record UpdateCompanyCommand(string Name, string LegalName, string ContactEmail, string Country, CompanyPlan Plan, BusinessActivity? Activity = null,
+    string? PlanReason = null)
 {
     public Guid Id { get; init; }
 }
@@ -108,6 +109,17 @@ public sealed record RevokeOwnerInvitationCommand(Guid CompanyId);
 
 public sealed record ListAuditQuery(string? Search, AuditCategory? Category, Guid? CompanyId, int Take = 200);
 
+public static class CompanyLabels
+{
+    public static string Status(CompanyStatus status) => status switch
+    {
+        CompanyStatus.Active => "Activa",
+        CompanyStatus.Pending => "Por activar",
+        CompanyStatus.Suspended => "Suspendida",
+        _ => "Archivada",
+    };
+}
+
 internal static class PlatformShared
 {
     public static Error CompanyNotFound => Error.NotFound("company.not_found", "No encontramos la empresa.");
@@ -127,9 +139,26 @@ internal static class PlatformShared
     };
 
     public static void Audit(this IAppDbContext db, ICurrentUser user, DateTimeOffset now, AuditCategory category, Guid? companyId,
-        string action, string description) =>
+        string action, string description, AuditDetail? detail = null) =>
         db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, category, companyId, now, user.UserId, user.Name, action, description,
-            "Company", companyId?.ToString()));
+            "Company", companyId?.ToString(), detail: detail));
+
+    public static string UserLimit(Company company) => company.EffectiveUserLimit() is { } limit ? $"{limit} usuarios" : "Sin límite";
+
+    /// <summary>Solo los campos que de verdad cambiaron.</summary>
+    public static IReadOnlyList<AuditChange> Changed(params (string Field, string? Before, string? After)[] fields) =>
+        [.. fields.Where(f => (f.Before ?? "") != (f.After ?? "")).Select(f => new AuditChange(f.Field, f.Before, f.After))];
+
+    public static string? ActivityLabel(BusinessActivity? activity) => activity switch
+    {
+        null => null,
+        BusinessActivity.MobileRepair => "Reparación de celulares",
+        BusinessActivity.ComputerRepair => "Reparación de computadoras",
+        BusinessActivity.ElectronicsRetail => "Venta de electrónica",
+        BusinessActivity.FieldServices => "Servicios en sitio",
+        BusinessActivity.TechnicalService => "Servicio técnico",
+        _ => "Otra",
+    };
 
     public static async Task<IReadOnlyList<CompanyListItem>> ListAsync(IAppDbContext db, IQueryable<Company> companies,
         DateTimeOffset now, CancellationToken ct)
@@ -387,7 +416,13 @@ internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser use
 
         var now = clock.GetUtcNow();
         db.Audit(user, now, AuditCategory.Administrative, company.Id, "company.created",
-            $"Creó el espacio {slug} ({PlatformShared.Plan(c.Plan)}) · inventario: {PlatformShared.InventoryLabel(c.InventoryMode)}");
+            $"Creó el espacio {slug} ({PlatformShared.Plan(c.Plan)}) · inventario: {PlatformShared.InventoryLabel(c.InventoryMode)}",
+            new AuditDetail
+            {
+                Object = company.Name,
+                Changes = [new("Plan", null, PlatformShared.Plan(c.Plan)), new("Inventario", null, PlatformShared.InventoryLabel(c.InventoryMode)),
+                    new("Correo de contacto", null, company.ContactEmail)],
+            });
         await db.SaveChangesAsync(ct);
 
         return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
@@ -421,18 +456,30 @@ internal sealed class UpdateCompanyHandler(ISystemDbContext db, ICurrentUser use
     {
         var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.Id, ct);
         if (company is null) return PlatformShared.CompanyNotFound;
+        var before = (company.Name, company.LegalName, company.ContactEmail, company.Country);
         company.UpdateBasics(c.Name, c.LegalName, c.ContactEmail, c.Country);
         var now = clock.GetUtcNow();
         var settings = company.ReadTechnicalPreferences();
+        var changes = PlatformShared.Changed(("Nombre comercial", before.Name, company.Name), ("Razón social", before.LegalName, company.LegalName),
+            ("Correo de contacto", before.ContactEmail, company.ContactEmail), ("País", before.Country, company.Country),
+            ("Actividad", PlatformShared.ActivityLabel(settings.Activity), PlatformShared.ActivityLabel(c.Activity)));
         if (company.Plan != c.Plan)
         {
-            db.Audit(user, now, AuditCategory.Administrative, company.Id, "company.plan_changed",
-                $"Cambió el plan de {PlatformShared.Plan(company.Plan)} a {PlatformShared.Plan(c.Plan)}.");
+            var (plan, limit) = (PlatformShared.Plan(company.Plan), PlatformShared.UserLimit(company));
             company.SetPlan(c.Plan);
+            db.Audit(user, now, AuditCategory.DataChange, company.Id, "company.plan_changed",
+                $"Cambió el plan de {plan} a {PlatformShared.Plan(c.Plan)}.", new AuditDetail
+                {
+                    Object = company.Name, Reason = c.PlanReason,
+                    Changes = [new("Plan", plan, PlatformShared.Plan(c.Plan)),
+                        .. PlatformShared.Changed(("Usuarios incluidos", limit, PlatformShared.UserLimit(company)))],
+                });
             settings = settings with { PlanAssignedAt = now };
         }
         company.SetTechnicalPreferences(settings with { Activity = c.Activity });
-        db.Audit(user, now, AuditCategory.Administrative, company.Id, "company.updated", $"Editó datos básicos de {company.Slug}");
+        if (changes.Count > 0)
+            db.Audit(user, now, AuditCategory.DataChange, company.Id, "company.updated", $"Editó datos básicos de {company.Slug}",
+                new AuditDetail { Object = company.Name, Changes = changes });
         await db.SaveChangesAsync(ct);
         return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
     }
@@ -445,6 +492,7 @@ internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser us
     {
         var company = await db.Companies.FirstOrDefaultAsync(x => x.Id == c.Id, ct);
         if (company is null) return PlatformShared.CompanyNotFound;
+        var previousStatus = CompanyLabels.Status(company.Status);
         var result = company.Suspend(c.Reason);
         if (result.IsFailure) return result.Error!;
 
@@ -453,7 +501,12 @@ internal sealed class SuspendCompanyHandler(ISystemDbContext db, ICurrentUser us
         var sessions = await db.Sessions.Where(s => s.CompanyId == company.Id && s.RevokedAt == null).ToListAsync(ct);
         foreach (var session in sessions) session.Revoke(now, "company_suspended");
         db.Audit(user, now, AuditCategory.Suspension, company.Id, "company.suspended",
-            $"Suspendió {company.Slug} · Motivo: {company.StatusReason}");
+            $"Suspendió {company.Slug} · Motivo: {company.StatusReason}", new AuditDetail
+            {
+                Object = company.Name, Reason = company.StatusReason,
+                Changes = [new("Estado", previousStatus, CompanyLabels.Status(company.Status)),
+                    new("Sesiones abiertas", sessions.Count.ToString(CultureInfo.InvariantCulture), "0")],
+            });
         await db.SaveChangesAsync(ct);
 
         await email.SendAsync(new EmailMessage(company.ContactEmail, $"Tu espacio {company.Name} fue suspendido",
@@ -479,7 +532,11 @@ internal sealed class ReactivateCompanyHandler(ISystemDbContext db, ICurrentUser
         var result = company.Reactivate(c.Note);
         if (result.IsFailure) return result.Error!;
         db.Audit(user, clock.GetUtcNow(), AuditCategory.Reactivation, company.Id, "company.reactivated",
-            $"Volvió a activar {company.Slug}{(string.IsNullOrWhiteSpace(c.Note) ? "" : " · " + c.Note.Trim())}");
+            $"Volvió a activar {company.Slug} · Motivo: {company.StatusReason}", new AuditDetail
+            {
+                Object = company.Name, Reason = company.StatusReason,
+                Changes = [new("Estado", CompanyLabels.Status(CompanyStatus.Suspended), CompanyLabels.Status(company.Status))],
+            });
         await db.SaveChangesAsync(ct);
         return new Done();
     }
@@ -494,7 +551,12 @@ internal sealed class ActivateCompanyHandler(ISystemDbContext db, ICurrentUser u
         if (company.Status != CompanyStatus.Pending)
             return Error.Conflict("company.not_pending", "Solo se puede activar manualmente un espacio pendiente.");
         company.Activate();
-        db.Audit(user, clock.GetUtcNow(), AuditCategory.Reactivation, company.Id, "company.activated", $"Activó manualmente {company.Slug}");
+        db.Audit(user, clock.GetUtcNow(), AuditCategory.Reactivation, company.Id, "company.activated", $"Activó manualmente {company.Slug}",
+            new AuditDetail
+            {
+                Object = company.Name,
+                Changes = [new("Estado", CompanyLabels.Status(CompanyStatus.Pending), CompanyLabels.Status(company.Status))],
+            });
         await db.SaveChangesAsync(ct);
         return new Done();
     }
@@ -541,10 +603,16 @@ internal sealed class SendOwnerInvitationHandler(
         var invitation = Invitation.Create(company.Id, InvitationKind.Owner, c.Email, c.FullName, c.Role, [], hash, now, user.UserId, c.Message);
         db.Invitations.Add(invitation);
         company.SetOwnerContact(c.FullName, c.Email);
-        db.Audit(user, now, AuditCategory.Administrative, company.Id, c.CopyOnly ? "invitation.link_created" : "invitation.sent",
+        db.Audit(user, now, AuditCategory.Administrative, company.Id,
+            c.CopyOnly ? "invitation.link_created" : previous.Count == 0 ? "invitation.sent" : "invitation.resent",
             c.CopyOnly ? $"Generó un enlace de invitación de propietario para {company.Slug}. Motivo: {reason}" :
             $"{(previous.Count == 0 ? "Envió" : "Reenvió")} invitación de propietario a {invitation.Email} para {company.Slug}" +
-            (c.PendingOnly ? $". Motivo: {reason}" : ""));
+            (c.PendingOnly ? $". Motivo: {reason}" : ""), new AuditDetail
+            {
+                Object = invitation.Email, Reason = reason,
+                Changes = [new("Rol", null, Identity.RoleNames.Spanish(invitation.Role)),
+                    new("Vence", null, invitation.ExpiresAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture))],
+            });
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
 
@@ -590,7 +658,8 @@ internal sealed class RevokeOwnerInvitationHandler(ISystemDbContext db, ICurrent
         var now = clock.GetUtcNow();
         var result = invitation.Revoke(now);
         if (result.IsFailure) return result.Error!;
-        db.Audit(user, now, AuditCategory.Suspension, company.Id, "invitation.revoked", $"Revocó la invitación de propietario de {company.Slug}");
+        db.Audit(user, now, AuditCategory.Administrative, company.Id, "invitation.revoked", $"Revocó la invitación de propietario de {company.Slug}",
+            new AuditDetail { Object = invitation.Email });
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
         return new Done();

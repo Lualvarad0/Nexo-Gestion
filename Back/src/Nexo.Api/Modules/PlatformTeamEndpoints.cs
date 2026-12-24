@@ -4,6 +4,7 @@ using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Application.Common;
+using Nexo.Application.Platform;
 using Nexo.Application.Identity;
 using Nexo.Domain.Common;
 using Nexo.Domain.Identity;
@@ -109,8 +110,12 @@ internal static class PlatformTeamEndpoints
         var now = clock.GetUtcNow();
         foreach (var session in await db.Sessions.Where(s => s.UserId == member && s.CompanyId == company && s.RevokedAt == null).ToListAsync(ct))
             session.Revoke(now, "Cambio de rol operativo");
-        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.Security, company, now, actor.UserId, actor.Name,
-            "member.operational_role_changed", $"Cambió el rol de {input.ExpectedRole} a {input.Role}. Motivo: {reason}", "Membership", member.ToString()));
+        Record(db, company, actor, now, "member.operational_role_changed",
+            $"Cambió el rol de {RoleNames.Spanish(input.ExpectedRole)} a {RoleNames.Spanish(input.Role)}. Motivo: {reason}", member, new AuditDetail
+            {
+                Object = await PersonAsync(db, member, ct), Reason = reason,
+                Changes = [new("Rol", RoleNames.Spanish(input.ExpectedRole), RoleNames.Spanish(input.Role))],
+            });
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return Results.NoContent();
@@ -148,7 +153,8 @@ internal static class PlatformTeamEndpoints
         var (token, hash) = tokens.Generate();
         var invitation = Invitation.Create(company, InvitationKind.Member, address, name, input.Role, branches, hash, now, actor.UserId, null);
         db.Invitations.Add(invitation);
-        Record(db, company, actor, now, "member.platform_invited", $"Invitó a {address} como {RoleNames.Spanish(input.Role)}.", invitation.Id);
+        Record(db, company, actor, now, "member.platform_invited", $"Invitó a {address} como {RoleNames.Spanish(input.Role)}.", invitation.Id,
+            new AuditDetail { Object = address, Changes = [new("Rol", null, RoleNames.Spanish(input.Role))] }, AuditCategory.Administrative);
         await db.SaveChangesAsync(ct);
         await quotaTx.CommitAsync(ct);
         await email.SendAsync(new EmailMessage(address, $"Invitación a {workspace.Name} en Nexo Gestión", $"Únete a {workspace.Name}",
@@ -182,7 +188,12 @@ internal static class PlatformTeamEndpoints
         var now = clock.GetUtcNow();
         foreach (var session in await db.Sessions.Where(s => s.CompanyId == company && s.UserId == member && s.RevokedAt == null).ToListAsync(ct))
             session.Revoke(now, "Cambio de acceso a la empresa");
-        Record(db, company, actor, now, "member.platform_access_changed", $"{(input.Active ? "Restauró" : "Retiró")} acceso. Motivo: {reason}", member);
+        Record(db, company, actor, now, "member.platform_access_changed", $"{(input.Active ? "Restauró" : "Retiró")} acceso. Motivo: {reason}", member,
+            new AuditDetail
+            {
+                Object = await PersonAsync(db, member, ct), Reason = reason,
+                Changes = [new("Acceso", input.Active ? "Inactivo" : "Activo", input.Active ? "Activo" : "Inactivo")],
+            });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Results.NoContent();
@@ -223,7 +234,8 @@ internal static class PlatformTeamEndpoints
         var now = clock.GetUtcNow();
         foreach (var session in await db.Sessions.Where(s => s.UserId == member && s.RevokedAt == null).ToListAsync(ct))
             session.Revoke(now, "Restablecimiento administrativo de contraseña");
-        Record(db, company, actor, now, "member.platform_password_reset", $"Restableció la contraseña. Motivo: {reason}", member);
+        Record(db, company, actor, now, "member.platform_password_reset", $"Restableció la contraseña. Motivo: {reason}", member,
+            new AuditDetail { Object = target.FullName, Reason = reason });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Results.NoContent();
@@ -249,11 +261,17 @@ internal static class PlatformTeamEndpoints
         var membership = await db.Memberships.SingleOrDefaultAsync(m => m.CompanyId == company && m.UserId == member &&
             Operational.Contains(m.Role), ct);
         if (membership is null) return Results.NotFound();
+        var previousTitle = membership.JobTitle;
         membership.Assign(branches, membership.SupervisorUserId, input.JobTitle);
         var now = clock.GetUtcNow();
         foreach (var session in await db.Sessions.Where(s => s.UserId == member && s.CompanyId == company && s.RevokedAt == null).ToListAsync(ct))
             session.Revoke(now, "Cambio de asignación");
-        Record(db, company, actor, now, "member.platform_assignment_changed", "Actualizó el cargo y las sucursales del colaborador.", member);
+        Record(db, company, actor, now, "member.platform_assignment_changed", "Actualizó el cargo y las sucursales del colaborador.", member,
+            new AuditDetail
+            {
+                Object = await PersonAsync(db, member, ct),
+                Changes = previousTitle == membership.JobTitle ? [] : [new("Cargo", previousTitle, membership.JobTitle)],
+            }, AuditCategory.DataChange);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
@@ -274,7 +292,11 @@ internal static class PlatformTeamEndpoints
             return Results.Problem(statusCode: 409, detail: "El límite no puede ser menor que los usuarios activos más las invitaciones vigentes.");
         workspace.SetTechnicalPreferences(workspace.ReadTechnicalPreferences() with { InvitationUserLimit = input.Limit });
         Record(db, company, actor, now, "company.invitation_quota_changed",
-            $"Cambió el cupo de {quota.Limit?.ToString() ?? "sin límite"} a {input.Limit?.ToString() ?? "sin límite"}.", company);
+            $"Cambió el cupo de {quota.Limit?.ToString() ?? "sin límite"} a {input.Limit?.ToString() ?? "sin límite"}.", company,
+            new AuditDetail
+            {
+                Object = workspace.Name, Changes = [new("Cupo de usuarios", quota.Limit?.ToString() ?? "Sin límite", input.Limit?.ToString() ?? "Sin límite")],
+            }, AuditCategory.DataChange);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return Results.Ok(quota with { Limit = input.Limit });
@@ -304,10 +326,12 @@ internal static class PlatformTeamEndpoints
         var now = clock.GetUtcNow();
         foreach (var session in await db.Sessions.Where(s => s.CompanyId == company && s.UserId == member && s.RevokedAt == null).ToListAsync(ct))
             session.Revoke(now, "Cambio de permisos individuales");
-        var changes = string.Join(", ", previous.Keys.Union(input.Exceptions.Keys).Where(key =>
-            previous.TryGetValue(key, out var was) != input.Exceptions.TryGetValue(key, out var next) || was != next)
-            .Select(key => $"{key} = {(input.Exceptions.TryGetValue(key, out var value) ? value ? "permitir" : "denegar" : "heredar")}"));
-        Record(db, company, actor, now, "member.permission_exceptions_changed", $"Permisos individuales: {changes}. Motivo: {reason}", member);
+        static string Rule(Dictionary<string, bool> rules, string key) => rules.TryGetValue(key, out var value) ? value ? "Permitir" : "Denegar" : "Heredar";
+        var changed = previous.Keys.Union(input.Exceptions.Keys).Where(key => Rule(previous, key) != Rule(input.Exceptions, key))
+            .Select(key => new AuditChange(key, Rule(previous, key), Rule(input.Exceptions, key))).ToList();
+        var changes = string.Join(", ", changed.Select(c => $"{c.Field} = {c.After!.ToLowerInvariant()}"));
+        Record(db, company, actor, now, "member.permission_exceptions_changed", $"Permisos individuales: {changes}. Motivo: {reason}", member,
+            new AuditDetail { Object = await PersonAsync(db, member, ct), Reason = reason, Changes = changed });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Results.NoContent();
@@ -341,7 +365,12 @@ internal static class PlatformTeamEndpoints
             session.Revoke(now, "Cambio de módulos de la empresa");
         var changes = ModuleCatalog.All.Where(m => previous.Contains(m.Module) != enabled.Contains(m.Module))
             .Select(m => $"{m.Label}: {(enabled.Contains(m.Module) ? "activado" : "desactivado")}");
-        Record(db, company, actor, now, "company.modules_changed", $"{string.Join(", ", changes)}. Motivo: {reason}", company);
+        Record(db, company, actor, now, "company.modules_changed", $"{string.Join(", ", changes)}. Motivo: {reason}", company, new AuditDetail
+        {
+            Object = workspace.Name, Reason = reason,
+            Changes = [.. ModuleCatalog.All.Where(m => previous.Contains(m.Module) != enabled.Contains(m.Module))
+                .Select(m => new AuditChange(m.Label, previous.Contains(m.Module) ? "Activado" : "Desactivado", enabled.Contains(m.Module) ? "Activado" : "Desactivado"))],
+        }, AuditCategory.DataChange);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         cache.Forget(company);
@@ -363,6 +392,7 @@ internal static class PlatformTeamEndpoints
         if (input.Archived && input.Confirmation?.Trim() != workspace.Slug)
             return Results.Problem(statusCode: 400, detail: "Escribe el identificador de la empresa para confirmar.");
         var now = clock.GetUtcNow();
+        var previousStatus = CompanyLabels.Status(workspace.Status);
         if (input.Archived)
         {
             workspace.Archive(reason);
@@ -372,14 +402,21 @@ internal static class PlatformTeamEndpoints
                 session.Revoke(now, "Empresa archivada");
         }
         else workspace.RestoreArchive();
-        Record(db, company, actor, now, input.Archived ? "company.archived" : "company.archive_restored", reason, company);
+        Record(db, company, actor, now, input.Archived ? "company.archived" : "company.archive_restored", reason, company, new AuditDetail
+        {
+            Object = workspace.Name, Reason = reason, Changes = [new("Estado", previousStatus, CompanyLabels.Status(workspace.Status))],
+        }, input.Archived ? AuditCategory.Suspension : AuditCategory.Reactivation);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         cache.Forget(company);
         return Results.NoContent();
     }
 
-    private static void Record(ISystemDbContext db, Guid company, ICurrentUser actor, DateTimeOffset now, string action, string detail, Guid target) =>
-        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, AuditCategory.Security, company, now, actor.UserId, actor.Name,
-            action, detail, "TeamAccess", target.ToString()));
+    private static void Record(ISystemDbContext db, Guid company, ICurrentUser actor, DateTimeOffset now, string action, string description, Guid target,
+        AuditDetail detail, AuditCategory category = AuditCategory.Security) =>
+        db.AuditLogs.Add(AuditLog.Create(AuditScope.Platform, category, company, now, actor.UserId, actor.Name,
+            action, description, "TeamAccess", target.ToString(), detail: detail));
+
+    private static async Task<string> PersonAsync(ISystemDbContext db, Guid user, CancellationToken ct) =>
+        await ((DbContext)db).Set<AppUser>().Where(u => u.Id == user).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? "un colaborador";
 }
