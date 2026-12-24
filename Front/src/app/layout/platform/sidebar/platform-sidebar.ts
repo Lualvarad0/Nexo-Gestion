@@ -3,7 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { BrandMark } from '../../shared/brand';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { PlatformBrand } from '../../../core/platform-brand';
 import { PLATFORM_NAV_GROUPS } from '../../../core/navigation';
 import { PlatformApi } from '../../../api/platform';
 import { SupportLive } from '../../../features/support/support-live';
@@ -20,6 +21,11 @@ import { PlatformAccount } from './platform-account';
 })
 export class PlatformSidebar {
   protected readonly groups = PLATFORM_NAV_GROUPS;
+  protected readonly brand = inject(PlatformBrand);
+  protected readonly name = computed(() => {
+    const [first, ...rest] = this.brand.value().name.split(' ');
+    return [first, rest.join(' ')];
+  });
   protected readonly support = inject(SupportLive);
   private readonly api = inject(PlatformApi);
   protected readonly dashboard = rxResource({ stream: () => this.api.dashboard() });

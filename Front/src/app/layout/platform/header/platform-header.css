@@ -36,7 +36,14 @@
 .platform-env[data-tone="gray"] { background: #f2f4f7; border-color: #e6e9ef; color: #475467; }
 .platform-notification-dot { position: absolute; top: 8px; right: 8px; background: var(--color-err); }
 .platform-create { min-width: 142px; }
-.platform-notification-menu { min-width: 230px; }
+.platform-notification-menu { width: 320px; max-width: calc(100vw - 16px); max-height: min(480px, 80vh); overflow-y: auto; font-size: 13px; }
+.platform-notification-menu hr { margin: 4px 0; border-color: var(--color-line); }
+.platform-alert { align-items: flex-start !important; }
+.platform-alert > i { flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; }
+.platform-alert > i.on { background: var(--color-err); }
+.platform-alert > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.platform-alert b { font-weight: 500; }
+.platform-alert small { color: var(--color-ink-2); }
 @media (max-width: 900px) {
   .platform-top { gap: 8px; padding-inline: 12px; }
   .platform-search { display: none; }

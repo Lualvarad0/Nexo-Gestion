@@ -1,9 +1,9 @@
 ﻿<aside class="side" aria-label="Menú de plataforma">
   <div class="side-brand">
-    <a class="pf-logo" routerLink="/plataforma/panel" aria-label="Nexo Gestión · Panel de plataforma">
+    <a class="pf-logo" routerLink="/plataforma/panel" [attr.aria-label]="brand.value().name + ' · Panel de plataforma'">
       <nx-brand-mark [size]="34" />
       <span class="txt min-w-0">
-        <span class="nm">Nexo <span class="pf-wordmark">Gestión</span></span>
+        <span class="nm">{{ name()[0] }} <span class="pf-wordmark">{{ name()[1] }}</span></span>
         <span class="platform-badge"><span aria-hidden="true">🛡</span> Plataforma</span>
       </span>
     </a>
@@ -28,8 +28,8 @@
   </nav>
   <div class="side-foot">
     <nx-platform-account />
-    <a class="powered" href="https://www.alvarado-dev.com/" target="_blank" rel="noopener noreferrer" title="Desarrollado por Cornerstone Develop" aria-label="Desarrollado por Cornerstone Develop">
+    @if (brand.value().showDeveloper) { <a class="powered" href="https://www.alvarado-dev.com/" target="_blank" rel="noopener noreferrer" title="Desarrollado por Cornerstone Develop" aria-label="Desarrollado por Cornerstone Develop">
       <span class="lbl">Desarrollado por Cornerstone Develop</span>
-    </a>
+    </a> }
   </div>
 </aside>
