@@ -139,14 +139,20 @@ export class SearchPalette {
       this.pendingEnter.set('');
       if (hit) this.choose(hit);
     });
-    afterNextRender(() => {
-      const mobile = this.breakpoints.isMatched('(max-width: 767px)');
-      this.ref = this.dialog.open(this.panel(), {
-        ariaLabel: 'Búsqueda global', ariaModal: true, autoFocus: 'input', restoreFocus: true,
-        width: mobile ? '100vw' : 'min(660px, calc(100vw - 2rem))', maxWidth: '100vw',
-        positionStrategy: this.overlay.position().global().centerHorizontally().top(mobile ? '0' : '12vh'),
-      });
-      this.ref.closed.subscribe(() => this.closed.emit());
+    afterNextRender(() => this.open());
+  }
+
+  open(): void {
+    if (this.ref) return;
+    const mobile = this.breakpoints.isMatched('(max-width: 767px)');
+    this.ref = this.dialog.open(this.panel(), {
+      ariaLabel: 'Búsqueda global', ariaModal: true, autoFocus: 'input', restoreFocus: true,
+      width: mobile ? '100vw' : 'min(660px, calc(100vw - 2rem))', maxWidth: '100vw',
+      positionStrategy: this.overlay.position().global().centerHorizontally().top(mobile ? '0' : '12vh'),
+    });
+    this.ref.closed.subscribe(() => {
+      this.ref = undefined;
+      this.closed.emit();
     });
   }
 

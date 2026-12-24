@@ -9,7 +9,7 @@
     @if (mobile() && sectionLabel()) { <span class="mobile-title truncate">{{ sectionLabel() }}</span> }
   </div>
   <button type="button" class="search-trigger" aria-label="Abrir búsqueda global" aria-haspopup="dialog"
-    aria-keyshortcuts="Control+K Meta+K /" (click)="searchOpen.set(true)">
+    aria-keyshortcuts="Control+K Meta+K /" (click)="openSearch()">
     <svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
     <span class="search-label truncate">Buscar clientes, órdenes, equipos o series</span>
     <kbd>Ctrl K</kbd>

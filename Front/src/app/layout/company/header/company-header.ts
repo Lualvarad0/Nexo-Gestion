@@ -60,6 +60,7 @@ export class CompanyHeader {
   }
 
   protected readonly searchOpen = signal(false);
+  private readonly palette = viewChild(SearchPalette);
   protected readonly canCreate = computed(() =>
     this.auth.can('Service', 'Create') || this.auth.can('Customers', 'Create') || this.auth.can('Visits', 'Create'),
   );
@@ -74,19 +75,25 @@ export class CompanyHeader {
     return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${value('day')} ${value('month')}`;
   });
 
+  /** Si se pide justo al cerrarse, el buscador anterior aún está en la página: se vuelve a abrir ese mismo. */
+  protected openSearch(): void {
+    this.searchOpen.set(true);
+    this.palette()?.open();
+  }
+
   protected shortcut(event: KeyboardEvent): void {
     if (event.isComposing || event.repeat || event.altKey || this.drawerOpen()) return;
     const key = event.key.toLowerCase();
     if (key === 'k' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      this.searchOpen.set(true);
+      this.openSearch();
       return;
     }
     if (key === '/' && !event.ctrlKey && !event.metaKey &&
       !document.querySelector('[aria-modal="true"], [role="menu"]') &&
       !(event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]'))) {
       event.preventDefault();
-      this.searchOpen.set(true);
+      this.openSearch();
       return;
     }
     if (key !== 'n' || event.ctrlKey || event.metaKey || event.shiftKey || !this.auth.can('Service', 'Create')) return;
