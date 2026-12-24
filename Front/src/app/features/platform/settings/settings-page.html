@@ -1,0 +1,91 @@
+<header class="ttl">
+  <span class="ico" aria-hidden="true"><svg [lucideIcon]="icons.settings"></svg></span>
+  <div class="names">
+    <nav class="bc" aria-label="Ruta de navegación">
+      <a routerLink="/plataforma/configuracion" [attr.aria-current]="current() ? null : 'page'">Configuración</a>
+      @if (current(); as s) { <span aria-hidden="true">›</span><span aria-current="page">{{ s.title }}</span> }
+    </nav>
+    <h1>{{ current()?.title ?? 'Configuración de la plataforma' }}</h1>
+    <p>{{ current()?.text ?? 'Elige un apartado · cada cambio queda en Auditoría' }}</p>
+  </div>
+  <label class="find"><svg [lucideIcon]="icons.search" aria-hidden="true"></svg>
+    <input #box type="search" placeholder="Buscar un ajuste" aria-label="Buscar un ajuste" [value]="query()" (input)="find(box.value, box)" /></label>
+</header>
+
+@if (current(); as s) {
+  <div class="det">
+    <nav class="menu" aria-label="Apartados de Configuración">
+      @for (group of all; track group.label) {
+        <h2>{{ group.label }}</h2>
+        @for (item of group.items; track item.slug) {
+          <a [routerLink]="['/plataforma/configuracion', item.slug]" [class.on]="item.slug === s.slug" [attr.aria-current]="item.slug === s.slug ? 'page' : null">
+            <svg [lucideIcon]="item.icon" aria-hidden="true"></svg>{{ item.title }}
+            @if (notice(item); as text) { <i class="dot" role="img" [attr.aria-label]="text" [title]="text"></i> }
+          </a>
+        }
+      }
+    </nav>
+    <section class="cd" aria-labelledby="apartado">
+      <div class="h">
+        <span class="tile" [class]="s.tone" aria-hidden="true"><svg [lucideIcon]="s.icon"></svg></span>
+        <div class="hx"><h2 id="apartado">{{ s.title }}</h2><p>{{ s.heading }}</p></div>
+        <span class="rt">
+          @if (notice(s); as text) { <span class="wh a"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>{{ text }}</span> }
+          <span class="wh" [attr.data-place]="s.place"><svg [lucideIcon]="placeIcon[s.place]" aria-hidden="true"></svg>{{ placeName[s.place] }}</span>
+        </span>
+      </div>
+      @if (store.loaded.error()) {
+        <p class="load" role="alert">No pudimos cargar este apartado. <button type="button" class="link" (click)="store.loaded.reload()">Reintentar</button></p>
+      } @else if (view.hasValue() && (!s.key || store.view()?.section === s.key)) {
+        <ng-container [ngComponentOutlet]="view.value()" />
+      } @else { <p class="load" role="status">Cargando…</p> }
+      @if (store.view(); as v) {
+        @if (v.section === s.key && v.updatedAt) { <p class="last">Último cambio: {{ v.updatedAt | date: 'dd/MM/yyyy HH:mm' }}{{ v.updatedBy ? ' · ' + v.updatedBy : '' }}</p> }
+      }
+    </section>
+  </div>
+} @else {
+  <div class="legend"><span>Dónde se cambia cada cosa:</span>
+    @for (p of places; track p[0]) { <span class="wh" [attr.data-place]="p[0]"><svg [lucideIcon]="placeIcon[p[0]]" aria-hidden="true"></svg>{{ p[1] }}</span> }
+  </div>
+  @for (group of groups(); track group.label) {
+    <section class="hg">
+      <h2>{{ group.label }}</h2>
+      <div class="hgrid">
+        @for (s of group.items; track s.slug) {
+          <a class="card" [routerLink]="['/plataforma/configuracion', s.slug]">
+            <span class="row"><span class="tile" [class]="s.tone" aria-hidden="true"><svg [lucideIcon]="s.icon"></svg></span>
+              @if (notice(s); as text) { <span class="wh a"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>{{ text }}</span> }
+              <svg class="chev" [lucideIcon]="icons.next" aria-hidden="true"></svg></span>
+            <span class="tt"><b>{{ s.title }}</b><span>{{ s.text }}</span></span>
+            <span class="wh" [attr.data-place]="s.place"><svg [lucideIcon]="placeIcon[s.place]" aria-hidden="true"></svg>{{ placeName[s.place] }}</span>
+          </a>
+        }
+      </div>
+    </section>
+  } @empty { <p class="none">Ningún ajuste coincide con «{{ query() }}».</p> }
+}
+
+@if (store.changes(); as n) {
+  <div class="unsaved" role="region" aria-label="Cambios sin guardar">
+    <span role="status"><b>{{ n }}</b> {{ n === 1 ? 'cambio' : 'cambios' }} sin guardar · se pedirá tu contraseña</span>
+    <button type="button" class="btn s" (click)="store.discard()">Descartar</button>
+    <button type="button" class="btn s p" (click)="ask()">Guardar</button>
+  </div>
+}
+
+@if (asking()) {
+  <nx-modal title="Guardar cambios" subtitle="Escribe tu contraseña. El cambio queda en Auditoría con el valor anterior y el nuevo." (closed)="!busy() && asking.set(false)">
+    <form id="guardar-ajustes" (ngSubmit)="save()">
+      <div class="field">
+        <label for="settings-password">Tu contraseña</label>
+        <nx-password-input inputId="settings-password" name="password" autocomplete="current-password" [(ngModel)]="password" />
+        @if (passwordError()) { <span class="field-error" role="alert">{{ passwordError() }}</span> }
+      </div>
+    </form>
+    <ng-container footer>
+      <button type="button" class="btn" [disabled]="busy()" (click)="asking.set(false)">Cancelar</button>
+      <button type="submit" form="guardar-ajustes" class="btn p" [disabled]="busy() || !password()">{{ busy() ? 'Guardando…' : 'Guardar' }}</button>
+    </ng-container>
+  </nx-modal>
+}
