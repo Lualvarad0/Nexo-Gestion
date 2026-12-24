@@ -15,6 +15,7 @@
   LucideLayers,
   LucideLayoutDashboard,
   LucideMail,
+  LucideMails,
   LucideMapPin,
   LucideReceipt,
   LucideSettings,
@@ -182,6 +183,7 @@ export const PLATFORM_NAV_GROUPS: { label: string; items: PlatformNavItem[] }[] 
     items: [
       { label: 'Estado del sistema', path: 'estado', route: '/plataforma/estado', icon: LucideCircleCheck.icon },
       { label: 'Auditoría', path: 'historial', route: '/plataforma/historial', icon: LucideRotateCcwClock.icon },
+      { label: 'Correos y mensajes', path: 'correos', route: '/plataforma/correos', icon: LucideMails.icon },
       { label: 'Usuarios', path: 'usuarios', route: '/plataforma/usuarios', icon: LucideUsers.icon },
     ],
   },

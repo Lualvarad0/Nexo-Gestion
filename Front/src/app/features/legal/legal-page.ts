@@ -26,6 +26,7 @@ const DOCUMENTS: Record<'terms' | 'privacy', LegalDocument> = {
     sections: [
       { title: 'Qué guardamos', text: 'Tu nombre, correo, celular y rol; los accesos a tu cuenta (fecha, dispositivo e IP) y la información que tu empresa registra.' },
       { title: 'Para qué', text: 'Para darte acceso, enviarte los avisos que elijas, proteger tu cuenta y dejar constancia de los cambios importantes.' },
+      { title: 'Correos', text: 'Contamos si los correos de Nexo se abren y si se usa su botón, para saber si llegan bien. No vendemos ni compartimos esa información.' },
       { title: 'Quién puede verlos', text: 'Las personas autorizadas de tu empresa. El soporte de Nexo solo entra a un espacio dejando registrado el motivo y la duración.' },
       { title: 'Tus derechos', text: 'Puedes pedir acceso, corrección o eliminación de tus datos personales escribiendo al soporte o a la persona que administra tu empresa.' },
     ],

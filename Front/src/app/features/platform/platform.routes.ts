@@ -1,4 +1,5 @@
 ﻿import { Routes } from '@angular/router';
+import { confirmUnsavedChanges } from '../../shared/unsaved-changes.guard';
 
 const companyPage = () => import('./platform-company-page').then(m => m.PlatformCompanyPage);
 
@@ -60,6 +61,12 @@ export const PLATFORM_ROUTES: Routes = [
     path: 'historial',
     title: 'Auditoría · Nexo Gestión',
     loadComponent: () => import('./audit/audit-page').then((m) => m.AuditPage),
+  },
+  {
+    path: 'correos',
+    title: 'Correos y mensajes · Nexo Gestión',
+    loadComponent: () => import('./emails/emails-page').then((m) => m.EmailsPage),
+    canDeactivate: [confirmUnsavedChanges({ title: '¿Salir sin guardar?', message: 'Se perderán los cambios de esta plantilla.', tone: 'warning', confirmText: 'Salir sin guardar', cancelText: 'Seguir editando' })],
   },
   {
     path: 'perfil',

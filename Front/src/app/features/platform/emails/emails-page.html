@@ -1,0 +1,175 @@
+<header class="ttl">
+  <span class="ico"><svg [lucideIcon]="icons.mail" aria-hidden="true"></svg></span>
+  <div><h1>Correos y mensajes</h1><p>Lo que Nexo envía a tus clientes: edita el texto y mira cómo les llega</p></div>
+  <div class="r">
+    <button class="btn" type="button" [disabled]="!template()" (click)="dialog.set('versions')"><svg [lucideIcon]="icons.history" aria-hidden="true"></svg>Versiones</button>
+    <button class="btn" type="button" [disabled]="!data()" (click)="dialog.set('server')"><svg [lucideIcon]="icons.server" aria-hidden="true"></svg>Remitente y servidor</button>
+  </div>
+</header>
+
+@if (data()?.server; as server) {
+  @if (server.test && server.production) {
+    <div class="notice" role="alert"><svg [lucideIcon]="icons.warning" aria-hidden="true"></svg>
+      <span><b>Los correos no están saliendo.</b> Producción usa Mailpit (buzón de pruebas): puedes editar y probar aquí, pero tus clientes no recibirán nada hasta configurar un servidor real.</span>
+      <button class="btn s" type="button" (click)="dialog.set('server')">Configurar servidor</button></div>
+  } @else if (server.test) {
+    <div class="notice info"><svg [lucideIcon]="icons.server" aria-hidden="true"></svg><span><b>Entorno de pruebas.</b> Los correos llegan a Mailpit, no a los clientes.</span></div>
+  }
+}
+
+@if (template(); as t) {
+  @if (draft(); as d) {
+    <div class="trio">
+      <section class="pane" aria-labelledby="emails-list">
+        <div class="h"><h2 id="emails-list">Plantillas</h2><span class="rt">{{ data()!.templates.length }}</span></div>
+        <nav class="list" aria-label="Plantillas de correo">
+          @for (group of groups(); track group.label) {
+            <h3>{{ group.label }}</h3>
+            @for (item of group.items; track item.key) {
+              <button type="button" [class.on]="item.key === key()" [attr.aria-current]="item.key === key() ? 'true' : null" (click)="select(item.key)">
+                <span class="tile" [class]="look[item.key][1]"><svg [lucideIcon]="look[item.key][0]" aria-hidden="true"></svg></span>
+                <span class="tx"><b>{{ item.name }}</b><span>{{ item.when }}</span></span>
+                @if (item.edited) { <span class="dot" role="img" aria-label="Editada" title="Editada"></span> }
+              </button>
+            }
+          }
+        </nav>
+      </section>
+
+      <section class="pane editor" aria-labelledby="emails-editor">
+        <div class="h"><span class="tile" [class]="look[t.key][1]"><svg [lucideIcon]="look[t.key][0]" aria-hidden="true"></svg></span><h2 id="emails-editor">{{ t.name }}</h2>
+          <span class="rt"><span class="pill" [class.g]="t.inUse">{{ t.inUse ? 'Activa' : 'Todavía no se envía' }}</span></span></div>
+        @if (!t.inUse) { <p class="unused">Nexo aún no tiene recuperación de contraseña por correo. Puedes dejar listo el texto; se usará cuando exista esa función.</p> }
+        <div class="funnel" role="group" [attr.aria-label]="'Resultados de los últimos ' + data()!.metricDays + ' días'">
+          @for (step of funnel(); track step.label) {
+            <div [title]="step.hint"><svg [lucideIcon]="step.icon" aria-hidden="true"></svg><b>{{ step.value ?? '—' }}</b><span>{{ step.label }}</span><em>{{ step.percent === null ? '' : step.percent + ' %' }}</em></div>
+          }
+          <small>Últimos {{ data()!.metricDays }} días · las aperturas son aproximadas</small>
+        </div>
+
+        <form class="fields" autocomplete="off" (focusin)="remember($event)" (submit)="$event.preventDefault()">
+          <h3>Encabezado</h3>
+          <div class="two">
+            <label>Nombre del remitente<input aria-label="Nombre del remitente" [value]="d.senderName" (input)="type('senderName', $event)" [attr.aria-invalid]="!!errors()['senderName']">@if (errors()['senderName']; as e) { <small class="bad">{{ e }}</small> }</label>
+            <label>Responder a<input type="email" aria-label="Responder a" [value]="d.replyTo" (input)="type('replyTo', $event)" [attr.aria-invalid]="!!errors()['replyTo']">@if (errors()['replyTo']; as e) { <small class="bad">{{ e }}</small> }</label>
+          </div>
+          <label><span class="lb">Asunto<span class="count" [class.over]="(preview()?.subjectLength ?? 0) > 60">{{ preview()?.subjectLength ?? 0 }} / 60</span></span>
+            <input data-vars name="subject" aria-label="Asunto" [value]="d.subject" (input)="type('subject', $event)" [attr.aria-invalid]="!!errors()['subject']">@if (errors()['subject']; as e) { <small class="bad">{{ e }}</small> }</label>
+          <label><span class="lb">Texto de vista previa<span class="count" [class.over]="(preview()?.previewLength ?? 0) > 90">{{ preview()?.previewLength ?? 0 }} / 90</span></span>
+            <input data-vars name="preview" aria-label="Texto de vista previa" [value]="d.preview" (input)="type('preview', $event)" [attr.aria-invalid]="!!errors()['preview']">
+            @if (errors()['preview']; as e) { <small class="bad">{{ e }}</small> } @else { <small>Lo que se ve junto al asunto en la bandeja de entrada.</small> }</label>
+
+          <h3>Contenido</h3>
+          <label>Título<input data-vars name="title" aria-label="Título" [value]="d.title" (input)="type('title', $event)" [attr.aria-invalid]="!!errors()['title']">@if (errors()['title']; as e) { <small class="bad">{{ e }}</small> }</label>
+          <label>Mensaje<textarea #bodyField data-vars name="body" rows="7" aria-label="Mensaje" [value]="d.body" (input)="type('body', $event)" [attr.aria-invalid]="!!errors()['body']"></textarea>@if (errors()['body']; as e) { <small class="bad">{{ e }}</small> }</label>
+          <div class="field" role="group" aria-labelledby="emails-vars"><span id="emails-vars">Insertar dato</span>
+            <div class="chips">@for (name of t.variables; track name) { <button type="button" (mousedown)="$event.preventDefault()" (click)="insert(name)">{{ '{{' + name + '}}' }}</button> }</div>
+            <small>Haz clic para ponerlo donde está el cursor. En el correo se reemplaza por el dato real.</small></div>
+          <div class="two">
+            <label>Texto del botón<input data-vars name="button" aria-label="Texto del botón" [value]="d.button" (input)="type('button', $event)" [attr.aria-invalid]="!!errors()['button']">@if (errors()['button']; as e) { <small class="bad">{{ e }}</small> }</label>
+            @if (t.hasLifetime) {
+              <label>El enlace vence en<select name="lifetime" (change)="set({ lifetimeDays: +$any($event.target).value })">
+                @for (days of lifetimes; track days) { <option [value]="days" [selected]="d.lifetimeDays === days">{{ days }} días</option> }</select></label>
+            }
+          </div>
+          @if (t.box.length) {
+            <div class="field" role="group" aria-labelledby="emails-box"><span id="emails-box">Cuadro de datos</span>
+              <div class="toggles">@for (item of t.box; track item.key) { <label><input type="checkbox" [checked]="d.details.includes(item.key)" (change)="toggleBox(item.key, $any($event.target).checked)">{{ item.label }}</label> }</div></div>
+          }
+
+          <h3>Envío</h3>
+          @if (t.hasLifetime) {
+            <div class="field" role="group" aria-labelledby="emails-reminders"><span id="emails-reminders">Recordatorios automáticos si no activa</span>
+              <div class="toggles">
+                <label><input type="checkbox" [checked]="d.remindAfterThreeDays" (change)="set({ remindAfterThreeDays: $any($event.target).checked })">A los 3 días</label>
+                <label><input type="checkbox" [checked]="d.remindBeforeExpiry" (change)="set({ remindBeforeExpiry: $any($event.target).checked })">1 día antes de vencer</label>
+                @if (t.hasExpiryNotice) { <label><input type="checkbox" [checked]="d.notifyExpiry" (change)="set({ notifyExpiry: $any($event.target).checked })">Al vencer, avisarme a mí</label> }
+              </div>
+              @if (t.hasExpiryNotice) { <small>El aviso aparece en «Requiere tu atención» del Panel.</small> }</div>
+          }
+          <label>Pie del correo<textarea data-vars name="footer" rows="3" aria-label="Pie del correo" [value]="d.footer" (input)="type('footer', $event)" [attr.aria-invalid]="!!errors()['footer']"></textarea>@if (errors()['footer']; as e) { <small class="bad">{{ e }}</small> }</label>
+
+          <h3>Revisión</h3>
+          <ul class="review" aria-live="polite">
+            @for (issue of issues(); track issue.text) {
+              <li [class]="issue.level"><svg [lucideIcon]="issue.level === 'ok' ? icons.ok : issue.level === 'warning' ? icons.warning : icons.error" aria-hidden="true"></svg>{{ issue.text }}</li>
+            }
+          </ul>
+        </form>
+
+        <footer class="savebar">
+          <p role="status" [class.dirty]="dirty()">
+            @if (dirty()) { <span class="dot" aria-hidden="true"></span>Cambios sin guardar }
+            @else { <svg [lucideIcon]="icons.ok" aria-hidden="true"></svg>{{ t.current.version === 1 ? 'Texto original de Nexo Gestión' : 'Guardado · editado por ' + t.current.authorName + ' el ' + (t.current.createdAt | date: 'd MMM, HH:mm') }} }
+          </p>
+          <button class="btn s" type="button" [disabled]="!!busy()" (click)="original()"><svg [lucideIcon]="icons.original" aria-hidden="true"></svg>Texto original</button>
+          <button class="btn s" type="button" [disabled]="invalid()" (click)="dialog.set('test')"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>Enviarme una prueba</button>
+          <button class="btn s primary" type="button" [disabled]="!dirty() || invalid() || !!busy()" (click)="save()"><svg [lucideIcon]="icons.save" aria-hidden="true"></svg>{{ busy() === 'save' ? 'Guardando…' : 'Guardar' }}</button>
+        </footer>
+      </section>
+
+      <section class="pane look" aria-labelledby="emails-preview">
+        <div class="h"><h2 id="emails-preview">Así le llega</h2>
+          <span class="rt">
+            <select aria-label="Datos de ejemplo" (change)="sample.set(+$any($event.target).value)">@for (name of data()!.samples; track name; let i = $index) { <option [value]="i" [selected]="i === sample()">{{ name }}</option> }</select>
+            <span class="devices" role="group" aria-label="Tamaño de la vista previa">
+              <button type="button" aria-label="Escritorio" [class.on]="device() === 'desktop'" [attr.aria-pressed]="device() === 'desktop'" (click)="view('desktop')"><svg [lucideIcon]="icons.desktop" aria-hidden="true"></svg></button>
+              <button type="button" aria-label="Celular" [class.on]="device() === 'mobile'" [attr.aria-pressed]="device() === 'mobile'" (click)="view('mobile')"><svg [lucideIcon]="icons.mobile" aria-hidden="true"></svg></button>
+            </span>
+          </span></div>
+        <div class="h sub"><label><input type="checkbox" [checked]="highlight()" (change)="highlight.set($any($event.target).checked)">Resaltar datos variables</label><span class="rt">Gmail · Outlook · celular</span></div>
+        <div class="canvas">
+          @if (preview(); as p) {
+            <div class="screen" [class.mobile]="device() === 'mobile'">
+              <div class="mailrow"><span class="avatar" aria-hidden="true">N</span>
+                <span class="tx"><span class="from"><b>{{ p.from }}</b><span>13:40</span></span><span class="sj" [innerHTML]="p.subject"></span><span class="pv" [innerHTML]="p.preview"></span></span></div>
+              <iframe #frame title="Vista previa del correo" sandbox="allow-same-origin" tabindex="-1" [srcdoc]="html()" (load)="fit()"></iframe>
+            </div>
+          } @else if (rendered.error()) { <p class="mut" role="alert">No pudimos preparar la vista previa. <button class="link" type="button" (click)="rendered.reload()">Reintentar</button></p> }
+          @else { <p class="mut" role="status">Preparando la vista previa…</p> }
+        </div>
+      </section>
+    </div>
+  }
+} @else if (list.error()) {
+  <section class="pane empty" role="alert"><b>No pudimos cargar las plantillas</b><button class="btn s" type="button" (click)="list.reload()">Reintentar</button></section>
+} @else {
+  <section class="pane empty" role="status">Cargando plantillas…</section>
+}
+
+@if (dialog() === 'test') {
+  <nx-modal title="Enviarme una prueba" subtitle="Se envía con los datos de ejemplo seleccionados. Los enlaces de la prueba no activan ninguna cuenta." (closed)="dialog.set('')">
+    <form id="email-test" class="fields plain" (submit)="$event.preventDefault(); sendTest()"><label>Enviar a<input type="email" required [value]="testTo()" (input)="testTo.set($any($event.target).value)"></label>
+      @if (dirty()) { <small>Se envía lo que tienes en pantalla, aunque no lo hayas guardado.</small> }</form>
+    <button footer class="btn" type="button" (click)="dialog.set('')">Cancelar</button>
+    <button footer class="btn primary" type="submit" form="email-test" [disabled]="busy() === 'test'"><svg [lucideIcon]="icons.send" aria-hidden="true"></svg>{{ busy() === 'test' ? 'Enviando…' : 'Enviar' }}</button>
+  </nx-modal>
+}
+@if (dialog() === 'versions') {
+  <nx-modal [title]="'Versiones de «' + template()?.name + '»'" (closed)="dialog.set('')">
+    @if (versions.hasValue()) {
+      <ul class="versions">
+        @for (v of versions.value(); track v.version; let first = $first) {
+          <li><span class="dot" [class.now]="first" aria-hidden="true"></span>
+            <div><b>Versión {{ v.version }}{{ v.version === 1 ? ' · original' : '' }}{{ first ? ' · actual' : '' }}</b>
+              <span>{{ v.version === 1 ? 'Texto de Nexo Gestión' : (v.createdAt | date: 'd MMM, HH:mm') + ' · ' + v.authorName + ' · ' + v.summary }}</span></div>
+            @if (!first) { <button class="btn s" type="button" [disabled]="!!busy()" [attr.aria-label]="'Restaurar la versión ' + v.version" (click)="restore(v)">Restaurar</button> }</li>
+        }
+      </ul>
+    } @else if (versions.error()) { <p class="mut" role="alert">No pudimos cargar las versiones. <button class="link" type="button" (click)="versions.reload()">Reintentar</button></p> }
+    @else { <p class="mut" role="status">Cargando versiones…</p> }
+    <button footer class="btn" type="button" (click)="dialog.set('')">Cerrar</button>
+  </nx-modal>
+}
+@if (dialog() === 'server' && data()?.server; as s) {
+  <nx-modal title="Remitente y servidor" subtitle="Se configura en el servidor donde corre Nexo, no desde aquí: así la clave del correo nunca pasa por el navegador." (closed)="dialog.set('')">
+    <dl class="server">
+      <dt>Estado</dt><dd><span class="pill" [class.g]="!s.test" [class.a]="s.test">{{ s.test ? 'Buzón de pruebas: no llega a los clientes' : 'Servidor real' }}</span></dd>
+      <dt>Dirección que envía</dt><dd>{{ s.fromAddress }}</dd>
+      <dt>Servidor</dt><dd>{{ s.mode === 'Log' ? 'Ninguno: los correos solo se escriben en el registro' : s.host + ':' + s.port }}</dd>
+      <dt>Seguridad</dt><dd>{{ s.security === 'None' ? 'Sin cifrado' : s.security }} · {{ s.authenticated ? 'con usuario y clave' : 'sin usuario' }}</dd>
+    </dl>
+    <p class="mut">Para usar un servidor real, completa en el archivo <code>.env</code> del servidor <code>EMAIL_HOST</code>, <code>EMAIL_PORT</code>, <code>EMAIL_SECURITY</code>, <code>EMAIL_USER</code>, <code>EMAIL_PASSWORD</code> y <code>EMAIL_FROM</code>, y vuelve a desplegar. Pide a tu proveedor los registros SPF y DKIM del dominio para no caer en spam.</p>
+    <button footer class="btn" type="button" (click)="dialog.set('')">Cerrar</button>
+  </nx-modal>
+}
