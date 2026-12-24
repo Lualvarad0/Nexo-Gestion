@@ -1,4 +1,4 @@
-﻿import type { CompanyStatus } from '../platform';
+import type { CompanyStatus } from '../platform';
 
 export type CompanyRole =
   | 'CompanyOwner'
@@ -89,6 +89,7 @@ export interface SupportActivity {
 }
 
 export interface SupportStatus {
+  serverNow: string;
   open: SupportActivity | null;
   durationMinutes: number;
 }

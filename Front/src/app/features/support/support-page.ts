@@ -1,4 +1,4 @@
-﻿import { DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender,
   computed, effect, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
@@ -14,6 +14,7 @@ import { Modal } from '../../shared/modal';
 import { EmptyState } from '../../shared/ui';
 import { STATUS_LABELS, STATUS_TONES, SupportApi, TICKET_STATUSES, type TicketAttachment,
   type TicketEntry, type TicketPatch, type TicketPriority, type TicketStatus } from './support-api';
+import { ActiveSession } from './active-session';
 import { SupportAccess } from '../platform/support-access';
 import { SupportLive } from './support-live';
 import { SupportFiles } from './support-files';
@@ -35,7 +36,7 @@ const localDay = (date: string) => new Date(date).toDateString();
 
 @Component({
   selector: 'nx-support-page',
-  imports: [SupportAccess, FirstSteps, RouterLink, FormsModule, DatePipe, LucideDynamicIcon, Modal, SupportReport, SupportUpload, EmptyState],
+  imports: [ActiveSession, SupportAccess, FirstSteps, RouterLink, FormsModule, DatePipe, LucideDynamicIcon, Modal, SupportReport, SupportUpload, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './support-page.html',
   styleUrl: './support-page.css',

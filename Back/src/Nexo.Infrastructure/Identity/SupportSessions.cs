@@ -188,11 +188,11 @@ internal sealed class ResumeSupportAccessHandler(ICurrentUser current, UserManag
     }
 }
 
-internal sealed class OpenSupportHandler(ICurrentUser current, SupportSessions support, IOptionsSnapshot<SupportOptions> options)
+internal sealed class OpenSupportHandler(TimeProvider clock, ICurrentUser current, SupportSessions support, IOptionsSnapshot<SupportOptions> options)
     : IHandler<OpenSupportQuery, SupportStatus>
 {
     public async Task<Result<SupportStatus>> Handle(OpenSupportQuery q, CancellationToken ct) => new SupportStatus(
-        current.UserId is { } id && await support.OpenAsync(id, ct) is { } grant ? await support.ActivityAsync(grant, ct) : null, options.Value.DurationMinutes);
+        current.UserId is { } id && await support.OpenAsync(id, ct) is { } grant ? await support.ActivityAsync(grant, ct) : null, options.Value.DurationMinutes, clock.GetUtcNow());
 }
 
 internal sealed class EndSupportAccessHandler(ICurrentUser current, SupportSessions support) : IHandler<EndSupportAccessCommand, Done>

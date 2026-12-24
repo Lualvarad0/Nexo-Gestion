@@ -68,7 +68,7 @@ public sealed record ResumeSupportAccessCommand
 /// <summary>Acceso de soporte abierto por quien consulta, si lo hay, y cuánto dura uno nuevo.</summary>
 public sealed record OpenSupportQuery;
 
-public sealed record SupportStatus(SupportActivity? Open, int DurationMinutes);
+public sealed record SupportStatus(SupportActivity? Open, int DurationMinutes, DateTimeOffset ServerNow);
 
 public sealed record SupportActivity(Guid GrantId, string CompanyName, string Reason, string? Ticket, DateTimeOffset StartedAt, DateTimeOffset ExpiresAt,
     int Reads, int Changes);
