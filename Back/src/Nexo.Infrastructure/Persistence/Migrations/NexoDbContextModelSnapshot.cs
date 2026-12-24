@@ -2833,8 +2833,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("phone");
 
-                    b.Property<string>("Plan")
-                        .IsRequired()
+                    b.Property<string>("PlanKey")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("plan");
@@ -2893,6 +2892,9 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_companies");
+
+                    b.HasIndex("PlanKey")
+                        .HasDatabaseName("ix_companies_plan");
 
                     b.HasIndex("Slug")
                         .IsUnique()
@@ -3470,6 +3472,139 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_locations_company_id_responsible_user_id");
 
                     b.ToTable("locations", (string)null);
+                });
+
+            modelBuilder.Entity("Nexo.Domain.Platform.Plan", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)")
+                        .HasColumnName("color");
+
+                    b.Property<int?>("MaxBranches")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_branches");
+
+                    b.Property<int?>("MaxUsers")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_users");
+
+                    b.PrimitiveCollection<string[]>("Modules")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("modules");
+
+                    b.Property<decimal>("MonthlyPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("monthly_price");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal?>("NextMonthlyPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("next_monthly_price");
+
+                    b.Property<DateTimeOffset?>("NextPriceAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_price_at");
+
+                    b.Property<decimal?>("NextYearlyPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("next_yearly_price");
+
+                    b.Property<int?>("OrdersPerMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("orders_per_month");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<int?>("StorageGb")
+                        .HasColumnType("integer")
+                        .HasColumnName("storage_gb");
+
+                    b.Property<int>("SupportHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("support_hours");
+
+                    b.Property<string>("Tagline")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("tagline");
+
+                    b.Property<decimal>("YearlyPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("yearly_price");
+
+                    b.HasKey("Key")
+                        .HasName("pk_plans");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plans_name");
+
+                    b.ToTable("plans", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Key = "Basic",
+                            Color = "#257de0",
+                            MaxBranches = 1,
+                            MaxUsers = 4,
+                            Modules = new[] { "Sales", "Service", "Reminders" },
+                            MonthlyPrice = 19m,
+                            Name = "Básico",
+                            Position = 1,
+                            StorageGb = 5,
+                            SupportHours = 24,
+                            Tagline = "Para empezar a ordenarse",
+                            YearlyPrice = 190m
+                        },
+                        new
+                        {
+                            Key = "Professional",
+                            Color = "#7c3aed",
+                            MaxBranches = 3,
+                            MaxUsers = 12,
+                            Modules = new[] { "Sales", "Service", "Inventory", "Tools", "Visits", "WhatsApp", "Reminders" },
+                            MonthlyPrice = 39m,
+                            Name = "Profesional",
+                            Position = 2,
+                            StorageGb = 20,
+                            SupportHours = 8,
+                            Tagline = "Equipos que crecen",
+                            YearlyPrice = 390m
+                        },
+                        new
+                        {
+                            Key = "Enterprise",
+                            Color = "#00b894",
+                            Modules = new[] { "Sales", "Service", "Inventory", "Tools", "Visits", "WhatsApp", "Reminders", "BranchPermissions", "FullExport" },
+                            MonthlyPrice = 89m,
+                            Name = "Empresarial",
+                            Position = 3,
+                            StorageGb = 100,
+                            SupportHours = 4,
+                            Tagline = "Varias sucursales",
+                            YearlyPrice = 890m
+                        });
                 });
 
             modelBuilder.Entity("Nexo.Domain.Platform.ServerError", b =>
@@ -7127,6 +7262,12 @@ namespace Nexo.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Nexo.Domain.Platform.Company", b =>
                 {
+                    b.HasOne("Nexo.Domain.Platform.Plan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_companies_plans_plan");
+
                     b.OwnsOne("Nexo.Domain.Platform.ServiceTicketSettings", "ServiceTicket", b1 =>
                         {
                             b1.Property<Guid>("CompanyId")
@@ -7174,6 +7315,8 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("CompanyId")
                                 .HasConstraintName("fk_companies_companies_id");
                         });
+
+                    b.Navigation("Plan");
 
                     b.Navigation("ServiceTicket")
                         .IsRequired();

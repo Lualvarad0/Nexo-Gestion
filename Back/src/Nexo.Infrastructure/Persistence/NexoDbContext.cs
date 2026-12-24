@@ -58,6 +58,7 @@ public sealed class NexoDbContext : IdentityUserContext<AppUser, Guid>, ISystemD
     public Guid? CurrentCompanyId => _tenant?.CompanyId;
 
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<CompanyMembership> Memberships => Set<CompanyMembership>();

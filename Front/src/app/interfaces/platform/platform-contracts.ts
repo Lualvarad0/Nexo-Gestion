@@ -11,7 +11,29 @@ export const BUSINESS_ACTIVITIES: Record<BusinessActivity, string> = {
   Other: 'Otra actividad',
 };
 
-export type CompanyPlan = 'Basic' | 'Professional' | 'Enterprise';
+/** Clave de un plan: Basic, Professional, Enterprise o la de uno nuevo. Su nombre viene del servidor. */
+export type CompanyPlan = string;
+
+export type PlanModule = 'Sales' | 'Service' | 'Inventory' | 'Tools' | 'Visits' | 'WhatsApp' | 'Reminders' | 'BranchPermissions' | 'FullExport';
+
+/** Un límite nulo significa «sin límite». Precios en dólares, sin IVA. */
+export interface PlatformPlan {
+  key: CompanyPlan;
+  name: string;
+  tagline: string;
+  color: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  maxUsers: number | null;
+  maxBranches: number | null;
+  storageGb: number | null;
+  ordersPerMonth: number | null;
+  supportHours: number;
+  modules: { key: PlanModule; label: string; included: boolean }[];
+  nextMonthlyPrice: number | null;
+  nextYearlyPrice: number | null;
+  nextPriceAt: string | null;
+}
 
 export type InventoryMode = 'OwnLocations' | 'ThirdPartyWarehouse' | 'Mixed';
 
@@ -26,7 +48,8 @@ export interface CompanyItem {
   legalName: string;
   slug: string;
   country: string;
-  plan: CompanyPlan;
+  plan: CompanyPlan | null;
+  planName: string | null;
   status: CompanyStatus;
   statusReason: string | null;
   ownerName: string;

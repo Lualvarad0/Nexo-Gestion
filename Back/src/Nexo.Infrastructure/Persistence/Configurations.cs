@@ -36,6 +36,9 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
     {
         b.ToTable("companies");
         b.HasIndex(x => x.Slug).IsUnique();
+        b.Property(x => x.PlanKey).HasColumnName("plan").HasMaxLength(40);
+        b.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanKey).OnDelete(DeleteBehavior.Restrict);
+        b.Navigation(x => x.Plan).AutoInclude();
         b.Property(x => x.IsTest).HasDefaultValue(false);
         b.Property(x => x.Name).HasMaxLength(120);
         b.Property(x => x.LegalName).HasMaxLength(160);
@@ -65,6 +68,25 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         b.Property(x => x.PrimaryColor).HasMaxLength(40);
         b.Property(x => x.CardSurchargePercent).HasPrecision(5, 2);
         b.Property(x => x.MetaMensual).HasPrecision(11, 2);
+    }
+}
+
+internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
+{
+    public void Configure(EntityTypeBuilder<Plan> b)
+    {
+        b.ToTable("plans");
+        b.HasKey(x => x.Key);
+        b.Property(x => x.Key).HasMaxLength(40).ValueGeneratedNever();
+        b.HasIndex(x => x.Name).IsUnique();
+        b.Property(x => x.Name).HasMaxLength(40);
+        b.Property(x => x.Tagline).HasMaxLength(80);
+        b.Property(x => x.Color).HasMaxLength(9);
+        b.HasData(Plan.Defaults.Select((p, i) => new
+        {
+            p.Key, Position = i + 1, p.Content.Name, p.Content.Tagline, p.Content.Color, p.Content.MonthlyPrice, p.Content.YearlyPrice, p.Content.MaxUsers,
+            p.Content.MaxBranches, p.Content.StorageGb, p.Content.OrdersPerMonth, p.Content.SupportHours, Modules = p.Content.Modules.Select(m => m.ToString()).ToArray(),
+        }));
     }
 }
 

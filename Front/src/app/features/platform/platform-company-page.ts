@@ -9,7 +9,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth-store';
 import { BUSINESS_ACTIVITIES, type CompanyItem } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
-import { COMPANY_STATUS, PLAN_LABEL } from '../../shared/labels';
+import { COMPANY_STATUS } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { AuditHistory } from './audit/audit-history';
@@ -58,7 +58,6 @@ export class PlatformCompanyPage {
   });
   protected readonly icons = ICONS;
   protected readonly activities = BUSINESS_ACTIVITIES;
-  protected readonly plans = PLAN_LABEL;
   protected readonly tabs = [
     { path: 'resumen', label: 'Resumen', icon: ICONS.grid },
     { path: 'usuarios', label: 'Usuarios y accesos', icon: ICONS.users },

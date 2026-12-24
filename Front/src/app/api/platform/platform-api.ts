@@ -8,6 +8,7 @@ import type {
   CreateCompany,
   EmailCheck,
   PlatformDashboard,
+  PlatformPlan,
   SendOwnerInvitation,
   SlugAvailability,
   UpdateCompany,
@@ -19,6 +20,10 @@ export class PlatformApi {
 
   dashboard() {
     return this.api.get<PlatformDashboard>('/platform/dashboard');
+  }
+
+  plans() {
+    return this.api.get<PlatformPlan[]>('/platform/plans');
   }
 
   companies(search?: string, status?: CompanyStatus | '', createdFrom?: string, includeTestSpaces = false) {

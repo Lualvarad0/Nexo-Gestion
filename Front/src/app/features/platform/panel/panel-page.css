@@ -27,7 +27,6 @@ svg[lucideIcon],.btn svg,.h svg,.ai svg{width:16px;height:16px;flex:none}
 .big{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
 .delta{font-size:12px;font-weight:500;white-space:nowrap}.delta.up{color:#0a7d27}.delta.dn{color:#c62828}
 .sum{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}.sum .end{margin-left:auto}
-.s1{background:var(--s1)}.s2{background:var(--s2)}.s3{background:var(--s3)}
 /* indicadores */
 .kpw{container-type:inline-size;flex:1;display:flex}
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;flex:1}

@@ -128,8 +128,8 @@
           <div class="field">
             <label for="s2">Plan</label>
             <select id="s2" class="input" [(ngModel)]="d.plan">
-              @for (p of plans; track p) {
-                <option [value]="p">{{ planLabel[p] }}</option>
+              @for (p of plans(); track p.key) {
+                <option [value]="p.key">{{ p.name }}</option>
               }
             </select>
           </div>

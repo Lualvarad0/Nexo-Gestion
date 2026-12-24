@@ -29,7 +29,7 @@ public static class InvitationEmail
     public static string When(DateTimeOffset at) => at.ToOffset(TimeSpan.FromHours(-5)).ToString("d 'de' MMMM, HH:mm", Spanish);
 
     /// <summary>«Profesional · 12 usuarios».</summary>
-    public static string Plan(Company company) => $"{PlatformShared.Plan(company.Plan)} · {PlatformShared.UserLimit(company).ToLower(Spanish)}";
+    public static string Plan(Company company) => $"{PlatformShared.Plan(company)} · {PlatformShared.UserLimit(company).ToLower(Spanish)}";
 
     private static TemplateMail Build(string key, Company company, Invitation invitation, string token, IAppLinks links, string invitedBy,
         IReadOnlyList<EmailDetail> details) =>

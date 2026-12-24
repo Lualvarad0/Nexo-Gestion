@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { PlatformAttention } from '../../../api/platform';
-import type { CompanyPlan, CompanyStatus } from '../../../interfaces/platform';
+import type { CompanyStatus } from '../../../interfaces/platform';
 import type { TicketStatus } from '../../support/support-api';
 import type { AuditItem } from '../audit/audit-data';
 
@@ -17,7 +17,7 @@ export interface PanelData {
     totals: { companies: number; companiesInUse: number; registeredUsers: number; staleTickets: number; responseHours: number | null };
     kpis: { companies: PanelKpi; income: PanelKpi | null; users: PanelKpi; orders: PanelKpi; support: PanelKpi; seriesUnit: string };
     income: PanelMonth[];
-    plans: { plan: CompanyPlan; companies: number; price: number | null; income: number | null }[];
+    plans: { plan: string; name: string; color: string; companies: number; price: number; income: number }[];
     ranking: PanelCompany[];
     heatmap: PanelHeatmap;
     funnel: PanelFunnel;

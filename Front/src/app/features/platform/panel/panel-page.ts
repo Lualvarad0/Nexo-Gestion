@@ -11,7 +11,6 @@ import { AuthStore } from '../../../core/auth/auth-store';
 import { Board, BoardBlockTemplate, BoardState } from '../../../shared/board';
 import { ConfirmDialogService } from '../../../shared/confirm-dialog';
 import { DatePopover, formatDate, isIso, limitsOf, todayInEcuador } from '../../../shared/date';
-import { PLAN_LABEL } from '../../../shared/labels';
 import { Toaster } from '../../../shared/toaster';
 import { homeGreeting } from '../../home/home-greeting';
 import { iconOf, lookOf, plural, when } from '../audit/audit-data';
@@ -109,7 +108,7 @@ export class PlatformDashboardPage {
   protected readonly plans = computed(() => {
     const plans = this.data()?.panel.plans ?? [];
     const total = plans.reduce((sum, p) => sum + p.companies, 0);
-    return { total, rows: plans.map((p) => ({ ...p, name: PLAN_LABEL[p.plan], share: total ? (p.companies / total) * 100 : 0 })), label: plans.map((p) => `${p.companies} ${PLAN_LABEL[p.plan]}`).join(', ') };
+    return { total, rows: plans.map((p) => ({ ...p, share: total ? (p.companies / total) * 100 : 0 })), label: plans.map((p) => `${p.companies} ${p.name}`).join(', ') };
   });
   protected readonly income = computed(() => {
     const months = this.data()?.panel.income ?? [];

@@ -71,7 +71,7 @@ public sealed class ValidatorTests
     {
         var ct = TestContext.Current.CancellationToken;
         var command = new CreateCompanyCommand("Agro", "Agro S.A.", "Ana", "ana@agro.ec", "Ecuador", InventoryMode.ThirdPartyWarehouse,
-            null, null, null, "ws-agro", CompanyPlan.Professional);
+            null, null, null, "ws-agro", PlanKeys.Professional);
         var validator = new CreateCompanyValidator(new FakeEmailDomains());
         var result = await validator.ValidateAsync(command, ct);
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Registra la entidad que opera la bodega.");

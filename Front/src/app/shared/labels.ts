@@ -2,7 +2,7 @@ import type { VisitStatus } from '../interfaces/visits';
 import type { SaleDeliveryKey, SalePaymentStatus } from '../interfaces/sales';
 import type { OrderStatus, PurchaseStatus } from '../interfaces/purchasing';
 import { LucideIconData } from '@lucide/angular';
-import type { AuditCategory, CompanyPlan, CompanyStatus, InventoryMode, OwnerInvitationState } from '../interfaces/platform';
+import type { AuditCategory, CompanyStatus, InventoryMode, OwnerInvitationState } from '../interfaces/platform';
 import type { DeliveryPayment, ServiceStatus } from '../interfaces/service';
 import type { ToolStatus } from '../interfaces/inventory';
 import { ICONS } from './icons';
@@ -76,7 +76,6 @@ export const AUDIT_CATEGORY: Record<AuditCategory, StatusLook> = {
   System: { label: 'Sistema', tone: 'neutral', icon: ICONS.refresh },
 };
 
-export const PLAN_LABEL: Record<CompanyPlan, string> = { Basic: 'Básico', Professional: 'Profesional', Enterprise: 'Empresarial' };
 
 export const INVENTORY_MODE: Record<InventoryMode, string> = {
   OwnLocations: 'La empresa administra bodegas y tiendas propias',

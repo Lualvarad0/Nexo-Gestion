@@ -1,19 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PlatformApi } from '../../api/platform';
-import type { CompanyPlan } from '../../interfaces/platform';
 import { ICONS } from '../../shared/icons';
-import { COMPANY_STATUS, PLAN_LABEL } from '../../shared/labels';
+import { COMPANY_STATUS } from '../../shared/labels';
 import { LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
-
-const PLANS: { key: CompanyPlan; tone: string; audience: string; description: string }[] = [
-  { key: 'Basic', tone: 'blue', audience: 'Operación inicial', description: 'Orientado a empresas con un equipo pequeño que quieren empezar a organizar clientes y su operación diaria.' },
-  { key: 'Professional', tone: 'violet', audience: 'Equipos en crecimiento', description: 'Orientado a empresas que coordinan varias funciones, como ventas, inventario y servicio técnico.' },
-  { key: 'Enterprise', tone: 'green', audience: 'Operación de mayor escala', description: 'Orientado a empresas con varias sucursales o equipos que administran accesos y procesos de forma centralizada.' },
-];
 
 @Component({
   selector: 'nx-platform-plans',
@@ -27,27 +20,20 @@ const PLANS: { key: CompanyPlan; tone: string; audience: string; description: st
     } @else if (data.hasValue()) {
       <div class="plans-grid" aria-label="Planes disponibles">
         @for (plan of groups(); track plan.key) {
-          <button type="button" class="pt-kpi plan-choice" [attr.data-tone]="plan.tone" [attr.aria-pressed]="selected() === plan.key" (click)="select(plan.key)">
-            <span class="plan-audience">{{ plan.audience }}</span>
-            <strong class="plan-name">{{ labels[plan.key] }}</strong>
-            <span class="plan-description">{{ plan.description }}</span>
+          <button type="button" class="pt-kpi plan-choice" [attr.aria-pressed]="selected() === plan.key" (click)="select(plan.key)">
+            <strong class="plan-name">{{ plan.name }}</strong>
+            <span class="plan-description">{{ plan.tagline }} · {{ '$' + plan.monthlyPrice }} al mes</span>
             <span class="plan-enrollment"><strong>{{ plan.total }}</strong> {{ plan.total === 1 ? 'empresa asignada' : 'empresas asignadas' }}</span>
           </button>
         }
       </div>
-      <section class="pt-panel mb-4" aria-label="Alcance de los planes">
-        <div class="card-bd">
-          <h2 class="mt-0">Qué incluye cada plan</h2>
-          <p class="m-0">Básico, Profesional y Empresarial usan el mismo catálogo de módulos en esta versión. Los módulos habilitados y el cupo de usuarios se configuran por empresa. Los planes no aplican un límite automático propio; la tarifa mensual se usa solo para estimar el ingreso en el panel.</p>
-        </div>
-      </section>
       <label class="field mb-4"><span>Buscar empresa por nombre o identificador</span>
         <input class="input" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" />
       </label>
       @for (plan of groups(); track plan.key) {
         @if (!selected() || selected() === plan.key) {
-          <section class="pt-panel mb-4" [attr.aria-label]="'Empresas con plan ' + labels[plan.key]">
-            <header class="card-hd"><h2>{{ labels[plan.key] }}</h2></header>
+          <section class="pt-panel mb-4" [attr.aria-label]="'Empresas con plan ' + plan.name">
+            <header class="card-hd"><h2>{{ plan.name }}</h2></header>
             <div class="card-bd plan-company-grid">
               @for (company of plan.companies; track company.id) {
                 <article class="plan-company-card">
@@ -87,20 +73,20 @@ export class PlansPage {
   protected readonly data = rxResource({ stream: () => this.api.companies() });
   protected readonly icons = ICONS;
   protected readonly statuses = COMPANY_STATUS;
-  protected readonly labels = PLAN_LABEL;
-  protected readonly selected = signal<CompanyPlan | null>(null);
+  private readonly plans = toSignal(this.api.plans(), { initialValue: [] });
+  protected readonly selected = signal<string | null>(null);
   protected readonly query = signal('');
   protected readonly groups = computed(() => {
     const query = this.query().trim().toLocaleLowerCase('es');
     const companies = (this.data.value() ?? []).filter(company => company.status !== 'Archived');
-    return PLANS.map(plan => {
+    return this.plans().map(plan => {
       const assigned = companies.filter(company => company.plan === plan.key);
       return { ...plan, total: assigned.length, companies: assigned.filter(company =>
         company.name.toLocaleLowerCase('es').includes(query) || company.slug.includes(query))
         .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' })) };
     });
   });
-  protected select(plan: CompanyPlan): void {
+  protected select(plan: string): void {
     this.selected.update(current => current === plan ? null : plan);
   }
 }

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/core';
 import type { CompanyItem, CompanyPlan, InventoryMode } from '../../interfaces/platform';
@@ -10,7 +11,7 @@ import { BUSINESS_ACTIVITIES, type BusinessActivity } from '../../interfaces/pla
 import type { CompanyRole } from '../../interfaces/auth';
 import { BrandMark } from '../../layout/shared/brand';
 import { ICONS } from '../../shared/icons';
-import { COMPANY_STATUS, COUNTRIES, INVENTORY_MODE, INVITATION_STATE, PLAN_LABEL } from '../../shared/labels';
+import { COMPANY_STATUS, COUNTRIES, INVENTORY_MODE, INVITATION_STATE } from '../../shared/labels';
 import { PageHeader, StatusBadge } from '../../shared/ui';
 import { EmailHint, EmailVerification } from './email-check';
 import { PlatformApi } from '../../api/platform';
@@ -36,8 +37,7 @@ export class CreateCompanyPage {
   ];
   protected readonly countries = COUNTRIES;
   protected readonly activities = Object.entries(BUSINESS_ACTIVITIES);
-  protected readonly plans: CompanyPlan[] = ['Basic', 'Professional', 'Enterprise'];
-  protected readonly planLabel = PLAN_LABEL;
+  protected readonly plans = toSignal(this.api.plans(), { initialValue: [] });
   protected readonly inventoryModes = Object.entries(INVENTORY_MODE) as [InventoryMode, string][];
   protected readonly inventoryLabel = INVENTORY_MODE;
   protected readonly companyStatus = COMPANY_STATUS;

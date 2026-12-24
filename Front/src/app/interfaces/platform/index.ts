@@ -1,6 +1,8 @@
 export type {
   CompanyStatus,
   CompanyPlan,
+  PlanModule,
+  PlatformPlan,
   InventoryMode,
   OwnerInvitationState,
   AuditCategory,

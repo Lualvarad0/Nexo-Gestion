@@ -12,7 +12,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import type { CompanyDirectoryPage, CompanyItem, CompanyPlan, CompanyStatus } from '../../interfaces/platform';
 import { BUSINESS_ACTIVITIES, type BusinessActivity } from '../../interfaces/platform/platform-contracts';
 import { ICONS } from '../../shared/icons';
-import { COMPANY_STATUS, COUNTRIES, PLAN_LABEL } from '../../shared/labels';
+import { COMPANY_STATUS, COUNTRIES } from '../../shared/labels';
 import { Modal } from '../../shared/modal';
 import { EmptyState, LoadError, Loading, StatusBadge, Toaster } from '../../shared/ui';
 import { PlatformRelativeDate } from './platform-relative-date';
@@ -45,9 +45,8 @@ export class CompaniesPage {
   private readonly confirmDialog = inject(ConfirmDialogService);
   protected readonly icons = ICONS;
   protected readonly statusLook = COMPANY_STATUS;
-  protected readonly planLabel = PLAN_LABEL;
   protected readonly countries = COUNTRIES;
-  protected readonly plans: CompanyPlan[] = ['Basic', 'Professional', 'Enterprise'];
+  protected readonly plans = toSignal(this.api.plans(), { initialValue: [] });
   protected readonly statusChips: { value: CompanyStatus | ''; label: string }[] = [
     { value: '', label: 'Todas' },
     { value: 'Active', label: 'Activas' },
@@ -76,7 +75,7 @@ export class CompaniesPage {
   protected readonly sort = computed(() => this.query().get('orden') ?? 'actividad');
   protected readonly filters = computed(() => [
     { key: 'plan', icon: ICONS.package, label: 'Plan', value: this.plan(),
-      options: [['', 'Plan'], ...this.plans.map(plan => [plan, this.planLabel[plan]])] },
+      options: [['', 'Plan'], ...this.plans().map(plan => [plan.key, plan.name])] },
     { key: 'actividad', icon: ICONS.briefcase, label: 'Actividad', value: this.activity(),
       options: [['', 'Actividad'], ['Unspecified', 'Sin rubro'], ...this.activities] },
     { key: 'orden', icon: ICONS.sort, label: 'Orden', value: this.sort(),
@@ -249,7 +248,7 @@ export class CompaniesPage {
   }
 
   protected companyPlan(company: CompanyItem): string {
-    return this.planLabel[company.plan];
+    return company.planName ?? 'Sin plan';
   }
 
   protected initials(name: string): string {
@@ -280,7 +279,7 @@ export class CompaniesPage {
   protected readonly dialog = signal<Dialog | null>(null);
   protected readonly busy = signal(false);
   protected readonly formError = signal<string | null>(null);
-  protected form = { name: '', legalName: '', contactEmail: '', country: 'Ecuador', plan: 'Professional' as CompanyPlan, activity: null as BusinessActivity | null, reason: '', note: '', duration: 30, ticket: '', confirmation: '' };
+  protected form = { name: '', legalName: '', contactEmail: '', country: 'Ecuador', plan: '' as CompanyPlan, activity: null as BusinessActivity | null, reason: '', note: '', duration: 30, ticket: '', confirmation: '' };
 
   protected open(kind: Dialog['kind'], company: CompanyItem): void {
     this.formError.set(null);
@@ -290,7 +289,7 @@ export class CompaniesPage {
       legalName: company.legalName,
       contactEmail: company.ownerEmail,
       country: company.country,
-      plan: company.plan,
+      plan: company.plan ?? '',
       activity: company.activity ?? null,
       reason: '',
       note: '',

@@ -17,7 +17,7 @@ namespace Nexo.Application.Platform;
 public enum OwnerInvitationState { NotSent, Pending, Accepted, Expired, Revoked }
 
 public sealed record CompanyListItem(
-    Guid Id, string Name, string LegalName, string Slug, string Country, CompanyPlan Plan, CompanyStatus Status, string? StatusReason,
+    Guid Id, string Name, string LegalName, string Slug, string Country, string? Plan, string? PlanName, CompanyStatus Status, string? StatusReason,
     string OwnerName, string OwnerEmail, DateTimeOffset CreatedAt, int Users, OwnerInvitationState Invitation,
     DateTimeOffset? InvitationSentAt, DateTimeOffset? InvitationExpiresAt, InventoryMode InventoryMode, int? UserLimit = null,
     int PendingInvitations = 0, BusinessActivity? Activity = null, DateTimeOffset? PlanAssignedAt = null,
@@ -71,7 +71,7 @@ public sealed record ListCompaniesQuery(string? Search, CompanyStatus? Status, D
 public sealed record PlatformCompanyDirectory(IReadOnlyList<CompanyListItem> Items, int Total, int Page, int Size,
     IReadOnlyDictionary<string, int> StatusCounts, int HiddenTestCount = 0);
 public sealed record ListCompanyDirectoryQuery(string? Search, CompanyStatus? Status, DateOnly? CreatedFrom,
-    bool IncludeTestSpaces, int Page, int Size, string Sort, CompanyPlan? Plan = null, string? Activity = null, bool IncludeMetrics = false);
+    bool IncludeTestSpaces, int Page, int Size, string Sort, string? Plan = null, string? Activity = null, bool IncludeMetrics = false);
 
 public sealed record GetCompanyQuery(Guid Id);
 
@@ -81,9 +81,9 @@ public sealed record SlugAvailability(string Slug, bool Available, string Sugges
 
 public sealed record CreateCompanyCommand(
     string Name, string LegalName, string ContactName, string ContactEmail, string Country, InventoryMode InventoryMode,
-    string? OperatorName, string? OperatorTaxId, string? OperatorContact, string Slug, CompanyPlan Plan, BusinessActivity? Activity = null);
+    string? OperatorName, string? OperatorTaxId, string? OperatorContact, string Slug, string Plan, BusinessActivity? Activity = null);
 
-public sealed record UpdateCompanyCommand(string Name, string LegalName, string ContactEmail, string Country, CompanyPlan Plan, BusinessActivity? Activity = null,
+public sealed record UpdateCompanyCommand(string Name, string LegalName, string ContactEmail, string Country, string Plan, BusinessActivity? Activity = null,
     string? PlanReason = null)
 {
     public Guid Id { get; init; }
@@ -125,12 +125,9 @@ internal static class PlatformShared
 {
     public static Error CompanyNotFound => Error.NotFound("company.not_found", "No encontramos la empresa.");
 
-    public static string Plan(CompanyPlan plan) => plan switch
-    {
-        CompanyPlan.Basic => "Básico",
-        CompanyPlan.Enterprise => "Empresarial",
-        _ => "Profesional",
-    };
+    public static Error PlanNotFound => Error.Validation("plan.not_found", "Elige un plan de la lista.");
+
+    public static string Plan(Company company) => company.Plan?.Name ?? "Sin plan";
 
     public static string InventoryLabel(InventoryMode mode) => mode switch
     {
@@ -188,7 +185,7 @@ internal static class PlatformShared
                 InvitationStatus.Revoked => OwnerInvitationState.Revoked,
                 _ => OwnerInvitationState.Pending,
             };
-            return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.Plan, c.Status, c.StatusReason, c.ContactName,
+            return new CompanyListItem(c.Id, c.Name, c.LegalName, c.Slug, c.Country, c.PlanKey, c.Plan?.Name, c.Status, c.StatusReason, c.ContactName,
                 c.ContactEmail, c.CreatedAt, users.GetValueOrDefault(c.Id), state, inv?.SentAt, inv?.ExpiresAt, c.InventoryMode, c.EffectiveUserLimit(), reserved.GetValueOrDefault(c.Id), c.ReadTechnicalPreferences().Activity, c.ReadTechnicalPreferences().PlanAssignedAt, c.City, activity.GetValueOrDefault(c.Id), c.IsTest)
             { TaxId = c.TaxId, LogoBackground = c.LogoBackground, LogoInitials = c.LogoInitials };
         })];
@@ -268,7 +265,7 @@ internal sealed class ListCompanyDirectoryHandler(ISystemDbContext db, TimeProvi
         var query = db.Companies.AsNoTracking();
         var hidden = q.IncludeMetrics && !q.IncludeTestSpaces ? await query.CountAsync(c => c.IsTest, ct) : 0;
         if (!q.IncludeTestSpaces) query = query.Where(company => !company.IsTest);
-        if (q.Plan is { } plan) query = query.Where(company => company.Plan == plan);
+        if (q.Plan is { Length: > 0 } plan) query = query.Where(company => company.PlanKey == plan);
         if (q.CreatedFrom is { } from)
         {
             var fromUtc = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -393,6 +390,7 @@ internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser use
         if (await db.Companies.AnyAsync(x => x.Slug == slug, ct))
             return Error.Conflict("company.slug_taken", "Ese identificador ya existe.");
 
+        if (await db.Plans.FirstOrDefaultAsync(p => p.Key == c.Plan, ct) is not { } plan) return PlatformShared.PlanNotFound;
         var created = Company.Create(c.Name, c.LegalName, slug, c.ContactName, c.ContactEmail, c.Country, c.Plan, c.InventoryMode);
         if (created.IsFailure) return created.Error!;
         var company = created.Value;
@@ -417,11 +415,11 @@ internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser use
 
         var now = clock.GetUtcNow();
         db.Audit(user, now, AuditCategory.Administrative, company.Id, "company.created",
-            $"Creó el espacio {slug} ({PlatformShared.Plan(c.Plan)}) · inventario: {PlatformShared.InventoryLabel(c.InventoryMode)}",
+            $"Creó el espacio {slug} ({plan.Name}) · inventario: {PlatformShared.InventoryLabel(c.InventoryMode)}",
             new AuditDetail
             {
                 Object = company.Name,
-                Changes = [new("Plan", null, PlatformShared.Plan(c.Plan)), new("Inventario", null, PlatformShared.InventoryLabel(c.InventoryMode)),
+                Changes = [new("Plan", null, plan.Name), new("Inventario", null, PlatformShared.InventoryLabel(c.InventoryMode)),
                     new("Correo de contacto", null, company.ContactEmail)],
             });
         await db.SaveChangesAsync(ct);
@@ -464,15 +462,16 @@ internal sealed class UpdateCompanyHandler(ISystemDbContext db, ICurrentUser use
         var changes = PlatformShared.Changed(("Nombre comercial", before.Name, company.Name), ("Razón social", before.LegalName, company.LegalName),
             ("Correo de contacto", before.ContactEmail, company.ContactEmail), ("País", before.Country, company.Country),
             ("Actividad", PlatformShared.ActivityLabel(settings.Activity), PlatformShared.ActivityLabel(c.Activity)));
-        if (company.Plan != c.Plan)
+        if (company.PlanKey != c.Plan)
         {
-            var (plan, limit) = (PlatformShared.Plan(company.Plan), PlatformShared.UserLimit(company));
-            company.SetPlan(c.Plan);
+            if (await db.Plans.FirstOrDefaultAsync(p => p.Key == c.Plan, ct) is not { } next) return PlatformShared.PlanNotFound;
+            var (plan, limit) = (PlatformShared.Plan(company), PlatformShared.UserLimit(company));
+            company.SetPlan(next);
             db.Audit(user, now, AuditCategory.DataChange, company.Id, "company.plan_changed",
-                $"Cambió el plan de {plan} a {PlatformShared.Plan(c.Plan)}.", new AuditDetail
+                $"Cambió el plan de {plan} a {next.Name}.", new AuditDetail
                 {
                     Object = company.Name, Reason = c.PlanReason,
-                    Changes = [new("Plan", plan, PlatformShared.Plan(c.Plan)),
+                    Changes = [new("Plan", plan, next.Name),
                         .. PlatformShared.Changed(("Usuarios incluidos", limit, PlatformShared.UserLimit(company)))],
                 });
             settings = settings with { PlanAssignedAt = now };

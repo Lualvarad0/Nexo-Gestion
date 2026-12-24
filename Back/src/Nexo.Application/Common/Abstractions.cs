@@ -49,6 +49,7 @@ public interface ICurrentUser
 public interface IAppDbContext
 {
     DbSet<Company> Companies { get; }
+    DbSet<Plan> Plans { get; }
     DbSet<Branch> Branches { get; }
     DbSet<Location> Locations { get; }
     DbSet<CompanyMembership> Memberships { get; }

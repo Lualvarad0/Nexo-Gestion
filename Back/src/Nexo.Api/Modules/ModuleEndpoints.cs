@@ -140,6 +140,7 @@ public static class PlatformEndpoints
         g.MapPlatformSystem();
         g.MapPlatformAttention();
         g.MapEmailTemplates();
+        g.MapPlans();
         api.MapEmailTracking();
 
         g.MapGet("/summary", (string? periodo, IHandler<GetPlatformSummaryQuery, PlatformSummary> h, CancellationToken ct) =>

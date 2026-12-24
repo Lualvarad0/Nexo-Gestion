@@ -10,17 +10,6 @@ namespace Nexo.Application.Platform;
 
 // Contratos del panel del superadministrador (/api/plataforma/panel). Nunca cuenta los espacios de prueba.
 
-/// <summary>Tarifa mensual de cada plan (sección <c>Platform:PlanPrices</c>). Sin tarifa no se calcula ningún ingreso.</summary>
-public sealed class PlanPrices
-{
-    public const string Section = "Platform:PlanPrices";
-    public decimal? Basic { get; set; }
-    public decimal? Professional { get; set; }
-    public decimal? Enterprise { get; set; }
-
-    public decimal? Of(CompanyPlan plan) => plan switch { CompanyPlan.Basic => Basic, CompanyPlan.Enterprise => Enterprise, _ => Professional };
-    public bool Complete => Basic is not null && Professional is not null && Enterprise is not null;
-}
 
 /// <summary>Periodo del panel en días de Ecuador, ambos incluidos.</summary>
 public sealed record PanelRange(string Key, DateOnly From, DateOnly To)
@@ -44,7 +33,7 @@ public sealed record PanelKpi(decimal Value, decimal? Previous, IReadOnlyList<de
 public sealed record PanelKpis(PanelKpi Companies, PanelKpi? Income, PanelKpi Users, PanelKpi Orders, PanelKpi Support, string SeriesUnit);
 public sealed record PanelTotals(int Companies, int CompaniesInUse, int RegisteredUsers, int StaleTickets, double? ResponseHours);
 public sealed record PanelMonth(int Year, int Month, decimal Amount, int Companies);
-public sealed record PanelPlan(CompanyPlan Plan, int Companies, decimal? Price, decimal? Income);
+public sealed record PanelPlan(string Plan, string Name, string Color, int Companies, decimal Price, decimal Income);
 public sealed record PanelCompany(Guid Id, string Name, CompanyStatus Status, int Orders, int Users);
 /// <summary>Acciones por día (0 = lunes) y hora de Ecuador.</summary>
 public sealed record PanelHeatmap(int Days, IReadOnlyList<IReadOnlyList<int>> Cells);
@@ -58,7 +47,7 @@ public sealed record PlatformPanel(DateTimeOffset Now, PanelRange Range, PanelTo
 
 public sealed record GetPlatformPanelQuery(string? Range, DateOnly? From = null, DateOnly? To = null);
 
-internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard audit, PlanPrices prices, TimeProvider clock)
+internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard audit, TimeProvider clock)
     : IHandler<GetPlatformPanelQuery, PlatformPanel>
 {
     private const int Points = 10;
@@ -79,7 +68,8 @@ internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard a
         var companies = await db.Companies.AsNoTracking().Where(c => !c.IsTest).ToListAsync(ct);
         var ids = companies.Select(c => c.Id).ToList();
         var current = companies.Where(c => c.Status != CompanyStatus.Archived).ToList();
-        var timelines = await TimelinesAsync(companies, ids, ct);
+        var catalog = await db.Plans.AsNoTracking().OrderBy(p => p.Position).ToListAsync(ct);
+        var timelines = await TimelinesAsync(companies, ids, catalog, ct);
         var windows = Windows(range, end);
 
         var tickets = await db.Tickets.AsNoTracking().Where(t => ids.Contains(t.CompanyId))
@@ -96,11 +86,11 @@ internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard a
         }
         // El periodo anterior dura lo mismo que lo transcurrido de este: «hoy a las 10» se compara con «ayer hasta las 10».
         var (previousFrom, previousTo) = (StartOf(range.From.AddDays(-range.Days)), end.AddDays(-range.Days));
-        var income = Income(timelines.Values, today, now);
+        var income = Income(timelines.Values, catalog, today, now);
 
         var kpis = new PanelKpis(
             new(ActiveAt(end), ActiveAt(start), [.. windows.Select(w => ActiveAt(w.To))]),
-            income.Count == 0 ? null : new(income[^1].Amount, income[^2].Amount, [.. income.TakeLast(Points).Select(m => m.Amount)]),
+            new(income[^1].Amount, income[^2].Amount, [.. income.TakeLast(Points).Select(m => m.Amount)]),
             new(await UsersAsync(ids, start, end, ct), await UsersAsync(ids, previousFrom, previousTo, ct), userSeries),
             new(await OrdersAsync(ids, start, end, ct), await OrdersAsync(ids, previousFrom, previousTo, ct), orderSeries),
             new(OpenAt(end), OpenAt(start), [.. windows.Select(w => OpenAt(w.To))]),
@@ -114,10 +104,10 @@ internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard a
                 && (t.UltimoSoporteEn == null || t.UltimoSoporteEn < t.UltimoUsuarioEn)),
             answered.Count == 0 ? null : Math.Round(answered.Average(), 1));
 
-        var plans = new[] { CompanyPlan.Professional, CompanyPlan.Basic, CompanyPlan.Enterprise }.Select(plan =>
+        var plans = catalog.Select(plan =>
         {
-            var count = companies.Count(c => c.Status == CompanyStatus.Active && c.Plan == plan);
-            return new PanelPlan(plan, count, prices.Of(plan), prices.Of(plan) * count);
+            var count = companies.Count(c => c.Status == CompanyStatus.Active && c.PlanKey == plan.Key);
+            return new PanelPlan(plan.Key, plan.Name, plan.Color, count, plan.MonthlyPrice, plan.MonthlyPrice * count);
         }).ToList();
 
         // Lo automático no cuenta como actividad reciente: las tareas y copias taparían lo que hizo cada persona.
@@ -142,27 +132,28 @@ internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard a
             : (StartOf(range.From.AddDays(i * range.Days)), Earliest(StartOf(range.To.AddDays(i * range.Days + 1)), end)))];
     }
 
-    private async Task<Dictionary<Guid, CompanyTimeline>> TimelinesAsync(List<Company> companies, List<Guid> ids, CancellationToken ct)
+    private async Task<Dictionary<Guid, CompanyTimeline>> TimelinesAsync(List<Company> companies, List<Guid> ids, List<Plan> plans, CancellationToken ct)
     {
         var events = (await db.AuditLogs.AsNoTracking().Where(a => a.CompanyId != null && ids.Contains(a.CompanyId.Value) && CompanyTimeline.Actions.Contains(a.Action))
             .Select(a => new { CompanyId = a.CompanyId!.Value, Event = new CompanyEvent(a.OccurredAt, a.Action, a.Description, a.Changes) }).ToListAsync(ct))
             .ToLookup(a => a.CompanyId, a => a.Event);
         var joined = await db.Invitations.Where(i => ids.Contains(i.CompanyId) && i.Kind == InvitationKind.Owner && i.AcceptedAt != null)
             .GroupBy(i => i.CompanyId).Select(g => new { g.Key, At = g.Min(i => i.AcceptedAt) }).ToDictionaryAsync(g => g.Key, g => g.At, ct);
-        return companies.ToDictionary(c => c.Id, c => new CompanyTimeline(c.Status, c.Plan, c.CreatedAt, joined.GetValueOrDefault(c.Id), events[c.Id]));
+        var keys = CompanyTimeline.KeysByName(plans);
+        return companies.ToDictionary(c => c.Id, c => new CompanyTimeline(c.Status, c.PlanKey, c.CreatedAt, joined.GetValueOrDefault(c.Id), events[c.Id], keys));
     }
 
     /// <summary>Tarifa actual × empresas activas al cierre de cada mes. No hay cobros registrados todavía: es un estimado.</summary>
-    private List<PanelMonth> Income(IEnumerable<CompanyTimeline> timelines, DateOnly today, DateTimeOffset now)
+    private static List<PanelMonth> Income(IEnumerable<CompanyTimeline> timelines, List<Plan> plans, DateOnly today, DateTimeOffset now)
     {
-        if (!prices.Complete) return [];
+        var prices = plans.ToDictionary(p => p.Key, p => p.MonthlyPrice);
         var month = new DateOnly(today.Year, today.Month, 1);
         var all = timelines.ToList();
         return [.. Enumerable.Range(-11, 12).Select(i => month.AddMonths(i)).Select(first =>
         {
             var close = Earliest(StartOf(first.AddMonths(1)).AddTicks(-1), now);
             var active = all.Select(t => t.At(close)).Where(s => s?.Status == CompanyStatus.Active).ToList();
-            return new PanelMonth(first.Year, first.Month, active.Sum(s => prices.Of(s!.Value.Plan) ?? 0), active.Count);
+            return new PanelMonth(first.Year, first.Month, active.Sum(s => prices.GetValueOrDefault(s!.Value.Plan ?? "")), active.Count);
         })];
     }
 

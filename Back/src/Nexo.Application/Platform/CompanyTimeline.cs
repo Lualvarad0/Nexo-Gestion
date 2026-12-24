@@ -11,8 +11,8 @@ public sealed record CompanyEvent(DateTimeOffset At, string Action, string Descr
 /// Estado y plan que tenía una empresa en un momento pasado. Parte de lo que es hoy y deshace, del más nuevo al más antiguo,
 /// los cambios que quedaron en la auditoría.
 /// </summary>
-public sealed partial class CompanyTimeline(CompanyStatus status, CompanyPlan plan, DateTimeOffset createdAt, DateTimeOffset? ownerJoinedAt,
-    IEnumerable<CompanyEvent> events)
+public sealed partial class CompanyTimeline(CompanyStatus status, string? plan, DateTimeOffset createdAt, DateTimeOffset? ownerJoinedAt,
+    IEnumerable<CompanyEvent> events, IReadOnlyDictionary<string, string> planKeys)
 {
     /// <summary>Acciones de la auditoría que cambian el estado o el plan.</summary>
     public static readonly string[] Actions =
@@ -21,7 +21,7 @@ public sealed partial class CompanyTimeline(CompanyStatus status, CompanyPlan pl
     private readonly List<CompanyEvent> _events = [.. events.OrderByDescending(e => e.At)];
 
     /// <summary>Nulo si la empresa todavía no existía.</summary>
-    public (CompanyStatus Status, CompanyPlan Plan)? At(DateTimeOffset moment)
+    public (CompanyStatus Status, string? Plan)? At(DateTimeOffset moment)
     {
         if (moment < createdAt) return null;
         var (state, level) = (status, plan);
@@ -29,7 +29,7 @@ public sealed partial class CompanyTimeline(CompanyStatus status, CompanyPlan pl
         {
             switch (e.Action)
             {
-                case "company.plan_changed": level = PlanFrom(Before(e, "Plan") ?? PlanChange().Match(e.Description).Groups[1].Value) ?? level; break;
+                case "company.plan_changed": level = planKeys.GetValueOrDefault(Before(e, "Plan") ?? PlanChange().Match(e.Description).Groups[1].Value); break;
                 case "company.suspended": state = CompanyStatus.Active; break;
                 case "company.reactivated": state = CompanyStatus.Suspended; break;
                 case "company.activated": state = CompanyStatus.Pending; break;
@@ -52,8 +52,13 @@ public sealed partial class CompanyTimeline(CompanyStatus status, CompanyPlan pl
         catch (JsonException) { return null; } // Formato antiguo: solo nombres internos de campos.
     }
 
-    private static CompanyPlan? PlanFrom(string label) =>
-        Enum.GetValues<CompanyPlan>().Where(p => PlatformShared.Plan(p) == label).Select(p => (CompanyPlan?)p).FirstOrDefault();
+    /// <summary>Clave de cada plan por su nombre actual y por el de fábrica: la auditoría guarda el nombre que se leía ese día.</summary>
+    public static IReadOnlyDictionary<string, string> KeysByName(IEnumerable<Plan> plans)
+    {
+        var keys = Plan.Defaults.ToDictionary(p => p.Content.Name, p => p.Key);
+        foreach (var known in plans) keys[known.Name] = known.Key;
+        return keys;
+    }
 
     private static CompanyStatus StatusFrom(string? label) =>
         Enum.GetValues<CompanyStatus>().Where(s => CompanyLabels.Status(s) == label).DefaultIfEmpty(CompanyStatus.Suspended).First();

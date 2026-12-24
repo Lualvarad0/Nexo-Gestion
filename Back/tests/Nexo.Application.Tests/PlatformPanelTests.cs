@@ -10,25 +10,25 @@ public sealed class PlatformPanelTests
     [Fact]
     public void Timeline_undoes_plan_and_status_changes()
     {
-        var timeline = new CompanyTimeline(CompanyStatus.Active, CompanyPlan.Enterprise, Day(1, 1), Day(1, 10), [
+        var timeline = new CompanyTimeline(CompanyStatus.Active, PlanKeys.Enterprise, Day(1, 1), Day(1, 10), [
             new(Day(3, 1), "company.plan_changed", "Cambió el plan de Básico a Profesional.", null),
             new(Day(5, 1), "company.plan_changed", "x", """[{"field":"Plan","before":"Profesional","after":"Empresarial"}]"""),
             new(Day(6, 1), "company.suspended", "x", null),
             new(Day(7, 1), "company.reactivated", "x", """["Status"]"""),
-        ]);
+        ], CompanyTimeline.KeysByName([]));
         Assert.Null(timeline.At(new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero)));
-        Assert.Equal((CompanyStatus.Pending, CompanyPlan.Basic), timeline.At(Day(1, 5)));
-        Assert.Equal((CompanyStatus.Active, CompanyPlan.Basic), timeline.At(Day(2, 1)));
-        Assert.Equal((CompanyStatus.Active, CompanyPlan.Professional), timeline.At(Day(4, 1)));
-        Assert.Equal((CompanyStatus.Suspended, CompanyPlan.Enterprise), timeline.At(Day(6, 15)));
-        Assert.Equal((CompanyStatus.Active, CompanyPlan.Enterprise), timeline.At(Day(8, 1)));
+        Assert.Equal((CompanyStatus.Pending, PlanKeys.Basic), timeline.At(Day(1, 5)));
+        Assert.Equal((CompanyStatus.Active, PlanKeys.Basic), timeline.At(Day(2, 1)));
+        Assert.Equal((CompanyStatus.Active, PlanKeys.Professional), timeline.At(Day(4, 1)));
+        Assert.Equal((CompanyStatus.Suspended, PlanKeys.Enterprise), timeline.At(Day(6, 15)));
+        Assert.Equal((CompanyStatus.Active, PlanKeys.Enterprise), timeline.At(Day(8, 1)));
     }
 
     [Fact]
     public void Timeline_restores_the_state_before_archiving()
     {
-        var timeline = new CompanyTimeline(CompanyStatus.Archived, CompanyPlan.Basic, Day(1, 1), null,
-            [new(Day(4, 1), "company.archived", "x", """[{"field":"Estado","before":"Activa","after":"Archivada"}]""")]);
+        var timeline = new CompanyTimeline(CompanyStatus.Archived, PlanKeys.Basic, Day(1, 1), null,
+            [new(Day(4, 1), "company.archived", "x", """[{"field":"Estado","before":"Activa","after":"Archivada"}]""")], CompanyTimeline.KeysByName([]));
         Assert.True(timeline.ActiveAt(Day(3, 1)));
         Assert.False(timeline.ActiveAt(Day(5, 1)));
     }

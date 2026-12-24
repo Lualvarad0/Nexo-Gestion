@@ -367,7 +367,7 @@ public sealed partial class DevSeeder(
     private Company NewCompany(string name, string legal, string slug, string owner, string email, string country, string created,
         CompanyStatus status)
     {
-        var company = Company.Create(name, legal, slug, owner, email, country, CompanyPlan.Professional, InventoryMode.OwnLocations).Value;
+        var company = Company.Create(name, legal, slug, owner, email, country, PlanKeys.Professional, InventoryMode.OwnLocations).Value;
         company.SetTechnicalPreferences(company.ReadTechnicalPreferences() with
         {
             FieldVisitChecklists = Nexo.Application.Visits.FieldVisits.InitialChecks()

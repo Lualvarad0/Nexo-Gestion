@@ -11,7 +11,7 @@
         <div class="detail-title">
           <h1 id="detail-name">{{ workspace.name }}</h1>
           <nx-status [look]="status(workspace)" />
-          <span class="detail-plan">Plan {{ plans[workspace.plan] }}</span>
+          <span class="detail-plan">{{ workspace.planName ? 'Plan ' + workspace.planName : 'Sin plan' }}</span>
         </div>
         <p>
           @if (workspace.legalName && workspace.legalName !== workspace.name) { {{ workspace.legalName }} · }

@@ -8,7 +8,6 @@ namespace Nexo.Domain.Platform;
 public enum CompanyStatus { Pending, Active, Suspended, Archived }
 
 public enum BusinessActivity { MobileRepair, ComputerRepair, ElectronicsRetail, FieldServices, Other, TechnicalService }
-public enum CompanyPlan { Basic, Professional, Enterprise }
 
 /// <summary>Cómo administra la empresa su inventario (prototipo: paso «Inventario» del alta).</summary>
 public enum InventoryMode { OwnLocations, ThirdPartyWarehouse, Mixed }
@@ -29,7 +28,10 @@ public sealed partial class Company : AuditableEntity
     public string ContactEmail { get; private set; } = "";
     public string? City { get; private set; }
     public string? Phone { get; private set; }
-    public CompanyPlan Plan { get; private set; } = CompanyPlan.Professional;
+    /// <summary>Clave de su plan. Nula: sin plan, no puede activarse.</summary>
+    public string? PlanKey { get; private set; }
+    /// <summary>Se carga siempre junto con la empresa.</summary>
+    public Plan? Plan { get; private set; }
     public CompanyStatus Status { get; private set; } = CompanyStatus.Pending;
     public string? StatusReason { get; private set; }
     public InventoryMode InventoryMode { get; private set; } = InventoryMode.OwnLocations;
@@ -43,7 +45,7 @@ public sealed partial class Company : AuditableEntity
     public bool IsTest { get; private set; }
 
     public static Result<Company> Create(string name, string legalName, string slug, string contactName, string contactEmail,
-        string country, CompanyPlan plan, InventoryMode inventoryMode)
+        string country, string? planKey, InventoryMode inventoryMode)
     {
         slug = slug.Trim().ToLowerInvariant();
         if (!SlugPattern().IsMatch(slug))
@@ -56,7 +58,7 @@ public sealed partial class Company : AuditableEntity
             ContactName = contactName.Trim(),
             ContactEmail = contactEmail.Trim().ToLowerInvariant(),
             Country = country.Trim(),
-            Plan = plan,
+            PlanKey = planKey,
             InventoryMode = inventoryMode,
             IsTest = IsTestIdentifier(slug, name),
             LogoInitials = Initials(name),
@@ -86,7 +88,7 @@ public sealed partial class Company : AuditableEntity
         Country = country.Trim();
     }
 
-    public void SetPlan(CompanyPlan plan) => Plan = plan;
+    public void SetPlan(Plan plan) => (PlanKey, Plan) = (plan.Key, plan);
 
     public void SetOwnerContact(string contactName, string contactEmail)
     {

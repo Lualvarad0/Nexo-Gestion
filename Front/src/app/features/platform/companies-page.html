@@ -189,7 +189,7 @@
             <article class="company-card plan-info">
               <header class="company-heading"><h2>Plan y facturación</h2></header>
               <dl class="company-details">
-                <div><dt>Plan actual</dt><dd>{{ planLabel[c.plan] }}</dd></div>
+                <div><dt>Plan actual</dt><dd>{{ companyPlan(c) }}</dd></div>
                 <div><dt>Asignado el</dt><dd>{{ (c.planAssignedAt | date:'dd/MM/yyyy') ?? 'Sin registro' }}</dd></div>
                 <div><dt>Usuarios activos</dt><dd>{{ c.users }} de {{ c.userLimit ?? '∞' }}</dd></div>
                 <div><dt>Invitaciones vigentes</dt><dd>{{ c.pendingInvitations }}</dd></div>
@@ -331,8 +331,8 @@
           <div class="field">
             <label for="e5">Plan</label>
             <select id="e5" class="input" [(ngModel)]="form.plan">
-              @for (p of plans; track p) {
-                <option [value]="p">{{ planLabel[p] }}</option>
+              @for (p of plans(); track p.key) {
+                <option [value]="p.key">{{ p.name }}</option>
               }
             </select>
           </div>
