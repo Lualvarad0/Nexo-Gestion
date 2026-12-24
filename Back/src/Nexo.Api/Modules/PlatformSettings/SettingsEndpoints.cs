@@ -23,9 +23,11 @@ internal static class SettingsEndpoints
     {
         var g = platform.MapGroup("/settings");
         g.MapBackupState();
+        MailEndpoints.Map(g);
         g.MapGet("/values/{section}", async (string section, NexoSystem system, PlatformSettingsStore store, MailServer mail, IConfiguration config, CancellationToken ct) =>
             Find(section) is { } rules ? Results.Ok(await ViewAsync(rules, system, store, mail, config, ct)) : NotFound());
         g.MapPut("/values/{section}", Save);
+        // Solo el correo y las integraciones tienen un respaldo en el servidor al que volver.
         g.MapPost("/values/{section}/reset", Reset);
     }
 
