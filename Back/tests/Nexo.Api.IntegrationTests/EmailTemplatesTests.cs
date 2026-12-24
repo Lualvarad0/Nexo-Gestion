@@ -39,7 +39,7 @@ public sealed class EmailTemplatesTests(ActivationHost host) : IClassFixture<Act
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync(Url, Ct)).StatusCode);
         using var platform = await host.LoginAsync("andres@nexogestion.app");
         var body = (await platform.GetFromJsonAsync<JsonNode>(Url, Ct))!;
-        Assert.Equal(11, body["templates"]!.AsArray().Count);
+        Assert.Equal(12, body["templates"]!.AsArray().Count);
         Assert.Equal("andres@nexogestion.app", (string)body["server"]!["myEmail"]!);
         Assert.DoesNotContain("password\":\"", body["server"]!.ToJsonString(), StringComparison.OrdinalIgnoreCase);
     }

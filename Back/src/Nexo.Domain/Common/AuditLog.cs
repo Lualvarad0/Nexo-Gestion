@@ -55,6 +55,14 @@ public sealed class AuditLog : Entity
 
     private AuditLog() { }
 
+    /// <summary>El antes y después de cada campo. Vacío en los registros antiguos, que solo guardaban nombres internos.</summary>
+    public IReadOnlyList<AuditChange> ReadChanges()
+    {
+        if (string.IsNullOrWhiteSpace(Changes)) return [];
+        try { return JsonSerializer.Deserialize<List<AuditChange>>(Changes, JsonSerializerOptions.Web) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
     public AuditScope Scope { get; private set; }
     public AuditCategory Category { get; private set; }
     public Guid? CompanyId { get; private set; }

@@ -11,7 +11,7 @@ namespace Nexo.Infrastructure.Services;
 
 /// <summary>
 /// Cada hora aplica lo que el plan promete sin que nadie lo pida: empieza la gracia de quien ya pasó su límite y cumple la regla
-/// elegida para cuando termina una cortesía o una prueba.
+/// elegida para cuando termina una cortesía o una prueba. También pone a regir los precios anunciados.
 /// </summary>
 public sealed partial class PlanRulesJob(ISystemDbContext db, IInvitationQuotaLock quotaLock, ITemplateMailer mailer, IAppLinks links, ICompanyModuleCache cache,
     TimeProvider clock, ILogger<PlanRulesJob> logger)
@@ -20,6 +20,8 @@ public sealed partial class PlanRulesJob(ISystemDbContext db, IInvitationQuotaLo
 
     public async Task RunAsync(CancellationToken ct)
     {
+        foreach (var plan in await db.Plans.Where(p => p.NextPriceAt != null).ToListAsync(ct)) plan.ApplyAnnouncedPrice(clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
         var ids = await db.Companies.AsNoTracking().Where(c => c.Status == CompanyStatus.Active && c.PlanKey != null).Select(c => c.Id).ToListAsync(ct);
         foreach (var id in ids)
         {

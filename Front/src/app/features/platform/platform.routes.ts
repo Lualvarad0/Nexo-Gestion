@@ -30,8 +30,8 @@ export const PLATFORM_ROUTES: Routes = [
   },
   {
     path: 'planes',
-    title: 'Planes · Nexo Gestión',
-    loadComponent: () => import('./plans-page').then(m => m.PlansPage),
+    title: 'Planes y límites · Nexo Gestión',
+    loadComponent: () => import('./plans/plans-page').then(m => m.PlansPage),
   },
   {
     path: 'contrasenas',

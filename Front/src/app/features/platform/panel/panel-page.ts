@@ -176,7 +176,7 @@ export class PlatformDashboardPage {
   private attentionLink(item: PlatformAttention): string[] | null {
     if (item.type === 'invitations') return null;
     if (item.type === 'server-error' || !item.targetId) return ['/plataforma/estado'];
-    if (item.type === 'plan-ending' || item.type === 'capacity') return ['/plataforma/empresas', item.targetId, 'plan'];
+    if (item.type === 'plan-ending' || item.type === 'capacity') return ['/plataforma/planes'];
     return item.type === 'support' ? ['/admin/soporte', item.targetId] : ['/plataforma/empresas', item.targetId];
   }
 

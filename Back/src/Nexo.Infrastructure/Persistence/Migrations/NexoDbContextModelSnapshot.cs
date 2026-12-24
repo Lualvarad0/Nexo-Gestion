@@ -3373,6 +3373,27 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                             Summary = "Texto original",
                             Title = "Tu plan ahora es {{plan}}",
                             Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000012"),
+                            AuthorName = "Nexo Gestión",
+                            Body = "Hola {{nombre}}, el plan {{plan}} de {{empresa}} tendrá un precio nuevo. Hasta entonces nada cambia.",
+                            Button = "Ver mi plan",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Details = new[] { "empresa", "plan" },
+                            Footer = "Si tienes dudas sobre el cambio, responde a este correo.\nNexo Gestión · Desarrollado por Cornerstone Develop · Guayaquil, Ecuador",
+                            Key = "plan-price",
+                            NotifyExpiry = false,
+                            Preview = "Te avisamos con 30 días",
+                            RemindAfterThreeDays = false,
+                            RemindBeforeExpiry = false,
+                            ReplyTo = "soporte@nexogestion.app",
+                            SenderName = "Nexo Gestión",
+                            Subject = "El precio del plan {{plan}} va a cambiar",
+                            Summary = "Texto original",
+                            Title = "El precio de tu plan va a cambiar",
+                            Version = 1
                         });
                 });
 

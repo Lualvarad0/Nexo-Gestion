@@ -10,6 +10,7 @@ using Nexo.Infrastructure.Services;
 namespace Nexo.Api.IntegrationTests;
 
 /// <summary>El plan se aplica de verdad: módulos, cupos con gracia y vencimientos.</summary>
+[Collection("Cobros")]
 public sealed class PlanLimitsTests(ActivationHost host) : IClassFixture<ActivationHost>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -43,8 +44,9 @@ public sealed class PlanLimitsTests(ActivationHost host) : IClassFixture<Activat
     {
         var (company, email, owner, _) = await host.ActivateOwnerAsync();
         using var platform = await host.LoginAsync("andres@nexogestion.app");
+        using var technician = await host.ActivateMemberAsync(owner);
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/v1/visits", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/clientes/exportar", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await technician.GetAsync("/api/clientes/exportar", Ct)).StatusCode);
 
         await Assign(platform, company, new { plan = "Basic", payment = "Courtesy", reason = "Empieza por lo básico" });
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/v1/visits", Ct)).StatusCode);
@@ -59,6 +61,7 @@ public sealed class PlanLimitsTests(ActivationHost host) : IClassFixture<Activat
 
         await Assign(platform, company, new { plan = "Enterprise", payment = "Courtesy", reason = "Creció" });
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/v1/visits", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await technician.GetAsync("/api/clientes/exportar", Ct)).StatusCode);
         var mail = host.Mail.To(email)[^1];
         Assert.Contains("Empresarial", JsonSerializer.Serialize(mail, NexoApiFactory.Json));
         Assert.DoesNotContain("Creció", JsonSerializer.Serialize(mail));
@@ -160,5 +163,82 @@ public sealed class PlanLimitsTests(ActivationHost host) : IClassFixture<Activat
             Assert.Equal("Paid", (await Company(platform, company)).GetProperty("subscription").GetProperty("payment").GetString());
         }
         owner.Dispose();
+    }
+
+    [Fact]
+    public async Task Plans_are_created_and_edited_and_the_price_waits_thirty_days_only_when_billing_is_on()
+    {
+        var (company, email, owner, _) = await host.ActivateOwnerAsync();
+        using var platform = await host.LoginAsync("andres@nexogestion.app");
+        var name = "Taller " + Guid.NewGuid().ToString("N")[..6];
+        object Body(decimal monthly, string? otherName = null, string color = "#0891b2") => new
+        {
+            name = otherName ?? name, tagline = "Para probar", color, monthlyPrice = monthly, yearlyPrice = monthly * 10, maxUsers = 6, maxBranches = 2, storageGb = 10,
+            ordersPerMonth = (int?)null, supportHours = 12, modules = new[] { "Sales", "Service", "FullExport" },
+        };
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync("/api/v1/platform/plans", Body(25), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await platform.PostAsJsonAsync("/api/v1/platform/plans", Body(25, color: "rojo"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await platform.PostAsJsonAsync("/api/v1/platform/plans", Body(25, "básico"), Ct)).StatusCode);
+        var created = await platform.PostAsJsonAsync("/api/v1/platform/plans", Body(25), Ct);
+        Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync(Ct));
+        var key = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("key").GetString()!;
+        async Task<JsonElement> Save(decimal monthly)
+        {
+            var saved = await platform.PutAsJsonAsync("/api/v1/platform/plans/" + key, Body(monthly), Ct);
+            Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
+            return await saved.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        }
+
+        Assert.Equal(30, (await Save(30)).GetProperty("monthlyPrice").GetDecimal());
+        (await platform.PutAsJsonAsync("/api/v1/platform/plans/billing", new { active = true }, Ct)).EnsureSuccessStatusCode();
+        try
+        {
+            await Assign(platform, company, new { plan = key, payment = "Paid", reason = "Contrató" });
+            var mails = host.Mail.To(email).Count;
+            var announced = await Save(45);
+            Assert.Equal(30, announced.GetProperty("monthlyPrice").GetDecimal());
+            Assert.Equal(45, announced.GetProperty("nextMonthlyPrice").GetDecimal());
+            Assert.Equal(mails + 1, host.Mail.To(email).Count);
+            Assert.Contains("$45", JsonSerializer.Serialize(host.Mail.To(email)[^1], NexoApiFactory.Json));
+            // Guardar otra vez lo mismo no vuelve a avisar ni corre la fecha.
+            Assert.Equal(announced.GetProperty("nextPriceAt").GetDateTimeOffset(), (await Save(45)).GetProperty("nextPriceAt").GetDateTimeOffset(), TimeSpan.FromMilliseconds(1));
+            Assert.Equal(mails + 1, host.Mail.To(email).Count);
+        }
+        finally { (await platform.PutAsJsonAsync("/api/v1/platform/plans/billing", new { active = false }, Ct)).EnsureSuccessStatusCode(); }
+
+        await RunRules();
+        async Task<decimal> Price() => (await platform.GetFromJsonAsync<JsonElement>("/api/v1/platform/plans", Ct)).EnumerateArray()
+            .Single(p => p.GetProperty("key").GetString() == key).GetProperty("monthlyPrice").GetDecimal();
+        Assert.Equal(30, await Price());
+        await Sql($"UPDATE plans SET next_price_at = now() - interval '1 minute' WHERE key = {key}");
+        await RunRules();
+        Assert.Equal(45, await Price());
+
+        var history = await platform.GetFromJsonAsync<JsonElement>($"/api/v1/platform/companies/{company}/plan-history", Ct);
+        Assert.Equal("Contrató", history[0].GetProperty("reason").GetString());
+        Assert.NotEqual(0, history[0].GetProperty("changes").GetArrayLength());
+        owner.Dispose();
+    }
+
+    [Fact]
+    public async Task The_grace_can_be_changed_or_removed()
+    {
+        using var platform = await host.LoginAsync("andres@nexogestion.app");
+        async Task<HttpResponseMessage> Set(int users, int days) => await platform.PutAsJsonAsync("/api/v1/platform/plans/grace", new { users, days }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Set(2, 0)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Set(-1, 15)).StatusCode);
+        try
+        {
+            var (company, _, owner, _) = await host.ActivateOwnerAsync();
+            await Assign(platform, company, new { plan = "Basic", payment = "Courtesy", reason = "Piloto" });
+            (await Set(0, 15)).EnsureSuccessStatusCode();
+            var options = await owner.GetFromJsonAsync<JsonElement>("/api/v1/team/options", Ct);
+            Assert.Equal(3, options.GetProperty("quota").GetProperty("remaining").GetInt32());
+            (await Set(5, 10)).EnsureSuccessStatusCode();
+            options = await owner.GetFromJsonAsync<JsonElement>("/api/v1/team/options", Ct);
+            Assert.Equal(8, options.GetProperty("quota").GetProperty("remaining").GetInt32());
+            owner.Dispose();
+        }
+        finally { (await Set(2, 15)).EnsureSuccessStatusCode(); }
     }
 }

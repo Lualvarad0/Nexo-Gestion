@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Nexo.Api.IntegrationTests;
 
+[Collection("Cobros")]
 public sealed class PlansTests(NexoApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

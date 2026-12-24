@@ -32,6 +32,7 @@ public static class EmailTemplates
     public const string Reactivated = "reactivated";
     public const string Digest = "digest";
     public const string PlanChanged = "plan-changed";
+    public const string PlanPrice = "plan-price";
 
     public const string SenderName = "Nexo Gestión";
     public const string ReplyTo = "soporte@nexogestion.app";
@@ -95,6 +96,10 @@ public static class EmailTemplates
             Text("El plan de {{empresa}} cambió", "Qué incluye y hasta cuándo", "Tu plan ahora es {{plan}}",
                 "Hola {{nombre}}, actualizamos el plan de {{empresa}}. En tu Configuración ves qué incluye y cuánto estás usando.", "Ver mi plan",
                 Footer("Si tienes dudas sobre tu plan, responde a este correo."), "empresa", "plan")),
+        new(PlanPrice, "Plataforma", "Cambio de precio", "30 días antes de que cambie el precio de su plan", ["nombre", "empresa", "correo", "plan", "enlace"],
+            Text("El precio del plan {{plan}} va a cambiar", "Te avisamos con 30 días", "El precio de tu plan va a cambiar",
+                "Hola {{nombre}}, el plan {{plan}} de {{empresa}} tendrá un precio nuevo. Hasta entonces nada cambia.", "Ver mi plan",
+                Footer("Si tienes dudas sobre el cambio, responde a este correo."), "empresa", "plan")),
     ];
 
     public static EmailTemplateDefinition? Find(string key) => All.FirstOrDefault(t => t.Key == key);

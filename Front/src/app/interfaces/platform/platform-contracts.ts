@@ -70,6 +70,18 @@ export interface AssignPlan {
   reason: string;
 }
 
+export interface SavePlan extends Pick<PlatformPlan, 'name' | 'tagline' | 'color' | 'monthlyPrice' | 'yearlyPrice' | 'maxUsers' | 'maxBranches' | 'storageGb' | 'ordersPerMonth' | 'supportHours'> {
+  modules: PlanModule[];
+}
+
+export interface PlanHistoryItem {
+  at: string;
+  by: string;
+  description: string;
+  reason: string | null;
+  changes: { field: string; before: string | null; after: string | null }[];
+}
+
 export type InventoryMode = 'OwnLocations' | 'ThirdPartyWarehouse' | 'Mixed';
 
 export type OwnerInvitationState = 'NotSent' | 'Pending' | 'Accepted' | 'Expired' | 'Revoked';

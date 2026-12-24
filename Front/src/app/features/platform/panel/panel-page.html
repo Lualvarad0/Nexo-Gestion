@@ -38,7 +38,7 @@
           @for (i of attention().items; track i.type + i.title) {
             <li><span class="ai" [class.r]="i.severity === 'high'" [class.a]="i.severity !== 'high'"><svg [lucideIcon]="i.icon" aria-hidden="true"></svg></span>
               <span class="tx"><b>{{ i.title }}</b><span>{{ i.detail }}</span></span>
-              @if (i.link) { <a class="btn s" [routerLink]="i.link">{{ i.action }}</a> } @else { <button class="btn s" type="button" (click)="resendExpired()">{{ i.action }}</button> }</li>
+              @if (i.link) { <a class="btn s" [routerLink]="i.link" [queryParams]="i.link[0] === '/plataforma/planes' ? { empresa: i.targetId } : null">{{ i.action }}</a> } @else { <button class="btn s" type="button" (click)="resendExpired()">{{ i.action }}</button> }</li>
           } @empty { <li class="none">Todo en orden. No hay pendientes.</li> }
         </ul>
         @if (attention().more > 0) { <button class="link more" type="button" (click)="allAttention.set(!allAttention())">{{ allAttention() ? 'Ver menos' : 'Ver ' + attention().more + ' más' }}</button> }

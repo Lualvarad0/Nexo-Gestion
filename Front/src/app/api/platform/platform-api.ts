@@ -10,7 +10,9 @@ import type {
   CreateCompany,
   EmailCheck,
   PlatformDashboard,
+  PlanHistoryItem,
   PlatformPlan,
+  SavePlan,
   SendOwnerInvitation,
   SlugAvailability,
   UpdateCompany,
@@ -34,6 +36,18 @@ export class PlatformApi {
 
   setBilling(active: boolean) {
     return this.api.put<BillingState>('/platform/plans/billing', { active });
+  }
+
+  setGrace(users: number, days: number) {
+    return this.api.put<BillingState>('/platform/plans/grace', { users, days });
+  }
+
+  savePlan(key: string | null, body: SavePlan) {
+    return key ? this.api.put<PlatformPlan>(`/platform/plans/${key}`, body) : this.api.post<PlatformPlan>('/platform/plans', body);
+  }
+
+  planHistory(id: string) {
+    return this.api.get<PlanHistoryItem[]>(`/platform/companies/${id}/plan-history`);
   }
 
   assignPlan(id: string, body: AssignPlan) {
