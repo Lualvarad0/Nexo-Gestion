@@ -8,6 +8,8 @@ namespace Nexo.Application.Emails;
 /// <param name="Clicks">Falso si el botón no abre una página de Nexo y no se puede contar el clic.</param>
 public sealed record EmailTemplateDefinition(string Key, string Group, string Name, string When, string[] Variables, EmailTemplateContent Original)
 {
+    /// <summary>Número fijo de su versión original. Sin él vale la posición en la lista.</summary>
+    public int? SeedId { get; init; }
     public bool InUse { get; init; } = true;
     public bool Clicks { get; init; } = true;
     public bool Invites { get; init; }
@@ -95,11 +97,11 @@ public static class EmailTemplates
         new(PlanChanged, "Plataforma", "Cambio de plan", "Al asignar o cambiar el plan de una empresa", ["nombre", "empresa", "correo", "plan", "enlace"],
             Text("El plan de {{empresa}} cambió", "Qué incluye y hasta cuándo", "Tu plan ahora es {{plan}}",
                 "Hola {{nombre}}, actualizamos el plan de {{empresa}}. En tu Configuración ves qué incluye y cuánto estás usando.", "Ver mi plan",
-                Footer("Si tienes dudas sobre tu plan, responde a este correo."), "empresa", "plan")),
+                Footer("Si tienes dudas sobre tu plan, responde a este correo."), "empresa", "plan")) { SeedId = 101 },
         new(PlanPrice, "Plataforma", "Cambio de precio", "30 días antes de que cambie el precio de su plan", ["nombre", "empresa", "correo", "plan", "enlace"],
             Text("El precio del plan {{plan}} va a cambiar", "Te avisamos con 30 días", "El precio de tu plan va a cambiar",
                 "Hola {{nombre}}, el plan {{plan}} de {{empresa}} tendrá un precio nuevo. Hasta entonces nada cambia.", "Ver mi plan",
-                Footer("Si tienes dudas sobre el cambio, responde a este correo."), "empresa", "plan")),
+                Footer("Si tienes dudas sobre el cambio, responde a este correo."), "empresa", "plan")) { SeedId = 102 },
     ];
 
     public static EmailTemplateDefinition? Find(string key) => All.FirstOrDefault(t => t.Key == key);

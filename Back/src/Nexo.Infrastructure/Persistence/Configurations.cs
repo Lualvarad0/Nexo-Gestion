@@ -413,7 +413,7 @@ internal sealed class EmailTemplateVersionConfiguration : IEntityTypeConfigurati
         b.HasOne<Nexo.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.SetNull);
         b.HasData(Nexo.Application.Emails.EmailTemplates.All.Select((t, i) => new
         {
-            Id = new Guid($"e3a11000-0000-4000-8000-{i + 1:D12}"), t.Key, Version = 1, t.Original.SenderName, t.Original.ReplyTo, t.Original.Subject,
+            Id = new Guid($"e3a11000-0000-4000-8000-{t.SeedId ?? i + 1:D12}"), t.Key, Version = 1, t.Original.SenderName, t.Original.ReplyTo, t.Original.Subject,
             t.Original.Preview, t.Original.Title, t.Original.Body, t.Original.Button, Details = t.Original.Details.ToArray(), t.Original.LifetimeDays,
             t.Original.RemindAfterThreeDays, t.Original.RemindBeforeExpiry, t.Original.NotifyExpiry, t.Original.Footer,
             AuthorName = "Nexo Gestión", Summary = "Texto original", CreatedAt = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero),

@@ -3358,7 +3358,7 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("e3a11000-0000-4000-8000-000000000011"),
+                            Id = new Guid("e3a11000-0000-4000-8000-000000000101"),
                             AuthorName = "Nexo Gestión",
                             Body = "Hola {{nombre}}, actualizamos el plan de {{empresa}}. En tu Configuración ves qué incluye y cuánto estás usando.",
                             Button = "Ver mi plan",
