@@ -57,8 +57,8 @@ public sealed class SupportSessionTests(NexoApiFactory factory)
     }
 
     private Task Expire(Guid grant) => Sql("""
-        update support_access_grants set started_at = now() - interval '61 minutes', expires_at = now() - interval '1 minute' where id = @id;
-        update user_sessions set expires_at = now() - interval '1 minute' where support_grant_id = @id;
+        update support_access_grants set expires_at = now() where id = @id;
+        update user_sessions set expires_at = now() where support_grant_id = @id;
         """, grant);
 
     private async Task<string[]> Audit(HttpClient http, Guid grant)
