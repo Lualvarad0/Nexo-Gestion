@@ -87,7 +87,7 @@ test('la consola mantiene los controles dentro de la misma empresa', async ({ pa
   await nav.getByRole('link', { name: 'Invitaciones y cupos' }).click();
   await expect(page).toHaveURL(/\/plataforma\/empresas\/[^/]+\/invitaciones$/);
   await expect(page.getByRole('region', { name: 'Cupo de la empresa' })).toBeVisible();
-  await nav.getByRole('link', { name: 'Historial de empresa' }).click();
+  await nav.getByRole('link', { name: 'Historial', exact: true }).click();
   await expect(page).toHaveURL(/\/plataforma\/empresas\/[^/]+\/historial$/);
   await expect(page.getByRole('region', { name: 'Historial' })).toBeVisible();
   await page.goto('/plataforma/control');
@@ -206,9 +206,8 @@ test('invitaciones usa tarjetas e historial muestra una línea de tiempo', async
   await expect(quota.getByText('Personas activas', { exact: true })).toBeVisible();
   await expect(quota.getByLabel('Límite de personas')).toBeVisible();
   await page.goto('/plataforma/historial');
-  await page.locator('.audit-company summary').first().click();
-  await expect(page.locator('.audit-timeline time').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Seguridad y roles' })).toBeVisible();
+  await expect(page.locator('nx-audit-history time').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Seguridad y roles' }).first()).toBeVisible();
 });
 
 test('la empresa recibe un aviso cuando queda un cupo', async ({ page }) => {

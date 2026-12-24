@@ -90,7 +90,7 @@
                     @for (t of c.ticks; track t; let i = $index) { <span class="gl" [style.top.%]="i * 33.3333"><em>{{ t }}</em></span> }
                     <div class="bars" role="list">
                       @for (b of c.bars; track b.from; let i = $index) {
-                        <div class="col" role="listitem" [attr.aria-label]="b.label + ': ' + b.total + ' acciones, ' + b.sensitive + ' sensibles'" (mouseenter)="tip.set(i)" (click)="tip.set(i)">
+                        <div class="col" role="listitem" [attr.aria-label]="b.label + ': ' + b.total + ' acciones, ' + b.sensitive + ' sensibles'" (pointerenter)="tip.set(i)" (pointerdown)="tip.set(i)">
                           <div class="stack" [style.height.%]="b.height">@if (b.sensitive) { <i class="s" [style.flex-grow]="b.sensitive"></i> }@if (b.normal) { <i class="n" [style.flex-grow]="b.normal"></i> }</div>
                           @if (b.shown) { <span class="ax" aria-hidden="true">{{ b.label }}</span> }
                         </div>
