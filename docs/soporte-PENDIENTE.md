@@ -4,7 +4,7 @@
 - [x] SP2 Indicadores, tendencia, meta y satisfacción
 - [x] SP3 Tablero de estados, filtros, búsqueda y arrastre
 - [x] SP4 Panel de conversación, empresa y acceso
-- [ ] SP5 Empresas, tipos y accesos del día
+- [x] SP5 Empresas, tipos y accesos del día
 - [ ] SP6 SignalR y contador
 - [ ] SP7 Escritorio, tableta y móvil
 - [ ] SP8 Pruebas y capturas

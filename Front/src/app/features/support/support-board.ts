@@ -1,4 +1,5 @@
 import {DragDropModule,CdkDragDrop} from '@angular/cdk/drag-drop';
+import {SupportAccess} from '../platform/support-access';
 import {FormsModule} from '@angular/forms';
 import {RouterLink} from '@angular/router';
 import {AuthStore} from '../../core/auth/auth-store';
@@ -24,7 +25,7 @@ export const openTicket=(r:Row)=>!['Resuelto','Cerrado'].includes(r.estado);
 export const waiting=(r:Row)=>at(r.ultimoSoporteEn)>=at(r.ultimoUsuarioEn);
 
 @Component({
- selector:'nx-support-board',imports:[FormsModule,RouterLink,DragDropModule,Board,BoardBlockTemplate,LucideDynamicIcon],
+ selector:'nx-support-board',imports:[SupportAccess,FormsModule,RouterLink,DragDropModule,Board,BoardBlockTemplate,LucideDynamicIcon],
  styleUrls:['../platform/audit/audit-base.css','../platform/audit/audit-page.css','./support-board.css'],
  templateUrl:'./support-board.html'
 })
@@ -76,6 +77,25 @@ export class SupportBoard {
    this.api.patch(t.id,{estado}).subscribe({next:()=>{this.changing.set('');this.report.reload();this.toast.show('Estado actualizado')},
     error:()=>{this.changing.set('');this.report.reload();this.toast.show('No se pudo cambiar el estado','err')}});
  }
+ readonly entering=signal<Company|null>(null);
+ readonly help=computed(()=>Array.from(this.companies().values()).map(c=>{
+   const list=this.open().filter(t=>t.companyId===c.id);
+   const late=list.filter(t=>this.late(t)).length, free=list.filter(t=>!t.asignadoAId).length;
+   const alert=[late?'Atrasados '+late:'',free?'Sin asignar '+free:'',c.errors?'Errores '+c.errors:'',c.limit!=null&&c.users>=c.limit?'Al límite':''].filter(Boolean);
+   return {c,alert:alert.join(' · '),ticket:list[0],score:alert.length};
+ }).filter(x=>x.score).sort((a,b)=>b.score-a.score));
+ readonly types=computed(()=>['Error','Consulta','Sugerencia'].map(name=>({name,count:this.rows().filter(t=>t.tipo===name&&at(t.creadoEn)>=start(this.now())-(this.range()-1)*day).length})));
+ readonly totalTypes=computed(()=>this.types().reduce((n,t)=>n+t.count,0));
+ byType(name:string){this.type.set(name);this.search.set('');this.filter.set('Todos');this.all.set(true);document.getElementById('tickets')?.scrollIntoView({block:'nearest'})}
+ readonly timeline=computed(()=>{
+   const today=start(this.now());
+   const x=(ms:number)=>Math.max(0,Math.min(99,(ms-today-8*hour)*100/(12*hour)));
+   return (this.data()?.accesses??[]).filter(g=>at(g.endedAt||g.expiresAt)>today).map(g=>{
+     const begin=at(g.startedAt),end=Math.min(this.now(),at(g.endedAt||g.expiresAt));
+     return {name:this.company(g.companyId)?.name,ticket:g.ticket,left:x(begin),width:Math.max(1,x(end)-x(begin)),duration:elapsed(end-begin),
+       time:new Date(begin).toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil',hour:'2-digit',minute:'2-digit',hour12:false})};
+   });
+ });
  readonly range=signal(7);
  readonly report=rxResource({stream:()=>this.http.get<Report>('/api/admin/soporte/tablero')});
  readonly data=linkedSignal<Report|undefined,Report|undefined>({source:()=>this.report.hasValue()?this.report.value():undefined,computation:(v,p)=>v??p?.value});

@@ -64,7 +64,7 @@ export class SupportPage {
     localStorage.setItem(this.replyKey,this.quickReplies.join('\n'));
     this.editingReplies.set(false);
   }
-  escapeDrawer(event:KeyboardEvent){
+  escapeDrawer(event:Event){
     if(this.admin&&this.id()&&!this.reportedAccess()&&!this.technicalOpen()&&!this.editingReplies()){
       event.preventDefault();void this.router.navigateByUrl(this.root);
     }

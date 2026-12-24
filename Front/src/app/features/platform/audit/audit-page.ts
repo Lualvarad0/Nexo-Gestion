@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   LucideCheck, LucideDynamicIcon, LucideFileSpreadsheet, LucideKeyRound, LucideListChecks, LucideLock, LucideLogOut, LucideMonitorSmartphone,
   LucideOctagonExclamationPoint, LucideRefreshCw, LucideServerCog, LucideShieldCheck, LucideShieldExclamationPoint, LucideShieldUser, LucideTerminal, LucideGlobeLock, LucideGlobe,
@@ -36,7 +36,7 @@ export class AuditPage {
   };
   protected readonly ranges = [{ days: 1, label: 'Hoy' }, { days: 7, label: '7 días' }, { days: 30, label: '30 días' }, { days: 90, label: '90 días' }];
   protected readonly range = signal(7);
-  protected readonly category = signal('todas');
+  protected readonly category = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('categoria')==='soporte'?'soporte':'todas');
   protected readonly version = signal(0);
   protected readonly busy = signal('');
   protected readonly tip = signal<number | null>(null);

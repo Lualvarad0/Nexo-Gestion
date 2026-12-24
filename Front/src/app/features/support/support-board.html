@@ -28,4 +28,12 @@
 </a>}@empty{<span class="none">Sin tickets</span>}
 @if(i===3){<button class="more" (click)="all.set(!all())">{{all()?'Solo hoy':'Ver todos los resueltos'}}</button>}
 </div>}</div></section></ng-template>
-</nx-board>}
+<ng-template nxBoardBlock="need"><section class="block"><h2>Empresas que necesitan ayuda</h2>
+@for(item of help();track item.c.id){<div class="help"><span><b>{{item.c.name}}</b><small>{{item.alert}}</small></span><button (click)="entering.set(item.c)">Entrar</button></div>}@empty{<p>Sin empresas pendientes</p>}</section></ng-template>
+<ng-template nxBoardBlock="typ"><section class="block"><h2>Por tipo</h2>
+@for(t of types();track t.name;let i=$index){<button class="kind" (click)="byType(t.name)">{{t.name}}<strong>{{t.count}}</strong><span><i [style.background]="['#e05265','#2563eb','#8b5cf6'][i]" [style.width.%]="t.count*100/(totalTypes()||1)"></i></span></button>}</section></ng-template>
+<ng-template nxBoardBlock="acc"><section class="block"><h2>Accesos de soporte · hoy</h2><div class="hours">@for(h of [8,11,14,17,20];track h){<span>{{h}}:00</span>}</div>
+@for(g of timeline();track $index){<div class="track">{{g.name}} · {{g.time}} · {{g.duration}}<span><i [style.left.%]="g.left" [style.width.%]="g.width"></i></span></div>}@empty{<p>Sin accesos hoy</p>}
+<a routerLink="/plataforma/historial" [queryParams]="{categoria:'soporte'}">Ver en Auditoría →</a></section></ng-template>
+</nx-board>
+@if(entering();as c){<nx-support-access [company]="c.id" [name]="c.name" [separateTab]="true" reason="Revisión de incidencias de soporte" (closed)="entering.set(null)"/>}}
