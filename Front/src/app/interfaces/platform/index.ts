@@ -1,6 +1,7 @@
 export type {
   CompanyStatus,
   AssignPlan,
+  BillingState,
   CompanyPlan,
   CompanySubscription,
   PlanEnd,

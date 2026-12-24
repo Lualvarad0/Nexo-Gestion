@@ -5,12 +5,13 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PlatformApi } from '../../api/platform';
 import { ICONS } from '../../shared/icons';
+import { PlanStrip } from './plans/plan-strip';
 import { COMPANY_STATUS } from '../../shared/labels';
 import { LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
 
 @Component({
   selector: 'nx-platform-plans',
-  imports: [DatePipe, FormsModule, LoadError, Loading, PageHeader, RouterLink, StatusBadge],
+  imports: [DatePipe, FormsModule, LoadError, Loading, PageHeader, PlanStrip, RouterLink, StatusBadge],
   styleUrls: ['./platform.css', './platform-panels.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -18,6 +19,7 @@ import { LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
     @if (data.error()) {
       <nx-load-error message="No pudimos cargar las empresas."><button class="btn btn-secondary" (click)="data.reload()">Reintentar</button></nx-load-error>
     } @else if (data.hasValue()) {
+      @if (billing.hasValue()) { <nx-plan-strip class="mb-4" [billing]="billing.value()" (changed)="billing.reload()" /> }
       <div class="plans-grid" aria-label="Planes disponibles">
         @for (plan of groups(); track plan.key) {
           <button type="button" class="pt-kpi plan-choice" [attr.aria-pressed]="selected() === plan.key" (click)="select(plan.key)">
@@ -71,6 +73,7 @@ import { LoadError, Loading, PageHeader, StatusBadge } from '../../shared/ui';
 export class PlansPage {
   private readonly api = inject(PlatformApi);
   protected readonly data = rxResource({ stream: () => this.api.companies() });
+  protected readonly billing = rxResource({ stream: () => this.api.billing() });
   protected readonly icons = ICONS;
   protected readonly statuses = COMPANY_STATUS;
   private readonly plans = toSignal(this.api.plans(), { initialValue: [] });

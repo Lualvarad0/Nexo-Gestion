@@ -65,7 +65,7 @@
       <div class="wb">
         @if (income(); as i) {
           <div class="sum"><span class="big">{{ money(i.now.amount) }}</span>@if (i.change) { <span class="delta" [class.up]="i.change > 0" [class.dn]="i.change < 0">{{ i.change > 0 ? '▲' : '▼' }} {{ money(i.change < 0 ? -i.change : i.change) }} este mes</span> }
-            <span class="sub end">Estimado: tarifa actual × empresas activas</span></div>
+            <span class="sub end">Estimado: tarifa actual × empresas activas con plan pagado</span></div>
           <nx-income-chart [months]="i.months" />
         } @else { <p class="none">Falta configurar la tarifa mensual de los planes.</p> }
       </div>

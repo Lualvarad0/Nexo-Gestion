@@ -3,6 +3,7 @@ import { Api } from '../core';
 import type { CompanyInviter } from '../../interfaces/platform/platform-contracts';
 import type {
   AssignPlan,
+  BillingState,
   CompanyItem,
   CompanyDirectoryPage,
   CompanyStatus,
@@ -25,6 +26,14 @@ export class PlatformApi {
 
   plans() {
     return this.api.get<PlatformPlan[]>('/platform/plans');
+  }
+
+  billing() {
+    return this.api.get<BillingState>('/platform/plans/billing');
+  }
+
+  setBilling(active: boolean) {
+    return this.api.put<BillingState>('/platform/plans/billing', { active });
   }
 
   assignPlan(id: string, body: AssignPlan) {

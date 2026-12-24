@@ -12,7 +12,7 @@ public sealed record CompanyEvent(DateTimeOffset At, string Action, string Descr
 /// los cambios que quedaron en la auditoría.
 /// </summary>
 public sealed partial class CompanyTimeline(CompanyStatus status, string? plan, DateTimeOffset createdAt, DateTimeOffset? ownerJoinedAt,
-    IEnumerable<CompanyEvent> events, IReadOnlyDictionary<string, string> planKeys)
+    IEnumerable<CompanyEvent> events, IReadOnlyDictionary<string, string> planKeys, PlanPayment? payment = PlanPayment.Paid)
 {
     /// <summary>Acciones de la auditoría que cambian el estado o el plan.</summary>
     public static readonly string[] Actions =
@@ -41,6 +41,15 @@ public sealed partial class CompanyTimeline(CompanyStatus status, string? plan, 
         if (state == CompanyStatus.Active && ownerJoinedAt > moment && !_events.Any(e => e.Action == "company.activated" && e.At <= moment))
             state = CompanyStatus.Pending;
         return (state, level);
+    }
+
+    /// <summary>Si en ese momento tenía el plan pagado. Las cortesías y las pruebas no dejan ingreso.</summary>
+    public bool PaidAt(DateTimeOffset moment)
+    {
+        var terms = payment is { } current ? PlanLabels.Payment(current) : null;
+        foreach (var e in _events.TakeWhile(e => e.At > moment).Where(e => e.Action == "company.plan_changed"))
+            if (Change(e, "Forma de pago") is { } change) terms = change.Before;
+        return terms == PlanLabels.Payment(PlanPayment.Paid);
     }
 
     public bool ActiveAt(DateTimeOffset moment) => At(moment)?.Status == CompanyStatus.Active;

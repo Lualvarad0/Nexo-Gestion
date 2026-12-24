@@ -96,7 +96,8 @@ internal sealed class AssignPlanHandler(ISystemDbContext db, ICurrentUser user, 
         if (company.Status == CompanyStatus.Archived) return Error.Conflict("company.archived", "Restaura la empresa antes de cambiar su plan.");
         if (await db.Plans.FirstOrDefaultAsync(p => p.Key == c.Plan, ct) is not { } plan) return PlatformShared.PlanNotFound;
         var now = clock.GetUtcNow();
-        var terms = Terms(c.Payment, c.Until, c.AtEnd, c.Reason, DateRules.Today(clock), now);
+        var billing = await db.PlatformSettings.AsNoTracking().Select(s => s.BillingActive).SingleAsync(ct);
+        var terms = Terms(c.Payment, c.Until, c.AtEnd, c.Reason, DateRules.Today(clock), now, billing);
         if (terms.IsFailure) return terms.Error!;
         db.AuditLogs.Add(PlanChanges.Apply(company, plan, terms.Value, now, user.UserId, user.Name));
         await db.SaveChangesAsync(ct);
@@ -105,9 +106,10 @@ internal sealed class AssignPlanHandler(ISystemDbContext db, ICurrentUser user, 
         return (await PlatformShared.ListAsync(db, db.Companies.Where(x => x.Id == company.Id), now, ct))[0];
     }
 
-    internal static Result<Subscription> Terms(PlanPayment payment, DateOnly? until, PlanEnd? atEnd, string reason, DateOnly today, DateTimeOffset now)
+    internal static Result<Subscription> Terms(PlanPayment payment, DateOnly? until, PlanEnd? atEnd, string reason, DateOnly today, DateTimeOffset now, bool billing)
     {
-        if (payment == PlanPayment.Paid) return Error.Conflict("plan.billing_off", "Los cobros están desactivados: asigna el plan como cortesía o prueba.");
+        if (payment == PlanPayment.Paid)
+            return billing ? Subscription.Paid(today, reason.Trim(), now) : Error.Conflict("plan.billing_off", "Los cobros están desactivados: asigna el plan como cortesía o prueba.");
         if (payment == PlanPayment.Trial) return Subscription.Trial(today, atEnd ?? PlanEnd.NotifyMe, reason.Trim(), now);
         if (DateRules.Check(DateField.Term, until, today) is { } invalid) return invalid;
         return Subscription.Courtesy(today, until, atEnd, reason.Trim(), now);

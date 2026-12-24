@@ -50,6 +50,7 @@ public interface IAppDbContext
 {
     DbSet<Company> Companies { get; }
     DbSet<Plan> Plans { get; }
+    DbSet<PlatformSettings> PlatformSettings { get; }
     DbSet<Branch> Branches { get; }
     DbSet<Location> Locations { get; }
     DbSet<CompanyMembership> Memberships { get; }

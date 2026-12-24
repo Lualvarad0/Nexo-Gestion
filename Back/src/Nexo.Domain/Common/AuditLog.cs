@@ -46,7 +46,7 @@ public sealed class AuditLog : Entity
     /// <summary>Acciones que se resaltan como sensibles: accesos de soporte, planes, roles, suspensiones y seguridad.</summary>
     public static readonly IReadOnlySet<string> SensitiveActions = new HashSet<string>(StringComparer.Ordinal)
     {
-        "admin.bootstrapped", "company.archive_restored", "company.archived", "company.modules_changed", "company.plan_changed",
+        "admin.bootstrapped", "company.archive_restored", "company.archived", "company.modules_changed", "company.plan_changed", "platform.billing_changed", "platform.grace_changed", "plan.created", "plan.updated",
         "company.reactivated", "company.suspended", "device.new", "login.blocked", "login.failed", "member.deactivated",
         "member.operational_role_changed", "member.permission_exceptions_changed", "member.platform_access_changed",
         "member.platform_password_reset", "member.reactivated", "member.role_changed", "session.refresh_reuse",

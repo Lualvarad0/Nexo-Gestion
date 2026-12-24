@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { LucideDynamicIcon, LucideGift } from '@lucide/angular';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, map, of } from 'rxjs';
 import { PlatformApi } from '../../../api/platform';
 import type { CompanyItem, PlanEnd, PlanPayment } from '../../../interfaces/platform';
 import { DateField, addDays, addMonths, todayInEcuador as today } from '../../../shared/date';
@@ -38,7 +38,7 @@ export const TRIAL_DAYS = 14;
         <div class="f" role="group" aria-label="Forma de pago">Forma de pago
           <div class="pay">
             @for (o of payments(); track o.key) {
-              <button type="button" [class.on]="payment() === o.key" [attr.aria-pressed]="payment() === o.key" [disabled]="o.off" (click)="payment.set(o.key)">
+              <button type="button" [class.on]="payment() === o.key" [attr.aria-pressed]="payment() === o.key" [disabled]="o.off" [title]="o.off ? 'Activa los cobros primero' : ''" (click)="payment.set(o.key)">
                 <svg [lucideIcon]="o.icon" aria-hidden="true"></svg><b>{{ o.label }}</b><span>{{ o.hint }}</span>
               </button>
             }
@@ -89,8 +89,7 @@ export class PlanDialog {
   private readonly toaster = inject(Toaster);
   private readonly reasonBox = viewChild<ElementRef<HTMLInputElement>>('reasonBox');
   readonly company = input.required<CompanyItem>();
-  /** Los cobros están activos: se puede elegir «Pagado». */
-  readonly billing = input(false);
+
   /** Plan con el que se abre. Sin él, el que ya tiene la empresa o el segundo de la lista. */
   readonly plan = input<string | null>(null);
   readonly closed = output<void>();
@@ -99,6 +98,8 @@ export class PlanDialog {
   protected readonly icons = ICONS;
   protected readonly gift = LucideGift.icon;
   protected readonly plans = rxResource({ stream: () => this.api.plans() });
+  /** Con los cobros activos se puede elegir «Pagado». */
+  private readonly billing = toSignal(this.api.billing().pipe(map((b) => b.active), catchError(() => of(false))), { initialValue: false });
   protected readonly planKey = linkedSignal<string>(() => {
     const all = this.plans.value() ?? [];
     return this.plan() ?? this.company().plan ?? (all[1] ?? all[0])?.key ?? '';

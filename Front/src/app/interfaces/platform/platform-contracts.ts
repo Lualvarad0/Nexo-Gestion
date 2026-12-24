@@ -48,6 +48,17 @@ export interface CompanySubscription {
   assignedAt: string;
 }
 
+export interface BillingState {
+  active: boolean;
+  changedAt: string | null;
+  collected: number;
+  /** Lo que entraría al mes con los planes pagados, sin cortesías ni pruebas. */
+  expected: number;
+  payingCompanies: number;
+  graceUsers: number;
+  graceDays: number;
+}
+
 export interface AssignPlan {
   plan: CompanyPlan;
   payment: PlanPayment;

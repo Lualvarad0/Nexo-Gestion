@@ -3628,6 +3628,46 @@ namespace Nexo.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nexo.Domain.Platform.PlatformSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("BillingActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("billing_active");
+
+                    b.Property<DateTimeOffset?>("BillingChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("billing_changed_at");
+
+                    b.Property<int>("GraceDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("grace_days");
+
+                    b.Property<int>("GraceUsers")
+                        .HasColumnType("integer")
+                        .HasColumnName("grace_users");
+
+                    b.HasKey("Id")
+                        .HasName("pk_platform_settings");
+
+                    b.ToTable("platform_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_platform_settings_single", "id = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            BillingActive = false,
+                            GraceDays = 15,
+                            GraceUsers = 2
+                        });
+                });
+
             modelBuilder.Entity("Nexo.Domain.Platform.ServerError", b =>
                 {
                     b.Property<Guid>("Id")

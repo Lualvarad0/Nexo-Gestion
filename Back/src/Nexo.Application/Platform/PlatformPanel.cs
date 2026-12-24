@@ -107,7 +107,7 @@ internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard a
         var plans = catalog.Select(plan =>
         {
             var count = companies.Count(c => c.Status == CompanyStatus.Active && c.PlanKey == plan.Key);
-            return new PanelPlan(plan.Key, plan.Name, plan.Color, count, plan.MonthlyPrice, plan.MonthlyPrice * count);
+            return new PanelPlan(plan.Key, plan.Name, plan.Color, count, plan.MonthlyPrice, plan.MonthlyPrice * companies.Count(c => c.PlanKey == plan.Key && Billing.Pays(c)));
         }).ToList();
 
         // Lo automático no cuenta como actividad reciente: las tareas y copias taparían lo que hizo cada persona.
@@ -140,10 +140,10 @@ internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard a
         var joined = await db.Invitations.Where(i => ids.Contains(i.CompanyId) && i.Kind == InvitationKind.Owner && i.AcceptedAt != null)
             .GroupBy(i => i.CompanyId).Select(g => new { g.Key, At = g.Min(i => i.AcceptedAt) }).ToDictionaryAsync(g => g.Key, g => g.At, ct);
         var keys = CompanyTimeline.KeysByName(plans);
-        return companies.ToDictionary(c => c.Id, c => new CompanyTimeline(c.Status, c.PlanKey, c.CreatedAt, joined.GetValueOrDefault(c.Id), events[c.Id], keys));
+        return companies.ToDictionary(c => c.Id, c => new CompanyTimeline(c.Status, c.PlanKey, c.CreatedAt, joined.GetValueOrDefault(c.Id), events[c.Id], keys, c.Subscription?.Payment));
     }
 
-    /// <summary>Tarifa actual × empresas activas al cierre de cada mes. No hay cobros registrados todavía: es un estimado.</summary>
+    /// <summary>Tarifa actual × empresas activas con plan pagado al cierre de cada mes. No hay cobros registrados todavía: es un estimado.</summary>
     private static List<PanelMonth> Income(IEnumerable<CompanyTimeline> timelines, List<Plan> plans, DateOnly today, DateTimeOffset now)
     {
         var prices = plans.ToDictionary(p => p.Key, p => p.MonthlyPrice);
@@ -152,8 +152,8 @@ internal sealed class GetPlatformPanelHandler(ISystemDbContext db, IAuditBoard a
         return [.. Enumerable.Range(-11, 12).Select(i => month.AddMonths(i)).Select(first =>
         {
             var close = Earliest(StartOf(first.AddMonths(1)).AddTicks(-1), now);
-            var active = all.Select(t => t.At(close)).Where(s => s?.Status == CompanyStatus.Active).ToList();
-            return new PanelMonth(first.Year, first.Month, active.Sum(s => prices.GetValueOrDefault(s!.Value.Plan ?? "")), active.Count);
+            var active = all.Where(t => t.ActiveAt(close)).ToList();
+            return new PanelMonth(first.Year, first.Month, active.Where(t => t.PaidAt(close)).Sum(t => prices.GetValueOrDefault(t.At(close)!.Value.Plan ?? "")), active.Count);
         })];
     }
 

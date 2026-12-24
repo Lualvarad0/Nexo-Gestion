@@ -91,6 +91,16 @@ internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
     }
 }
 
+internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<PlatformSettings>
+{
+    public void Configure(EntityTypeBuilder<PlatformSettings> b)
+    {
+        b.ToTable("platform_settings", t => t.HasCheckConstraint("ck_platform_settings_single", "id = 1"));
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasData(new { Id = PlatformSettings.SingleId, BillingActive = false, GraceUsers = 2, GraceDays = 15 });
+    }
+}
+
 internal sealed class BranchConfiguration : IEntityTypeConfiguration<Branch>
 {
     public void Configure(EntityTypeBuilder<Branch> b)

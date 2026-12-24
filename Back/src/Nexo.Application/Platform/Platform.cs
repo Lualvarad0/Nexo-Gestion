@@ -402,7 +402,8 @@ internal sealed class CreateCompanyHandler(ISystemDbContext db, ICurrentUser use
         if (!string.IsNullOrEmpty(c.Plan))
         {
             if (await db.Plans.FirstOrDefaultAsync(p => p.Key == c.Plan, ct) is not { } plan) return PlatformShared.PlanNotFound;
-            var terms = AssignPlanHandler.Terms(c.Payment, null, null, c.PlanReason ?? "Alta de la empresa", DateRules.Today(clock), now);
+            var terms = AssignPlanHandler.Terms(c.Payment, null, null, c.PlanReason ?? "Alta de la empresa", DateRules.Today(clock), now,
+                await db.PlatformSettings.AsNoTracking().Select(s => s.BillingActive).SingleAsync(ct));
             if (terms.IsFailure) return terms.Error!;
             company.AssignPlan(plan, terms.Value);
         }
